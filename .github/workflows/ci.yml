@@ -229,6 +229,17 @@ jobs:
           restore-keys: |
             swiftpm-macos26-v3-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.cache-id }}-${{ env.CODEXBAR_TEST_PROFILE }}-${{ steps.swift-toolchain.outputs.profile-manifest-sha256 }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
 
+      - name: Observe manual macOS producer inputs
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.swift-toolchain.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CACHE_MODE: ${{ inputs.cache_mode }}
+          CACHE_HIT: ${{ steps.swift-cache.outputs.cache-hit }}
+          CACHE_OUTCOME: ${{ steps.swift-cache.outcome }}
+          TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
+        run: python3 Scripts/ci_macos_warm_inputs.py
+
       - name: Require an exact cache hit for a warm campaign
         env:
           CACHE_MODE: ${{ inputs.cache_mode }}
@@ -264,6 +275,17 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
+      - name: Report manual macOS producer step outcomes
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        continue-on-error: true
+        env:
+          CACHE_OUTCOME: ${{ steps.swift-cache.outcome }}
+          BUILD_OUTCOME: ${{ steps.swift-build.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.build-upload.outcome }}
+        run: |
+          printf 'Cache restore: %s\nBuild and export: %s\nArtifact upload: %s\n' \
+            "$CACHE_OUTCOME" "$BUILD_OUTCOME" "$UPLOAD_OUTCOME"
 
       - name: Remove runner-local compiled test transfer
         if: ${{ always() && env.CODEXBAR_TEST_BUILD_ROOT != '' }}

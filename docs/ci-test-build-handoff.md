@@ -78,3 +78,31 @@ upload and download time separately. Sum the producer and both workers' actual
 job durations for macOS runner-minutes; measure the producer-to-final-worker
 critical path and queue intervals separately. A historical baseline at a different
 revision is not a controlled same-source cache or speedup measurement.
+
+## Manual producer cache diagnostics
+
+On a manual `seed`, `warm`, or `cold` run, the producer prints one JSON
+readback after cache restore and before the existing warm-hit gate. A blank
+cache action output reports `miss-or-unset`, a literal `false` reports `non-exact` (a prefix
+match or an unavailable cache service), and unexpected values report
+`malformed`. Check the restore
+step outcome alongside that value. A skipped restore with blank output in
+the cold arm reports `bypassed`. The separate `.build` status distinguishes
+verified absence from a directory, an unexpected file or link, or unreadable
+metadata. A cache match alone does not prove the compiler reused its outputs.
+
+Compare the SDK and toolchain identity, workspace and default ARM64 debug
+module-cache locations, and nanosecond mtimes and SHA-256s of the named
+app/test sources and the swift-log manifest when its checkout exists. The
+checkout HEAD is recorded separately. A module-cache override is flagged
+without disclosing its value. The producer reports restore, build/export
+and upload outcomes separately. Use GitHub job-step timestamps and the
+existing build/discovery/export counters for the corresponding elapsed times.
+
+For a controlled comparison, use the same source revision, profile and shard
+controls in all three arms. Driver decisions are missing from this readback.
+If the snapshots leave the cause unresolved, a follow-up campaign needs
+SwiftPM/llbuild dirty-input or Swift driver scheduling reasons from the actual
+build. First qualify a collection mechanism that preserves the compile inputs,
+then use it identically across seed, warm, and cold and compare the reported
+input or rule invalidations against the snapshots.
