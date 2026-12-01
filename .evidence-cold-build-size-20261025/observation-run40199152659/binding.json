@@ -1,0 +1,32 @@
+{
+  "schema": "codexbar.measurement-observation/v1",
+  "run_id": 40199152659,
+  "workflow_id": 393256428,
+  "head": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+  "attempt": 1,
+  "event": "workflow_dispatch",
+  "branch": "work/cold-build-size-measurement-20261025",
+  "repository": "Jones-Systems/CodexBar",
+  "repository_id": 1425008735,
+  "baseline": "91bd5fb4af704da9181212bea636d527a058e615",
+  "candidate": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+  "authority": "observe existing run only; no source/index/branch/PR or runtime changes",
+  "wait_budget": {
+    "initial_quiet_seconds": 600,
+    "subsequent_quiet_seconds": 300,
+    "max_cycles": 5,
+    "consumed_cycles": 0,
+    "consumed_quiet_seconds": 0
+  },
+  "initial_git": {
+    "head": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+    "branch": "work/cold-build-size-measurement-20261025",
+    "status": "",
+    "index_sha256": "6494fa23a213aad90a7aa709409da24170dd6dce24dfb3262a9390c659db3bad"
+  },
+  "evidence_identity": {
+    "device": 65028,
+    "inode": 9733872
+  },
+  "created_utc": "2026-10-25T13:52:25.634727+00:00"
+}

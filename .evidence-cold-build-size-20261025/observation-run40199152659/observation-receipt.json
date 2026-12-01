@@ -1,0 +1,66 @@
+{
+  "artifact_id": 12602076848,
+  "authority_effect": "none: observe/download/verify/report only",
+  "head": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+  "local_evidence_owner": "measurement child; durable handoff to root coordinator",
+  "next_actor": "Root coordinator: interpret this one verified observation and own source integration/decisions. No further polling, retry or campaign is armed/authorized in this child.",
+  "no_source_git_pr_dispatch_rerun_cancel_merge_install_host_changes": true,
+  "outcome": "verified_terminal_success",
+  "prior_root_receipts_sha256": {
+    "cold-build-size-dispatch-state-16ae874.json": "c0037e9f0109269f02b528c93e81e6e8d4bb8376d0d6708988f44175538e7afc",
+    "cold-build-size-source-review-16ae874.json": "d4b4f47e9329f83d90684d5cc42d4136bedcba1c0762249f9c92b3907bc236a2"
+  },
+  "read_counts": {
+    "artifact_downloads": 1,
+    "artifact_index_reads": 1,
+    "failed_job_log_reads": 0,
+    "pr_reads_or_watches": 0,
+    "run_reads": 6,
+    "terminal_jobs_steps_reads": 1
+  },
+  "recorded_utc": "2026-10-25T14:44:55.127257+00:00",
+  "run_attempt": 1,
+  "run_id": 40199152659,
+  "schema": "codexbar.measurement-observation-receipt/v1",
+  "scratch_cleanup_verified": {
+    "absence_verified": true,
+    "identity": [
+      65028,
+      9733880
+    ],
+    "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-cold-build-size-measurement-20261025/.evidence-cold-build-size-20261025/observation-run40199152659/.download-dwqxir6k"
+  },
+  "source_git_preservation": {
+    "branch_unchanged": true,
+    "head_unchanged": true,
+    "index_sha256_after": "6494fa23a213aad90a7aa709409da24170dd6dce24dfb3262a9390c659db3bad",
+    "index_sha256_before": "6494fa23a213aad90a7aa709409da24170dd6dce24dfb3262a9390c659db3bad",
+    "tracked_or_staged_changes": false,
+    "untracked_scope_only": ".evidence-cold-build-size-20261025/observation-run40199152659/"
+  },
+  "source_pair": [
+    "91bd5fb4af704da9181212bea636d527a058e615",
+    "ba523f60b7161e70a3afd201f87d49dd2b0e37fe"
+  ],
+  "verification_checks": {
+    "cold_phase_absences": 4,
+    "command_success_and_drain": 10,
+    "full_log_hashes_verified": 12,
+    "harness_hashes": 5,
+    "inventory_totals_verified": 2,
+    "json_sample_receipts_consistent": 2,
+    "phase_cleanup_absences": 4,
+    "root_cleanup_absence_verified": true,
+    "same_native_phase_observations": 4,
+    "source_input_hashes": 28
+  },
+  "wait_budget": {
+    "consumed_cycles": 5,
+    "consumed_quiet_seconds": 1800,
+    "further_observation_armed": false,
+    "max_cycles": 5,
+    "quiet_budget_seconds": 1800
+  },
+  "workflow_id": 393256428,
+  "zip_sha256": "sha256:cc6e4ff72e419acc96e4b6fe183f32288f723e0f04cb7660cb00ca4e324c62db"
+}

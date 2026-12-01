@@ -1,0 +1,16 @@
+{
+  "id": 40199152659,
+  "workflow_id": 393256428,
+  "event": "workflow_dispatch",
+  "run_attempt": 1,
+  "head_branch": "work/cold-build-size-measurement-20261025",
+  "head_sha": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+  "status": "in_progress",
+  "conclusion": null,
+  "created_at": "2026-10-25T13:46:28Z",
+  "updated_at": "2026-10-25T13:46:32Z",
+  "run_started_at": "2026-10-25T13:46:28Z",
+  "html_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40199152659",
+  "observed_utc": "2026-10-25T13:52:26.347445+00:00",
+  "observation_index": 0
+}

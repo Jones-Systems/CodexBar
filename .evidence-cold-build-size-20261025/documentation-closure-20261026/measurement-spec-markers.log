@@ -1,0 +1,6 @@
+run verb=check source=worktree base=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a repo=6818e48a46df
+document path=docs/engineering-specs/cold-build-size-measurement.md artifact=spec.cold-build-size status=valid bytes=17039 resolution=path git=modified
+added_ids ["spec.cold-build-size#ctx.observation.001"]
+removed_ids []
+citations []
+against=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a

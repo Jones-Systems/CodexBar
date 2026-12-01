@@ -1,0 +1,40 @@
+Documentation closure receipt
+recorded_eastern=2026-10-25 22:55:53 EDT
+authority_effect=bounded six-document commit, normal task-branch push, PR43 body update only
+canonical_repository=Jones-Systems/CodexBar
+canonical_repository_id=1425008735
+worktree=/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-cold-build-size-measurement-20261025
+branch=work/cold-build-size-measurement-20261025
+git_owner=existing measurement implementation child
+head=c314251b3f9a153ecef2d5f86e5dea7e8a4cd55f
+parent=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a
+publication=normal fast-forward push; exact remote head read back
+pr=https://github.com/Jones-Systems/CodexBar/pull/43
+pr_state=open; non-draft; natively linked; watching=false
+pr_base_at_publication=work/slim-codex-claude-product-20261024 @ ba523f60b7161e70a3afd201f87d49dd2b0e37fe
+pr_body=updated results/documentation only; returned exact body/head/base verified
+pr_mergeability_returned_after_body_update=true; current-head CI not observed by child
+execution_pin=gpt-6.1-sol/max/default; workstream blended_frontier_max; preference revision 10 read only
+changed_paths=
+docs/engineering-specs/cold-build-size-measurement.md
+docs/work-notes/cold-build-size-measurement.md
+docs/work-notes/compiled-test-handoff.md
+docs/work-notes/compiled-test-native-compatibility.md
+docs/work-notes/compiled-test-normal-nightly.md
+docs/work-notes/slim-codex-claude-product.md
+checks=185 documentation links, llms index, three applicable marker checks, whitespace passed
+source_preservation=2019 outside-scope tracked blob IDs, modes and symlinks match original head
+source_tree_manifest_sha256=3cb37f6425ae3bda6a9d463d65f586e27dace11d804378480bbb322a9f3addaa
+frozen_evidence=31-file manifest verified before checks, after checks and at final handoff
+frozen_manifest_sha256=09628fef308a5acd4a58cab7d7b02bd224f0d06695baf0bf2786abe69f10a8d4
+local_make_test=attempted; exit 2; unavailable swift; no build/discovery/runtime
+local_make_check=attempted; exit 2; unavailable plutil ENOENT; before installers
+admission=seven fresh per-command samples; CPU 42.53-68.55 percent; available RAM 31.78-36.46 GiB; one core 6.25 percent
+locks=nonblocking benchmark lock acquired; no queued waits; one serial process
+scratch=all newly owned check scratch and runner fixture parents removed; absence verified
+preserved=all prior frozen evidence; source/helper/workflow/AGENTS bytes; other worktrees and branches
+excluded=no new source implementation, test/workflow/JSON edits, extra agents/review, measurement, CI watch/poll/dispatch/rerun, merge/install/host effects or worktree cleanup
+integration_boundary=no PR41/main merged into this branch; historical measured pair and helper hashes unchanged
+result_limits=one baseline-first source-bound observation, confounded network/load/order/OS page cache; no general causal saving or app behavior/install proof
+next_actor=root coordinator owns PR43 retarget/reconciliation, exact successor qualification and merge; no child observation armed
+working_status=clean tracked files/index; only known untracked .evidence-cold-build-size-20261025/

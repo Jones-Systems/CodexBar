@@ -1,0 +1,34 @@
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:52:52Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":37.88,"cpu_used_percent":52.09,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5675,"sampled_steal_percent":0.322,"cpu_psi_some_avg10_percent":5.51},"summary":"CPU 52.09% used; 37.88 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+nonblocking_lock=acquired
+['node', 'Scripts/check-documentation-links.mjs']
+documentation links OK: 185 local links
+exit=0
+['node', 'Scripts/generate-llms.mjs', '--check']
+llms index OK: docs/llms.txt
+exit=0
+['codex-v3-sections', 'check', 'docs/work-notes/cold-build-size-measurement.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+run verb=check source=worktree base=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a repo=6818e48a46df
+document path=docs/work-notes/cold-build-size-measurement.md artifact=worknote.cold-build-size status=header-only bytes=11803 resolution=path git=modified
+added_ids []
+removed_ids []
+citations []
+against=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a
+exit=0
+['codex-v3-sections', 'check', 'docs/engineering-specs/cold-build-size-measurement.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+run verb=check source=worktree base=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a repo=6818e48a46df
+document path=docs/engineering-specs/cold-build-size-measurement.md artifact=spec.cold-build-size status=valid bytes=17039 resolution=path git=modified
+added_ids ["spec.cold-build-size#ctx.observation.001"]
+removed_ids []
+citations []
+against=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a
+exit=0
+['codex-v3-sections', 'check', 'docs/work-notes/compiled-test-handoff.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+run verb=check source=worktree base=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a repo=6818e48a46df
+document path=docs/work-notes/compiled-test-handoff.md artifact=worknote.compiled-test-handoff status=header-only bytes=7508 resolution=path git=modified
+added_ids []
+removed_ids []
+citations []
+against=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a
+exit=0
+['git', 'diff', '--check']
+exit=0

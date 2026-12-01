@@ -1,0 +1,130 @@
+{
+  "actual_zip_digest": "sha256:cc6e4ff72e419acc96e4b6fe183f32288f723e0f04cb7660cb00ca4e324c62db",
+  "artifact_id": 12602076848,
+  "entries": {
+    "result.json": {
+      "bytes": 45530,
+      "crc_checked": true,
+      "sha256": "8aef97dd2343f3c74f9461217bf947e9c15d2e7503d356359d3c40fefd3c7374",
+      "utf8_text": true
+    },
+    "sample-a-assembly.log": {
+      "bytes": 137,
+      "crc_checked": true,
+      "sha256": "a7b8ca451e334dcab0f5c2f934d2500f028130c35c89510c9727e8ae2af57863",
+      "utf8_text": true
+    },
+    "sample-a-debug.log": {
+      "bytes": 820908,
+      "crc_checked": true,
+      "sha256": "d1e340fc46bece68ee4175325adbe9a40b73c8da2475362a827f981c05170874",
+      "utf8_text": true
+    },
+    "sample-a-inventory.json": {
+      "bytes": 136357,
+      "crc_checked": true,
+      "sha256": "dca1077764614893b11e0086cc6717f77048d41a26a7943c9c3b85700b44fe84",
+      "utf8_text": true
+    },
+    "sample-a-prepare.log": {
+      "bytes": 3728,
+      "crc_checked": true,
+      "sha256": "70589fc31e9f09ec4bde016284e759693d7929c4fcb1b6d39fe065289bb3d87e",
+      "utf8_text": true
+    },
+    "sample-a-release.log": {
+      "bytes": 13970,
+      "crc_checked": true,
+      "sha256": "ec41ef1c5205390a776097aa71026622fb9672a95d474c7bf35620829b27dfdc",
+      "utf8_text": true
+    },
+    "sample-a-widget.log": {
+      "bytes": 5908,
+      "crc_checked": true,
+      "sha256": "e4578bd29fae75c88c8c5b633a703703050b8351e2793d8af0ece2f08edef6aa",
+      "utf8_text": true
+    },
+    "sample-a-xcodebuild.log": {
+      "bytes": 566909,
+      "crc_checked": true,
+      "sha256": "a479897a6d4ce5135d39f339a43a55cb5071fe71bceeffa8da8debc002a1d968",
+      "utf8_text": true
+    },
+    "sample-a.json": {
+      "bytes": 19065,
+      "crc_checked": true,
+      "sha256": "f54ea7c7709c03ed9cb7097ef5331bbd50376888fd7a48c096ed17da1c2906c9",
+      "utf8_text": true
+    },
+    "sample-b-assembly.log": {
+      "bytes": 137,
+      "crc_checked": true,
+      "sha256": "cc78fd77082452a00c67342827d509b8991274701c1cbd89c2bab8ecb96983e6",
+      "utf8_text": true
+    },
+    "sample-b-debug.log": {
+      "bytes": 957760,
+      "crc_checked": true,
+      "sha256": "7f85fe2454a1d4012a02a7cdf9496976579e5b6141dcf9bc9b0b74e4905c679e",
+      "utf8_text": true
+    },
+    "sample-b-inventory.json": {
+      "bytes": 90100,
+      "crc_checked": true,
+      "sha256": "40036f5f44edcf8227ac46591db4080597ee75b89a634744f9d3153cd5431182",
+      "utf8_text": true
+    },
+    "sample-b-prepare.log": {
+      "bytes": 3724,
+      "crc_checked": true,
+      "sha256": "a5ba559eefe37bdb9033351659047900b685c01ad706cb3bcd6a5a65f0a916da",
+      "utf8_text": true
+    },
+    "sample-b-release.log": {
+      "bytes": 13566,
+      "crc_checked": true,
+      "sha256": "54ed2f12302cb0b4afa2a89fb9138ae89eac3245ee9417ce2766b3dc643caa7e",
+      "utf8_text": true
+    },
+    "sample-b-widget.log": {
+      "bytes": 3788,
+      "crc_checked": true,
+      "sha256": "606c50f1bae019f6938a75023937c56518af28f72d37e457d5f293a187beb661",
+      "utf8_text": true
+    },
+    "sample-b-xcodebuild.log": {
+      "bytes": 402378,
+      "crc_checked": true,
+      "sha256": "94a580ba2ff6866f725860246655f2fbc360bfcec17aaf191ca54b02dceb480b",
+      "utf8_text": true
+    },
+    "sample-b.json": {
+      "bytes": 19065,
+      "crc_checked": true,
+      "sha256": "f6ac06f0bf898d547bd14c0e2a80f2a6ef8ba1ed553557abd1d20200ac443bf3",
+      "utf8_text": true
+    }
+  },
+  "expanded_text_bytes": 3103030,
+  "expected_zip_digest": "sha256:cc6e4ff72e419acc96e4b6fe183f32288f723e0f04cb7660cb00ca4e324c62db",
+  "github_digest_verified": true,
+  "max_bytes": 33554432,
+  "name": "cold-build-size-16ae87423ca9017ef9f42d8a46a18ae6fff2f86a-40199152659",
+  "payload_identity": {
+    "device": 65028,
+    "inode": 9733888
+  },
+  "recorded_utc": "2026-10-25T14:31:35.479121+00:00",
+  "redirect_urls_recorded": false,
+  "schema": "codexbar.measurement-artifact-verification/v1",
+  "scratch_cleanup": {
+    "absence_verified": true,
+    "identity": [
+      65028,
+      9733880
+    ],
+    "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-cold-build-size-measurement-20261025/.evidence-cold-build-size-20261025/observation-run40199152659/.download-dwqxir6k"
+  },
+  "status": "verified",
+  "zip_bytes": 222613
+}

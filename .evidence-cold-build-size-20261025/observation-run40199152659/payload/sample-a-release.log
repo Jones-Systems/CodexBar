@@ -1,0 +1,255 @@
+Fixture scratch parent (borrowed): /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/fixtures
+Swift test profile: normal
++ swift build --configuration release --arch arm64 --jobs 2 --cache-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/cache --config-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/config --security-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/security
+Building for production...
+[0/193] Write sources
+[3/193] Copying PrivacyInfo.xcprivacy
+[3/193] Copying Localizable.strings
+[12/193] Copying Documentation.docc
+[12/193] Copying Localizable.strings
+[15/193] Copying Info.plist
+[15/193] Write sources
+[25/193] Copying zai.js
+[26/193] Copying xai.js
+[26/193] Copying venice.js
+[27/193] Copying t3chat.js
+[29/193] Copying Assets.xcassets
+[30/193] Copying synthetic.js
+[30/193] Copying sucrase-3.35.1.min.js
+[30/193] Copying sub2api.js
+[30/193] Copying qoder.js
+[31/193] Copying provider-plugin-prelude.js
+[33/193] Copying poe.js
+[36/193] Copying perplexity.js
+[36/193] Copying openrouter.js
+[38/193] Copying openai.js
+[38/193] Copying manus.js
+[38/193] Copying deepgram.js
+[38/193] Copying crof.ts
+[38/193] Copying crof.js
+[38/193] Copying codexbar-plugin.d.ts
+[38/193] Copying clinepass.ts
+[38/193] Copying clinepass.js
+[38/193] Copying clawrouter.js
+[38/193] Copying Info.plist
+[38/193] Copying Localizable.stringsdict
+[38/193] Copying Localizable.strings
+[38/193] Copying Localizable.stringsdict
+[38/193] Copying Localizable.strings
+[38/193] Copying Localizable.stringsdict
+[38/193] Copying Localizable.strings
+[39/193] Copying Localizable.stringsdict
+[45/193] Copying Localizable.strings
+[56/193] Copying Localizable.stringsdict
+[56/193] Copying Localizable.strings
+[57/193] Copying Localizable.stringsdict
+[57/193] Copying Localizable.strings
+[60/193] Copying Localizable.stringsdict
+[60/193] Copying Localizable.strings
+[61/193] Copying Localizable.stringsdict
+[63/193] Copying Localizable.strings
+[64/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[65/193] Copying Localizable.stringsdict
+[65/193] Copying Localizable.strings
+[86/193] Copying Localizable.stringsdict
+[87/193] Copying Localizable.strings
+[88/193] Copying Localizable.stringsdict
+[89/193] Copying Localizable.strings
+[90/193] Copying Localizable.stringsdict
+[91/193] Copying Localizable.strings
+[92/193] Copying Sparkle.framework
+[93/193] Copying Localizable.stringsdict
+[93/193] Copying Localizable.strings
+[95/193] Copying ProviderIcon-zoommate.svg
+[95/193] Copying ProviderIcon-zenmux.svg
+[95/193] Copying ProviderIcon-zed.svg
+[95/193] Copying ProviderIcon-zai.svg
+[95/193] Copying ProviderIcon-xai.svg
+[95/193] Copying ProviderIcon-windsurf.svg
+[100/193] Copying ProviderIcon-wayfinder.svg
+[102/193] Copying ProviderIcon-warp.svg
+[103/193] Copying ProviderIcon-vertexai.svg
+[104/193] Copying ProviderIcon-venice.svg
+[104/193] Copying ProviderIcon-t3chat.svg
+[104/193] Copying ProviderIcon-synthetic.svg
+[104/193] Copying ProviderIcon-sub2api.svg
+[104/193] Copying ProviderIcon-stepfun.svg
+[109/193] Copying ProviderIcon-sakana.svg
+[109/193] Copying ProviderIcon-qwencloud.svg
+[109/193] Copying ProviderIcon-qoder.svg
+[112/193] Copying ProviderIcon-poe.svg
+[112/193] Copying ProviderIcon-perplexity.svg
+[112/193] Copying ProviderIcon-openrouter.svg
+[115/193] Copying ProviderIcon-opencodego.svg
+[115/193] Copying ProviderIcon-opencode.svg
+[117/193] Copying ProviderIcon-ollama.svg
+[117/193] Copying ProviderIcon-notion.svg
+[117/193] Copying ProviderIcon-neuralwatt.svg
+[117/193] Copying ProviderIcon-mistral.svg
+[117/193] Copying ProviderIcon-minimax.svg
+[117/193] Copying ProviderIcon-mimo.svg
+[117/193] Copying ProviderIcon-manus.svg
+[117/193] Copying ProviderIcon-longcat.svg
+[118/193] Copying ProviderIcon-llmproxy.svg
+[126/193] Copying ProviderIcon-litellm.svg
+[126/193] Copying ProviderIcon-kiro.svg
+[126/193] Copying ProviderIcon-kimi.svg
+[129/193] Copying ProviderIcon-kilo.svg
+[129/193] Copying ProviderIcon-jetbrains.svg
+[129/193] Copying ProviderIcon-ibmbob.svg
+[129/193] Copying ProviderIcon-groq.svg
+[132/193] Copying ProviderIcon-grok.svg
+[134/193] Copying ProviderIcon-gemini.svg
+[135/193] Copying ProviderIcon-fireworks.svg
+[135/193] Copying ProviderIcon-factory.svg
+[135/193] Copying ProviderIcon-elevenlabs.svg
+[135/193] Copying ProviderIcon-doubao.svg
+[135/193] Copying ProviderIcon-devin.svg
+[135/193] Copying ProviderIcon-deepseek.svg
+[135/193] Copying ProviderIcon-deepinfra.svg
+[135/193] Copying ProviderIcon-deepgram.svg
+[135/193] Copying ProviderIcon-cursor.svg
+[135/193] Copying ProviderIcon-crof.svg
+[135/193] Copying ProviderIcon-copilot.svg
+[135/193] Copying ProviderIcon-commandcode.svg
+[135/193] Copying ProviderIcon-codex.svg
+[135/193] Copying ProviderIcon-codebuff.svg
+[144/193] Copying ProviderIcon-clinepass.svg
+[149/193] Copying ProviderIcon-clawrouter.svg
+[151/193] Copying ProviderIcon-claude.svg
+[151/193] Copying ProviderIcon-chutes.svg
+[153/193] Copying ProviderIcon-bedrock.svg
+[153/193] Copying ProviderIcon-augment.svg
+[153/193] Copying ProviderIcon-antigravity.svg
+[155/193] Copying ProviderIcon-amp.svg
+[157/193] Copying ProviderIcon-alibaba.svg
+[158/193] Copying ProviderIcon-aiand.svg
+[158/193] Copying ProviderIcon-abacus.svg
+[158/193] Copying PrivacyInfo.xcprivacy
+[161/193] Copying Info.plist
+[162/193] Copying Icon-classic.icns
+[163/193] Write sources
+[170/193] Write swift-version-1977FEB4D2752686.txt
+[171/193] Compiling CQuickJS libunicode.c
+[173/194] Compiling Vortex Angle+Codable.swift
+[173/195] Compiling CQuickJS quickjs.c
+[175/196] Compiling Logging MultiplexLogHandler.swift
+[176/197] Compiling SweetCookieKit BrowserCatalog.swift
+[177/198] Compiling Crypto AES-GCM.swift
+[178/199] Compiling KeyboardShortcuts CarbonKeyboardShortcuts.swift
+[179/200] Compiling CodexBarClaudeWatchdog main.swift
+[179/200] Compiling CQuickJS libregexp.c
+[180/200] Write Objects.LinkFileList
+[182/200] Compiling Commander CommandSignature.swift
+[182/200] Compiling CQuickJS dtoa.c
+[183/200] Compiling CQuickJS CQuickJSHost.c
+[183/200] Write sources
+[187/200] Linking CodexBarClaudeWatchdog
+[189/202] Compiling AdaptiveRefreshCore AdaptiveRefreshPolicyCore.swift
+[190/203] Compiling AdaptiveReplayKit ActivityCoverageStats.swift
+[191/204] Compiling AdaptiveReplayCLI CLIArguments.swift
+[191/204] Write Objects.LinkFileList
+[192/204] Linking AdaptiveReplayCLI
+Swift test command pid=17041 elapsed=30.3s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=60.4s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=90.8s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=121.3s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=151.4s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=181.7s owned=[17041, 17601, 17651, 17840]
+Swift test command pid=17041 elapsed=211.8s owned=[17041, 17601, 17651, 17840]
+[194/204] Compiling CodexBarCore AccountMenuLayoutPlanner.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBarCore/Plugins/UserProviderPlugins.swift:586:10: warning: instance method 'urlSession(_:task:didReceive:completionHandler:)' nearly matches optional requirement 'urlSession(_:task:didReceive:completionHandler:)' of protocol 'URLSessionTaskDelegate'
+584 |     }
+585 | 
+586 |     func urlSession(
+    |          |- warning: instance method 'urlSession(_:task:didReceive:completionHandler:)' nearly matches optional requirement 'urlSession(_:task:didReceive:completionHandler:)' of protocol 'URLSessionTaskDelegate'
+    |          |- note: candidate has non-matching type '(URLSession, URLSessionTask, URLAuthenticationChallenge, @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) -> ()'
+    |          `- note: move 'urlSession(_:task:didReceive:completionHandler:)' to an extension to silence this warning
+587 |         _: URLSession,
+588 |         task _: URLSessionTask,
+
+Foundation.URLSessionTaskDelegate.urlSession:2:15: note: requirement 'urlSession(_:task:didReceive:completionHandler:)' declared here
+1 | protocol URLSessionTaskDelegate {
+2 | optional func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void)}
+  |               `- note: requirement 'urlSession(_:task:didReceive:completionHandler:)' declared here
+3 | 
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBarCore/Providers/Cursor/CursorLocalCSVReader.swift:94:17: warning: variable 'e' was never mutated; consider changing to 'let' constant
+ 92 |             let key = CostUsageLocalDay.key(from: row.date, calendar: calendar)
+ 93 |             let existing = byDay[key]
+ 94 |             var e = existing ?? CostUsageDailyReport.Entry(
+    |                 `- warning: variable 'e' was never mutated; consider changing to 'let' constant
+ 95 |                 date: key,
+ 96 |                 inputTokens: 0,
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBarCore/Vendored/CostUsage/CostUsageClaudeJSON.swift:146:46: warning: 'unsafeBitCast' from 'AnyObject' to 'NSDictionary' can be replaced with 'unsafeDowncast'
+144 |         if let decoded {
+145 |             guard CFGetTypeID(decoded) == Self.dictionaryID else { return nil }
+146 |             return ClaudeJSONObject(decoded: unsafeBitCast(decoded, to: NSDictionary.self))
+    |                                              `- warning: 'unsafeBitCast' from 'AnyObject' to 'NSDictionary' can be replaced with 'unsafeDowncast'
+147 |         }
+148 |         #endif
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBarCore/Vendored/CostUsage/CostUsageClaudeJSON.swift:157:29: warning: 'unsafeBitCast' from 'AnyObject' to 'CFArray' can be replaced with 'unsafeDowncast'
+155 |             guard CFGetTypeID(decoded) == Self.arrayID else { return false }
+156 |             return withExtendedLifetime(decoded) {
+157 |                 let array = unsafeBitCast(decoded, to: CFArray.self)
+    |                             `- warning: 'unsafeBitCast' from 'AnyObject' to 'CFArray' can be replaced with 'unsafeDowncast'
+158 |                 for index in 0..<CFArrayGetCount(array) {
+159 |                     guard let pointer = CFArrayGetValueAtIndex(array, index),
+[195/206] Compiling CodexBarCostStoreCrashProbe main.swift
+[196/207] Compiling CodexBarClaudeWebProbe ClaudeWebProbeEntry.swift
+[197/208] Compiling CodexBarWidget BurnDownWidgetProvider.swift
+Swift test command pid=17041 elapsed=241.9s owned=[17041, 22957, 22958, 22964, 22966, 22967]
+[198/209] Compiling CodexBarCLI CLICacheCommand.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBarCLI/CLIIO.swift:85:16: warning: 'init(cString:)' is deprecated: Use String(decoding: array, as: UTF8.self) instead, after truncating the null termination. [#DeprecatedDeclaration]
+ 83 |         var buffer = [Int8](repeating: 0, count: Int(size))
+ 84 |         guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
+ 85 |         return String(cString: buffer)
+    |                `- warning: 'init(cString:)' is deprecated: Use String(decoding: array, as: UTF8.self) instead, after truncating the null termination. [#DeprecatedDeclaration]
+ 86 |         #elseif os(Linux)
+ 87 |         let path = "/proc/self/exe"
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[198/209] Write Objects.LinkFileList
+[201/209] Linking CodexBarWidget
+[202/209] Linking CodexBarCostStoreCrashProbe
+[203/209] Linking CodexBarClaudeWebProbe
+[204/209] Write Objects.LinkFileList
+[205/209] Linking CodexBarCLI
+Swift test command pid=17041 elapsed=272.3s owned=[17041, 22964, 22966, 22967]
+Swift test command pid=17041 elapsed=302.6s owned=[17041, 22964, 22966, 22967]
+Swift test command pid=17041 elapsed=332.9s owned=[17041, 22964, 22966, 22967]
+Swift test command pid=17041 elapsed=363.4s owned=[17041, 22964, 22966, 22967]
+[207/209] Compiling CodexBar AdaptiveActivityConsentPresenter.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Sources/CodexBar/MenuSwitchFlickerProbe.swift:144:29: warning: 'CGWindowListCreateImage' was deprecated in macOS 14.0: Please use ScreenCaptureKit instead. [#DeprecatedDeclaration]
+142 |                     / 1_000_000
+143 |                 // Include framing so the window shadow / material edge is captured too.
+144 |                 let image = CGWindowListCreateImage(
+    |                             `- warning: 'CGWindowListCreateImage' was deprecated in macOS 14.0: Please use ScreenCaptureKit instead. [#DeprecatedDeclaration]
+145 |                     .null,
+146 |                     .optionIncludingWindow,
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[207/209] Write Objects.LinkFileList
+[208/209] Linking CodexBar
+Build complete! (374.53s)

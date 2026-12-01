@@ -1,0 +1,224 @@
+Fixture scratch parent (borrowed): /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/fixtures
+Swift test profile: normal
++ swift build --configuration release --arch arm64 --jobs 2 --cache-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/cache --config-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/config --security-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/security
+Building for production...
+[0/103] Write sources
+[4/103] Copying PrivacyInfo.xcprivacy
+[5/103] Copying Localizable.strings
+[15/103] Copying Documentation.docc
+[16/103] Copying Localizable.strings
+[16/103] Copying Info.plist
+[16/103] Write sources
+[16/103] Copying Localizable.stringsdict
+[19/103] Copying Localizable.strings
+[27/103] Copying Localizable.stringsdict
+[27/103] Copying Localizable.strings
+[27/103] Copying Localizable.stringsdict
+[30/103] Copying Localizable.strings
+[30/103] Copying Localizable.stringsdict
+[32/103] Copying Assets.xcassets
+[32/103] Copying Localizable.strings
+[32/103] Copying Localizable.stringsdict
+[32/103] Copying Localizable.strings
+[32/103] Copying Localizable.stringsdict
+[37/103] Copying Localizable.strings
+[37/103] Copying Localizable.stringsdict
+[37/103] Copying Localizable.strings
+[40/103] Copying Localizable.stringsdict
+[40/103] Copying Localizable.strings
+[40/103] Copying Localizable.stringsdict
+[40/103] Copying Localizable.strings
+[42/103] Copying Localizable.stringsdict
+[44/103] Copying Localizable.strings
+[46/103] Copying Localizable.stringsdict
+[47/103] Copying Localizable.strings
+[48/103] Copying Localizable.stringsdict
+[48/103] Copying Localizable.strings
+[48/103] Copying Localizable.stringsdict
+[48/103] Copying Localizable.strings
+[48/103] Copying Localizable.stringsdict
+[48/103] Copying Localizable.strings
+[48/103] Copying Localizable.stringsdict
+[48/103] Copying Localizable.strings
+[48/103] Copying Localizable.stringsdict
+[48/103] Copying Localizable.strings
+[58/103] Copying Localizable.stringsdict
+[58/103] Copying Localizable.strings
+[60/103] Copying Localizable.stringsdict
+[61/103] Copying Localizable.strings
+[61/103] Copying Localizable.stringsdict
+[62/103] Copying Localizable.strings
+[62/103] Copying Localizable.stringsdict
+[65/103] Copying Localizable.strings
+[65/103] Copying Localizable.stringsdict
+[65/103] Copying Localizable.strings
+[68/103] Copying Localizable.stringsdict
+[69/103] Copying Localizable.strings
+[70/103] Copying Localizable.stringsdict
+[71/103] Copying Localizable.strings
+[72/103] Copying ProviderIcon-codex.svg
+[72/103] Copying ProviderIcon-claude.svg
+[74/103] Copying PrivacyInfo.xcprivacy
+[75/103] Copying Info.plist
+[76/103] Copying Sparkle.framework
+[77/103] Copying Icon-classic.icns
+[77/103] Write sources
+[88/103] Write swift-version-1977FEB4D2752686.txt
+[90/105] Compiling Vortex Angle+Codable.swift
+[91/106] Compiling SweetCookieKit BrowserCatalog.swift
+[92/107] Compiling Logging MultiplexLogHandler.swift
+[93/108] Compiling Crypto AES-GCM.swift
+[94/109] Compiling Commander CommandSignature.swift
+[95/110] Compiling KeyboardShortcuts CarbonKeyboardShortcuts.swift
+[96/111] Compiling CodexBarClaudeWatchdog main.swift
+[97/112] Compiling AdaptiveRefreshCore AdaptiveRefreshPolicyCore.swift
+[97/112] Write Objects.LinkFileList
+[99/113] Compiling AdaptiveReplayKit ActivityCoverageStats.swift
+[99/113] Linking CodexBarClaudeWatchdog
+[101/114] Compiling AdaptiveReplayCLI CLIArguments.swift
+[101/114] Write Objects.LinkFileList
+[102/114] Linking AdaptiveReplayCLI
+Swift test command pid=55051 elapsed=30.6s owned=[55051, 55669, 55690, 55877]
+Swift test command pid=55051 elapsed=61.0s owned=[55051, 55669, 55690, 55877]
+Swift test command pid=55051 elapsed=91.1s owned=[55051, 55669, 55690, 55877]
+Swift test command pid=55051 elapsed=121.3s owned=[55051, 55669, 55690, 55877]
+[104/114] Compiling CodexBarCore AccountMenuLayoutPlanner.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCore/Vendored/CostUsage/CostUsageClaudeJSON.swift:146:46: warning: 'unsafeBitCast' from 'AnyObject' to 'NSDictionary' can be replaced with 'unsafeDowncast'
+144 |         if let decoded {
+145 |             guard CFGetTypeID(decoded) == Self.dictionaryID else { return nil }
+146 |             return ClaudeJSONObject(decoded: unsafeBitCast(decoded, to: NSDictionary.self))
+    |                                              `- warning: 'unsafeBitCast' from 'AnyObject' to 'NSDictionary' can be replaced with 'unsafeDowncast'
+147 |         }
+148 |         #endif
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCore/Vendored/CostUsage/CostUsageClaudeJSON.swift:157:29: warning: 'unsafeBitCast' from 'AnyObject' to 'CFArray' can be replaced with 'unsafeDowncast'
+155 |             guard CFGetTypeID(decoded) == Self.arrayID else { return false }
+156 |             return withExtendedLifetime(decoded) {
+157 |                 let array = unsafeBitCast(decoded, to: CFArray.self)
+    |                             `- warning: 'unsafeBitCast' from 'AnyObject' to 'CFArray' can be replaced with 'unsafeDowncast'
+158 |                 for index in 0..<CFArrayGetCount(array) {
+159 |                     guard let pointer = CFArrayGetValueAtIndex(array, index),
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCore/PiSessionCostScanner.swift:740:9: warning: default will never be executed
+ 738 |         case .claude:
+ 739 |             CostUsagePricing.normalizeClaudeModel(trimmed)
+ 740 |         default:
+     |         `- warning: default will never be executed
+ 741 |             trimmed
+ 742 |         }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCore/PiSessionCostScanner.swift:876:9: warning: default will never be executed
+ 874 |                 modelsDevCatalog: pricingContext?.catalog,
+ 875 |                 modelsDevCacheRoot: pricingContext?.cacheRoot)
+ 876 |         default:
+     |         `- warning: default will never be executed
+ 877 |             nil
+ 878 |         }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCore/ProviderStorageFootprint.swift:123:13: warning: default will never be executed
+121 |             case .codex:
+122 |                 self.codexRecommendation(for: component, roots: footprint.paths)
+123 |             default:
+    |             `- warning: default will never be executed
+124 |                 nil
+125 |             }
+[105/116] Compiling CodexBarCostStoreCrashProbe main.swift
+[106/117] Compiling CodexBarClaudeWebProbe ClaudeWebProbeEntry.swift
+[107/118] Compiling CodexBarWidget BurnDownWidgetProvider.swift
+Swift test command pid=55051 elapsed=151.4s owned=[55051, 60032, 60034, 60353, 60354, 60355]
+[108/119] Compiling CodexBarCLI CLICacheCommand.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBarCLI/CLIIO.swift:81:16: warning: 'init(cString:)' is deprecated: Use String(decoding: array, as: UTF8.self) instead, after truncating the null termination. [#DeprecatedDeclaration]
+ 79 |         var buffer = [Int8](repeating: 0, count: Int(size))
+ 80 |         guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
+ 81 |         return String(cString: buffer)
+    |                `- warning: 'init(cString:)' is deprecated: Use String(decoding: array, as: UTF8.self) instead, after truncating the null termination. [#DeprecatedDeclaration]
+ 82 |         #elseif os(Linux)
+ 83 |         let path = "/proc/self/exe"
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[108/119] Write Objects.LinkFileList
+[110/119] Linking CodexBarWidget
+[111/119] Linking CodexBarCostStoreCrashProbe
+[112/119] Write Objects.LinkFileList
+[114/119] Linking CodexBarClaudeWebProbe
+[115/119] Linking CodexBarCLI
+Swift test command pid=55051 elapsed=181.6s owned=[55051, 60353, 60354, 60355]
+Swift test command pid=55051 elapsed=211.9s owned=[55051, 60353, 60354, 60355]
+Swift test command pid=55051 elapsed=242.4s owned=[55051, 60353, 60354, 60355]
+[117/119] Compiling CodexBar AdaptiveActivityConsentPresenter.swift
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/MenuSwitchFlickerProbe.swift:144:29: warning: 'CGWindowListCreateImage' was deprecated in macOS 14.0: Please use ScreenCaptureKit instead. [#DeprecatedDeclaration]
+142 |                     / 1_000_000
+143 |                 // Include framing so the window shadow / material edge is captured too.
+144 |                 let image = CGWindowListCreateImage(
+    |                             `- warning: 'CGWindowListCreateImage' was deprecated in macOS 14.0: Please use ScreenCaptureKit instead. [#DeprecatedDeclaration]
+145 |                     .null,
+146 |                     .optionIncludingWindow,
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/SettingsStore+TokenAccounts.swift:176:13: warning: initialization of immutable value 'removedAccount' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+174 |         let activeAccountID = data.accounts[data.clampedActiveIndex()].id
+175 |         guard let removedIndex = data.accounts.firstIndex(where: { $0.id == accountID }) else { return }
+176 |         let removedAccount = data.accounts[removedIndex]
+    |             `- warning: initialization of immutable value 'removedAccount' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+177 |         let filtered = data.accounts.filter { $0.id != accountID }
+178 |         self.updateProviderConfig(provider: provider) { entry in
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/UsageStore+Refresh.swift:1280:13: warning: immutable value 'grokLocalFallback' was never used; consider replacing with '_' or removing it [#no-usage]
+1278 |     {
+1279 |         // Provider-specific by design: Grok's local fallback scans off the main thread when remote billing fails.
+1280 |         let grokLocalFallback: CostUsageTokenSnapshot? = nil
+     |             `- warning: immutable value 'grokLocalFallback' was never used; consider replacing with '_' or removing it [#no-usage]
+1281 |         guard !Task.isCancelled else { return }
+1282 |         let shouldNotifyPermissionPrompt = Self.isPermissionPromptWaiting(error)
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/Jones/JonesCompactAccountPresentation.swift:108:9: warning: default will never be executed
+106 |         case .codex: self.codexRowDetail(account: account, resetStyle: resetStyle, now: now)
+107 |         case .claude: self.claudeRowDetail(account: account, resetStyle: resetStyle, now: now)
+108 |         default: nil
+    |         `- warning: default will never be executed
+109 |         }
+110 |     }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/StatusItemController+MenuRefreshScheduling.swift:162:9: warning: default will never be executed
+160 |                 (self.store.providerRuntimes[.claude] as? ClaudeProviderRuntime)?.lastNativeProfileIdentity ?? "none",
+161 |             ].joined(separator: ";")
+162 |         default:
+    |         `- warning: default will never be executed
+163 |             self.settings.selectedTokenAccount(for: provider)?.id.uuidString
+164 |         }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/StatusItemController+OverviewFleetAccounts.swift:46:9: warning: default will never be executed
+ 44 |                 cardModel: { [weak self] in self?.claudeNativeProfileCardModel(for: $0) },
+ 45 |                 aggregate: self.claudeNativeProfileAggregate(accounts: accounts, now: now))
+ 46 |         default:
+    |         `- warning: default will never be executed
+ 47 |             return nil
+ 48 |         }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/StatusItemController+OverviewFleetAccounts.swift:102:9: warning: default will never be executed
+100 |                 ?? self.store.claudeNativeProfileAccountsForDisplay().first(where: \.isActive)?.displayLabel
+101 |                 ?? model.email
+102 |         default:
+    |         `- warning: default will never be executed
+103 |             model.providerName
+104 |         }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/UsageStore+Accessors.swift:111:13: warning: default will never be executed
+109 |                     raw,
+110 |                     staleSnapshotUpdatedAt: self.snapshots[provider.instanceID]?.updatedAt)
+111 |             default:
+    |             `- warning: default will never be executed
+112 |                 return raw
+113 |             }
+
+/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Sources/CodexBar/UsageStore+AccountFetchPolicy.swift:9:9: warning: default will never be executed
+ 7 |         switch provider {
+ 8 |         case .codex, .claude: nil
+ 9 |         default: 6
+   |         `- warning: default will never be executed
+10 |         }
+11 |     }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[117/119] Write Objects.LinkFileList
+[118/119] Linking CodexBar
+Build complete! (260.76s)

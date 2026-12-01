@@ -1,0 +1,3674 @@
+{
+  "component_signatures": {
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+      "format": "universal-mach-o",
+      "slices": [
+        {
+          "cpu_subtype": 3,
+          "cpu_type": 16777223,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 21392,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        {
+          "cpu_subtype": 0,
+          "cpu_type": 16777228,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 19504,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      ],
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+      "format": "universal-mach-o",
+      "slices": [
+        {
+          "cpu_subtype": 3,
+          "cpu_type": 16777223,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 21952,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        {
+          "cpu_subtype": 0,
+          "cpu_type": 16777228,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 19168,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      ],
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "format": "universal-mach-o",
+      "slices": [
+        {
+          "cpu_subtype": 3,
+          "cpu_type": 16777223,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 19456,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        {
+          "cpu_subtype": 0,
+          "cpu_type": 16777228,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 18880,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      ],
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "format": "universal-mach-o",
+      "slices": [
+        {
+          "cpu_subtype": 3,
+          "cpu_type": 16777223,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 19024,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        {
+          "cpu_subtype": 0,
+          "cpu_type": 16777228,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 18800,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      ],
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "format": "universal-mach-o",
+      "slices": [
+        {
+          "cpu_subtype": 3,
+          "cpu_type": 16777223,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 19152,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        {
+          "cpu_subtype": 0,
+          "cpu_type": 16777228,
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 18832,
+            "cms_slot_present": true,
+            "code_directory_flags": 65538,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      ],
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Helpers/CodexBarCLI": {
+      "adhoc_flag": true,
+      "blob_bytes": 178552,
+      "cms_slot_present": false,
+      "code_directory_flags": 131074,
+      "load_command_present": true,
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/Helpers/CodexBarClaudeWatchdog": {
+      "adhoc_flag": true,
+      "blob_bytes": 584,
+      "cms_slot_present": false,
+      "code_directory_flags": 131074,
+      "load_command_present": true,
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/MacOS/CodexBar": {
+      "adhoc_flag": true,
+      "blob_bytes": 268248,
+      "cms_slot_present": false,
+      "code_directory_flags": 131074,
+      "load_command_present": true,
+      "verification": "not performed"
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget": {
+      "adhoc_flag": true,
+      "blob_bytes": 157984,
+      "cms_slot_present": false,
+      "code_directory_flags": 131074,
+      "load_command_present": true,
+      "verification": "not performed"
+    }
+  },
+  "components": {
+    "frameworks": {
+      "link_count": 9,
+      "link_payload_bytes": 213,
+      "regular_file_bytes": 2933741,
+      "regular_file_count": 88
+    },
+    "helpers": {
+      "link_count": 0,
+      "link_payload_bytes": 0,
+      "regular_file_bytes": 23503944,
+      "regular_file_count": 24
+    },
+    "main": {
+      "link_count": 0,
+      "link_payload_bytes": 0,
+      "regular_file_bytes": 34588120,
+      "regular_file_count": 1
+    },
+    "resources": {
+      "link_count": 0,
+      "link_payload_bytes": 0,
+      "regular_file_bytes": 10192341,
+      "regular_file_count": 276
+    },
+    "widget": {
+      "link_count": 0,
+      "link_payload_bytes": 0,
+      "regular_file_bytes": 20813649,
+      "regular_file_count": 29
+    }
+  },
+  "distributable": false,
+  "expanded_bundle": {
+    "link_count": 9,
+    "link_payload_bytes": 213,
+    "regular_file_bytes": 92034241,
+    "regular_file_count": 419
+  },
+  "files": {
+    "CodexBar.app": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Autoupdate": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 27,
+      "target": "Versions/Current/Autoupdate"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Headers": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 24,
+      "target": "Versions/Current/Headers"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Modules": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 24,
+      "target": "Versions/Current/Modules"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/PrivateHeaders": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 31,
+      "target": "Versions/Current/PrivateHeaders"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Resources": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 26,
+      "target": "Versions/Current/Resources"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Sparkle": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 24,
+      "target": "Versions/Current/Sparkle"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Updater.app": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 28,
+      "target": "Versions/Current/Updater.app"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "0331c7f61a6e4710431f012996ee109f0615475b8884be6b415ec293d4f7b7a3",
+      "size": 726000
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUAppcastSigningValidationStatus.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "513d4607ac9ba03c2203b03df307f404216c3ce7f3436784fbbef1842c742749",
+      "size": 1007
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUDownloadData.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "58184c2c068a8d43b1ee85651f9edd30a6a9e5899ac936baf4a5f15a6081d7b7",
+      "size": 1222
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUStandardUpdaterController.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f45dfdf2315664c5891b97ad0d7ffce9ab09d067effbd2921b10b58b4831ef0f",
+      "size": 5604
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUStandardUserDriver.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0a0e476b61932196027dd7b94e78d187f810f80c7900168eb4a5956b63d54a77",
+      "size": 1311
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUStandardUserDriverDelegate.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d906e549f7b108979727fa56f13c029906fe48c5602538513a4b480bb45a8c2d",
+      "size": 11256
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUpdateCheck.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f7d05da2e466263aefe3e09130e56b2e65b8862579e07b9829c9bf5ed921c03",
+      "size": 874
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUpdatePermissionRequest.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8c227246c2ea7461741db8bd7274936c3cbcbc7375fe814654d479b2650cd6bd",
+      "size": 1093
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUpdater.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a30b876dc722a2861fb8f271a0bf0c95bd664db4cf2af57d216d190f2e010ee7",
+      "size": 20262
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUpdaterDelegate.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "20ea4bf5273eaa6560160941d680acec6565965162737f50ea4240845a7dde24",
+      "size": 23537
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUpdaterSettings.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ad7bdfc719775fe4cdf1490f45ef902ded4dcb3756402e64884397bee425edff",
+      "size": 3428
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUserDriver.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "db9fe6cf78aca0f2f79a99898d38daff566f96c823de2bb2b985511ad77017dc",
+      "size": 16622
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SPUUserUpdateState.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "59f95e933f8b5b2b39c1e7c465aa39af021a2c88820b4b09dbcfc55b1dd19c30",
+      "size": 2052
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUAppcast.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "251d6ffa7cbc890999ddda3406834f45396cf887a71e5be9ff581883559df0a0",
+      "size": 1327
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUAppcastItem.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "95e15231e3965d480f8b14f5c911e392b72849549f314750c851128bf66ac314",
+      "size": 18836
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUErrors.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e7e84fa6ef85b549810682ec883593f560d79b776ebec5fb11d9558a6f1f78e5",
+      "size": 3289
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUExport.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5cef024266c54e12db620f78f4d106860de0fa2a2e230dffdfe04208bb447451",
+      "size": 302
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUStandardVersionComparator.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7d407b9ce721d5c650e741ecb692e77f12ef3b5e18ea8136f72448e8d7208c6c",
+      "size": 1845
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUUpdatePermissionResponse.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f9355c8044c7dc168bdaefa37ac2e986002ec328895f17119293e084dad96f21",
+      "size": 2509
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUUpdater.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "96f6f598d582ca87c9d17f3ccd7bccb0ae4f057ac6e8fafb854ad8d04de336f6",
+      "size": 6874
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUUpdaterDelegate.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a1a08c33fd41ebdd105916d8181d222417f9feda01cdc42afa6a3151106cde36",
+      "size": 13764
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUVersionComparisonProtocol.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "28bbb424ac7ab81e2b93f61e359fefa3ed09d6a38d0b265004d2103c0f46bdb4",
+      "size": 1011
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/SUVersionDisplayProtocol.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3f23c4fb9bbdbc19714580ee4dd7f73ffc31436ea733c9bb308c3f74e7ab512c",
+      "size": 3773
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Headers/Sparkle.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3a442a32eb22a77bb5a08e61ac678daffdf6c697d33020b82a683baf40228e0c",
+      "size": 1170
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Modules": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Modules/module.modulemap": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2bcae1eb66d55dc49f58acfe856375a5bbc91c6e83bdb298d19442ae6264cfa6",
+      "size": 95
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Modules/module.private.modulemap": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "db1d60f57b43a9eb17f3550f5720ac53466d4385368670fb5148da5b71f43f3a",
+      "size": 833
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SPUAppcastItemStateResolver.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1c3be298008c19757ae3b27083622a005bce809a01f06d2c74f6dea16f3214ee",
+      "size": 1105
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SPUGentleUserDriverReminders.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f56d9d277f16417d79d66a484b4afcfc47c2a9957a8c487adb5c709dad895402",
+      "size": 475
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SPUInstallationType.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52a1a445f58e7c6de94ac558c23913f8081647a499262affe9ac38ff790971d4",
+      "size": 828
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SPUStandardUserDriver+Private.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "acc764e731fe9e6d307fe32dea4d06b451964225c2b2a9745a23f035a9cdeaad",
+      "size": 1097
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SPUUserAgent+Private.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0c3ea7c6aabab32840e41c56bb22cfab4dee4dde3302603b6f4aba9ac1b5850c",
+      "size": 751
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SUAppcastItem+Private.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "642ecbeecb323f7201a732b5953d60fefefa13cf894af28936dd0d7d001a101a",
+      "size": 1641
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/PrivateHeaders/SUInstallerLauncher+Private.h": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cb2e9c465f08ab0309c2bf3a4d2f7c35d9c76ff5a4480694700a22298520dd94",
+      "size": 1240
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bf93bdde8ad020f2ba210ecfa0e84b5365d0342355a3ca39d88fec0acb1e4a40",
+      "size": 6249
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "87b205dc31331fceb48c3e85bc81f12b0a27eef5bf68ade49e4abceb06add473",
+      "size": 1341
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ReleaseNotesColorStyle.css": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "76bd6999758fd8e51d17e6b482db434f9b4768c02b037af6bd2e3a000ce8cbc1",
+      "size": 231
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUStatus.nib": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bba15dd37a26af87476214b68b06d6455118ce507fd77863f4947d654a6045af",
+      "size": 13016
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdateAlert.nib": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3987a333da7c2728ef2cb9656e5eeaf0832884873cabf78353fcb9099c5d8fbe",
+      "size": 18490
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ea67026a46c2454259f80297ac28e9e85ad2910ad6cda589a0ebc3203d7a237d",
+      "size": 25419
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b35425caab26a59cd6ee148dcb5a5f1a18d75933407ef1ab8eae9331af41e0a4",
+      "size": 25407
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "441182787471a3998908044515fe13e92230edaa7e2730638e72a49610f56cba",
+      "size": 3554
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7ed0d5ca300649a7f13304015008f2dede98ad743a625c17d5a5fedacc1a3b1a",
+      "size": 3501
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "99e66decf9bc46cf5622eead4e65b3b502e3775a4e8e0f03ef1b41683ea8d518",
+      "size": 10774
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8d0ff69b79460185f941372655433bad3934f49e63bef0b4171bd66da71e55f0",
+      "size": 4882
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "311035a15227fb12e85eba2a46f3f6198d98ac5590d1d38c43c4ff7430d06599",
+      "size": 11559
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "638981a4f095d8b1dabb6230d452e470359711b81803bc5df8c21e1211fd3757",
+      "size": 5934
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "047b9affd0e995039072c24b8d7aa830624d03c89c524e4f58d7d6f13eca8352",
+      "size": 7026
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ed9dda9e271f7a97b8a7f327e71a1b6d06e5e061b367e7da3d153e47dc319263",
+      "size": 5716
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c14af9bac3fce436222a4ea277a7a6c0f9b42b2d84aceea75e758ce7538acae2",
+      "size": 3252
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3d554dcd167b085e25a75248533f21f389593aeace912ab9952c825ffe141ce1",
+      "size": 7855
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1d795bd7329d04b7ce84b6bdc845f917369e858b2b292f117b89a6666a185723",
+      "size": 9657
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "920041380a08b3ba50d44e8a83f59de551139845a72748d58f2387c65920b33a",
+      "size": 6367
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cc2a16e4d487c6fab357b4f7d0fbbf7ec882371b2130413ffcb1b69cd540d2cf",
+      "size": 4449
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "403feba503410e9455cd0eaafe592a2576eedb24130ccf2cdb13dda4b101f87e",
+      "size": 3954
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "56a7445c1b68d76849ac59b98aa5c20c9002d5e07e9f0a2720486160f85b7366",
+      "size": 10956
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e404910028af70579cfa208bb4fadd9e3592505fc89af208f4071f2309553fb2",
+      "size": 8697
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a6269eb3f5a07d0c4f5d7467d5065372085aef7484c518a9d784ffd6c8f5aae4",
+      "size": 7797
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ef6f0dcae90c440b47ece09909e9cdf35f3383f34e72a614c8c5c0752ecbffe0",
+      "size": 5539
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ca9adf34fb93fe3f394ccc92114bf6a6b1f8a128bb5f362cb9f3247d7c26c77d",
+      "size": 9574
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1db8c6853a550aa25382da2d55431a1c1d308d6a37676c4f8593cc1633f8a5ae",
+      "size": 5671
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5c54b3f8e1eb3026e142e710e2167f2f839b73ab5ad7f18719230f33ae682aa9",
+      "size": 5453
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0292cadc2acfc34875c1e0b54e2d50de3833cd5e20c8660c8effe2b859aac84c",
+      "size": 9976
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fc958532d26a8e1e74622d3f558fc26a12800e8c49fb614afd0e1883acce4700",
+      "size": 5984
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b2bf064222c38a3672b01fe09406f799718cb0fc4e715121662639d6fdfea6ed",
+      "size": 6115
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7193af28eb2a09b9fe7119cf6065a2150c6590971b22f98c56f356cd90851923",
+      "size": 5784
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e158daaa4f3f91b57cee05ab896f2c1bc467317932cc53bb7c01e7daee9e5238",
+      "size": 5675
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c62770c604a6c8c89e283357c8b322d8ce6a85f4d85c09002048331f65f8d980",
+      "size": 5646
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4a21ad5bcf8d836d265710c2e4a0a64f07c9551f1c49694d6734a931d23efd39",
+      "size": 5160
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4b6c8dc2ab69a0425de3aa9dc386c6539348e3983e47aa10f94c17e345a157a5",
+      "size": 5339
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b040d3f02d341eba047c15dfcafb60406d0847096a94466ecab512dcfb16abb5",
+      "size": 6183
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ff44d58635b3e8409d54b42b72c876a43e17fa98f6ea96b32583b9e88c747ab6",
+      "size": 5842
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2b3b4acbadf534cd0e812b97e589f80a4e1655b07c8907e98cc31df458ffd8b7",
+      "size": 12418
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e7f543b92977e9abc907241c411d8db0f59c4fee480859b3e88e4b495e0976c8",
+      "size": 7475
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3fc210132f33d89af3d25d27c7ea19426cf6d304be50254538456e0ec4fb7858",
+      "size": 6469
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj/Sparkle.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "76321e1dd844c9b6568cb4af7c63bb57d9d1b700109aeedd7e5721d78727b12d",
+      "size": 7625
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "e4fc3b20f22e475855a3b5771bf54720c2938000c49a57bb7e1197ce6c2cdbfb",
+      "size": 977616
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "efd56ecf50b1580e96d61bb9400e23895e1b6e74052747be77e4535d731ad6c2",
+      "size": 2400
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "00eea9492d5dbd8bf77cdafdc5da27c5560e5dd3a1b39a4d47ce5ac6c9db9645",
+      "size": 290560
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/PkgInfo": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "82502191c9484b04d685374f9879a0066069c49b8acae7a04b01d38d07e8eca0",
+      "size": 8
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Resources/SUStatus.nib": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bba15dd37a26af87476214b68b06d6455118ce507fd77863f4947d654a6045af",
+      "size": 13016
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature/CodeResources": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "25328c7eccf8a37f15b84aaa7ee766c3ac7dc091baaac7318d4de6221407e60e",
+      "size": 2446
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1c101a60cde9641465613136488e1729c255df2d7e53a2e4fb049163d0ea8f70",
+      "size": 1717
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "82eb5955ac8884f9e420b2bd503954e68b081cf0418b5c735a8008352a710db4",
+      "size": 188672
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/_CodeSignature/CodeResources": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+      "size": 2200
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4bd9245e790453056908ae67c9df798decbc5c0ece9c551b5cf099dd652ab472",
+      "size": 1605
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "58437760336f9515708d1d089c8565fba1cc65faf252e96c39f7a7a381d05042",
+      "size": 223472
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/_CodeSignature/CodeResources": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+      "size": 2200
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f229a1d680bb4a159d19d96ad1923ceca5d4ccbd0d26c1547866ac17f60129c5",
+      "size": 22785
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/Current": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 1,
+      "target": "B"
+    },
+    "CodexBar.app/Contents/Frameworks/Sparkle.framework/XPCServices": {
+      "kind": "symlink",
+      "mode": 493,
+      "size": 28,
+      "target": "Versions/Current/XPCServices"
+    },
+    "CodexBar.app/Contents/Helpers": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Helpers/CodexBarCLI": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "9a51754f901f5d87c49330a7797f491fa64a29729365836fb1fe8f58310b5158",
+      "size": 23017464
+    },
+    "CodexBar.app/Contents/Helpers/CodexBarClaudeWatchdog": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "71cf33acee0d5a0b8c15202efff024cb6059b0a648aba85f56223b495bfffeb2",
+      "size": 54440
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "80a1c5d437d69170a04c679917173d19fe011976a81ee9577192bd5781232ad6",
+      "size": 252
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/clawrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a639d0a3744d0517234ad017fcfda5bdd7a632b53e6b9d3a6e84973b94f62315",
+      "size": 6947
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/clinepass.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b70dd47f48459624e047ee518068e8051c3deb7d3e0b309d2257f559e16adca8",
+      "size": 4575
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/clinepass.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6a152fbb352de73e9f9e92b283f54b7f51159ce30219b9a39367e018276bbcaa",
+      "size": 4255
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/codexbar-plugin.d.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5870f8b5fe34d45d0eb057ac17f604b17bdf23390a88aa7e696a4fa01f433a24",
+      "size": 6464
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/crof.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6f2651716d467ecd6c4c0c49d4b198e039dd4c53dbf8dcbc9100b54aa59532b",
+      "size": 2444
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/crof.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "19af10a2876fe7b9bd3091617381d4e61520913eff8d511c1e47287a435dbfff",
+      "size": 2592
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/deepgram.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4b3e91ca11e000154d97e1f48488f7ac3113405c52974f1aa55c0a194bec8f66",
+      "size": 6931
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/manus.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cce2a8e5f50b2e039b64c2f9cc05931d1f6df4feda9588c5eb2cc035c1ee8c1d",
+      "size": 2216
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/openai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "26eadfd580c14a6d27e50954d18a142daa1036b35256a6e483549e668d1f6bc1",
+      "size": 11692
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/openrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a50ccb3d1058257c85e5ba1e8194d41884adc3c1351c5ba3b1b97b993b74a6a9",
+      "size": 16921
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/perplexity.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7a8f802153e696ac37e4882e797863754d6c140359ff97de070f080f629805f1",
+      "size": 3360
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/poe.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "39de89e186e40cbace7b25e5beb63cdcaea9415a754ca8932cd4c9e18f5fa7d8",
+      "size": 8388
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/provider-plugin-prelude.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de640ca2a4ae4d49f4b892d2553fc410c5b220f9df7e47999cbfbbb7bf5dce86",
+      "size": 8426
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/qoder.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d8c0039315ddafdf3b66615fc520e95d3edb2b716ed63b292560090cd206103e",
+      "size": 2445
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/sub2api.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5b1cf8a5d868698cfc248e2f2812d1ef3bf88982db902fb90daa79286a27b333",
+      "size": 9868
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/sucrase-3.35.1.min.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4d997e15b72cbc9ccf6e743c30c6eb48bf4533f6709852367b40766be5eba70b",
+      "size": 295215
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/synthetic.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "89715f5d075f086dc35a87f11d50f9bc618339f4eca48939a25f7643a4be2021",
+      "size": 11739
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/t3chat.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f63fc136f5e5a87517589ff19ccfb9bd05d1f75534768f89084e869da8f73917",
+      "size": 2629
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/venice.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3b1550023cc5785a8056c0cc142540b0e66d0e619c24b2d88228fb3b2dd05a54",
+      "size": 3244
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/xai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f2b12e9c27c05d0488bb08660fb179e0621cd074490f836b9478248f573624b",
+      "size": 5179
+    },
+    "CodexBar.app/Contents/Helpers/CodexBar_CodexBarCore.bundle/zai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de0b457e36669405931237f185435a6d6f1b9f33bdf5cc288bd1a696f2228bda",
+      "size": 16258
+    },
+    "CodexBar.app/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "08cc8f533edff3b0a43e7de3e20daa8cc1bbd1129dbc06a00b1c0d75e5c9d8af",
+      "size": 2446
+    },
+    "CodexBar.app/Contents/MacOS": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/MacOS/CodexBar": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "9102c11c243f943888ee2d6200c69be9900a532a3a1d3127747a4364964aa37f",
+      "size": 34588120
+    },
+    "CodexBar.app/Contents/PlugIns": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "9f145d951541e9641a0fa7f7d95275029e512b810596d63e4bec1a05d67959dc",
+      "size": 2082
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget": {
+      "kind": "file",
+      "mode": 493,
+      "sha256": "687e700623f95dc021f4d2c6507a85056112c563ad5a9a2a9e29d5f0f210e36f",
+      "size": 20362176
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c22941aedaae11f0eb726e67688de1bd4a96e3dc12e314daf1c35a894317faee",
+      "size": 1253
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/clawrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a639d0a3744d0517234ad017fcfda5bdd7a632b53e6b9d3a6e84973b94f62315",
+      "size": 6947
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/clinepass.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b70dd47f48459624e047ee518068e8051c3deb7d3e0b309d2257f559e16adca8",
+      "size": 4575
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/clinepass.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6a152fbb352de73e9f9e92b283f54b7f51159ce30219b9a39367e018276bbcaa",
+      "size": 4255
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/codexbar-plugin.d.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5870f8b5fe34d45d0eb057ac17f604b17bdf23390a88aa7e696a4fa01f433a24",
+      "size": 6464
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/crof.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6f2651716d467ecd6c4c0c49d4b198e039dd4c53dbf8dcbc9100b54aa59532b",
+      "size": 2444
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/crof.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "19af10a2876fe7b9bd3091617381d4e61520913eff8d511c1e47287a435dbfff",
+      "size": 2592
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/deepgram.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4b3e91ca11e000154d97e1f48488f7ac3113405c52974f1aa55c0a194bec8f66",
+      "size": 6931
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/manus.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cce2a8e5f50b2e039b64c2f9cc05931d1f6df4feda9588c5eb2cc035c1ee8c1d",
+      "size": 2216
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/openai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "26eadfd580c14a6d27e50954d18a142daa1036b35256a6e483549e668d1f6bc1",
+      "size": 11692
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/openrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a50ccb3d1058257c85e5ba1e8194d41884adc3c1351c5ba3b1b97b993b74a6a9",
+      "size": 16921
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/perplexity.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7a8f802153e696ac37e4882e797863754d6c140359ff97de070f080f629805f1",
+      "size": 3360
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/poe.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "39de89e186e40cbace7b25e5beb63cdcaea9415a754ca8932cd4c9e18f5fa7d8",
+      "size": 8388
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/provider-plugin-prelude.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de640ca2a4ae4d49f4b892d2553fc410c5b220f9df7e47999cbfbbb7bf5dce86",
+      "size": 8426
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/qoder.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d8c0039315ddafdf3b66615fc520e95d3edb2b716ed63b292560090cd206103e",
+      "size": 2445
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/sub2api.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5b1cf8a5d868698cfc248e2f2812d1ef3bf88982db902fb90daa79286a27b333",
+      "size": 9868
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/sucrase-3.35.1.min.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4d997e15b72cbc9ccf6e743c30c6eb48bf4533f6709852367b40766be5eba70b",
+      "size": 295215
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/synthetic.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "89715f5d075f086dc35a87f11d50f9bc618339f4eca48939a25f7643a4be2021",
+      "size": 11739
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/t3chat.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f63fc136f5e5a87517589ff19ccfb9bd05d1f75534768f89084e869da8f73917",
+      "size": 2629
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/venice.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3b1550023cc5785a8056c0cc142540b0e66d0e619c24b2d88228fb3b2dd05a54",
+      "size": 3244
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/xai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f2b12e9c27c05d0488bb08660fb179e0621cd074490f836b9478248f573624b",
+      "size": 5179
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/CodexBar_CodexBarCore.bundle/Contents/Resources/zai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de0b457e36669405931237f185435a6d6f1b9f33bdf5cc288bd1a696f2228bda",
+      "size": 16258
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/Metadata.appintents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/Metadata.appintents/extract.actionsdata": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "76141af16e05575fc1a2463d4248490b3899e52355cd08248d0a8e4ddfac5683",
+      "size": 13381
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/Metadata.appintents/version.json": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4bcc42bfd9f343c556f4a630dbd4c6607239c934859002b7a5389bd4045de99a",
+      "size": 52
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "73e4ef1a8d69b6195d5f9e0ac33d6d1ed0ab34220a1981fbb8503adf80aa97d1",
+      "size": 1269
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/swift-crypto_Crypto.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/swift-crypto_Crypto.bundle/Contents": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/swift-crypto_Crypto.bundle/Contents/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "aea9c5a32c36a0b5d4f91384435a10d9595182159f4de00fea45b532c81c89ea",
+      "size": 1250
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/swift-crypto_Crypto.bundle/Contents/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/Resources/swift-crypto_Crypto.bundle/Contents/Resources/PrivacyInfo.xcprivacy": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "42fb8a30dd8d7ba0900e1bf17fe64ed8c12cfdb8a9c791ab6b4e1eceb0f299c0",
+      "size": 398
+    },
+    "CodexBar.app/Contents/Resources": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/Icon-classic.icns": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8dfad51e217052b3138581e983844ff4ea4fd585fc724fefbb1c289c5632d46e",
+      "size": 1315598
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "80a1c5d437d69170a04c679917173d19fe011976a81ee9577192bd5781232ad6",
+      "size": 252
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/PrivacyInfo.xcprivacy": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bdb6d4276cdd5a7bee090118177c0e9172665851ae27a4d0114d6ac78c0a9f21",
+      "size": 1041
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-abacus.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "dd11b1c6007507310d9c20577c0a97e1fb5a236d7d3fb88bd2c7e873312e89af",
+      "size": 970
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-aiand.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "491834756ea31b74222bb82a9e51a1a3b6e7ac6d6927a83696f46dfb47ce8c93",
+      "size": 345
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-alibaba.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e52a73b0ba75225967c559f8be1315ede1bd6ef6a80287525f7f6a365735cd79",
+      "size": 900
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-amp.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "50b187ec706d84c6cfadba067d696f3a831bba3728d873a1de102578fab705d3",
+      "size": 624
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-antigravity.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "eafc2d1d432b369c34c98e1bb0cd36f0bc58872a64ef4ef814860f3dccef5f71",
+      "size": 438
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-augment.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "576e7ea830e67bfb54cbb23a7d10aefbfaebb718fc992dc6a8ba784e38c2e820",
+      "size": 2062
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-bedrock.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "92ab48942b617ce78c7540cbd9244d17526ea5c8edaa99b28b21022d90c6c7a4",
+      "size": 3925
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-chutes.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5f1dd1c39ab3164996f9492eaab5198f10e9c37c3268ea32f6905f0a625e1950",
+      "size": 277
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-claude.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "497a88a780831512317b6dd061285e2ec2608abf09a94a5f24ee9019a4d3ef8b",
+      "size": 2573
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-clawrouter.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1a54a636075166f84b0f4c5c9cfd332976b6e3c2330ba69f34ad5efac5709c32",
+      "size": 430
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-clinepass.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b1b936d0c3e2a6373d2481882f547838873864a399520f0c927217952908243d",
+      "size": 854
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-codebuff.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "49971b7f731a6144e35d6481fb7986432dcd21905dae403e5c29be9d43e31d80",
+      "size": 334
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-codex.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5c999792f6d26c9d14a197aa6e6c20f5af3def433473f7b66bd0d8c8a41cd8cf",
+      "size": 3607
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-commandcode.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "905d0a09d27cd46f94ed4a8de30bc19a3aacb3d1b2fa2367921541035eea9875",
+      "size": 537
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-copilot.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "945934ed46f6fb1f8b3fdef5465264051068664c477004195a56a89d03c1d994",
+      "size": 3624
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-crof.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7c331d84ed57ebb1bff031e6b612b26cf6a6df8b115cfa8132a0fda5d58a6b38",
+      "size": 681
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-cursor.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "01bac27782652bb9f607f35fac6359e639d6ade0f1a1a0b34d530a367e23ecd3",
+      "size": 779
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-deepgram.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "863500028bccf80a88aa0f56cc6237fc754702f5e31e499a84896ee9da8451fa",
+      "size": 207
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-deepinfra.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "9286753423e63b497ff4054d7834b0579299efa5d4c5a0d5a62bb7dfddeb5361",
+      "size": 3479
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-deepseek.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0c9beab8db2c807c65f5ad59c0870e600320f697f1596629ebe1398af144c87e",
+      "size": 3550
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-devin.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cec72ca6ea0d1502abf9e9fd77e2be816b35a90893fc26f3b764dcb930383a29",
+      "size": 773
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-doubao.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3fe2e6bffe1a18a573ea6f191de346a3196e2102df6363cf0d5efc37ab90a567",
+      "size": 794
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-elevenlabs.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2c56c8c39ec39388b1d43f37ca72c2193ade94c75f8907d4876a99f01d4be7cf",
+      "size": 196
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-factory.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f2a16395f166104832b7fbf43b021c93cf5d0f14740ae9453c41df807d12e8cb",
+      "size": 5780
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-fireworks.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0ea62712f1a76a79d85b73521dda4aa0e4815c2f942ea168eaabfd1113fbe2f5",
+      "size": 582
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-gemini.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c67e54c663041fdebf0ce2f3ff9a8e76e1928cabaee74f7936450a01c1a40aa5",
+      "size": 844
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-grok.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "41edb24e0b3a31268c6374bad1984e830ead62856e7859b83aa47059a221562f",
+      "size": 752
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-groq.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fb343ece916bfc5ccbfebcabd4d1505928241dd7cefe575ee92f749d49fdaf13",
+      "size": 544
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-ibmbob.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fdf8b7b09391dc5eb5a188402973760a6563dbe244647c467a572df2b58df236",
+      "size": 1619
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-jetbrains.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b04cc9f6cb674a1a76f80974484b6554752bdfd0dd7d7e892a80baa4b126156d",
+      "size": 995
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-kilo.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52578058aa5da6f2783981162f36a3bd8bbd9b128e2778332ea63e1aac2284f2",
+      "size": 922
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-kimi.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d2d89b6880d8613bde77e2d6362dde1209462a4c2d18c25c0b564ff1b48aa990",
+      "size": 1152
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-kiro.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "573b22d098743f669364c82180432a82714588b6d25a6686869f2db99fd6e2e5",
+      "size": 911
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-litellm.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c96713a6b76bf004c38d1a8a08d407d48af72290adccd73f8a0269ab157cf94e",
+      "size": 1290
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-llmproxy.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a6325d79506a71b115bf9f47028e3e71704d3da51c905011d455a2bbeb2797c0",
+      "size": 551
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-longcat.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1853205fd60d8c162be0ee1e08aba7835344fdf2c9ffa4b5facc4bbabcbae836",
+      "size": 791
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-manus.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "db3a1852c7be2b3e5773e8828f846c8938fbcfafcc9f9ec0df1734120f77a9b4",
+      "size": 5594
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-mimo.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c1fc2d692803a2c4b2b7b2a5f11f6983870e3d03338dab92f0b8bb7f5d6c1160",
+      "size": 309
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-minimax.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "07b86f4995e398083daf28d80fd1ddf68b291461e64fb818459e8fa8ee6456a5",
+      "size": 1335
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-mistral.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "690fa49df402cca5aa90949abff9d07899781ae29e33b3fed2ae5dca450aceb5",
+      "size": 419
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-neuralwatt.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f724e174fe57ec02fddd2f4fa53b6c279908ebe2343527571ca2e68b9e942d0",
+      "size": 131
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-notion.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1ffa05c609d3ace7b3f1de7595413b0f8a2bfb02c50473a5c2fadf192a101a4f",
+      "size": 1139
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-ollama.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "aed9685d6dec79f85b83dbaaf0a62034bb3bc0e85b875bd35b167a010738dc5b",
+      "size": 3778
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-opencode.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c1688e66e63a0415f43f150b6f329074095f76e875cd708878447220606532a",
+      "size": 215
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-opencodego.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c1688e66e63a0415f43f150b6f329074095f76e875cd708878447220606532a",
+      "size": 215
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-openrouter.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8b65de7e42abd33acbaa4b5016ea7f2383cb5f7cdbbbc059f993a838c18a25e1",
+      "size": 663
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-perplexity.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "89941d419f94d27021d2168f9dbf6436abad3f2186cd6e9901cb68370407fa63",
+      "size": 757
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-poe.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "add87aa7ec2ade3d1c77edde5c2d5fc74e74f86997d987119ae22d9091e988e2",
+      "size": 1604
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-qoder.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2abb1cc4f7a02acf785df9acf0e8f6a8eaf575603cabebce5883866dbe936da5",
+      "size": 368
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-qwencloud.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e431112eb201ee28a645bc1d6967c1ea43791ae7155e50b12e2a9258b719014c",
+      "size": 446
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-sakana.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1b896efa0cee8b108b2bb94db78e798ca7b18e3dcf9c07306eb630ddba6734df",
+      "size": 671
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-stepfun.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "48cb61b4e8e3f9bc00139a26bc70a6a3c1c76f626050c16ef47ce346d82596ee",
+      "size": 1980
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-sub2api.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f9f05fa2bf802a9ea3e4f4e1273b7892477f1c0e9ac8263be604de5e1b5773e8",
+      "size": 295
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-synthetic.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "011e43b0cb6880f002ba05f964cfa498cac7176cecef8b9d88b609ca17358c2f",
+      "size": 7689
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-t3chat.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5c1de0325365c61d747124a74b101f5ad06689bb6cbee5479a5433532f1fee79",
+      "size": 954
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-venice.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7600271ad804c9f32acf13b247d726bc5196d41287fccc708d8dd43ff334e942",
+      "size": 218
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-vertexai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "009ffbfa8403bc7a38191b10d331ac14b95d1f44fe64f2229ee4a1f1a6d73c28",
+      "size": 370
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-warp.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fd62dfca5b87dc61cf5c3168096f7becea935730b31c26ed7c37864e077bd0a1",
+      "size": 455
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-wayfinder.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f4bfe41390802030234a2f3f4b264a7fe0586d399703136f578ecf42c17b7be9",
+      "size": 259
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-windsurf.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e2e68e7ead2c5a926c56a1be92301c367899962c01c406559ee250d1ee32b0f3",
+      "size": 1208
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-xai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c17830582241ba7b7a44803ae124aff983833266db2318e6396a0237670b2b88",
+      "size": 248
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-zai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "586f658fe329a52e5f25e5f9b63e506721b96c2ed64cc5deb0b5087f27780598",
+      "size": 496
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-zed.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b8f831d07c8c1999669358e349ed6d6098b5911ccff89898831e86f37a44a583",
+      "size": 612
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-zenmux.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6645db5ea791c970af7c814898c44d6261ab41125e91e8704d62354402765b2",
+      "size": 2354
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ProviderIcon-zoommate.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d6e7cf16485c115778cad59fea0910e60907e93f277221a0b0125fbadbd43ab5",
+      "size": 8812
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ar.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ar.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "adbd024c03c11e813fb5136b5bd6687fd3399659c7cb805568ab27b0a01295d9",
+      "size": 131683
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ar.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c5f04565e95761d1ae73410ae4a51fa9a46662a3c5499d2a2786432e1bd53f4e",
+      "size": 3223
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ca.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ca.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "74af5775cb6bdf4bae5696dac9de18b1f26361d95008f601826c3a1030eb4ff7",
+      "size": 113980
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ca.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7d615fe5610b1dcb6ecb865b61987d5ba3127b99daa5e1c57cb1ffb3f5adde13",
+      "size": 1653
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/de.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/de.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e27e4c55a59a6f254a930f88873449714d208db4347c3790048b00071e9d143c",
+      "size": 115270
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/de.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6f731252bad8820ec159754c36e21404844daa2b7dbd3b7b337d2a3aade44a52",
+      "size": 1662
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/en.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/en.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7bd1a22ec6dcfda62fe4b5aa62e6aed3f68d311c1b3212b86f3c9fce0e1fdc33",
+      "size": 101625
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/en.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f9020d58de0ce9e857341893d351810f7ab84d53d3761995e5edd5c119aebc23",
+      "size": 1582
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/es.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/es.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c33dc25c2b16135bea07d906fd1ba98b98afa76cf41bb711486e638b0429cd7",
+      "size": 112722
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/es.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6757bbed8735c834fd7e91af52e4c8d48a6463fbbb0df3da4061da686f2b3fa7",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fa.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fa.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f6d8e66fba40fcb66acc9946dbe19b7e2b55a0d5bd161a2c49cb82986ed2d9ea",
+      "size": 136632
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fa.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8381873ec4642cab3c04b53b42a03ebc048e67456c4fd8d4964cb9f27b56c4f2",
+      "size": 1775
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fr.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52f824e58c37e1f9e67040c011d458cfb9af76fd46d3ddfe58904216e13b5005",
+      "size": 117530
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/fr.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "167e771134994f7de5a4c012f764fd0384537b33b0938b08a1529de6cd500a50",
+      "size": 1705
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/gl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/gl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "79507c36f1491cf25e38acd6dca433462955564770bf14a25ea827d8b996d8f1",
+      "size": 112296
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/gl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "61169dd9fc84772d802bb38b8434d9ed88517b9e88f21c30ff662df65ceb80b4",
+      "size": 1643
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/id.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/id.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "272419fa2b61ce12333a2a1af5cc946f80dd421fc3329e89ff7a9fe9363a88ff",
+      "size": 105967
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/id.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2167c81a5f60133ee7b44a6bbce035cf72d30afae390ab3a716f4897dcd09217",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/it.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/it.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3e07952116518a1d29fe4cf4518cb917ae90bd4f31f9561e1c5962395561a6dd",
+      "size": 111174
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/it.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d1273294206e0cb56df473dfa7cf5e9a86f80a0a1e34a6906eadba79c1364d5a",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ja.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ja.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d7a592d9b544baaec64a687d9c703e84f5b0f337c5bf843d3f8fd363b22765c4",
+      "size": 127889
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ja.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52e823193fc6fb233fec6893a26e16ef2b35124a74b84dadbd4c8e493488a7c9",
+      "size": 1701
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ko.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ko.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f5e3da1cb58adc0e0b67792a673cb697f14900f49f8ac70da83d4b3ffa39857",
+      "size": 115567
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ko.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ecd3b51d807c877806bbf960e7b9318b3590d9c3d23a3a488a598c986f3e2b66",
+      "size": 1675
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/nl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/nl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "921f742108b784f1a79042edf3a02f0f3d0fe734a4da1c474ec1290912ab1d08",
+      "size": 110438
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/nl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b2ab25b5981da78877a6ef095281ad06a18095c22b648b8e911093f5179f893e",
+      "size": 1635
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c5fe62385cb057a4d614e7e0470041b71999178a5afc39f35244d805ea23694",
+      "size": 110972
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b4e5f46e422cfad2f8c15b69bdb1346063434e83e9308279f72b20ad42359a9c",
+      "size": 2164
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pt-br.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pt-br.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7937c65e0c5edd1282cd83b623921fb81ac7cfb2eb9d9fa6b9017ebddba9ad85",
+      "size": 109851
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/pt-br.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "751a634d54bcf3749e08a44d2463ca4a43b87d73d3c949a8b049365ecda01ad3",
+      "size": 1631
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ru.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ru.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bf6aa70608b4af588e7a6b4c67e080720dee3bfdde1cf983191a7ec9a81af822",
+      "size": 146235
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/ru.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8d0e0b37acab31286164b8f4bfaf3e177531924a93fa9f00678df5121b4555da",
+      "size": 2478
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/sv.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/sv.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de71dcac247062a646bf0f4f9f0dfc35734ca6178e7cecd17dc5068f1991bdc6",
+      "size": 109110
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/sv.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "32cf3de8eb906dd36ba1ed6352678d3044eecb05ccca9f5c9571a79c1bd37d7f",
+      "size": 1649
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/th.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/th.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "663b1f3ba780e69f60002408c9c322fdb3027308fddcedebf8f2281415b402d9",
+      "size": 172493
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/th.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3578eb69ed66484b94cf8f90f095d11bc3213900227578a99a65fdb5f9f8ecaf",
+      "size": 1905
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/tr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/tr.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5395eea96870b138a9fea5ce097621e790f990a5695c3989d6d86af631501936",
+      "size": 114095
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/tr.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7b40aaa8a4cd04ffcc83b6c103baf81fe6f4b0a26c5da8c91d86d4b1a41192f1",
+      "size": 1639
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/uk.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/uk.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "630b8b285f5f76362f933d6cde5ea8a5cf4e5d553018305bc68fed772155ad3f",
+      "size": 148374
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/uk.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d32c3ce4f0834c9c1b7c9a0b87d3144924be3b9cd05f9231488c685fde16b68d",
+      "size": 2494
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/vi.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/vi.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a51ccf2a543e12c4132649baa51c3195ff4668cef783bac70135b75a39cfe0c2",
+      "size": 122338
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/vi.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e2600793be42355333af5e336747ae12db8a14f19ee1bded52102265064fc9cb",
+      "size": 1715
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hans.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hans.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "659863ae70d6e3e0a296df2b7dfd9a12a0a057cc30e69f18d5b0a4e348f54f3b",
+      "size": 103201
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hans.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ced2cd32acc803d14e40b297cff988bc49943ac4484b634ab602c46fe84db3ad",
+      "size": 1633
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hant.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hant.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "752f1a26382d88afeb021d408336ee0bbfaf0b6fe89f55e50db6d678fef66de2",
+      "size": 107699
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBar.bundle/zh-hant.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e5efbd4776b17cec327130d3bb94b6c0792c51762bbfcdf7418d6ce5d56b12ae",
+      "size": 1633
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "80a1c5d437d69170a04c679917173d19fe011976a81ee9577192bd5781232ad6",
+      "size": 252
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/clawrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a639d0a3744d0517234ad017fcfda5bdd7a632b53e6b9d3a6e84973b94f62315",
+      "size": 6947
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/clinepass.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b70dd47f48459624e047ee518068e8051c3deb7d3e0b309d2257f559e16adca8",
+      "size": 4575
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/clinepass.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6a152fbb352de73e9f9e92b283f54b7f51159ce30219b9a39367e018276bbcaa",
+      "size": 4255
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/codexbar-plugin.d.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5870f8b5fe34d45d0eb057ac17f604b17bdf23390a88aa7e696a4fa01f433a24",
+      "size": 6464
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/crof.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6f2651716d467ecd6c4c0c49d4b198e039dd4c53dbf8dcbc9100b54aa59532b",
+      "size": 2444
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/crof.ts": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "19af10a2876fe7b9bd3091617381d4e61520913eff8d511c1e47287a435dbfff",
+      "size": 2592
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/deepgram.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4b3e91ca11e000154d97e1f48488f7ac3113405c52974f1aa55c0a194bec8f66",
+      "size": 6931
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/manus.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cce2a8e5f50b2e039b64c2f9cc05931d1f6df4feda9588c5eb2cc035c1ee8c1d",
+      "size": 2216
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/openai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "26eadfd580c14a6d27e50954d18a142daa1036b35256a6e483549e668d1f6bc1",
+      "size": 11692
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/openrouter.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a50ccb3d1058257c85e5ba1e8194d41884adc3c1351c5ba3b1b97b993b74a6a9",
+      "size": 16921
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/perplexity.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7a8f802153e696ac37e4882e797863754d6c140359ff97de070f080f629805f1",
+      "size": 3360
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/poe.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "39de89e186e40cbace7b25e5beb63cdcaea9415a754ca8932cd4c9e18f5fa7d8",
+      "size": 8388
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/provider-plugin-prelude.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de640ca2a4ae4d49f4b892d2553fc410c5b220f9df7e47999cbfbbb7bf5dce86",
+      "size": 8426
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/qoder.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d8c0039315ddafdf3b66615fc520e95d3edb2b716ed63b292560090cd206103e",
+      "size": 2445
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/sub2api.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5b1cf8a5d868698cfc248e2f2812d1ef3bf88982db902fb90daa79286a27b333",
+      "size": 9868
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/sucrase-3.35.1.min.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4d997e15b72cbc9ccf6e743c30c6eb48bf4533f6709852367b40766be5eba70b",
+      "size": 295215
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/synthetic.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "89715f5d075f086dc35a87f11d50f9bc618339f4eca48939a25f7643a4be2021",
+      "size": 11739
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/t3chat.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f63fc136f5e5a87517589ff19ccfb9bd05d1f75534768f89084e869da8f73917",
+      "size": 2629
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/venice.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3b1550023cc5785a8056c0cc142540b0e66d0e619c24b2d88228fb3b2dd05a54",
+      "size": 3244
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/xai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f2b12e9c27c05d0488bb08660fb179e0621cd074490f836b9478248f573624b",
+      "size": 5179
+    },
+    "CodexBar.app/Contents/Resources/CodexBar_CodexBarCore.bundle/zai.js": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de0b457e36669405931237f185435a6d6f1b9f33bdf5cc288bd1a696f2228bda",
+      "size": 16258
+    },
+    "CodexBar.app/Contents/Resources/Icon-classic.icns": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8dfad51e217052b3138581e983844ff4ea4fd585fc724fefbb1c289c5632d46e",
+      "size": 1315598
+    },
+    "CodexBar.app/Contents/Resources/Icon.icns": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8dfad51e217052b3138581e983844ff4ea4fd585fc724fefbb1c289c5632d46e",
+      "size": 1315598
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/Info.plist": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "80a1c5d437d69170a04c679917173d19fe011976a81ee9577192bd5781232ad6",
+      "size": 252
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ar.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ar.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b2f29f2d4bd4e71d36bf12c413f5256b673fd8f632f7c892e31f2df5bfbc78e3",
+      "size": 930
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/cs.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/cs.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "efbd099d991e973a03f113868f5b8ed7d512dc7a51d355f94afbddc93acc4535",
+      "size": 656
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/de.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/de.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3547f53ed827476941780308e1d93849a016319eaf0afae8dbdba17ed255701d",
+      "size": 752
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/en.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/en.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "121a1f986c226d89133bbb04ef61b5ddd7871a501de7d0b584dc3a6ea759c27d",
+      "size": 657
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/es.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/es.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b898cdd620073ecf3ba696f8a328216d037177737cfbea296c98809aaf03928e",
+      "size": 751
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/fr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/fr.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "65f25a53e19ad1d10c708eb00a1389e10a993ac6d397dd583ead239473a196ef",
+      "size": 752
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/hu.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/hu.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "29a26fd63b1bf1e63b2d229e6cf84461970288084357d522c0a6ee239aa69d6d",
+      "size": 769
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/it.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/it.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d8f2a63c03213ae0997ee05091e845d9e2d38185f9cbde743f59452563f542b5",
+      "size": 749
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ja.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ja.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "151a6181659832d2bfa174cabe741209f4c1b8df6431c2790ca060c2384b198b",
+      "size": 787
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ko.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ko.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2be0deac40b5089121c2a395d91bbfbadc0a76b19ce857fa25610bfec6a603f0",
+      "size": 758
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/nl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/nl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "9285e7323a8946647114455eed82048b0db0ac99ab951d1902d819fd412a85d6",
+      "size": 722
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/pt-br.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/pt-br.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "71b8195cbaa54aeacdfc5bc361d817dd5a055973be2a3d95544b6ac6406c6b7e",
+      "size": 663
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ru.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/ru.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bdd2b545bc069ba2319d94f2fa543e133ee0c59cfc84f2834699af1b857b8c3a",
+      "size": 973
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/sk.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/sk.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8848a7ffd14d40681d3e89b904776778bc8cb6a1d2d8e7bd0831078cd9467d8a",
+      "size": 727
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/zh-hans.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/zh-hans.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "607362468030607031a8be535aa731cd32a08de041d93ffe2afb7b11935087dd",
+      "size": 620
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/zh-tw.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle/zh-tw.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ca360c224a64e9b46f38c457b3d4e4a770b4c61fdc3a02cef3f86229b0d17715",
+      "size": 599
+    },
+    "CodexBar.app/Contents/Resources/PrivacyInfo.xcprivacy": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bdb6d4276cdd5a7bee090118177c0e9172665851ae27a4d0114d6ac78c0a9f21",
+      "size": 1041
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-abacus.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "dd11b1c6007507310d9c20577c0a97e1fb5a236d7d3fb88bd2c7e873312e89af",
+      "size": 970
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-aiand.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "491834756ea31b74222bb82a9e51a1a3b6e7ac6d6927a83696f46dfb47ce8c93",
+      "size": 345
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-alibaba.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e52a73b0ba75225967c559f8be1315ede1bd6ef6a80287525f7f6a365735cd79",
+      "size": 900
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-amp.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "50b187ec706d84c6cfadba067d696f3a831bba3728d873a1de102578fab705d3",
+      "size": 624
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-antigravity.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "eafc2d1d432b369c34c98e1bb0cd36f0bc58872a64ef4ef814860f3dccef5f71",
+      "size": 438
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-augment.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "576e7ea830e67bfb54cbb23a7d10aefbfaebb718fc992dc6a8ba784e38c2e820",
+      "size": 2062
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-bedrock.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "92ab48942b617ce78c7540cbd9244d17526ea5c8edaa99b28b21022d90c6c7a4",
+      "size": 3925
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-chutes.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5f1dd1c39ab3164996f9492eaab5198f10e9c37c3268ea32f6905f0a625e1950",
+      "size": 277
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-claude.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "497a88a780831512317b6dd061285e2ec2608abf09a94a5f24ee9019a4d3ef8b",
+      "size": 2573
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-clawrouter.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1a54a636075166f84b0f4c5c9cfd332976b6e3c2330ba69f34ad5efac5709c32",
+      "size": 430
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-clinepass.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b1b936d0c3e2a6373d2481882f547838873864a399520f0c927217952908243d",
+      "size": 854
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-codebuff.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "49971b7f731a6144e35d6481fb7986432dcd21905dae403e5c29be9d43e31d80",
+      "size": 334
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-codex.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5c999792f6d26c9d14a197aa6e6c20f5af3def433473f7b66bd0d8c8a41cd8cf",
+      "size": 3607
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-commandcode.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "905d0a09d27cd46f94ed4a8de30bc19a3aacb3d1b2fa2367921541035eea9875",
+      "size": 537
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-copilot.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "945934ed46f6fb1f8b3fdef5465264051068664c477004195a56a89d03c1d994",
+      "size": 3624
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-crof.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7c331d84ed57ebb1bff031e6b612b26cf6a6df8b115cfa8132a0fda5d58a6b38",
+      "size": 681
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-cursor.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "01bac27782652bb9f607f35fac6359e639d6ade0f1a1a0b34d530a367e23ecd3",
+      "size": 779
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-deepgram.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "863500028bccf80a88aa0f56cc6237fc754702f5e31e499a84896ee9da8451fa",
+      "size": 207
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-deepinfra.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "9286753423e63b497ff4054d7834b0579299efa5d4c5a0d5a62bb7dfddeb5361",
+      "size": 3479
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-deepseek.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0c9beab8db2c807c65f5ad59c0870e600320f697f1596629ebe1398af144c87e",
+      "size": 3550
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-devin.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "cec72ca6ea0d1502abf9e9fd77e2be816b35a90893fc26f3b764dcb930383a29",
+      "size": 773
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-doubao.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3fe2e6bffe1a18a573ea6f191de346a3196e2102df6363cf0d5efc37ab90a567",
+      "size": 794
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-elevenlabs.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2c56c8c39ec39388b1d43f37ca72c2193ade94c75f8907d4876a99f01d4be7cf",
+      "size": 196
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-factory.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f2a16395f166104832b7fbf43b021c93cf5d0f14740ae9453c41df807d12e8cb",
+      "size": 5780
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-fireworks.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0ea62712f1a76a79d85b73521dda4aa0e4815c2f942ea168eaabfd1113fbe2f5",
+      "size": 582
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-gemini.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c67e54c663041fdebf0ce2f3ff9a8e76e1928cabaee74f7936450a01c1a40aa5",
+      "size": 844
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-grok.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "41edb24e0b3a31268c6374bad1984e830ead62856e7859b83aa47059a221562f",
+      "size": 752
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-groq.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fb343ece916bfc5ccbfebcabd4d1505928241dd7cefe575ee92f749d49fdaf13",
+      "size": 544
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-ibmbob.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fdf8b7b09391dc5eb5a188402973760a6563dbe244647c467a572df2b58df236",
+      "size": 1619
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-jetbrains.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b04cc9f6cb674a1a76f80974484b6554752bdfd0dd7d7e892a80baa4b126156d",
+      "size": 995
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-kilo.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52578058aa5da6f2783981162f36a3bd8bbd9b128e2778332ea63e1aac2284f2",
+      "size": 922
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-kimi.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d2d89b6880d8613bde77e2d6362dde1209462a4c2d18c25c0b564ff1b48aa990",
+      "size": 1152
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-kiro.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "573b22d098743f669364c82180432a82714588b6d25a6686869f2db99fd6e2e5",
+      "size": 911
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-litellm.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c96713a6b76bf004c38d1a8a08d407d48af72290adccd73f8a0269ab157cf94e",
+      "size": 1290
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-llmproxy.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a6325d79506a71b115bf9f47028e3e71704d3da51c905011d455a2bbeb2797c0",
+      "size": 551
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-longcat.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1853205fd60d8c162be0ee1e08aba7835344fdf2c9ffa4b5facc4bbabcbae836",
+      "size": 791
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-manus.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "db3a1852c7be2b3e5773e8828f846c8938fbcfafcc9f9ec0df1734120f77a9b4",
+      "size": 5594
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-mimo.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c1fc2d692803a2c4b2b7b2a5f11f6983870e3d03338dab92f0b8bb7f5d6c1160",
+      "size": 309
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-minimax.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "07b86f4995e398083daf28d80fd1ddf68b291461e64fb818459e8fa8ee6456a5",
+      "size": 1335
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-mistral.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "690fa49df402cca5aa90949abff9d07899781ae29e33b3fed2ae5dca450aceb5",
+      "size": 419
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-neuralwatt.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f724e174fe57ec02fddd2f4fa53b6c279908ebe2343527571ca2e68b9e942d0",
+      "size": 131
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-notion.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1ffa05c609d3ace7b3f1de7595413b0f8a2bfb02c50473a5c2fadf192a101a4f",
+      "size": 1139
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-ollama.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "aed9685d6dec79f85b83dbaaf0a62034bb3bc0e85b875bd35b167a010738dc5b",
+      "size": 3778
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-opencode.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c1688e66e63a0415f43f150b6f329074095f76e875cd708878447220606532a",
+      "size": 215
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-opencodego.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c1688e66e63a0415f43f150b6f329074095f76e875cd708878447220606532a",
+      "size": 215
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-openrouter.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8b65de7e42abd33acbaa4b5016ea7f2383cb5f7cdbbbc059f993a838c18a25e1",
+      "size": 663
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-perplexity.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "89941d419f94d27021d2168f9dbf6436abad3f2186cd6e9901cb68370407fa63",
+      "size": 757
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-poe.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "add87aa7ec2ade3d1c77edde5c2d5fc74e74f86997d987119ae22d9091e988e2",
+      "size": 1604
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-qoder.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2abb1cc4f7a02acf785df9acf0e8f6a8eaf575603cabebce5883866dbe936da5",
+      "size": 368
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-qwencloud.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e431112eb201ee28a645bc1d6967c1ea43791ae7155e50b12e2a9258b719014c",
+      "size": 446
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-sakana.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1b896efa0cee8b108b2bb94db78e798ca7b18e3dcf9c07306eb630ddba6734df",
+      "size": 671
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-stepfun.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "48cb61b4e8e3f9bc00139a26bc70a6a3c1c76f626050c16ef47ce346d82596ee",
+      "size": 1980
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-sub2api.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f9f05fa2bf802a9ea3e4f4e1273b7892477f1c0e9ac8263be604de5e1b5773e8",
+      "size": 295
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-synthetic.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "011e43b0cb6880f002ba05f964cfa498cac7176cecef8b9d88b609ca17358c2f",
+      "size": 7689
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-t3chat.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5c1de0325365c61d747124a74b101f5ad06689bb6cbee5479a5433532f1fee79",
+      "size": 954
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-venice.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7600271ad804c9f32acf13b247d726bc5196d41287fccc708d8dd43ff334e942",
+      "size": 218
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-vertexai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "009ffbfa8403bc7a38191b10d331ac14b95d1f44fe64f2229ee4a1f1a6d73c28",
+      "size": 370
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-warp.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "fd62dfca5b87dc61cf5c3168096f7becea935730b31c26ed7c37864e077bd0a1",
+      "size": 455
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-wayfinder.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f4bfe41390802030234a2f3f4b264a7fe0586d399703136f578ecf42c17b7be9",
+      "size": 259
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-windsurf.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e2e68e7ead2c5a926c56a1be92301c367899962c01c406559ee250d1ee32b0f3",
+      "size": 1208
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-xai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c17830582241ba7b7a44803ae124aff983833266db2318e6396a0237670b2b88",
+      "size": 248
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-zai.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "586f658fe329a52e5f25e5f9b63e506721b96c2ed64cc5deb0b5087f27780598",
+      "size": 496
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-zed.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b8f831d07c8c1999669358e349ed6d6098b5911ccff89898831e86f37a44a583",
+      "size": 612
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-zenmux.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6645db5ea791c970af7c814898c44d6261ab41125e91e8704d62354402765b2",
+      "size": 2354
+    },
+    "CodexBar.app/Contents/Resources/ProviderIcon-zoommate.svg": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d6e7cf16485c115778cad59fea0910e60907e93f277221a0b0125fbadbd43ab5",
+      "size": 8812
+    },
+    "CodexBar.app/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle/Documentation.docc": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/SweetCookieKit_SweetCookieKit.bundle/Documentation.docc/Documentation.md": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "9732e79ec2c44cbbdf853695610b0728b159a71b181587c26b8adfcbd9cb732e",
+      "size": 1606
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/Contents.json": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+      "size": 63
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/circle.imageset": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/circle.imageset/Contents.json": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "4969c70147d555af07282b5a73627d22c0fb7d001677752678c89a2f07dac592",
+      "size": 304
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/circle.imageset/circle.png": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "66f338f38c5fd786c72ed0906cf3a5bb29b170f1e5f02b8a92a964409a7929e1",
+      "size": 5191
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/confetti.imageset": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/confetti.imageset/Contents.json": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "473b1f2adb69a98e793fd94c6a6b2a48c99ebd69345699774a1d202cac4905e3",
+      "size": 306
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/confetti.imageset/confetti.png": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d1b3ae95ae78a0b7e65dd860a75e75436f623334a52b8c9641c31b223a9bdf72",
+      "size": 4017
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/sparkle.imageset": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/sparkle.imageset/Contents.json": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "97fe7fa5a4562e8c086342865017759f38f42021551cdaeed84224b79c999044",
+      "size": 305
+    },
+    "CodexBar.app/Contents/Resources/Vortex_Vortex.bundle/Assets.xcassets/sparkle.imageset/sparkle.png": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b6e23edd5647fd3557826c30f8bc569f0c235766cfb785d58e899eb3bc3c1817",
+      "size": 3740
+    },
+    "CodexBar.app/Contents/Resources/ar.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/ar.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "adbd024c03c11e813fb5136b5bd6687fd3399659c7cb805568ab27b0a01295d9",
+      "size": 131683
+    },
+    "CodexBar.app/Contents/Resources/ar.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "c5f04565e95761d1ae73410ae4a51fa9a46662a3c5499d2a2786432e1bd53f4e",
+      "size": 3223
+    },
+    "CodexBar.app/Contents/Resources/ca.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/ca.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "74af5775cb6bdf4bae5696dac9de18b1f26361d95008f601826c3a1030eb4ff7",
+      "size": 113980
+    },
+    "CodexBar.app/Contents/Resources/ca.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7d615fe5610b1dcb6ecb865b61987d5ba3127b99daa5e1c57cb1ffb3f5adde13",
+      "size": 1653
+    },
+    "CodexBar.app/Contents/Resources/de.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/de.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e27e4c55a59a6f254a930f88873449714d208db4347c3790048b00071e9d143c",
+      "size": 115270
+    },
+    "CodexBar.app/Contents/Resources/de.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6f731252bad8820ec159754c36e21404844daa2b7dbd3b7b337d2a3aade44a52",
+      "size": 1662
+    },
+    "CodexBar.app/Contents/Resources/en.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/en.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7bd1a22ec6dcfda62fe4b5aa62e6aed3f68d311c1b3212b86f3c9fce0e1fdc33",
+      "size": 101625
+    },
+    "CodexBar.app/Contents/Resources/en.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f9020d58de0ce9e857341893d351810f7ab84d53d3761995e5edd5c119aebc23",
+      "size": 1582
+    },
+    "CodexBar.app/Contents/Resources/es.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/es.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c33dc25c2b16135bea07d906fd1ba98b98afa76cf41bb711486e638b0429cd7",
+      "size": 112722
+    },
+    "CodexBar.app/Contents/Resources/es.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6757bbed8735c834fd7e91af52e4c8d48a6463fbbb0df3da4061da686f2b3fa7",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/fa.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/fa.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f6d8e66fba40fcb66acc9946dbe19b7e2b55a0d5bd161a2c49cb82986ed2d9ea",
+      "size": 136632
+    },
+    "CodexBar.app/Contents/Resources/fa.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8381873ec4642cab3c04b53b42a03ebc048e67456c4fd8d4964cb9f27b56c4f2",
+      "size": 1775
+    },
+    "CodexBar.app/Contents/Resources/fr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/fr.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52f824e58c37e1f9e67040c011d458cfb9af76fd46d3ddfe58904216e13b5005",
+      "size": 117530
+    },
+    "CodexBar.app/Contents/Resources/fr.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "167e771134994f7de5a4c012f764fd0384537b33b0938b08a1529de6cd500a50",
+      "size": 1705
+    },
+    "CodexBar.app/Contents/Resources/gl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/gl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "79507c36f1491cf25e38acd6dca433462955564770bf14a25ea827d8b996d8f1",
+      "size": 112296
+    },
+    "CodexBar.app/Contents/Resources/gl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "61169dd9fc84772d802bb38b8434d9ed88517b9e88f21c30ff662df65ceb80b4",
+      "size": 1643
+    },
+    "CodexBar.app/Contents/Resources/id.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/id.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "272419fa2b61ce12333a2a1af5cc946f80dd421fc3329e89ff7a9fe9363a88ff",
+      "size": 105967
+    },
+    "CodexBar.app/Contents/Resources/id.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "2167c81a5f60133ee7b44a6bbce035cf72d30afae390ab3a716f4897dcd09217",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/it.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/it.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3e07952116518a1d29fe4cf4518cb917ae90bd4f31f9561e1c5962395561a6dd",
+      "size": 111174
+    },
+    "CodexBar.app/Contents/Resources/it.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d1273294206e0cb56df473dfa7cf5e9a86f80a0a1e34a6906eadba79c1364d5a",
+      "size": 1647
+    },
+    "CodexBar.app/Contents/Resources/ja.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/ja.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d7a592d9b544baaec64a687d9c703e84f5b0f337c5bf843d3f8fd363b22765c4",
+      "size": 127889
+    },
+    "CodexBar.app/Contents/Resources/ja.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "52e823193fc6fb233fec6893a26e16ef2b35124a74b84dadbd4c8e493488a7c9",
+      "size": 1701
+    },
+    "CodexBar.app/Contents/Resources/ko.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/ko.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "1f5e3da1cb58adc0e0b67792a673cb697f14900f49f8ac70da83d4b3ffa39857",
+      "size": 115567
+    },
+    "CodexBar.app/Contents/Resources/ko.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ecd3b51d807c877806bbf960e7b9318b3590d9c3d23a3a488a598c986f3e2b66",
+      "size": 1675
+    },
+    "CodexBar.app/Contents/Resources/nl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/nl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "921f742108b784f1a79042edf3a02f0f3d0fe734a4da1c474ec1290912ab1d08",
+      "size": 110438
+    },
+    "CodexBar.app/Contents/Resources/nl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b2ab25b5981da78877a6ef095281ad06a18095c22b648b8e911093f5179f893e",
+      "size": 1635
+    },
+    "CodexBar.app/Contents/Resources/pl.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/pl.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "6c5fe62385cb057a4d614e7e0470041b71999178a5afc39f35244d805ea23694",
+      "size": 110972
+    },
+    "CodexBar.app/Contents/Resources/pl.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b4e5f46e422cfad2f8c15b69bdb1346063434e83e9308279f72b20ad42359a9c",
+      "size": 2164
+    },
+    "CodexBar.app/Contents/Resources/pt-BR.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/pt-BR.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7937c65e0c5edd1282cd83b623921fb81ac7cfb2eb9d9fa6b9017ebddba9ad85",
+      "size": 109851
+    },
+    "CodexBar.app/Contents/Resources/pt-BR.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "751a634d54bcf3749e08a44d2463ca4a43b87d73d3c949a8b049365ecda01ad3",
+      "size": 1631
+    },
+    "CodexBar.app/Contents/Resources/ru.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/ru.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "bf6aa70608b4af588e7a6b4c67e080720dee3bfdde1cf983191a7ec9a81af822",
+      "size": 146235
+    },
+    "CodexBar.app/Contents/Resources/ru.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "8d0e0b37acab31286164b8f4bfaf3e177531924a93fa9f00678df5121b4555da",
+      "size": 2478
+    },
+    "CodexBar.app/Contents/Resources/sv.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/sv.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "de71dcac247062a646bf0f4f9f0dfc35734ca6178e7cecd17dc5068f1991bdc6",
+      "size": 109110
+    },
+    "CodexBar.app/Contents/Resources/sv.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "32cf3de8eb906dd36ba1ed6352678d3044eecb05ccca9f5c9571a79c1bd37d7f",
+      "size": 1649
+    },
+    "CodexBar.app/Contents/Resources/swift-crypto_Crypto.bundle": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/swift-crypto_Crypto.bundle/PrivacyInfo.xcprivacy": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "42fb8a30dd8d7ba0900e1bf17fe64ed8c12cfdb8a9c791ab6b4e1eceb0f299c0",
+      "size": 398
+    },
+    "CodexBar.app/Contents/Resources/th.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/th.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "663b1f3ba780e69f60002408c9c322fdb3027308fddcedebf8f2281415b402d9",
+      "size": 172493
+    },
+    "CodexBar.app/Contents/Resources/th.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "3578eb69ed66484b94cf8f90f095d11bc3213900227578a99a65fdb5f9f8ecaf",
+      "size": 1905
+    },
+    "CodexBar.app/Contents/Resources/tr.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/tr.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "5395eea96870b138a9fea5ce097621e790f990a5695c3989d6d86af631501936",
+      "size": 114095
+    },
+    "CodexBar.app/Contents/Resources/tr.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "7b40aaa8a4cd04ffcc83b6c103baf81fe6f4b0a26c5da8c91d86d4b1a41192f1",
+      "size": 1639
+    },
+    "CodexBar.app/Contents/Resources/uk.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/uk.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "630b8b285f5f76362f933d6cde5ea8a5cf4e5d553018305bc68fed772155ad3f",
+      "size": 148374
+    },
+    "CodexBar.app/Contents/Resources/uk.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "d32c3ce4f0834c9c1b7c9a0b87d3144924be3b9cd05f9231488c685fde16b68d",
+      "size": 2494
+    },
+    "CodexBar.app/Contents/Resources/vi.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/vi.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "a51ccf2a543e12c4132649baa51c3195ff4668cef783bac70135b75a39cfe0c2",
+      "size": 122338
+    },
+    "CodexBar.app/Contents/Resources/vi.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e2600793be42355333af5e336747ae12db8a14f19ee1bded52102265064fc9cb",
+      "size": 1715
+    },
+    "CodexBar.app/Contents/Resources/zh-Hans.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/zh-Hans.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "659863ae70d6e3e0a296df2b7dfd9a12a0a057cc30e69f18d5b0a4e348f54f3b",
+      "size": 103201
+    },
+    "CodexBar.app/Contents/Resources/zh-Hans.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "ced2cd32acc803d14e40b297cff988bc49943ac4484b634ab602c46fe84db3ad",
+      "size": 1633
+    },
+    "CodexBar.app/Contents/Resources/zh-Hant.lproj": {
+      "kind": "directory",
+      "mode": 493,
+      "size": 0
+    },
+    "CodexBar.app/Contents/Resources/zh-Hant.lproj/Localizable.strings": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "752f1a26382d88afeb021d408336ee0bbfaf0b6fe89f55e50db6d678fef66de2",
+      "size": 107699
+    },
+    "CodexBar.app/Contents/Resources/zh-Hant.lproj/Localizable.stringsdict": {
+      "kind": "file",
+      "mode": 420,
+      "sha256": "e5efbd4776b17cec327130d3bb94b6c0792c51762bbfcdf7418d6ce5d56b12ae",
+      "size": 1633
+    }
+  },
+  "identity": {
+    "app_identifier": "com.jonessystems.codexbar",
+    "build_number": "135.3696",
+    "channel_none_verified": true,
+    "common": {
+      "CodexBarTeamID": "JONESLOCAL",
+      "JonesAppBundleID": "com.jonessystems.codexbar",
+      "JonesAppGroupID": "JONESLOCAL.com.jonessystems.codexbar",
+      "JonesBuildOrigin": "local",
+      "JonesBuildRun": "",
+      "JonesICloudID": "iCloud.com.jonessystems.codexbar",
+      "JonesSourceRevision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "JonesStateKey": "jones",
+      "JonesUpdateChannel": "none"
+    },
+    "marketing_version": "0.56.4",
+    "widget_identifier": "com.jonessystems.codexbar.widget"
+  },
+  "new_package_signature": false,
+  "raw_release_products": {
+    "app": {
+      "bytes": 65282952,
+      "sha256": "eb226d3dbbbe63a7befad90fc9972a4efa626f82de36c2376cb29f7898683ee6",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 506200,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "cli": {
+      "bytes": 42110984,
+      "sha256": "7072bc54096e8c388fbe7846bf066347005565f15e2a80b1f60a3896b205021d",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 326584,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "watchdog": {
+      "bytes": 58552,
+      "sha256": "75357bd3abff48d0e82a264e840ef5e1c8ea716bbb627a29aa03f9473681849f",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 616,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    }
+  },
+  "size_definition": "logical regular-file bytes, no symlink traversal; links separate; excludes .build/dSYMs/archive",
+  "standalone_cli_adjacent_core_payload": {
+    "link_count": 0,
+    "link_payload_bytes": 0,
+    "regular_file_bytes": 432040,
+    "regular_file_count": 22
+  },
+  "stripped_staged_products": {
+    "app": {
+      "bytes": 34588120,
+      "sha256": "9102c11c243f943888ee2d6200c69be9900a532a3a1d3127747a4364964aa37f",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 268248,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "cli": {
+      "bytes": 23017464,
+      "sha256": "9a51754f901f5d87c49330a7797f491fa64a29729365836fb1fe8f58310b5158",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 178552,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "watchdog": {
+      "bytes": 54440,
+      "sha256": "71cf33acee0d5a0b8c15202efff024cb6059b0a648aba85f56223b495bfffeb2",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 584,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "widget": {
+      "bytes": 20362176,
+      "sha256": "687e700623f95dc021f4d2c6507a85056112c563ad5a9a2a9e29d5f0f210e36f",
+      "signature": {
+        "adhoc_flag": true,
+        "blob_bytes": 157984,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+documentation-links
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:28Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":32.56,"cpu_used_percent":61.54,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5725,"sampled_steal_percent":0.641,"cpu_psi_some_avg10_percent":4.47},"summary":"CPU 61.54% used; 32.56 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['node', 'Scripts/check-documentation-links.mjs']
+exit=0
+elapsed_ns=674643228
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+llms-index
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:29Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":32.27,"cpu_used_percent":54.52,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5725,"sampled_steal_percent":0.323,"cpu_psi_some_avg10_percent":4.75},"summary":"CPU 54.52% used; 32.27 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['node', 'Scripts/generate-llms.mjs', '--check']
+exit=0
+elapsed_ns=49414068
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+measurement-note-markers
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:29Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":32.18,"cpu_used_percent":59.49,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5725,"sampled_steal_percent":0.633,"cpu_psi_some_avg10_percent":4.75},"summary":"CPU 59.49% used; 32.18 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['codex-v3-sections', 'check', 'docs/work-notes/cold-build-size-measurement.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+exit=0
+elapsed_ns=967983611
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+measurement-spec-markers
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:31Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":31.78,"cpu_used_percent":45.05,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5725,"sampled_steal_percent":0.319,"cpu_psi_some_avg10_percent":4.75},"summary":"CPU 45.05% used; 31.78 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['codex-v3-sections', 'check', 'docs/engineering-specs/cold-build-size-measurement.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+exit=0
+elapsed_ns=850588097
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+handoff-note-markers
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:32Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":34.88,"cpu_used_percent":66.14,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5725,"sampled_steal_percent":0.316,"cpu_psi_some_avg10_percent":4.79},"summary":"CPU 66.14% used; 34.88 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['codex-v3-sections', 'check', 'docs/work-notes/compiled-test-handoff.md', '--against', '16ae87423ca9017ef9f42d8a46a18ae6fff2f86a']
+exit=0
+elapsed_ns=845889637
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+make-test
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:33Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":36.38,"cpu_used_percent":68.55,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5819,"sampled_steal_percent":0.314,"cpu_psi_some_avg10_percent":5.19},"summary":"CPU 68.55% used; 36.38 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['make', 'test']
+exit=2
+elapsed_ns=130545525
+nonblocking_lock=acquired
+owned_scratch_absent=true
+
+make-check
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:49:33Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":36.46,"cpu_used_percent":42.53,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.5819,"sampled_steal_percent":0.0,"cpu_psi_some_avg10_percent":5.19},"summary":"CPU 42.53% used; 36.46 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}
+argv=['make', 'check']
+exit=2
+elapsed_ns=123436035
+nonblocking_lock=acquired
+owned_scratch_absent=true
+

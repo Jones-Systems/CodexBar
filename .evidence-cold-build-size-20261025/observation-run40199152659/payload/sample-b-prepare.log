@@ -1,0 +1,48 @@
+Fixture scratch parent (borrowed): /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/fixtures
+Swift test profile: normal
++ bash /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/prepare.sh
++ swift package --jobs 2 --cache-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/cache --config-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/config --security-path /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/security resolve --force-resolved-versions
+Fetching https://github.com/steipete/SweetCookieKit
+Fetching https://github.com/steipete/Commander
+[1/754] Fetching commander
+[9/1715] Fetching commander, sweetcookiekit
+Fetched https://github.com/steipete/SweetCookieKit from cache (0.56s)
+Fetched https://github.com/steipete/Commander from cache (0.56s)
+Fetching https://github.com/zats/Vortex
+Fetching https://github.com/apple/swift-log
+[1/252] Fetching vortex
+[64/8625] Fetching vortex, swift-log
+Fetched https://github.com/zats/Vortex from cache (0.58s)
+Fetched https://github.com/apple/swift-log from cache (0.58s)
+Fetching https://github.com/apple/swift-crypto
+Fetching https://github.com/sindresorhus/KeyboardShortcuts
+[1/18853] Fetching swift-crypto
+[190/26181] Fetching swift-crypto, keyboardshortcuts
+Fetched https://github.com/apple/swift-crypto from cache (1.17s)
+Fetched https://github.com/sindresorhus/KeyboardShortcuts from cache (1.17s)
+Fetching https://github.com/apple/swift-asn1.git
+Fetching https://github.com/sparkle-project/Sparkle
+[1/2051] Fetching swift-asn1
+[2052/46313] Fetching swift-asn1, sparkle
+Fetched https://github.com/sparkle-project/Sparkle from cache (2.30s)
+Fetched https://github.com/apple/swift-asn1.git from cache (2.30s)
+Creating working copy for https://github.com/steipete/Commander
+Creating working copy for https://github.com/apple/swift-log
+Creating working copy for https://github.com/zats/Vortex
+Working copy of https://github.com/steipete/Commander resolved at 0.2.2
+Working copy of https://github.com/apple/swift-log resolved at 1.13.2
+Creating working copy for https://github.com/apple/swift-crypto
+Creating working copy for https://github.com/steipete/SweetCookieKit
+Working copy of https://github.com/zats/Vortex resolved at ef5392088d4aeb255c4eee83157dbdafcd31bf07
+Creating working copy for https://github.com/sparkle-project/Sparkle
+Working copy of https://github.com/steipete/SweetCookieKit resolved at 0.5.2
+Creating working copy for https://github.com/sindresorhus/KeyboardShortcuts
+Working copy of https://github.com/sindresorhus/KeyboardShortcuts resolved at 2.4.0
+Creating working copy for https://github.com/apple/swift-asn1.git
+Working copy of https://github.com/apple/swift-asn1.git resolved at 1.7.1
+Working copy of https://github.com/apple/swift-crypto resolved at 3.15.1
+Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.9.3
+Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.9.3/Sparkle-for-Swift-Package-Manager.zip
+[6881/11569223] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.9.3/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.9.3/Sparkle-for-Swift-Package-Manager.zip (0.90s)
+Prepared package dependency: {"dependency": "keyboardshortcuts", "patched_source_sha256": "ae563cfdf39ec7c851c7c0df1804ec88224c69a6903b78e36b538d7e6e5cce5d", "resolved_sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a", "revision": "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27"}

@@ -1,0 +1,9 @@
+base=16ae87423ca9017ef9f42d8a46a18ae6fff2f86a
+tracked_paths_outside_scope=2019
+blob_bytes_verified=43014998
+source_tree_manifest_sha256=3cb37f6425ae3bda6a9d463d65f586e27dace11d804378480bbb322a9f3addaa
+all_modes_symlinks_and_blob_ids_match=true
+index_empty_before_staging=true
+changed_paths_exactly_six_scoped_markdown_files=true
+nonblocking_lock=acquired
+{"schema":"work-capacity-admission/v1","collected_at_utc":"2026-10-26T02:51:41Z","status":"ok","admission":{"agent_batch_ceiling":10,"memory_batch_ceiling":10,"cpu_batch_ceiling":10,"serial_test_process_ceiling":1,"broad_test_allowed":true,"measurements":{"ram_available_gib":37.05,"cpu_used_percent":63.43,"effective_cpu_capacity":16.0,"one_fully_used_core_percent":6.25,"normalized_load_one_minute":0.4106,"sampled_steal_percent":0.647,"cpu_psi_some_avg10_percent":4.15},"summary":"CPU 63.43% used; 37.05 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."},"warnings":[],"errors":[],"unavailable_sources":[]}

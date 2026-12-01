@@ -1,0 +1,423 @@
+{
+  "cleanup": [
+    {
+      "absence_verified": true,
+      "drained": true,
+      "identity": [
+        16777231,
+        2983221
+      ],
+      "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build"
+    },
+    {
+      "absence_verified": true,
+      "drained": true,
+      "identity": [
+        16777231,
+        3065941
+      ],
+      "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build"
+    }
+  ],
+  "inputs_sha256": {
+    "Package.resolved": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+    "Package.swift": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+    "Scripts/build_jobs.py": "eca90f9ce45c429743ae1ad859f1464f17ee84dac740e1c92bc301a7724510d6",
+    "Scripts/ci_swift_test_by_suite.py": "269e8cf0ac3161791c5211f3187f3f781a39dc85e2377237c8b6a82f44b9a0f7",
+    "Scripts/jones_update_metadata.py": "47790f0359eeff965a478a9b03269101a6acde68b8341efebdf706af4aee32f9",
+    "Scripts/package_app.sh": "2969c6c6d3fc3e039a5f107e7eac4c91951911ed757510caf607daa8690d09f9",
+    "Scripts/package_product_paths.sh": "c913fe5d8b11c1d91b3c894f9d4c4aafc2276bdf0d36b545697228bb872f0ddc",
+    "Scripts/package_widget.py": "2bd50737a1b8fd7e48392d0e5b386f99f724ade0360b801b9e7453546de74ddc",
+    "Scripts/sparkle_signing_paths.sh": "b9a208f7aeae08831a185d8716c28f51eb97a69bc8a186e57ada6106041123f2",
+    "Scripts/test.sh": "3b2a7e7df9c2364d457f65d59825bed779f5894d2985a503df42031b2245ee0b",
+    "Scripts/test_profiles.json": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+    "WidgetExtension/CodexBarWidgetExtension.xcodeproj/project.pbxproj": "15922faae3d76e2ff853052c92b35b36a5e0cf7af14fc26a0f2a85d02d6c67c8",
+    "WidgetExtension/Info.plist": "70ec9b33c4e40f2d64dd0851d52ea0c7bc287177ec771dddf3362eacd0e19b02",
+    "version.env": "8af6143596e913b5d5f76794fbae0bddc2158221a5a0ce76055bb3f6523c73e0"
+  },
+  "phases": [
+    {
+      "cold_absence_verified": true,
+      "commands": [
+        {
+          "argv": [
+            "bash",
+            "Scripts/test.sh",
+            "--command",
+            "swift",
+            "build",
+            "--build-tests",
+            "--configuration",
+            "debug",
+            "--arch",
+            "arm64",
+            "--jobs",
+            "2",
+            "--cache-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/cache",
+            "--config-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/config",
+            "--security-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/security"
+          ],
+          "exit_code": 0,
+          "full_log_bytes": 820908,
+          "full_log_sha256": "d1e340fc46bece68ee4175325adbe9a40b73c8da2475362a827f981c05170874",
+          "log": "sample-a-debug.log",
+          "name": "sample-a-debug",
+          "outer_includes_resolution_planning_and_drain": true,
+          "outer_wall_ns": 620658944250,
+          "process_drain_proved": true,
+          "retained_bytes": 820908,
+          "swift_internal_build_seconds": [
+            614.98
+          ],
+          "tail_truncated": false
+        }
+      ],
+      "name": "debug",
+      "native": {
+        "architecture": "arm64",
+        "cpu": "Apple M1 (Virtual)",
+        "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+        "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83",
+        "sdk_build": "25C58",
+        "sdk_path": "/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+        "sdk_version": "26.2",
+        "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+        "tools": {
+          "clang": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+            "sha256": "15339439a6be4a9d33d281ec040a7e0092190b1c8d7de5f94d824b50ffae0769"
+          },
+          "ld": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld",
+            "sha256": "d24bf72261b0a8832fa87e841b8e9a857620bb789c78cef4ad97bb2dbd6e1d29"
+          },
+          "strip": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip",
+            "sha256": "3d3d5ce28f1d5f6b7381ee5b436ab3d4c15237c74378adb0482a0aceabbdd5ef"
+          },
+          "swift": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift",
+            "sha256": "9bbc29c4dca73682d62011992be2ecfebcaef681ad490018a48e6643ac5847b7"
+          }
+        },
+        "versions": [
+          "Xcode 26.3\nBuild version 17C529",
+          "Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)\nTarget: arm64-apple-macosx26.0",
+          "Swift Package Manager - Swift 6.2.4"
+        ]
+      },
+      "owned_root": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build",
+      "storage": {
+        "additional_peak_bytes": 26843545600,
+        "available_bytes": 102769541120,
+        "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a",
+        "reserve_bytes": 32212254720
+      }
+    },
+    {
+      "adapter": {
+        "adapter_sha256": "75089b0f3a08384fbadf8f783715112767fa8e2359aabf7e833043279746f4c0",
+        "blocks": [
+          {
+            "end_line_exclusive": 286,
+            "name": "locked-keyboardshortcuts-preparation",
+            "rendered_sha256": "d221369c9edc7dccd9438ca0716d6ee9045a08e6322282a06d7790d6b94f4896",
+            "source_sha256": "da3841586b27ea5cc4e0919354295c1891a87afb9f1567e29eecad776efb7118",
+            "start_line": 180,
+            "substitutions": [
+              {
+                "after": "swift package --jobs 2 --cache-path \"$MEAS_STATE/cache\" --config-path \"$MEAS_STATE/config\" --security-path \"$MEAS_STATE/security\" resolve --force-resolved-versions",
+                "before": "swift package resolve --force-resolved-versions"
+              }
+            ]
+          },
+          {
+            "end_line_exclusive": 102,
+            "name": "identity",
+            "rendered_sha256": "aa855ec82ba8df1e88fb89a3d856017374cc0e815511664c9661401327c1dd4e",
+            "source_sha256": "f911e30cf7ada0fe11f9191e2f065694e14ff78c567788ede84f3cc870fc6a5c",
+            "start_line": 12,
+            "substitutions": [
+              {
+                "after": "[[ -f \"$MEAS_OVERLAY\" ]]",
+                "before": "[[ -f \"$ROOT/.mac-release.jones.env\" ]]"
+              },
+              {
+                "after": "source \"$MEAS_OVERLAY\"",
+                "before": "source \"$ROOT/.mac-release.jones.env\""
+              }
+            ]
+          },
+          {
+            "end_line_exclusive": 336,
+            "name": "product-path-and-staging",
+            "rendered_sha256": "7cc8126bb489ffad8123b2606c08544ca2baffd17e5b4132d4d9c70ee8111f1d",
+            "source_sha256": "7cc8126bb489ffad8123b2606c08544ca2baffd17e5b4132d4d9c70ee8111f1d",
+            "start_line": 289,
+            "substitutions": []
+          },
+          {
+            "end_line_exclusive": 467,
+            "name": "layout-and-app-metadata",
+            "rendered_sha256": "486e048be3162823ffccf922d1d70ccb660f656e959df8f060edb04e41f9e3c5",
+            "source_sha256": "48fd0e822cd72b924ffb6d5494bbddce8ab4ee1bbbe246f7e98faa1f32b695a8",
+            "start_line": 341,
+            "substitutions": [
+              {
+                "after": "ICON_TARGET=\"$MEAS_STATE/Icon.icns\"",
+                "before": "ICON_TARGET=\"$ROOT/Icon.icns\""
+              }
+            ]
+          },
+          {
+            "end_line_exclusive": 535,
+            "name": "binary-install-and-strip",
+            "rendered_sha256": "0625fed79a417c6518303f15576abac0c9d9121e18a28da2bd3ed74717edd109",
+            "source_sha256": "0625fed79a417c6518303f15576abac0c9d9121e18a28da2bd3ed74717edd109",
+            "start_line": 468,
+            "substitutions": []
+          },
+          {
+            "end_line_exclusive": 620,
+            "name": "install-products",
+            "rendered_sha256": "35c8b2f8e76b7db85ebc9bcec616dd3ef1b5e3596445da0f704b09b4e8dc1e00",
+            "source_sha256": "d7b7a76937282e252b598676c593ecf9898c99355e7435f030ecf2294e7d3a0b",
+            "start_line": 609,
+            "substitutions": [
+              {
+                "after": "cp -R /Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/DerivedData/Build/Products/Release/CodexBarWidget.appex \"$APP/Contents/PlugIns/CodexBarWidget.appex\"\nverify_binary_arches \"$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget\" arm64\n",
+                "before": "install_widget_extension\n"
+              }
+            ]
+          },
+          {
+            "end_line_exclusive": 627,
+            "name": "framework-and-rpath",
+            "rendered_sha256": "674db92c163dc0d5e3a3fa2b247b37d8610db565871e642e976d2d76d3822e6c",
+            "source_sha256": "674db92c163dc0d5e3a3fa2b247b37d8610db565871e642e976d2d76d3822e6c",
+            "start_line": 622,
+            "substitutions": []
+          },
+          {
+            "end_line_exclusive": 695,
+            "name": "all-resources-and-attributes",
+            "rendered_sha256": "13b081bd45b6c05097ebcb192795b44b32a100ed02ff5841ed1c7c7737732ab9",
+            "source_sha256": "13b081bd45b6c05097ebcb192795b44b32a100ed02ff5841ed1c7c7737732ab9",
+            "start_line": 647,
+            "substitutions": []
+          },
+          {
+            "end_line_exclusive": 719,
+            "name": "widget-metadata",
+            "rendered_sha256": "d92b7e57f343fddbdf69f3fb465187857bdba973ade8fb0b6319f7da018547d5",
+            "source_sha256": "d92b7e57f343fddbdf69f3fb465187857bdba973ade8fb0b6319f7da018547d5",
+            "start_line": 706,
+            "substitutions": []
+          }
+        ],
+        "distributable": false,
+        "historical_packager_sha256": "2969c6c6d3fc3e039a5f107e7eac4c91951911ed757510caf607daa8690d09f9",
+        "new_package_signature": false,
+        "omitted_effects": [
+          "package codesign",
+          "signature verification",
+          "launch/resource smoke",
+          "provisioning profile",
+          "move to final app",
+          "install/release"
+        ],
+        "source_revision": "91bd5fb4af704da9181212bea636d527a058e615"
+      },
+      "assembly_script_sha256": "8c24affd7e79e61bfde1fb98095fb3933870ff9749d5da6015b30f895d1cdc35",
+      "cold_absence_verified": true,
+      "commands": [
+        {
+          "argv": [
+            "bash",
+            "Scripts/test.sh",
+            "--command",
+            "bash",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/prepare.sh"
+          ],
+          "exit_code": 0,
+          "full_log_bytes": 3728,
+          "full_log_sha256": "70589fc31e9f09ec4bde016284e759693d7929c4fcb1b6d39fe065289bb3d87e",
+          "log": "sample-a-prepare.log",
+          "name": "sample-a-prepare",
+          "outer_includes_resolution_planning_and_drain": true,
+          "outer_wall_ns": 12638014959,
+          "process_drain_proved": true,
+          "retained_bytes": 3728,
+          "swift_internal_build_seconds": [],
+          "tail_truncated": false
+        },
+        {
+          "argv": [
+            "bash",
+            "Scripts/test.sh",
+            "--command",
+            "swift",
+            "build",
+            "--configuration",
+            "release",
+            "--arch",
+            "arm64",
+            "--jobs",
+            "2",
+            "--cache-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/cache",
+            "--config-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/config",
+            "--security-path",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/security"
+          ],
+          "exit_code": 0,
+          "full_log_bytes": 13970,
+          "full_log_sha256": "ec41ef1c5205390a776097aa71026622fb9672a95d474c7bf35620829b27dfdc",
+          "log": "sample-a-release.log",
+          "name": "sample-a-release",
+          "outer_includes_resolution_planning_and_drain": true,
+          "outer_wall_ns": 376354822041,
+          "process_drain_proved": true,
+          "retained_bytes": 13970,
+          "swift_internal_build_seconds": [
+            374.53
+          ],
+          "tail_truncated": false
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.15/bin/python3.15",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Scripts/package_widget.py",
+            "--log",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcodebuild.log",
+            "--products",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/DerivedData/Build",
+            "--timeout",
+            "4200",
+            "--",
+            "/usr/bin/xcodebuild",
+            "-jobs",
+            "2",
+            "-project",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/WidgetExtension/CodexBarWidgetExtension.xcodeproj",
+            "-scheme",
+            "CodexBarWidgetExtension",
+            "-configuration",
+            "Release",
+            "-destination",
+            "generic/platform=macOS",
+            "-derivedDataPath",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/DerivedData",
+            "-clonedSourcePackagesDirPath",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcode-packages",
+            "-packageCachePath",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcode-cache",
+            "-skipPackageUpdates",
+            "-disableAutomaticPackageResolution",
+            "-skipMacroValidation",
+            "-skipPackagePluginValidation",
+            "-showBuildTimingSummary",
+            "CODEXBAR_WIDGET_BUNDLE_ID=com.jonessystems.codexbar.widget",
+            "CODEXBAR_TEAM_ID=JONESLOCAL",
+            "MARKETING_VERSION=0.56.4",
+            "CURRENT_PROJECT_VERSION=135.3696",
+            "CODE_SIGNING_ALLOWED=NO",
+            "ARCHS=arm64",
+            "ONLY_ACTIVE_ARCH=NO",
+            "build"
+          ],
+          "exit_code": 0,
+          "full_log_bytes": 5908,
+          "full_log_sha256": "e4578bd29fae75c88c8c5b633a703703050b8351e2793d8af0ece2f08edef6aa",
+          "log": "sample-a-widget.log",
+          "name": "sample-a-widget",
+          "outer_includes_resolution_planning_and_drain": true,
+          "outer_wall_ns": 258737772625,
+          "process_drain_proved": true,
+          "retained_bytes": 5908,
+          "swift_internal_build_seconds": [],
+          "tail_truncated": false
+        },
+        {
+          "argv": [
+            "bash",
+            "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/assemble.sh"
+          ],
+          "exit_code": 0,
+          "full_log_bytes": 137,
+          "full_log_sha256": "a7b8ca451e334dcab0f5c2f934d2500f028130c35c89510c9727e8ae2af57863",
+          "log": "sample-a-assembly.log",
+          "name": "sample-a-assembly",
+          "outer_includes_resolution_planning_and_drain": true,
+          "outer_wall_ns": 4072669167,
+          "process_drain_proved": true,
+          "retained_bytes": 137,
+          "swift_internal_build_seconds": [],
+          "tail_truncated": false
+        }
+      ],
+      "dependency_preparation": {
+        "package_resolved_unchanged": true,
+        "patch_diff_sha256": "07b5044e54dc15633bc77d0ca9990bb5d8e33a0964bc09a3ecfe1c6cf2859f5c",
+        "patched_source_sha256": "ae563cfdf39ec7c851c7c0df1804ec88224c69a6903b78e36b538d7e6e5cce5d",
+        "pinned_source_sha256": "eba72d07934639e7791de290ea9811aae88952d363132d4116203660b67ec003",
+        "revision": "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
+        "script_sha256": "fcbd55eba975eea4af49cc0aee507d4da148c54f8951613d4cab29c353a03e39"
+      },
+      "name": "release",
+      "native": {
+        "architecture": "arm64",
+        "cpu": "Apple M1 (Virtual)",
+        "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+        "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83",
+        "sdk_build": "25C58",
+        "sdk_path": "/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+        "sdk_version": "26.2",
+        "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+        "tools": {
+          "clang": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+            "sha256": "15339439a6be4a9d33d281ec040a7e0092190b1c8d7de5f94d824b50ffae0769"
+          },
+          "ld": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld",
+            "sha256": "d24bf72261b0a8832fa87e841b8e9a857620bb789c78cef4ad97bb2dbd6e1d29"
+          },
+          "strip": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip",
+            "sha256": "3d3d5ce28f1d5f6b7381ee5b436ab3d4c15237c74378adb0482a0aceabbdd5ef"
+          },
+          "swift": {
+            "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift",
+            "sha256": "9bbc29c4dca73682d62011992be2ecfebcaef681ad490018a48e6643ac5847b7"
+          }
+        },
+        "versions": [
+          "Xcode 26.3\nBuild version 17C529",
+          "Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)\nTarget: arm64-apple-macosx26.0",
+          "Swift Package Manager - Swift 6.2.4"
+        ]
+      },
+      "owned_root": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build",
+      "storage": {
+        "additional_peak_bytes": 26843545600,
+        "available_bytes": 102954278912,
+        "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a",
+        "reserve_bytes": 32212254720
+      },
+      "widget_log": {
+        "full_log_bytes": 566909,
+        "full_log_sha256": "a479897a6d4ce5135d39f339a43a55cb5071fe71bceeffa8da8debc002a1d968",
+        "log": "sample-a-xcodebuild.log",
+        "retained_bytes": 566909,
+        "tail_truncated": false
+      }
+    }
+  ],
+  "profile": "normal",
+  "revision": "91bd5fb4af704da9181212bea636d527a058e615"
+}

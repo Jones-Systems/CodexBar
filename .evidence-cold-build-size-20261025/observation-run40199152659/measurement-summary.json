@@ -1,0 +1,1201 @@
+{
+  "artifact": {
+    "entry_count": 17,
+    "expanded_text_bytes": 3103030,
+    "id": 12602076848,
+    "zip_bytes": 222613,
+    "zip_sha256": "sha256:cc6e4ff72e419acc96e4b6fe183f32288f723e0f04cb7660cb00ca4e324c62db"
+  },
+  "byte_deltas": {
+    "components.frameworks": {
+      "baseline_bytes": 2933741,
+      "candidate_bytes": 2933741,
+      "delta_bytes": 0,
+      "delta_percent": 0.0
+    },
+    "components.helpers": {
+      "baseline_bytes": 23503944,
+      "candidate_bytes": 11756448,
+      "delta_bytes": -11747496,
+      "delta_percent": -49.980956387574786
+    },
+    "components.main": {
+      "baseline_bytes": 34588120,
+      "candidate_bytes": 21022168,
+      "delta_bytes": -13565952,
+      "delta_percent": -39.221420533986816
+    },
+    "components.resources": {
+      "baseline_bytes": 10192341,
+      "candidate_bytes": 9588089,
+      "delta_bytes": -604252,
+      "delta_percent": -5.928490814818696
+    },
+    "components.widget": {
+      "baseline_bytes": 20813649,
+      "candidate_bytes": 10275876,
+      "delta_bytes": -10537773,
+      "delta_percent": -50.629147248519466
+    },
+    "expanded_bundle": {
+      "baseline_bytes": 92034241,
+      "candidate_bytes": 55578768,
+      "delta_bytes": -36455473,
+      "delta_percent": -39.61077160401638
+    },
+    "raw_release_products.app": {
+      "baseline_bytes": 65282952,
+      "candidate_bytes": 39837096,
+      "delta_bytes": -25445856,
+      "delta_percent": -38.97779622465602
+    },
+    "raw_release_products.cli": {
+      "baseline_bytes": 42110984,
+      "candidate_bytes": 20942904,
+      "delta_bytes": -21168080,
+      "delta_percent": -50.26736017377319
+    },
+    "raw_release_products.watchdog": {
+      "baseline_bytes": 58552,
+      "candidate_bytes": 58552,
+      "delta_bytes": 0,
+      "delta_percent": 0.0
+    },
+    "standalone_cli_adjacent_core_payload": {
+      "baseline_bytes": 432040,
+      "candidate_bytes": 0,
+      "delta_bytes": -432040,
+      "delta_percent": -100.0
+    },
+    "standalone_cli_raw_combined_payload": {
+      "baseline_bytes": 42543024,
+      "candidate_bytes": 20942904,
+      "delta_bytes": -21600120,
+      "delta_percent": -50.772413357357955
+    },
+    "standalone_cli_stripped_combined_payload": {
+      "baseline_bytes": 23449504,
+      "candidate_bytes": 11702008,
+      "delta_bytes": -11747496,
+      "delta_percent": -50.096991390521524
+    },
+    "stripped_staged_products.app": {
+      "baseline_bytes": 34588120,
+      "candidate_bytes": 21022168,
+      "delta_bytes": -13565952,
+      "delta_percent": -39.221420533986816
+    },
+    "stripped_staged_products.cli": {
+      "baseline_bytes": 23017464,
+      "candidate_bytes": 11702008,
+      "delta_bytes": -11315456,
+      "delta_percent": -49.16030714765102
+    },
+    "stripped_staged_products.watchdog": {
+      "baseline_bytes": 54440,
+      "candidate_bytes": 54440,
+      "delta_bytes": 0,
+      "delta_percent": 0.0
+    },
+    "stripped_staged_products.widget": {
+      "baseline_bytes": 20362176,
+      "candidate_bytes": 10258896,
+      "delta_bytes": -10103280,
+      "delta_percent": -49.617879739375596
+    }
+  },
+  "checks": {
+    "cold_phase_absences": 4,
+    "command_success_and_drain": 10,
+    "full_log_hashes_verified": 12,
+    "harness_hashes": 5,
+    "inventory_totals_verified": 2,
+    "json_sample_receipts_consistent": 2,
+    "phase_cleanup_absences": 4,
+    "root_cleanup_absence_verified": true,
+    "same_native_phase_observations": 4,
+    "source_input_hashes": 28
+  },
+  "cleanup": {
+    "download_scratch": {
+      "absence_verified": true,
+      "identity": [
+        65028,
+        9733880
+      ],
+      "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-cold-build-size-measurement-20261025/.evidence-cold-build-size-20261025/observation-run40199152659/.download-dwqxir6k"
+    },
+    "measurement_root": {
+      "absence_verified": true,
+      "drained": true,
+      "identity": [
+        16777231,
+        2979838
+      ],
+      "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu"
+    },
+    "samples": [
+      [
+        {
+          "absence_verified": true,
+          "drained": true,
+          "identity": [
+            16777231,
+            2983221
+          ],
+          "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build"
+        },
+        {
+          "absence_verified": true,
+          "drained": true,
+          "identity": [
+            16777231,
+            3065941
+          ],
+          "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build"
+        }
+      ],
+      [
+        {
+          "absence_verified": true,
+          "drained": true,
+          "identity": [
+            16777231,
+            3085322
+          ],
+          "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build"
+        },
+        {
+          "absence_verified": true,
+          "drained": true,
+          "identity": [
+            16777231,
+            3152828
+          ],
+          "path": "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build"
+        }
+      ]
+    ]
+  },
+  "dependency_preparation": {
+    "package_resolved_unchanged": true,
+    "patch_diff_sha256": "07b5044e54dc15633bc77d0ca9990bb5d8e33a0964bc09a3ecfe1c6cf2859f5c",
+    "patched_source_sha256": "ae563cfdf39ec7c851c7c0df1804ec88224c69a6903b78e36b538d7e6e5cce5d",
+    "pinned_source_sha256": "eba72d07934639e7791de290ea9811aae88952d363132d4116203660b67ec003",
+    "revision": "1aef85578fdd4f9eaeeb8d53b7b4fc31bf08fe27",
+    "script_sha256": "fcbd55eba975eea4af49cc0aee507d4da148c54f8951613d4cab29c353a03e39"
+  },
+  "elapsed": {
+    "active_job_seconds": 2243.0,
+    "active_mac_jobs": 1,
+    "all_command_ns": 2189184377459,
+    "all_command_seconds": 2189.1843774589997,
+    "baseline_command_ns": 1272462223042,
+    "baseline_command_seconds": 1272.462223042,
+    "candidate_command_ns": 916722154417,
+    "candidate_command_seconds": 916.722154417,
+    "driver_outside_timed_commands_seconds": 31.500005541000064,
+    "driver_wall_seconds": 2220.684383,
+    "job_outside_timed_commands_seconds": 53.815622541000266,
+    "skipped_candidate_jobs": 1,
+    "timed_commands": 10,
+    "workflow_created_to_terminal_seconds": 2247.0
+  },
+  "environment": {
+    "image_os": "macos26",
+    "image_version": "20261013.0424.1",
+    "native": {
+      "architecture": "arm64",
+      "cpu": "Apple M1 (Virtual)",
+      "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83",
+      "sdk_build": "25C58",
+      "sdk_path": "/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+      "sdk_version": "26.2",
+      "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+      "tools": {
+        "clang": {
+          "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+          "sha256": "15339439a6be4a9d33d281ec040a7e0092190b1c8d7de5f94d824b50ffae0769"
+        },
+        "ld": {
+          "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld",
+          "sha256": "d24bf72261b0a8832fa87e841b8e9a857620bb789c78cef4ad97bb2dbd6e1d29"
+        },
+        "strip": {
+          "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip",
+          "sha256": "3d3d5ce28f1d5f6b7381ee5b436ab3d4c15237c74378adb0482a0aceabbdd5ef"
+        },
+        "swift": {
+          "path": "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift",
+          "sha256": "9bbc29c4dca73682d62011992be2ecfebcaef681ad490018a48e6643ac5847b7"
+        }
+      },
+      "versions": [
+        "Xcode 26.3\nBuild version 17C529",
+        "Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)\nTarget: arm64-apple-macosx26.0",
+        "Swift Package Manager - Swift 6.2.4"
+      ]
+    }
+  },
+  "harness_head": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+  "inventories": {
+    "sample-a": {
+      "components": {
+        "frameworks": {
+          "link_count": 9,
+          "link_payload_bytes": 213,
+          "regular_file_bytes": 2933741,
+          "regular_file_count": 88
+        },
+        "helpers": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 23503944,
+          "regular_file_count": 24
+        },
+        "main": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 34588120,
+          "regular_file_count": 1
+        },
+        "resources": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 10192341,
+          "regular_file_count": 276
+        },
+        "widget": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 20813649,
+          "regular_file_count": 29
+        }
+      },
+      "expanded_bundle": {
+        "link_count": 9,
+        "link_payload_bytes": 213,
+        "regular_file_bytes": 92034241,
+        "regular_file_count": 419
+      },
+      "identity": {
+        "app_identifier": "com.jonessystems.codexbar",
+        "build_number": "135.3696",
+        "channel_none_verified": true,
+        "common": {
+          "CodexBarTeamID": "JONESLOCAL",
+          "JonesAppBundleID": "com.jonessystems.codexbar",
+          "JonesAppGroupID": "JONESLOCAL.com.jonessystems.codexbar",
+          "JonesBuildOrigin": "local",
+          "JonesBuildRun": "",
+          "JonesICloudID": "iCloud.com.jonessystems.codexbar",
+          "JonesSourceRevision": "91bd5fb4af704da9181212bea636d527a058e615",
+          "JonesStateKey": "jones",
+          "JonesUpdateChannel": "none"
+        },
+        "marketing_version": "0.56.4",
+        "widget_identifier": "com.jonessystems.codexbar.widget"
+      },
+      "raw_release_products": {
+        "app": {
+          "bytes": 65282952,
+          "sha256": "eb226d3dbbbe63a7befad90fc9972a4efa626f82de36c2376cb29f7898683ee6",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 506200,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "cli": {
+          "bytes": 42110984,
+          "sha256": "7072bc54096e8c388fbe7846bf066347005565f15e2a80b1f60a3896b205021d",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 326584,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "watchdog": {
+          "bytes": 58552,
+          "sha256": "75357bd3abff48d0e82a264e840ef5e1c8ea716bbb627a29aa03f9473681849f",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 616,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      },
+      "standalone_cli_adjacent_core_payload": {
+        "link_count": 0,
+        "link_payload_bytes": 0,
+        "regular_file_bytes": 432040,
+        "regular_file_count": 22
+      },
+      "stripped_staged_products": {
+        "app": {
+          "bytes": 34588120,
+          "sha256": "9102c11c243f943888ee2d6200c69be9900a532a3a1d3127747a4364964aa37f",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 268248,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "cli": {
+          "bytes": 23017464,
+          "sha256": "9a51754f901f5d87c49330a7797f491fa64a29729365836fb1fe8f58310b5158",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 178552,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "watchdog": {
+          "bytes": 54440,
+          "sha256": "71cf33acee0d5a0b8c15202efff024cb6059b0a648aba85f56223b495bfffeb2",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 584,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "widget": {
+          "bytes": 20362176,
+          "sha256": "687e700623f95dc021f4d2c6507a85056112c563ad5a9a2a9e29d5f0f210e36f",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 157984,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      }
+    },
+    "sample-b": {
+      "components": {
+        "frameworks": {
+          "link_count": 9,
+          "link_payload_bytes": 213,
+          "regular_file_bytes": 2933741,
+          "regular_file_count": 88
+        },
+        "helpers": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 11756448,
+          "regular_file_count": 2
+        },
+        "main": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 21022168,
+          "regular_file_count": 1
+        },
+        "resources": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 9588089,
+          "regular_file_count": 128
+        },
+        "widget": {
+          "link_count": 0,
+          "link_payload_bytes": 0,
+          "regular_file_bytes": 10275876,
+          "regular_file_count": 7
+        }
+      },
+      "expanded_bundle": {
+        "link_count": 9,
+        "link_payload_bytes": 213,
+        "regular_file_bytes": 55578768,
+        "regular_file_count": 227
+      },
+      "identity": {
+        "app_identifier": "com.jonessystems.codexbar",
+        "build_number": "135.3741",
+        "channel_none_verified": true,
+        "common": {
+          "CodexBarTeamID": "JONESLOCAL",
+          "JonesAppBundleID": "com.jonessystems.codexbar",
+          "JonesAppGroupID": "JONESLOCAL.com.jonessystems.codexbar",
+          "JonesBuildOrigin": "local",
+          "JonesBuildRun": "",
+          "JonesICloudID": "iCloud.com.jonessystems.codexbar",
+          "JonesSourceRevision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+          "JonesStateKey": "jones",
+          "JonesUpdateChannel": "none"
+        },
+        "marketing_version": "0.56.4",
+        "widget_identifier": "com.jonessystems.codexbar.widget"
+      },
+      "raw_release_products": {
+        "app": {
+          "bytes": 39837096,
+          "sha256": "1c1358d9a1e4954d9c2b0363b5fcc9e0b57363408e7ba4952303020b42261e88",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 308952,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "cli": {
+          "bytes": 20942904,
+          "sha256": "d9363f35538ed63b4b7bf86de72519d29fba5caa4dc9b1a8cc5202eee140ccfc",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 162488,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "watchdog": {
+          "bytes": 58552,
+          "sha256": "a3a9eaf3259be1fbd65ab3cf2e7f11ac6400603819e4a66bb85defabe30c2571",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 616,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      },
+      "standalone_cli_adjacent_core_payload": {
+        "link_count": 0,
+        "link_payload_bytes": 0,
+        "regular_file_bytes": 0,
+        "regular_file_count": 0
+      },
+      "stripped_staged_products": {
+        "app": {
+          "bytes": 21022168,
+          "sha256": "209b8b6a202d3f06e454f6699e639ea30c64cf572bb5c117fc5ab232e893c24d",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 163096,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "cli": {
+          "bytes": 11702008,
+          "sha256": "f0b8998e7c9a9a1f3f617bf52eed3d0c95ed4e49461f76ede951c8c8b325e5ee",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 90840,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "watchdog": {
+          "bytes": 54440,
+          "sha256": "9b0bc9d98857376de06e4dd2eb4034c0241682e93625d52d1ac77addd6a7eb8e",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 584,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        },
+        "widget": {
+          "bytes": 10258896,
+          "sha256": "4c46713b6644ffa179016d1dc1a6338a41e75cba662c6973c34e87379413e378",
+          "signature": {
+            "adhoc_flag": true,
+            "blob_bytes": 79680,
+            "cms_slot_present": false,
+            "code_directory_flags": 131074,
+            "load_command_present": true,
+            "verification": "not performed"
+          }
+        }
+      }
+    }
+  },
+  "limits": [
+    "One baseline-first pair; no statistical/general causal speedup inference.",
+    "Outer timers include fresh dependency resolution/download/planning and drain; internal Swift timers have different scope.",
+    "Project/dependency state was cold; OS/SDK page caches, network/load, order and shipped system modules were uncontrolled.",
+    "No new package codesign or app/provider launch in the reviewed measurement route; linker/vendor signature metadata exists and validity was not verified.",
+    "Native binary bytes/hashes are source-bound harness observations; binaries were deliberately not downloaded or independently rehashed.",
+    "Only normal-profile test products were compiled; the measured historical test suites were not executed.",
+    "No rerun, new campaign, source/Git/PR change, merge/install/host effect by this observer."
+  ],
+  "run": {
+    "conclusion": "success",
+    "created_at": "2026-10-25T13:46:28Z",
+    "drift": {},
+    "event": "workflow_dispatch",
+    "head_branch": "work/cold-build-size-measurement-20261025",
+    "head_sha": "16ae87423ca9017ef9f42d8a46a18ae6fff2f86a",
+    "html_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40199152659",
+    "id": 40199152659,
+    "observation_index": 5,
+    "observed_utc": "2026-10-25T14:27:24.753554+00:00",
+    "provider_headers": {
+      "x-github-request-id": "E3FE:2442F6:BF9B6B9:11C3FE60:6ADE11CC",
+      "x-ratelimit-remaining": "4956",
+      "x-ratelimit-reset": "1792941066"
+    },
+    "run_attempt": 1,
+    "run_started_at": "2026-10-25T13:46:28Z",
+    "status": "completed",
+    "updated_at": "2026-10-25T14:23:55Z",
+    "workflow_id": 393256428
+  },
+  "schema": "codexbar.cold-build-size-summary/v1",
+  "signature_observations": {
+    "sample-a": {
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 21392,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19504,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 21952,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19168,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19456,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18880,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19024,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18800,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19152,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18832,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Helpers/CodexBarCLI": {
+        "adhoc_flag": true,
+        "blob_bytes": 178552,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Helpers/CodexBarClaudeWatchdog": {
+        "adhoc_flag": true,
+        "blob_bytes": 584,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/MacOS/CodexBar": {
+        "adhoc_flag": true,
+        "blob_bytes": 268248,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget": {
+        "adhoc_flag": true,
+        "blob_bytes": 157984,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    },
+    "sample-b": {
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 21392,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19504,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 21952,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19168,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19456,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18880,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19024,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18800,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+        "format": "universal-mach-o",
+        "slices": [
+          {
+            "cpu_subtype": 3,
+            "cpu_type": 16777223,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 19152,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          },
+          {
+            "cpu_subtype": 0,
+            "cpu_type": 16777228,
+            "signature": {
+              "adhoc_flag": true,
+              "blob_bytes": 18832,
+              "cms_slot_present": true,
+              "code_directory_flags": 65538,
+              "load_command_present": true,
+              "verification": "not performed"
+            }
+          }
+        ],
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Helpers/CodexBarCLI": {
+        "adhoc_flag": true,
+        "blob_bytes": 90840,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/Helpers/CodexBarClaudeWatchdog": {
+        "adhoc_flag": true,
+        "blob_bytes": 584,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/MacOS/CodexBar": {
+        "adhoc_flag": true,
+        "blob_bytes": 163096,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      },
+      "CodexBar.app/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget": {
+        "adhoc_flag": true,
+        "blob_bytes": 79680,
+        "cms_slot_present": false,
+        "code_directory_flags": 131074,
+        "load_command_present": true,
+        "verification": "not performed"
+      }
+    }
+  },
+  "source_pair": [
+    "91bd5fb4af704da9181212bea636d527a058e615",
+    "ba523f60b7161e70a3afd201f87d49dd2b0e37fe"
+  ],
+  "status": "verified_terminal_observation",
+  "timings": {
+    "sample-a": {
+      "assembly": {
+        "argv": [
+          "bash",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/assemble.sh"
+        ],
+        "outer_ns": 4072669167,
+        "outer_seconds": 4.072669167,
+        "swift_internal_seconds": []
+      },
+      "debug": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "swift",
+          "build",
+          "--build-tests",
+          "--configuration",
+          "debug",
+          "--arch",
+          "arm64",
+          "--jobs",
+          "2",
+          "--cache-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/cache",
+          "--config-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/config",
+          "--security-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/security"
+        ],
+        "outer_ns": 620658944250,
+        "outer_seconds": 620.65894425,
+        "swift_internal_seconds": [
+          614.98
+        ]
+      },
+      "prepare": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "bash",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/prepare.sh"
+        ],
+        "outer_ns": 12638014959,
+        "outer_seconds": 12.638014959,
+        "swift_internal_seconds": []
+      },
+      "release": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "swift",
+          "build",
+          "--configuration",
+          "release",
+          "--arch",
+          "arm64",
+          "--jobs",
+          "2",
+          "--cache-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/cache",
+          "--config-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/config",
+          "--security-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/security"
+        ],
+        "outer_ns": 376354822041,
+        "outer_seconds": 376.354822041,
+        "swift_internal_seconds": [
+          374.53
+        ]
+      },
+      "widget": {
+        "argv": [
+          "/opt/homebrew/opt/python@3.15/bin/python3.15",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/Scripts/package_widget.py",
+          "--log",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcodebuild.log",
+          "--products",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/DerivedData/Build",
+          "--timeout",
+          "4200",
+          "--",
+          "/usr/bin/xcodebuild",
+          "-jobs",
+          "2",
+          "-project",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/WidgetExtension/CodexBarWidgetExtension.xcodeproj",
+          "-scheme",
+          "CodexBarWidgetExtension",
+          "-configuration",
+          "Release",
+          "-destination",
+          "generic/platform=macOS",
+          "-derivedDataPath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/DerivedData",
+          "-clonedSourcePackagesDirPath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcode-packages",
+          "-packageCachePath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-a/.build/measurement/xcode-cache",
+          "-skipPackageUpdates",
+          "-disableAutomaticPackageResolution",
+          "-skipMacroValidation",
+          "-skipPackagePluginValidation",
+          "-showBuildTimingSummary",
+          "CODEXBAR_WIDGET_BUNDLE_ID=com.jonessystems.codexbar.widget",
+          "CODEXBAR_TEAM_ID=JONESLOCAL",
+          "MARKETING_VERSION=0.56.4",
+          "CURRENT_PROJECT_VERSION=135.3696",
+          "CODE_SIGNING_ALLOWED=NO",
+          "ARCHS=arm64",
+          "ONLY_ACTIVE_ARCH=NO",
+          "build"
+        ],
+        "outer_ns": 258737772625,
+        "outer_seconds": 258.737772625,
+        "swift_internal_seconds": []
+      }
+    },
+    "sample-b": {
+      "assembly": {
+        "argv": [
+          "bash",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/assemble.sh"
+        ],
+        "outer_ns": 1331425959,
+        "outer_seconds": 1.331425959,
+        "swift_internal_seconds": []
+      },
+      "debug": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "swift",
+          "build",
+          "--build-tests",
+          "--configuration",
+          "debug",
+          "--arch",
+          "arm64",
+          "--jobs",
+          "2",
+          "--cache-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/cache",
+          "--config-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/config",
+          "--security-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/security"
+        ],
+        "outer_ns": 498384087458,
+        "outer_seconds": 498.384087458,
+        "swift_internal_seconds": [
+          494.27
+        ]
+      },
+      "prepare": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "bash",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/prepare.sh"
+        ],
+        "outer_ns": 13590098916,
+        "outer_seconds": 13.590098916,
+        "swift_internal_seconds": []
+      },
+      "release": {
+        "argv": [
+          "bash",
+          "Scripts/test.sh",
+          "--command",
+          "swift",
+          "build",
+          "--configuration",
+          "release",
+          "--arch",
+          "arm64",
+          "--jobs",
+          "2",
+          "--cache-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/cache",
+          "--config-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/config",
+          "--security-path",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/security"
+        ],
+        "outer_ns": 262954188000,
+        "outer_seconds": 262.954188,
+        "swift_internal_seconds": [
+          260.76
+        ]
+      },
+      "widget": {
+        "argv": [
+          "/opt/homebrew/opt/python@3.15/bin/python3.15",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/Scripts/package_widget.py",
+          "--log",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/xcodebuild.log",
+          "--products",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/DerivedData/Build",
+          "--timeout",
+          "4200",
+          "--",
+          "/usr/bin/xcodebuild",
+          "-jobs",
+          "2",
+          "-project",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/WidgetExtension/CodexBarWidgetExtension.xcodeproj",
+          "-scheme",
+          "CodexBarWidgetExtension",
+          "-configuration",
+          "Release",
+          "-destination",
+          "generic/platform=macOS",
+          "-derivedDataPath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/DerivedData",
+          "-clonedSourcePackagesDirPath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/xcode-packages",
+          "-packageCachePath",
+          "/Users/runner/work/CodexBar/CodexBar/.cold-build-size-dymybodu/sample-b/.build/measurement/xcode-cache",
+          "-skipPackageUpdates",
+          "-disableAutomaticPackageResolution",
+          "-skipMacroValidation",
+          "-skipPackagePluginValidation",
+          "-showBuildTimingSummary",
+          "CODEXBAR_WIDGET_BUNDLE_ID=com.jonessystems.codexbar.widget",
+          "CODEXBAR_TEAM_ID=JONESLOCAL",
+          "MARKETING_VERSION=0.56.4",
+          "CURRENT_PROJECT_VERSION=135.3741",
+          "CODE_SIGNING_ALLOWED=NO",
+          "ARCHS=arm64",
+          "ONLY_ACTIVE_ARCH=NO",
+          "build"
+        ],
+        "outer_ns": 140462354084,
+        "outer_seconds": 140.462354084,
+        "swift_internal_seconds": []
+      }
+    }
+  }
+}
