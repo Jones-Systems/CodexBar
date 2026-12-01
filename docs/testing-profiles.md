@@ -1,6 +1,6 @@
 # Test execution profiles
 
-The shipped product and offline tests cover Codex, Claude and shared behavior.
+The shipped product and offline tests cover Codex, Claude, Antigravity quota, and shared behavior.
 Unused providers, provider plugins and QuickJS, hooks and iCloud synchronization
 have been removed from source. Both `normal` and `full` remain valid profile
 names for existing SwiftPM, CLI and CI callers. The owner uses the visual menu

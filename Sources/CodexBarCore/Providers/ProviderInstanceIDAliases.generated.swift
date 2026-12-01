@@ -5,6 +5,7 @@
 extension ProviderInstanceID {
     public static let codex = UsageProvider.codex.instanceID
     public static let claude = UsageProvider.claude.instanceID
+    public static let antigravity = UsageProvider.antigravity.instanceID
 }
 
 // swiftformat:enable sortDeclarations

@@ -15,7 +15,7 @@ extension CodexBarCLI {
         if let rawOverride, ProviderSelection(argument: rawOverride) == nil {
             Self.exit(
                 code: .failure,
-                message: "Unknown provider: \(rawOverride). Use --provider codex|claude|both|all.",
+                message: "Unknown provider: \(rawOverride). Use --provider \(ProviderHelp.list).",
                 output: CLIOutputPreferences.from(values: values),
                 kind: .args)
         }

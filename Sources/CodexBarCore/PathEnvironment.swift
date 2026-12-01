@@ -47,6 +47,17 @@ public struct PathDebugSnapshot: Equatable, Sendable {
 }
 
 public enum BinaryLocator {
+    static func resolveAntigravityBinary(env: [String: String]) -> String? {
+        let fileManager = FileManager.default
+        if let override = env["ANTIGRAVITY_CLI_PATH"], !override.isEmpty {
+            return override.hasPrefix("/") && fileManager.isExecutableFile(atPath: override) ? override : nil
+        }
+        let directories = env["PATH", default: ""].split(separator: ":").map(String.init)
+            + (LoginShellPathCache.shared.current ?? [])
+            + ["\(NSHomeDirectory())/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+        return self.find("agy", in: directories.filter { $0.hasPrefix("/") }, fileManager: fileManager)
+    }
+
     public static func resolveClaudeBinary(
         env: [String: String] = ProcessInfo.processInfo.environment,
         loginPATH: [String]? = LoginShellPathCache.shared.current,

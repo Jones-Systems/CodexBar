@@ -1998,6 +1998,8 @@ enum CostUsageScanner {
                 now: now,
                 options: options,
                 checkCancellation: checkCancellation)
+        default:
+            return CostUsageDailyReport(data: [], summary: nil)
         }
     }
 

@@ -606,6 +606,8 @@ extension UsageStore {
             appendWindow(snapshot.primary, name: .session)
             appendWindow(snapshot.secondary, name: .weekly)
             appendWindow(snapshot.tertiary, name: .opus)
+        default:
+            break
         }
 
         return samplesByKey.values.sorted { lhs, rhs in

@@ -28,7 +28,7 @@ class IsolatedCICommandsTests(unittest.TestCase):
                      "workspace_attest.py"):
             shutil.copy2(ROOT / "Scripts" / name, scripts / name)
         (scripts / "test_profiles.json").write_text(json.dumps({
-            "version": 1, "normal_providers": ["codex", "claude"],
+            "version": 1, "normal_providers": ["codex", "claude", "antigravity"],
             "full_only_groups": [], "mixed_full_only": [],
         }))
         helper = scripts / "build_jobs.py"

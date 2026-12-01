@@ -2,4 +2,4 @@
 
 # Provider IDs
 
-`codex`, `claude`.
+`codex`, `claude`, `antigravity`.

@@ -8,11 +8,9 @@ read_when:
 
 # Providers
 
-CodexBar currently registers 2 provider IDs.
-The supported IDs are `codex` and `claude`.
+CodexBar registers `codex`, `claude`, and `antigravity`.
 
-This Jones Systems product compiles only Codex and Claude. Other providers,
-provider plugins, hooks and iCloud synchronization are removed. Historical
+Other providers, provider plugins, hooks and iCloud synchronization are removed. Historical
 provider guides describe the pre-removal implementation; restore from Git
 `91bd5fb4af704da9181212bea636d527a058e615` and qualify it before use.
 See the [product spec](engineering-specs/slim-codex-claude-product.md).
@@ -78,3 +76,9 @@ complete when the available scan window covers fewer days.
   local-agent JSONL files for the configured history window.
 - Status: Statuspage.io (Anthropic).
 - Details: `docs/claude.md`.
+
+
+## Antigravity
+
+- The official Antigravity CLI's read-only usage command supplies the signed-in account's quota.
+- Details: `docs/antigravity.md`.

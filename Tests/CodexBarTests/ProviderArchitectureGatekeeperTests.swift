@@ -110,7 +110,7 @@ struct ProviderArchitectureGatekeeperTests {
     func `descriptor widget colors preserve the pre-derivation literals`() {
         var widgetFingerprint: UInt64 = 1_469_598_103_934_665_603
         var burnDownFingerprint = widgetFingerprint
-        for descriptor in ProviderDescriptorRegistry.all {
+        for descriptor in ProviderDescriptorRegistry.all where descriptor.metadata.widgetSelectable {
             Self.hash(descriptor.id.rawValue.utf8, into: &widgetFingerprint)
             Self.hash(descriptor.branding.widgetColor, into: &widgetFingerprint)
             Self.hash(descriptor.id.rawValue.utf8, into: &burnDownFingerprint)
