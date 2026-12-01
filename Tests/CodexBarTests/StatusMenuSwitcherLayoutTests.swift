@@ -6,10 +6,11 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct StatusMenuSwitcherLayoutTests {
-    @Test
-    func `overview switcher segment matches provider segment height when quota bars are present`() throws {
-        let providers: [UsageProvider] = [.claude, .codex]
-        #expect(Set(providers) == Set(UsageProvider.allCases))
+    @Test(arguments: [false, true])
+    func `overview switcher segment matches provider segment height when quota bars are present`(
+        allProviders: Bool) throws
+    {
+        let providers = allProviders ? UsageProvider.allCases : [.claude, .codex]
         let view = ProviderSwitcherView(
             providers: providers,
             selected: .overview,
@@ -23,7 +24,7 @@ struct StatusMenuSwitcherLayoutTests {
         view.layoutSubtreeIfNeeded()
 
         let frames = view._test_buttonFrames()
-        #expect(frames.count == 3)
+        #expect(frames.count == providers.count + 1)
         let overviewFrame = try #require(frames.first)
 
         for frame in frames.dropFirst() {
@@ -32,13 +33,13 @@ struct StatusMenuSwitcherLayoutTests {
             #expect(frame.maxY == overviewFrame.maxY)
         }
 
-        // Overview and both retained providers use the inline layout, with quota bars on each provider.
+        // The two-provider layout uses inline icons. The full provider list stacks icons over their titles.
         #expect(view._test_rowCount() == 1)
-        #expect(view._test_rowHeight() == 30)
+        #expect(view._test_rowHeight() == (allProviders ? 36 : 30))
         #expect(overviewFrame.height == view._test_rowHeight())
         let trackFrames = view._test_quotaIndicatorTrackFrames()
-        #expect(trackFrames.count == 2)
-        #expect(view._test_quotaIndicatorFillRatios() == [0.5, 0.5])
+        #expect(trackFrames.count == providers.count)
+        #expect(view._test_quotaIndicatorFillRatios() == Array(repeating: 0.5, count: providers.count))
         #expect(view._test_quotaIndicatorVisibility().allSatisfy { !$0.trackHidden && !$0.fillHidden })
         for (frame, trackFrame) in zip(frames.dropFirst(), trackFrames) {
             #expect(trackFrame.width > 0)

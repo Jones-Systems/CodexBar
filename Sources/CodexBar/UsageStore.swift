@@ -1023,6 +1023,8 @@ extension UsageStore {
                             browserDetection: browserDetection,
                             configuration: claudeDebugConfiguration)
                     }
+                default:
+                    return "A raw usage probe is unavailable for this provider."
                 }
             }
             return await claudeDebugExecutionContext.apply {

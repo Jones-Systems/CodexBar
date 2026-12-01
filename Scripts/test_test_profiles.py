@@ -30,7 +30,7 @@ class ProfileContractTests(unittest.TestCase):
             (root / "Scripts").mkdir()
             (root / "Tests").mkdir()
             (root / "Tests/Example.swift").write_text("import Testing\n")
-            base = {"version": 1, "normal_providers": ["codex", "claude"], "mixed_full_only": [],
+            base = {"version": 1, "normal_providers": ["codex", "claude", "antigravity"], "mixed_full_only": [],
                     "full_only_groups": [{"id": "unused", "category": "unused_provider", "reason": "Unused feature",
                                           "files": ["Tests/Example.swift"]}]}
             def load(manifest):

@@ -8,7 +8,7 @@ read_when:
 
 # Configuration
 
-CodexBar reads one local JSON file for Codex and Claude provider settings.
+CodexBar reads one local JSON file for provider settings.
 API keys, manual cookies, source selection, ordering and token accounts stay
 scoped to their provider. Runtime cookie caches and provider OAuth credentials
 retain their existing Keychain boundaries.

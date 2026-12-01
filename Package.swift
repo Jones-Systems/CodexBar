@@ -18,7 +18,7 @@ let sqlite3LinkerSettings: [LinkerSetting] = if let sqlite3LibDir, !sqlite3LibDi
     []
 }
 
-// Keep normal/full as compatible runner inputs; both compile the retained Codex/Claude product.
+// Keep normal/full as compatible runner inputs; both compile the same product sources.
 // Deleted feature source and its tests are restored from Git history, not a test profile.
 struct TestProfileManifest: Decodable {
     struct Group: Decodable {

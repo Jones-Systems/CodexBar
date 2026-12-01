@@ -7,5 +7,6 @@ enum ProviderImplementationManifest {
     static let makeImplementations: [@Sendable () -> any ProviderImplementation] = [
         { CodexProviderImplementation() },
         { ClaudeProviderImplementation() },
+        { AntigravityProviderImplementation() },
     ]
 }

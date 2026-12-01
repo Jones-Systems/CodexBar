@@ -6,5 +6,6 @@ public enum ProviderManifest {
     public static let allDescriptors: [ProviderDescriptor] = [
         CodexProviderDescriptor.descriptor,
         ClaudeProviderDescriptor.descriptor,
+        AntigravityProviderDescriptor.descriptor,
     ]
 }

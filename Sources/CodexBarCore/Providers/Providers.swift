@@ -21,6 +21,7 @@ public struct ProviderDebugPaneCapabilities: Sendable {
 public enum UsageProvider: String, CaseIterable, Sendable, Codable {
     case codex
     case claude
+    case antigravity
 }
 
 // swiftformat:enable sortDeclarations

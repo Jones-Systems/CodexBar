@@ -41,7 +41,7 @@ def load_manifest(root: Path | None = None) -> dict:
     root = root or ROOT
     manifest = json.loads((root / MANIFEST).read_text())
     if (set(manifest) != {"version", "normal_providers", "full_only_groups", "mixed_full_only"}
-            or manifest["version"] != 1 or manifest["normal_providers"] != ["codex", "claude"]):
+            or manifest["version"] != 1 or manifest["normal_providers"] != ["codex", "claude", "antigravity"]):
         raise ValueError("Unsupported test profile manifest")
     paths: set[str] = set()
     group_ids: set[str] = set()

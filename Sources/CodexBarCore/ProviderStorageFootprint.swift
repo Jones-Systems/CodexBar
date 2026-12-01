@@ -319,6 +319,8 @@ public enum ProviderStoragePathCatalog {
                         isDirectory: true) // JONES(trial-identity)
                     .path,
             ]
+        default:
+            []
         }
 
         return Self.uniqueStandardizedPaths(candidates)

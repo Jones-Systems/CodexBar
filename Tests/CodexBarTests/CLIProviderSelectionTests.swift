@@ -7,11 +7,16 @@ struct CLIProviderSelectionTests {
     @Test
     func `help lists retained providers and shared output controls`() {
         for help in [CodexBarCLI.rootHelp(version: "0.0.0"), CodexBarCLI.usageHelp(version: "0.0.0")] {
-            #expect(help.contains("--provider codex|claude|both|all"))
+            #expect(help.contains("--provider codex|claude|antigravity|both|all"))
             for flag in ["--json", "--json-only", "--json-output", "--log-level", "--verbose"] {
                 #expect(help.contains(flag))
             }
         }
+    }
+
+    @Test(arguments: ["antigravity", "agy"])
+    func `selects Antigravity by provider name and CLI alias`(rawID: String) {
+        #expect(ProviderSelection(argument: rawID)?.asList == [.antigravity])
     }
 
     @Test(arguments: ["cursor", "gemini", "fixture-plugin"])
