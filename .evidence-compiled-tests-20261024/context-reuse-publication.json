@@ -1,0 +1,41 @@
+{
+  "schema": "codexbar.native-context-reuse-publication/v1",
+  "url": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "head": "6b0ee22549375c2397af8d2085020aae1b95230d",
+  "headBranch": "work/mac-build-once-test-shards-20261024",
+  "base": "work/used-feature-tests-20261024",
+  "baseSha": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "repository": "Jones-Systems/CodexBar",
+  "repositoryId": 1425008735,
+  "draft": false,
+  "state": "open",
+  "bodyMatches": true,
+  "checks": "pending parent-owned hosted observation; not polled",
+  "parentHead": "1c94f73676de7c4b91e08c18ac2f354a8c046702",
+  "normalPush": true,
+  "childWatching": false,
+  "checkpointSha256": "cba860bb177014267d924c59f762efe4c469a8f3ef1da2c13da5cfca93f9205d",
+  "residualDiffSha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "frozenPatchesUnchanged": true,
+  "nightlyScheduleUnchanged": true,
+  "allNativeLimitsRootsAliasesAndApisUnchanged": true,
+  "syntheticDag": {
+    "beforeResolvedEdges": 16385,
+    "beforeRouteContexts": 1265,
+    "afterResolvedEdges": 135,
+    "afterMemoMisses": 24,
+    "afterMemoHits": 48,
+    "images": 24,
+    "processes": 4
+  },
+  "localChecks": {
+    "tests": 186,
+    "seconds": 18.242,
+    "skips": 0,
+    "pathGateAggregate": "pass",
+    "documentationLinks": 302,
+    "makeTestExit": 2,
+    "makeCheckExit": 2
+  },
+  "limitations": "Linux fixture/contract proof only; real hosted work counters/native closure/both shards/overhead/savings await parent-owned observation."
+}

@@ -1,0 +1,34 @@
+{
+  "evidence_files_sha256": {
+    "WORK_NOTE.md": "1487691d94a8f946f014a218553284253406b1b1b1b5eba6b45245e142976d36",
+    "completed-jobs.json": "b66dd460e4881a3a7a36650854bdc27c6a53c7cf051abd1cbb1165791fcd0a1c",
+    "derive_receipt.py": "22529d2d836fe2a89d74e6e043b96f1f3f97436de3aa074db00e63156be814e5",
+    "receipt.json": "88536d840604e4a00438c4f037a3c7556ecf1aa9ecb2dd68ac302d2e2c0daa1a",
+    "receipt.sha256": "f8f0159443d26f1c580b61b975c559098f7233439a01be36870f220a7f4e6cbb",
+    "report.md": "31e7bf7a52528ecd37eefb1b9a1597175193e95d1d8de8571dc819403388cab5"
+  },
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "git_or_remote_mutations_performed": false,
+  "index_empty": true,
+  "new_benchmarks_or_artifact_downloads_or_native_execution": false,
+  "no_watcher_or_poll": true,
+  "qualified_head": "951c99a96b052e1a70898e75330554403bb643b3",
+  "schema": "codexbar.compiled-test-evidence-closure/v1",
+  "scope": "Untracked task-owned evidence only; qualified source held; PR41 integration owned by root/product lane",
+  "single_completed_jobs_read": true,
+  "tracked_diff_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "tracked_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86"
+}

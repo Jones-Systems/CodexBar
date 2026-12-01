@@ -1,0 +1,9 @@
+Fixture scratch parent (owned): /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-6t0mfglm
+Swift test profile: normal
++ python3 -m unittest test_swift_test_native
+..............................................................
+----------------------------------------------------------------------
+Ran 62 tests in 2.956s
+
+OK
+Fixture scratch parent removed and absence verified: /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-6t0mfglm

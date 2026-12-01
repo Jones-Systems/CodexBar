@@ -1,0 +1,17 @@
+{
+  "base": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "base_branch": "work/used-feature-tests-20261024",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "checkpoint_sha256": "cc213034689dc87106ed877bef343b99243a82fbfef1dfc1ba6a73c2835778de",
+  "child_watching": false,
+  "draft": false,
+  "head": "a61c4c6c2c36e62f188d5ec0686a4c9887a37228",
+  "head_and_body_readback": "matched",
+  "hosted_current_candidate_result": "not observed by child",
+  "native_linked": true,
+  "observed_at_utc": "2026-10-24T21:44:31.672894+00:00",
+  "open": true,
+  "root_ci_owner": true,
+  "schema": "codexbar.resolver-publication/v1",
+  "url": "https://github.com/Jones-Systems/CodexBar/pull/40"
+}

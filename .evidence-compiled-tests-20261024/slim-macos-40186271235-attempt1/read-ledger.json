@@ -1,0 +1,49 @@
+{
+  "job_log_failed_transport": {
+    "correction": "Allow raw escape bytes into bounded evidence file only; never render raw log text or execute it.",
+    "endpoint": "repos/Jones-Systems/CodexBar/actions/jobs/121147664261/logs",
+    "exit_code": 1,
+    "role": "producer",
+    "stderr": "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway",
+    "successful_log_reads": 0
+  },
+  "job_log_reads": [
+    {
+      "bytes": 2055698,
+      "endpoint": "repos/Jones-Systems/CodexBar/actions/jobs/121147664261/logs",
+      "job_id": 121147664261,
+      "role": "producer",
+      "sha256": "5521b839f285f3df6fdf5a7bd6940a33a561f97b474b3ce1f7646e72fa6d2756",
+      "successful_reads": 1
+    },
+    {
+      "bytes": 3623824,
+      "endpoint": "repos/Jones-Systems/CodexBar/actions/jobs/121150862828/logs",
+      "job_id": 121150862828,
+      "role": "shard0",
+      "sha256": "be7310b3aa342bf8442691a073775284957dc04c58cfabd1d6fdbe42798ffd13",
+      "successful_reads": 1
+    },
+    {
+      "bytes": 3118341,
+      "endpoint": "repos/Jones-Systems/CodexBar/actions/jobs/121150862820/logs",
+      "job_id": 121150862820,
+      "role": "shard1",
+      "sha256": "5136cf97878da07c00eb2ab1cd361b871684acdac7cc40158ccf5a881d4ce295",
+      "successful_reads": 1
+    }
+  ],
+  "jobs_read": {
+    "earlier_failed_read": {
+      "exit_code": 1,
+      "note": "Initial bounded gh read failed with 99 stderr bytes, whose content was not retained. One bounded retry produced the saved attempt-1 response. No status poll.",
+      "stderr_bytes": 99,
+      "stderr_not_retained": true
+    },
+    "endpoint": "repos/Jones-Systems/CodexBar/actions/runs/40186271235/attempts/1/jobs?per_page=100",
+    "response_bytes": 31855,
+    "sha256": "95015ae47c3ca8a16079ec58d8f912103beb3c9d7d5c8e7cecd1ce017f2ffdc4",
+    "successful_reads": 1
+  },
+  "scope": "original completed attempt 1 only; no current run or retry observation"
+}

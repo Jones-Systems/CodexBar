@@ -1,0 +1,63 @@
+{
+  "actual_alias_metadata": null,
+  "actual_canonical_destination": null,
+  "boundary": "No new root or alias admitted; native metadata is still required. Ordinary bounded diagnostic repair authorized by root October 24, 2026 18:49:07 EDT.",
+  "build_allowed": false,
+  "closure_seconds": 8.335764874999995,
+  "diagnostic": {
+    "candidates": [
+      {
+        "canonical": null,
+        "kind": "missing",
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/MobileDevice.framework/Versions/A/MobileDevice",
+        "sha256": null
+      },
+      {
+        "canonical": null,
+        "kind": "missing",
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+        "sha256": null
+      },
+      {
+        "canonical": null,
+        "kind": "uninspected",
+        "path": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+        "sha256": null
+      }
+    ],
+    "chain": [
+      {
+        "path": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+        "subtype": 2147483650
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Versions/A/XCUIAutomation",
+        "subtype": 0
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework/Versions/A/XCTest",
+        "subtype": 0
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+        "subtype": 0
+      }
+    ],
+    "executable": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+    "install_name": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+    "loader": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+    "mode": "swiftpm-test",
+    "rpaths": [],
+    "truncated": false,
+    "type": "resolver",
+    "unapproved_declarations": []
+  },
+  "head": "d2e395c15f7843cba9399f050297c0dfbc806c23",
+  "host_seconds": 7.948293166000013,
+  "host_status": "complete",
+  "logical": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+  "producer_job_id": 121009136349,
+  "reason": "runtime-symlink-escapes-root",
+  "run_id": 40139845453,
+  "schema": "codexbar.mobiledevice-observed-escape/v1"
+}

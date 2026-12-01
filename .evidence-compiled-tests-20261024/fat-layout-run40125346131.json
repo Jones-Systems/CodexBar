@@ -1,0 +1,2735 @@
+{
+  "archive_sha256": "4e3c508a8def9ea525ad3a188a58f093ad5ee9d91ac553167a0144bfe0d6db46",
+  "artifact_id": 12573057357,
+  "artifact_zip_sha256": "67557ec347e18b9fbf09f33ed3ed95146f69b2633ba33313e65acd4be49faa41",
+  "entries": 22022,
+  "images": {
+    ".build/arm64-apple-macosx/debug/AdaptiveReplayCLI": {
+      "cpu": 16777228,
+      "file_bytes": 565312,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c00000100000000020000001f000000300e00008500200000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBar": {
+      "cpu": 16777228,
+      "file_bytes": 100753776,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "@rpath/Sparkle.framework/Versions/B/Sparkle",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Charts.framework/Versions/A/Charts",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport",
+            "weak": true
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Network.framework/Versions/A/Network",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreLocation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIntents.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftSpatial.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreGraphics.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c000001000000000200000049000000302100008500210000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarCLI": {
+      "cpu": 16777228,
+      "file_bytes": 62105232,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c000001000000000200000035000000d81900008500210000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarClaudeWatchdog": {
+      "cpu": 16777228,
+      "file_bytes": 106960,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c00000100000000020000001f000000900b00008500200000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarClaudeWebProbe": {
+      "cpu": 16777228,
+      "file_bytes": 57277616,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c000001000000000200000035000000d81900008500210000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarCostStoreCrashProbe": {
+      "cpu": 16777228,
+      "file_bytes": 57273072,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c000001000000000200000035000000d81900008500210000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarPackageTests.xctest/Contents/MacOS/CodexBarPackageTests": {
+      "cpu": 16777228,
+      "file_bytes": 365674200,
+      "kind": 8,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "@rpath/Sparkle.framework/Versions/B/Sparkle",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Charts.framework/Versions/A/Charts",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport",
+            "weak": true
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Network.framework/Versions/A/Network",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/_AppIntents_SwiftUI.framework/Versions/A/_AppIntents_SwiftUI",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreLocation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIntents.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftSpatial.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          },
+          {
+            "path": "@rpath/Testing.framework/Versions/A/Testing",
+            "weak": false
+          },
+          {
+            "path": "@rpath/libXCTestSwiftSupport.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreGraphics.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 8,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path/../../../",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c00000100000000080000004a000000102200008500010000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarWidget": {
+      "cpu": 16777228,
+      "file_bytes": 59472592,
+      "kind": 2,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libsqlite3.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/_AppIntents_SwiftUI.framework/Versions/A/_AppIntents_SwiftUI",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreImage.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreLocation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIntents.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftMetal.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftOSLog.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObservation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftQuartzCore.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftSpatial.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswift_StringProcessing.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftos.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftsimd.dylib",
+            "weak": true
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cffaedfe0c00000100000000020000003c000000281c00008500210000000000",
+      "slices": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Autoupdate": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000400000054ca00000000e0100000c000000000005c000000553f00000000e",
+      "file_bytes": 726000,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libz.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libbz2.1.0.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libxar.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000400000054ca00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 347296,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000019000000e80d00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 349168,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000020000001a000000e00e00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 376832,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Sparkle": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000778e00000000e0100000c000000000007c00000072ad00000000e",
+      "file_bytes": 977616,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          }
+        ],
+        "kind": 6,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000778e00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 489696,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000600000019000000500f00008500100200000000",
+          "header_subtype": 3,
+          "kind": 6,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 469712,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000060000001a000000481000008500100200000000",
+          "header_subtype": 0,
+          "kind": 6,
+          "offset": 507904,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "fat_table_hex": "cafebabe000000020100000700000003000040000001e2a00000000e0100000c000000000002400000022f000000000e",
+      "file_bytes": 290560,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe000000020100000700000003000040000001e2a00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 123552,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000017000000200e00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 143104,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000018000000180f00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 147456,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000102b00000000e0100000c0000000000018000000161000000000e",
+      "file_bytes": 188672,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000102b00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 66224,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000014000000b00c00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 90368,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000015000000a80d00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 98304,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000400000014aa00000000e0100000c000000000001c0000001a8f00000000e",
+      "file_bytes": 223472,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000400000014aa00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 84640,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000018000000000e00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 108784,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000019000000f80e00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 114688,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Autoupdate": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000400000054ca00000000e0100000c000000000005c000000553f00000000e",
+      "file_bytes": 726000,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libz.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libbz2.1.0.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libxar.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000400000054ca00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 347296,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000019000000e80d00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 349168,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000020000001a000000e00e00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 376832,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Sparkle": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000778e00000000e0100000c000000000007c00000072ad00000000e",
+      "file_bytes": 977616,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "weak": false
+          }
+        ],
+        "kind": 6,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000778e00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 489696,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000600000019000000500f00008500100200000000",
+          "header_subtype": 3,
+          "kind": 6,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 469712,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000060000001a000000481000008500100200000000",
+          "header_subtype": 0,
+          "kind": 6,
+          "offset": 507904,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "fat_table_hex": "cafebabe000000020100000700000003000040000001e2a00000000e0100000c000000000002400000022f000000000e",
+      "file_bytes": 290560,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe000000020100000700000003000040000001e2a00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 123552,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000017000000200e00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 143104,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000018000000180f00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 147456,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000102b00000000e0100000c0000000000018000000161000000000e",
+      "file_bytes": 188672,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000102b00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 66224,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000014000000b00c00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 90368,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000015000000a80d00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 98304,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000400000014aa00000000e0100000c000000000001c0000001a8f00000000e",
+      "file_bytes": 223472,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000400000014aa00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 84640,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000018000000000e00008500200000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 108784,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000019000000f80e00008500200000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 114688,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/dSYMs/Autoupdate.dSYM/Contents/Resources/DWARF/Autoupdate": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000004000099cf1000000050100000c0000000000099d400008bca900000005",
+      "file_bytes": 1202665,
+      "parsed": null,
+      "parser": "not-loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000004000099cf1000000050100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 630001,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000a00000007000000c80d00000000000000000000",
+          "header_subtype": 3,
+          "kind": 10,
+          "offset": 64,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 572585,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000a00000009000000c80e00000000000000000000",
+          "header_subtype": 0,
+          "kind": 10,
+          "offset": 630080,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/dSYMs/Downloader.xpc.dSYM/Contents/Resources/DWARF/Downloader": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000004000200ba2000000050100000c0000000000200c00001f920a00000005",
+      "file_bytes": 4169226,
+      "parsed": null,
+      "parser": "not-loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000004000200ba2000000050100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 2100130,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000a00000007000000c80d00000000000000000000",
+          "header_subtype": 3,
+          "kind": 10,
+          "offset": 64,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 2069002,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000a00000009000000c80e00000000000000000000",
+          "header_subtype": 0,
+          "kind": 10,
+          "offset": 2100224,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/dSYMs/Installer.xpc.dSYM/Contents/Resources/DWARF/Installer": {
+      "fat_table_hex": "cafebabe00000002010000070000000300000040002c47f5000000050100000c00000000002c4840002bd9cf00000005",
+      "file_bytes": 5775887,
+      "parsed": null,
+      "parser": "not-loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300000040002c47f5000000050100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 2902005,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000a00000007000000780d00000000000000000000",
+          "header_subtype": 3,
+          "kind": 10,
+          "offset": 64,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 2873807,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000a00000009000000780e00000000000000000000",
+          "header_subtype": 0,
+          "kind": 10,
+          "offset": 2902080,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/dSYMs/Sparkle.framework.dSYM/Contents/Resources/DWARF/Sparkle": {
+      "fat_table_hex": "cafebabe00000002010000070000000300000040003f950b000000050100000c00000000003f9560003e011100000005",
+      "file_bytes": 8230513,
+      "parsed": null,
+      "parser": "not-loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300000040003f950b000000050100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 4166923,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000a00000006000000d00d00000000000000000000",
+          "header_subtype": 3,
+          "kind": 10,
+          "offset": 64,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 4063505,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000a00000008000000d00e00000000000000000000",
+          "header_subtype": 0,
+          "kind": 10,
+          "offset": 4167008,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/dSYMs/Updater.app.dSYM/Contents/Resources/DWARF/Updater": {
+      "fat_table_hex": "cafebabe0000000201000007000000030000004000051c6a000000050100000c0000000000051cc00004f65300000005",
+      "file_bytes": 660243,
+      "parsed": null,
+      "parser": "not-loadable",
+      "prefix_hex": "cafebabe0000000201000007000000030000004000051c6a000000050100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 334954,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000a00000007000000180e00000000000000000000",
+          "header_subtype": 3,
+          "kind": 10,
+          "offset": 64,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 325203,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000a00000009000000180f00000000000000000000",
+          "header_subtype": 0,
+          "kind": 10,
+          "offset": 335040,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/BinaryDelta": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000b20700000000e0100000c00000000000b8000000a81000000000e",
+      "file_bytes": 1442048,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libbz2.1.0.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libxar.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libxml2.2.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libz.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftFoundation.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000b20700000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 729200,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000022000000201400008500210000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 688384,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000023000000681400008500210000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 753664,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/generate_appcast": {
+      "fat_table_hex": "cafebabe000000020100000700000003000040000010ec100000000e0100000c0000000000114000000fb5600000000e",
+      "file_bytes": 2159968,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libbz2.1.0.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libxar.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libcompression.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libz.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftFoundation.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe000000020100000700000003000040000010ec100000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 1109008,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe07000001030000000200000024000000a01500008500210000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 1029472,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000025000000e81500008500210000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 1130496,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/generate_keys": {
+      "fat_table_hex": "cafebabe000000020100000700000003000040000009f4a00000000e0100000c00000000000a40000009b7700000000e",
+      "file_bytes": 1308528,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftFoundation.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe000000020100000700000003000040000009f4a00000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 652448,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe0700000103000000020000001e000000481100008500210000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 636784,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000020000001f000000f01000008500210000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 671744,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/sign_update": {
+      "fat_table_hex": "cafebabe00000002010000070000000300004000000a87400000000e0100000c00000000000b0000000a09300000000e",
+      "file_bytes": 1378608,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftFoundation.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300004000000a87400000000e0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 689984,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe0700000103000000020000001e000000e81100008500210000000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 16384,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 657712,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c00000100000000020000001f000000e01100008500210000000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 720896,
+          "subtype": 0
+        }
+      ]
+    },
+    ".build/lint-tools/bin/swiftformat": {
+      "fat_table_hex": "cafebabe00000002010000070000000300002000002788880000000d0100000c000000000027c0000023ab180000000e",
+      "file_bytes": 4942616,
+      "parsed": {
+        "dependencies": [
+          {
+            "path": "/usr/lib/dyld",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libSystem.B.dylib",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "weak": false
+          },
+          {
+            "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libc++.1.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/libobjc.A.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCore.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftCoreFoundation.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDarwin.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftDispatch.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftIOKit.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+            "weak": false
+          },
+          {
+            "path": "/usr/lib/swift/libswiftXPC.dylib",
+            "weak": true
+          },
+          {
+            "path": "/usr/lib/swift/libswiftFoundation.dylib",
+            "weak": false
+          }
+        ],
+        "kind": 2,
+        "rpaths": [
+          "/usr/lib/swift",
+          "@loader_path",
+          "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx"
+        ],
+        "subtype": 0
+      },
+      "parser": "loadable",
+      "prefix_hex": "cafebabe00000002010000070000000300002000002788880000000d0100000c",
+      "slices": [
+        {
+          "archive": false,
+          "bytes": 2590856,
+          "cpu": 16777223,
+          "header_cpu": 16777223,
+          "header_hex": "cffaedfe0700000103000000020000001e000000c81100008500210400000000",
+          "header_subtype": 3,
+          "kind": 2,
+          "offset": 8192,
+          "subtype": 3
+        },
+        {
+          "archive": false,
+          "bytes": 2337560,
+          "cpu": 16777228,
+          "header_cpu": 16777228,
+          "header_hex": "cffaedfe0c000001000000000200000020000000d01100008500210400000000",
+          "header_subtype": 0,
+          "kind": 2,
+          "offset": 2605056,
+          "subtype": 0
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Read-only binary headers; no extraction or native execution.",
+    "Selected external Xcode/system tools are not included in the archive."
+  ],
+  "manifest_sha256": "4e175017a0d80bde4f04ba3a215b71897e20fd7b877734b066e781da60202195",
+  "native_runtime": {
+    "reason": "unsupported-fat-arm64-slices",
+    "status": "unavailable"
+  },
+  "payload_bytes": 3764782103,
+  "schema": "codexbar.compiled-fat-layout/v1",
+  "seconds": 28.28592353395652,
+  "source_revision": "6aa2105df28e5d5a9b7b724a3e8605428d37fc12"
+}

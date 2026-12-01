@@ -1,0 +1,26 @@
+{
+  "authority_effect": "none",
+  "retrieval": "read-only official documentation on this turn",
+  "sources": [
+    {
+      "fact": "Workflow file must exist on default branch; an existing workflow can be selected on another branch with --ref.",
+      "kind": "GitHub dispatch",
+      "url": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow"
+    },
+    {
+      "fact": "Dispatch ref is a branch or tag name; expected SHA must be independently checked by repository inputs.",
+      "kind": "GitHub workflow REST API",
+      "url": "https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event"
+    },
+    {
+      "fact": "Standard macos-26 is ARM64; hosted standard jobs use fresh VMs. The label does not pin an image revision.",
+      "kind": "GitHub hosted runner",
+      "url": "https://docs.github.com/en/actions/reference/runners/github-hosted-runners"
+    },
+    {
+      "fact": "Scratch and shared cache directories are independent options; record actual toolchain capability and fixed cache treatment.",
+      "kind": "SwiftPM build options",
+      "url": "https://github.com/swiftlang/swift-package-manager/blob/main/Sources/PackageManagerDocs/Documentation.docc/SwiftBuild.md"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "admission": {
+    "admission": {
+      "agent_batch_ceiling": 10,
+      "broad_test_allowed": true,
+      "cpu_batch_ceiling": 10,
+      "measurements": {
+        "cpu_psi_some_avg10_percent": 0.45,
+        "cpu_used_percent": 14.73,
+        "effective_cpu_capacity": 16.0,
+        "normalized_load_one_minute": 0.19,
+        "one_fully_used_core_percent": 6.25,
+        "ram_available_gib": 48.86,
+        "sampled_steal_percent": 0.0
+      },
+      "memory_batch_ceiling": 10,
+      "serial_test_process_ceiling": 1,
+      "summary": "CPU 14.73% used; 48.86 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."
+    },
+    "collected_at_utc": "2026-10-24T22:29:37Z",
+    "errors": [],
+    "schema": "work-capacity-admission/v1",
+    "status": "ok",
+    "unavailable_sources": [],
+    "warnings": []
+  },
+  "admission_roots": [
+    "/Library/Developer/PrivateFrameworks/CoreDevice.framework",
+    "/Library/Developer/PrivateFrameworks/CoreDeviceUtilities.framework"
+  ],
+  "affected_union": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 13.366,
+    "skipped": 0,
+    "tests": 150
+  },
+  "base": "4a9391a4028c18152a8d807f010a7f034285b53e",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "diagnostic_inventory": {
+    "authority": "data only; cannot prove resolution/completeness or admit targets",
+    "inspected_declarations": 4096,
+    "io": "none beyond already parsed and whole-file-hashed admitted images",
+    "records": 64,
+    "time": "shared existing budget"
+  },
+  "early_gate": "Complete host plus unsupported selected-tool closure fails before compilation; unavailable-host and existing postbuild/worker strict fallback retained.",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "make_check": {
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "native_gap": "Real CoreDeviceUtilities recursive runtime closure and both-shard qualification remain unproved; root owns hosted watching.",
+  "observed_edge_sha256": "973e5c84a39179f721aa6c147de99567c903fbf222419dec01fe26107a17722e",
+  "regression": {
+    "after": {
+      "assertion": "explicit CoreDeviceUtilities policy admits the ARM64e declared edge",
+      "outcome": "pass"
+    },
+    "base": "4a9391a4028c18152a8d807f010a7f034285b53e",
+    "before": {
+      "outcome": "incomplete",
+      "reason": "runtime-path-outside-approved-roots"
+    },
+    "before_source_sha256": "8f67385258f6ce3b9ba8c7baa72964021e2805c315aa65ff8084c369cd3dee40",
+    "candidate_source_sha256": "2a895f7ffc8daf14866a71035f1688fd3d3c9cde501f7fa28bbe4b4f62f11d58",
+    "check_sha256": "65c61a210a27e4dd7e76964dc9dc5ab65fef95cde4b569eb2026d2ae2de87b46",
+    "fixture": "test_coredevice_utilities_edge_preserves_arm64e_and_requires_explicit_second_root",
+    "fixture_sha256": "8027521f79b4324f4ca796a566954a652ea5f3324d4258eb111bb1a87518ab9c",
+    "limitations": "Linux synthetic Mach-O fixture maps each version's exact permitted roots into owned scratch; no native API or Apple framework execution",
+    "schema": "codexbar.coredevice-utilities-regression/v1",
+    "scratch_removed": true
+  },
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "residual_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "schema": "codexbar.native-selected-runtime-checkpoint/v1",
+  "source_sha256": {
+    "Scripts/ci_swift_test_native.py": "2a895f7ffc8daf14866a71035f1688fd3d3c9cde501f7fa28bbe4b4f62f11d58",
+    "Scripts/test_swift_test_artifact.py": "8d05c7480124dcfd7222e545166e8ef65af03df7e45b7db8a2a18daec4913a9d",
+    "Scripts/test_swift_test_native.py": "8027521f79b4324f4ca796a566954a652ea5f3324d4258eb111bb1a87518ab9c",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "ae94d7fb0509f41507e4c636568402e04c68570360055876cbede4d29a870ec1",
+    "docs/work-notes/compiled-test-native-compatibility.md": "013e5bd7da38e24587c0ba54245ff8af137c2ad5807c8e8119e439d7d69690d7"
+  }
+}

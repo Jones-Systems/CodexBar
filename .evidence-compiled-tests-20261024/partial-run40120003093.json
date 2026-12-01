@@ -1,0 +1,615 @@
+{
+  "jobs": [
+    {
+      "attempts": {
+        "count": 0,
+        "elapsed_seconds_sum": 0,
+        "nonzero_exit_count": 0,
+        "retry_count": 0
+      },
+      "completed_at": "2026-10-24T18:30:26Z",
+      "conclusion": "success",
+      "events": [
+        {
+          "event": "discovery",
+          "schema": "codexbar.swift-test-evidence/v1",
+          "sha256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+          "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652",
+          "test_id_count": 7358
+        },
+        {
+          "archive_bytes": 1091433869,
+          "archive_sha256": "5ab806efa71be7440e41a71d6ea499d2fa3d67ae5660df6ab4b22fbb5f2d587a",
+          "entries": 22022,
+          "event": "build-exported",
+          "identity": {
+            "image_os": "macos26",
+            "image_version": "20261013.0424.1",
+            "package_sha256": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+            "profile": "normal",
+            "profile_manifest_sha256": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+            "repository": "Jones-Systems/CodexBar",
+            "resolved_sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+            "run_attempt": "1",
+            "run_id": "40120003093",
+            "runner_arch": "ARM64",
+            "runner_os": "macOS",
+            "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652",
+            "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+            "workflow_ref": "Jones-Systems/CodexBar/.github/workflows/ci.yml@refs/pull/40/merge",
+            "workspace": "/Users/runner/work/CodexBar/CodexBar"
+          },
+          "manifest_sha256": "4782a5774cc3652874b806c4ce8163e6f107a32010e0c5dbe8c48c482f80b794",
+          "payload_bytes": 3764723547,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "seconds": 42.79886116700004,
+          "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652"
+        }
+      ],
+      "fixture_cleanup": [
+        "2026-10-24T18:29:43.9793290Z Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-fnlclra2"
+      ],
+      "id": 120949328974,
+      "name": "swift-build-macos",
+      "runner_seconds_excluding_queue": 775.0,
+      "setup": [
+        "2026-10-24T18:17:32.5535080Z Version: 20261012.601",
+        "2026-10-24T18:17:32.5541400Z 26.6.2",
+        "2026-10-24T18:17:32.5541740Z 25G83",
+        "2026-10-24T18:17:32.5542920Z Image: macos-26-arm64",
+        "2026-10-24T18:17:32.5543420Z Version: 20261013.0424.1"
+      ],
+      "started_at": "2026-10-24T18:17:31Z",
+      "steps": [
+        {
+          "completed_at": "2026-10-24T18:17:33Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:17:32Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:17:37Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 4.0,
+          "started_at": "2026-10-24T18:17:33Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:17:40Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:17:37Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:17:44Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "seconds": 4.0,
+          "started_at": "2026-10-24T18:17:40Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:18:13Z",
+          "conclusion": "success",
+          "name": "Restore SwiftPM build cache",
+          "seconds": 29.0,
+          "started_at": "2026-10-24T18:17:44Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:18:13Z",
+          "conclusion": "success",
+          "name": "Require an exact cache hit for a warm campaign",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:18:13Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:19:24Z",
+          "conclusion": "success",
+          "name": "Check app locales and Swift formatting",
+          "seconds": 71.0,
+          "started_at": "2026-10-24T18:18:13Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:19:24Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:19:24Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:29:44Z",
+          "conclusion": "success",
+          "name": "Build and export macOS tests once",
+          "seconds": 620.0,
+          "started_at": "2026-10-24T18:19:24Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:29:57Z",
+          "conclusion": "success",
+          "name": "Upload compiled macOS tests",
+          "seconds": 13.0,
+          "started_at": "2026-10-24T18:29:44Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:29:58Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:29:57Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:22Z",
+          "conclusion": "success",
+          "name": "Post Restore SwiftPM build cache",
+          "seconds": 24.0,
+          "started_at": "2026-10-24T18:29:58Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:23Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:30:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:23Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:30:23Z"
+        }
+      ],
+      "summary": {
+        "Build artifact seconds": "42.8",
+        "Discovered selections": "0",
+        "Discovered test identities": "7358",
+        "Discovery manifest SHA256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+        "Discovery seconds": "6.2",
+        "Execution seconds": "0.0",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "0",
+        "Full-group retries": "0",
+        "Group size": "12",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "0",
+        "Selected manifest SHA256": "",
+        "Selected selections": "0",
+        "Shard": "none",
+        "Test build seconds": "558.8",
+        "Timed out groups": "0",
+        "Total seconds": "611.5"
+      }
+    },
+    {
+      "attempts": {
+        "count": 87,
+        "elapsed_seconds_sum": 527.327734,
+        "nonzero_exit_count": 0,
+        "retry_count": 0
+      },
+      "completed_at": "2026-10-24T18:41:28Z",
+      "conclusion": "success",
+      "events": [
+        {
+          "archive_sha256": "5ab806efa71be7440e41a71d6ea499d2fa3d67ae5660df6ab4b22fbb5f2d587a",
+          "event": "build-restored",
+          "identity": {
+            "image_os": "macos26",
+            "image_version": "20261013.0424.1",
+            "package_sha256": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+            "profile": "normal",
+            "profile_manifest_sha256": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+            "repository": "Jones-Systems/CodexBar",
+            "resolved_sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+            "run_attempt": "1",
+            "run_id": "40120003093",
+            "runner_arch": "ARM64",
+            "runner_os": "macOS",
+            "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652",
+            "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+            "workflow_ref": "Jones-Systems/CodexBar/.github/workflows/ci.yml@refs/pull/40/merge",
+            "workspace": "/Users/runner/work/CodexBar/CodexBar"
+          },
+          "payload_bytes": 3764723547,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "seconds": 17.461915707999992,
+          "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652"
+        },
+        {
+          "event": "discovery",
+          "schema": "codexbar.swift-test-evidence/v1",
+          "sha256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+          "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652",
+          "test_id_count": 7358
+        },
+        {
+          "event": "selection",
+          "schema": "codexbar.swift-test-evidence/v1",
+          "sha256": "6f5f474d4c0166b8bf1c534b674fc0465bea10c56d14905bf9bd3ad6e170273e",
+          "shard_count": 2,
+          "shard_index": 1,
+          "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652"
+        }
+      ],
+      "fixture_cleanup": [
+        "2026-10-24T18:41:21.0889800Z Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-s4lvri5k"
+      ],
+      "id": 120952328223,
+      "name": "swift-test-macos (1, 2)",
+      "runner_seconds_excluding_queue": 660.0,
+      "setup": [
+        "2026-10-24T18:30:29.4988350Z Version: 20261012.601",
+        "2026-10-24T18:30:29.4992770Z 26.6.2",
+        "2026-10-24T18:30:29.4993100Z 25G83",
+        "2026-10-24T18:30:29.4994250Z Image: macos-26-arm64",
+        "2026-10-24T18:30:29.4994610Z Version: 20261013.0424.1"
+      ],
+      "started_at": "2026-10-24T18:30:28Z",
+      "steps": [
+        {
+          "completed_at": "2026-10-24T18:30:31Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "seconds": 2.0,
+          "started_at": "2026-10-24T18:30:29Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:34Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:30:31Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:37Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:30:34Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:40Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:30:37Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:41Z",
+          "conclusion": "skipped",
+          "name": "Prepare campaign evidence",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:30:40Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:41Z",
+          "conclusion": "success",
+          "name": "Require producer artifact identity",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:30:41Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:41Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:30:41Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:49Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "seconds": 68.0,
+          "started_at": "2026-10-24T18:30:41Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:49Z",
+          "conclusion": "success",
+          "name": "Prepare synthetic reset timing captures",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:49Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:21Z",
+          "conclusion": "success",
+          "name": "Swift Test",
+          "seconds": 572.0,
+          "started_at": "2026-10-24T18:31:49Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:21Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:21Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "success",
+          "name": "Upload synthetic reset timing captures",
+          "seconds": 2.0,
+          "started_at": "2026-10-24T18:41:21Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "success",
+          "name": "Remove runner-local reset timing captures",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "skipped",
+          "name": "Collect crash reports on failure",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "success",
+          "name": "Summarize macOS shard",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "skipped",
+          "name": "Validate campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "skipped",
+          "name": "Upload campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:23Z",
+          "conclusion": "skipped",
+          "name": "Remove uploaded campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:24Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:41:23Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:41:25Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:41:24Z"
+        }
+      ],
+      "summary": {
+        "Build artifact seconds": "17.5",
+        "Discovered selections": "697",
+        "Discovered test identities": "7358",
+        "Discovery manifest SHA256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+        "Discovery seconds": "20.2",
+        "Execution seconds": "529.0",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "87",
+        "Full-group retries": "0",
+        "Group size": "4",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "87",
+        "Selected manifest SHA256": "6f5f474d4c0166b8bf1c534b674fc0465bea10c56d14905bf9bd3ad6e170273e",
+        "Selected selections": "348",
+        "Shard": "2/2",
+        "Test build seconds": "0.0",
+        "Timed out groups": "0",
+        "Total seconds": "570.4"
+      }
+    },
+    {
+      "attempts": {
+        "count": 0,
+        "elapsed_seconds_sum": 0,
+        "nonzero_exit_count": 0,
+        "retry_count": 0
+      },
+      "completed_at": "2026-10-24T18:31:26Z",
+      "conclusion": "failure",
+      "events": [],
+      "fixture_cleanup": [
+        "2026-10-24T18:31:20.6689990Z Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-uuec8nb1"
+      ],
+      "id": 120952328273,
+      "name": "swift-test-macos (0, 2)",
+      "runner_seconds_excluding_queue": 58.0,
+      "setup": [
+        "2026-10-24T18:30:29.5638770Z Version: 20261021.618",
+        "2026-10-24T18:30:29.5663740Z 26.6.2",
+        "2026-10-24T18:30:29.5664950Z 25G83",
+        "2026-10-24T18:30:29.5668930Z Image: macos-26-arm64",
+        "2026-10-24T18:30:29.5670250Z Version: 20261021.0445.8"
+      ],
+      "started_at": "2026-10-24T18:30:28Z",
+      "steps": [
+        {
+          "completed_at": "2026-10-24T18:30:30Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:30:29Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:34Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 4.0,
+          "started_at": "2026-10-24T18:30:30Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:36Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "seconds": 2.0,
+          "started_at": "2026-10-24T18:30:34Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:39Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:30:36Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:40Z",
+          "conclusion": "skipped",
+          "name": "Prepare campaign evidence",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:30:39Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:40Z",
+          "conclusion": "success",
+          "name": "Require producer artifact identity",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:30:40Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:30:40Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:30:40Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:16Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "seconds": 36.0,
+          "started_at": "2026-10-24T18:30:40Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:17Z",
+          "conclusion": "success",
+          "name": "Prepare synthetic reset timing captures",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:31:16Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:20Z",
+          "conclusion": "failure",
+          "name": "Swift Test",
+          "seconds": 3.0,
+          "started_at": "2026-10-24T18:31:17Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:20Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:20Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "success",
+          "name": "Upload synthetic reset timing captures",
+          "seconds": 2.0,
+          "started_at": "2026-10-24T18:31:20Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "success",
+          "name": "Remove runner-local reset timing captures",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "success",
+          "name": "Collect crash reports on failure",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "success",
+          "name": "Summarize macOS shard",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "skipped",
+          "name": "Validate campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "skipped",
+          "name": "Upload campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:22Z",
+          "conclusion": "skipped",
+          "name": "Remove uploaded campaign evidence",
+          "seconds": 0.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:23Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:31:22Z"
+        },
+        {
+          "completed_at": "2026-10-24T18:31:24Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "seconds": 1.0,
+          "started_at": "2026-10-24T18:31:23Z"
+        }
+      ],
+      "summary": {
+        "Build artifact seconds": "0.0",
+        "Discovered selections": "0",
+        "Discovered test identities": "0",
+        "Discovery manifest SHA256": "",
+        "Discovery seconds": "0.0",
+        "Execution seconds": "0.0",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "0",
+        "Full-group retries": "0",
+        "Group size": "4",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "0",
+        "Selected manifest SHA256": "",
+        "Selected selections": "0",
+        "Shard": "1/2",
+        "Test build seconds": "0.0",
+        "Timed out groups": "0",
+        "Total seconds": "3.3"
+      }
+    }
+  ],
+  "limits": [
+    "Only completed exact assigned jobs were read; root owns CI watching.",
+    "Failed shard0 duration makes total unsuitable for a savings claim.",
+    "Step API times are rounded to seconds; harness evidence provides finer compile/restore/run durations.",
+    "Successful cleanup step result is distinct from explicit fixture absence evidence."
+  ],
+  "partial_combined_mac_runner_minutes_excluding_queue": 24.883333333333333,
+  "partial_critical_path_seconds_from_producer_start": 1437.0,
+  "pr_head": "19749e9e59c41d5a345cfcd8256add571755dbff",
+  "qualification": "failed: shard0 identity mismatch; no full-success performance comparison",
+  "run_id": 40120003093,
+  "schema": "codexbar.partial-build-handoff-evidence/v1"
+}

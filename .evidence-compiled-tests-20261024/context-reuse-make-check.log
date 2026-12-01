@@ -1,0 +1,41 @@
+Fixture scratch parent (owned): /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-30i6mywo
+Swift test profile: normal
++ make check
+./Scripts/lint.sh lint
+Test profile contract OK: normal; manifest c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436
+node:internal/child_process:1191
+    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);
+                   ^
+
+<ref *1> Error: spawnSync plutil ENOENT
+    at Object.spawnSync (node:internal/child_process:1191:20)
+    at spawnSync (node:child_process:929:24)
+    at execFileSync (node:child_process:972:15)
+    at readCatalog (file:///home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/check-app-locales.mjs:44:18)
+    at file:///home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/check-app-locales.mjs:9:17
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'spawnSync plutil',
+  path: 'plutil',
+  spawnargs: [
+    '-convert',
+    'json',
+    '-o',
+    '-',
+    '/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Sources/CodexBar/Resources/en.lproj/Localizable.strings'
+  ],
+  error: [Circular *1],
+  status: null,
+  signal: null,
+  output: null,
+  pid: 0,
+  stdout: undefined,
+  stderr: undefined
+}
+
+Node.js v24.22.1
+make: *** [Makefile:22: check] Error 1
+Fixture scratch parent removed and absence verified: /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-30i6mywo

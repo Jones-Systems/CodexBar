@@ -1,0 +1,82 @@
+{
+  "agents_reviews_watcher_polls_manualcampaigns_merge_install": false,
+  "authority_effect": "none",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "evidence_files": {
+    "WORK_NOTE.md": {
+      "bytes": 2032,
+      "sha256": "a67dbcee8f4790f2f7093d3e7904a10e62815614f3bc62c129592a87d63c3fc9"
+    },
+    "completed-attempt1-jobs.json": {
+      "bytes": 31855,
+      "sha256": "95015ae47c3ca8a16079ec58d8f912103beb3c9d7d5c8e7cecd1ce017f2ffdc4"
+    },
+    "derive_receipt.py": {
+      "bytes": 49123,
+      "sha256": "571d4c15bf35298924c346f3e1c0563c63633cf0311022ae029f3e5d39171fc2"
+    },
+    "initial-state.json": {
+      "bytes": 1217,
+      "sha256": "7898f4e3441876c6e4f8b2e01b08b3b346f98c746ad91b5aa88cb380ff96be22"
+    },
+    "read-ledger.json": {
+      "bytes": 1945,
+      "sha256": "c0b4bfe9bc499f1c77e2e020376473b3db04d59c1371449f7d7cef67281f820d"
+    },
+    "receipt.json": {
+      "bytes": 1060421,
+      "sha256": "bc128566764118517cc42a8f38b984041a4c4514b57420c5a982a3f202cc94ea"
+    },
+    "receipt.sha256": {
+      "bytes": 79,
+      "sha256": "2d21283e30432497cf6c0fce780e729ba8d7f9071cd1b9158d475f3516e4e7a5"
+    },
+    "report.md": {
+      "bytes": 12315,
+      "sha256": "a12c5331bf4c0750df6a96a173e7d6078754458ddccd7902ee4db21cb79f4027"
+    },
+    "root-green-attempt2.json": {
+      "bytes": 2512,
+      "sha256": "a777198a2d98783a114c562a01a833e8fbf17cb4f72e7c49d2eb51cda97a3132"
+    },
+    "run40186271235-producer.log": {
+      "bytes": 2055698,
+      "sha256": "5521b839f285f3df6fdf5a7bd6940a33a561f97b474b3ce1f7646e72fa6d2756"
+    },
+    "run40186271235-shard0.log": {
+      "bytes": 3623824,
+      "sha256": "be7310b3aa342bf8442691a073775284957dc04c58cfabd1d6fdbe42798ffd13"
+    },
+    "run40186271235-shard1.log": {
+      "bytes": 3118341,
+      "sha256": "5136cf97878da07c00eb2ab1cd361b871684acdac7cc40158ccf5a881d4ce295"
+    }
+  },
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "index_empty": true,
+  "measurement_attempt": 1,
+  "measurement_pr_head": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+  "measurement_run": 40186271235,
+  "new_tests_builds_benchmarks_artifacts_or_native_execution": false,
+  "prior_receipt_unchanged": true,
+  "qualified_source_held_at": "951c99a96b052e1a70898e75330554403bb643b3",
+  "retained_evidence_bytes_excluding_this_manifest": 9959362,
+  "retention": "Durable task evidence held for root synthesis; no cleanup or worktree retirement authorized.",
+  "schema": "codexbar.compiled-test-evidence-closure/v1",
+  "source_index_refs_remote_mutated": false,
+  "tracked_diff_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "tracked_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86"
+}

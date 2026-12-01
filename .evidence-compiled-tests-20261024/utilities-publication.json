@@ -1,0 +1,38 @@
+{
+  "base_branch": "work/used-feature-tests-20261024",
+  "base_sha": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "checkpoint_sha256": "bfe519aeb7f477ef0a199e7de616a25e5b0aa1101fc7b468edaefe3685e9196f",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "head": "ae59e4509595390808c2052d81dfbaf8058bc127",
+  "hosted_watch": "root-owned; no polling/manual campaign; this child watch disabled",
+  "make_check": {
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "native_qualified": false,
+  "normal_push_verified": true,
+  "parent": "4a9391a4028c18152a8d807f010a7f034285b53e",
+  "pr": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "pr_body_readback_matches": true,
+  "pr_open_non_draft": true,
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schedule_unchanged": true,
+  "schema": "codexbar.native-selected-runtime-publication/v1",
+  "scoped_paths_quiescent": true,
+  "tests": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 13.366,
+    "skipped": 0,
+    "tests": 150
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "benchmark_lock_acquired_nonblocking": true,
+  "cleanup": "exact empty canonical owned directory removed with rmdir; absence verified",
+  "device": 65028,
+  "head": "05519fd74561d16156f81de7b19ea9cad8f3485d",
+  "inode": 4270210,
+  "logged_checks": "161 assertions passed plus path-gate/aggregate and 302 links",
+  "lost_session_id": 47773,
+  "next_check_reason": "obtain a complete wrapper exit and automatic cleanup receipt after lost process handle",
+  "owned_empty_directory": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-49nfzp39",
+  "prior_exact_invocation_absent": true,
+  "recorded_at": "2026-10-24T23:31:09.982988+00:00",
+  "schema": "codexbar.owned-test-interruption-recovery/v1",
+  "wrapper_exit_status": "unavailable after interruption"
+}

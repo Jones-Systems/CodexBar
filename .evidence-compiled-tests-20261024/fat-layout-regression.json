@@ -1,0 +1,25 @@
+{
+  "candidate_source_sha256": "c0b47207b2ae13c3dfc8609b00c8c0ce54604830c7ac91a2cfd85f494922ce66",
+  "check": "test_distinct_arm64_variants_keep_all_dependencies_rpaths_and_full_abi",
+  "check_source_sha256": "d712c16935780a96d60d0c79c74ae6489ebb302c7a03db33a3a164b32e39f99b",
+  "platform": "Linux",
+  "preimage": "9b7a1ef81fbf333ba09118d149d86baf011e4c6f",
+  "preimage_source_sha256": "4510bd3e9d80c15ec41f0e2b017194c882b8e1157cc08d218ef5f4b47d4b7d54",
+  "python": "3.13.5",
+  "results": {
+    "candidate": {
+      "seconds": 0.0025898399762809277,
+      "subcase_errors": 0,
+      "success": true,
+      "tests_run": 1
+    },
+    "preimage": {
+      "discriminating_failure": "unsupported-fat-arm64-slices",
+      "seconds": 0.005432381993159652,
+      "subcase_errors": 6,
+      "success": false,
+      "tests_run": 1
+    }
+  },
+  "source": "Scripts/ci_swift_test_native.py"
+}

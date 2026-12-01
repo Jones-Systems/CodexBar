@@ -1,0 +1,46 @@
+{
+  "base_branch": "work/used-feature-tests-20261024",
+  "base_sha": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "checkpoint_sha256": "98bee2b735c5d565860648fcc272a5adcc2c1e1ddfb364cf0e8e3a481a687b2d",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "guidance_refresh": {
+    "defaults_and_constitution_read": true,
+    "delivery_owner_identical_to_prior_snapshot": true,
+    "snapshot": "2a1368608afc40b279e38128a981deb6",
+    "snapshot_ci_route": ".github/AGENTS.md missing; actual project/native CI skill and explicit scoped owner instructions retained"
+  },
+  "head": "05519fd74561d16156f81de7b19ea9cad8f3485d",
+  "hosted_watch": "root only; child watch disabled; no polling/manual campaign",
+  "make_check": {
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "native_gap": "Actual MobileDevice canonical destination/first alias is unknown; no root or alias admitted. Known precompile failure remains. Root alone watches hosted evidence before proposing an exact mapping.",
+  "native_qualified": false,
+  "normal_push_verified": true,
+  "observed_escape_evidence_sha256": "4de3ef159c232dcd1bd3df2bce0aa9dd0612af3782001cc1ea906cbcea36aa38",
+  "parent": "d2e395c15f7843cba9399f050297c0dfbc806c23",
+  "pr": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "pr_body_readback_matches": true,
+  "pr_open_non_draft": true,
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "roots_aliases_schedule_gate_batching_fallback_unchanged": true,
+  "schema": "codexbar.native-selected-runtime-publication/v1",
+  "scoped_paths_quiescent": true,
+  "tests": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 14.647,
+    "skipped": 0,
+    "tests": 154
+  }
+}

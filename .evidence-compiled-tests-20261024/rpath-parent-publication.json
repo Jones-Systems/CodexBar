@@ -1,0 +1,44 @@
+{
+  "base": {
+    "branch": "work/used-feature-tests-20261024",
+    "sha": "515334773b60c8ff278710d96738d6055ed1a2b0"
+  },
+  "checkpoint_sha256": "e7df67d77bc002f13bc2735676b607fa8e1ee104dd1c0447cde4bf6165856f88",
+  "checks": {
+    "documentation_local_links": 302,
+    "exit": 0,
+    "make_check": {
+      "final_attempt": "nonblocking lock busy",
+      "final_attempt_exit": 75,
+      "final_attempts": 4,
+      "prior_exit": 2,
+      "reason": "plutil unavailable"
+    },
+    "make_test": {
+      "exit": 2,
+      "reason": "Swift unavailable"
+    },
+    "path_gate_aggregate": "pass",
+    "seconds": 18.283,
+    "skips": 0,
+    "tests": 199,
+    "union_log_sha256": "f345d906915d99116b8a05eae2359d6a6d745cd5365aaaca59f350a7613bc1d4"
+  },
+  "child_watching": false,
+  "head": "951c99a96b052e1a70898e75330554403bb643b3",
+  "hosted_current_candidate": "pending parent-owned observation; no child polling",
+  "limitations": "Contained Linux filesystem/parser/contract evidence only; complete Mac/native closure, both-shard qualification, overhead/savings pending parent-owned observation",
+  "linked": true,
+  "normal_push": true,
+  "parent": "6b0ee22549375c2397af8d2085020aae1b95230d",
+  "patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "pr": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "pr_body_readback": "exact match",
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schema": "codexbar.native-rpath-parent-publication/v1",
+  "scratch_absent": true,
+  "source_sha256": "46e865b36ef32c095394e7defc3639ddca6dcc32048f880beff951a7feb960f0"
+}

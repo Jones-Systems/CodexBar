@@ -1,0 +1,85 @@
+{
+  "approved_root": "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework",
+  "boundary_readback": "root message October 24, 2026 18:40:40 EDT",
+  "build_allowed": false,
+  "closure_seconds": 8.021381415999997,
+  "diagnostic": {
+    "candidates": [
+      {
+        "canonical": null,
+        "kind": "missing",
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Mercury.framework/Versions/A/Mercury",
+        "sha256": null
+      },
+      {
+        "canonical": null,
+        "kind": "missing",
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury",
+        "sha256": null
+      },
+      {
+        "canonical": null,
+        "kind": "uninspected",
+        "path": "<outside-approved-roots:2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86>",
+        "sha256": null
+      }
+    ],
+    "chain": [
+      {
+        "path": "/Library/Developer/PrivateFrameworks/CoreDeviceUtilities.framework/Versions/A/CoreDeviceUtilities",
+        "subtype": 2147483650
+      },
+      {
+        "path": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+        "subtype": 2147483650
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Versions/A/XCUIAutomation",
+        "subtype": 0
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework/Versions/A/XCTest",
+        "subtype": 0
+      },
+      {
+        "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+        "subtype": 0
+      }
+    ],
+    "executable": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+    "install_name": "<outside-approved-roots:2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86>",
+    "loader": "/Library/Developer/PrivateFrameworks/CoreDeviceUtilities.framework/Versions/A/CoreDeviceUtilities",
+    "mode": "swiftpm-test",
+    "rpaths": [],
+    "truncated": false,
+    "type": "resolver",
+    "unapproved_declarations": [
+      {
+        "dylinker": false,
+        "install_name": "<outside-approved-roots:2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86>",
+        "loader": "/Library/Developer/PrivateFrameworks/CoreDeviceUtilities.framework/Versions/A/CoreDeviceUtilities",
+        "loader_sha256": "7273b32e384d31dae7caef1c729aa1ad7d32dc7f421d8040c67c9e85c12b9358",
+        "subtype": 2147483650,
+        "weak": false
+      },
+      {
+        "dylinker": false,
+        "install_name": "<outside-approved-roots:2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86>",
+        "loader": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+        "loader_sha256": "b10a6aebb8412c2305468e29ad04fb185216f5e78db8b3e8f986407d1de7730a",
+        "subtype": 2147483650,
+        "weak": false
+      }
+    ]
+  },
+  "head": "ae59e4509595390808c2052d81dfbaf8058bc127",
+  "host_seconds": 11.07552800000002,
+  "host_status": "complete",
+  "install_name": "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury",
+  "install_name_sha256": "2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86",
+  "new_target_reads": 0,
+  "producer_job_id": 121006864795,
+  "reason": "runtime-path-outside-approved-roots",
+  "run_id": 40139096386,
+  "schema": "codexbar.mercury-edge/v1"
+}

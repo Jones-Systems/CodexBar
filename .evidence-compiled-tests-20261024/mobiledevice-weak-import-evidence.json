@@ -1,0 +1,139 @@
+{
+  "authority_effect": "none; proposal only, no production code/admission changed",
+  "candidate_hint_only": "A public third-party MobileDevice analysis supplied the internal-extension spelling; identity is established independently by exact actual runner declaration-hash equality, not by trusting that analysis.",
+  "event": {
+    "build_allowed": false,
+    "closure_seconds": 10.330387833000032,
+    "diagnostic": {
+      "candidates": [
+        {
+          "canonical": null,
+          "kind": "missing",
+          "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/DeviceInterface.framework/Versions/A/DeviceInterface",
+          "sha256": null
+        },
+        {
+          "canonical": null,
+          "kind": "missing",
+          "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks/DeviceInterface.framework/Versions/A/DeviceInterface",
+          "sha256": null
+        },
+        {
+          "canonical": null,
+          "kind": "uninspected",
+          "path": "<outside-approved-roots:007b89b1d29ed72a2fb9a48c74264545f343b4172db93cacb128c3be46822adb>",
+          "sha256": null
+        }
+      ],
+      "chain": [
+        {
+          "path": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+          "subtype": 2147483650
+        },
+        {
+          "path": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+          "subtype": 2147483650
+        },
+        {
+          "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Versions/A/XCUIAutomation",
+          "subtype": 0
+        },
+        {
+          "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework/Versions/A/XCTest",
+          "subtype": 0
+        },
+        {
+          "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+          "subtype": 0
+        }
+      ],
+      "executable": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+      "install_name": "<outside-approved-roots:007b89b1d29ed72a2fb9a48c74264545f343b4172db93cacb128c3be46822adb>",
+      "loader": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+      "mode": "swiftpm-test",
+      "rpaths": [],
+      "truncated": false,
+      "type": "resolver",
+      "unapproved_declarations": [
+        {
+          "dylinker": false,
+          "install_name": "<outside-approved-roots:007b89b1d29ed72a2fb9a48c74264545f343b4172db93cacb128c3be46822adb>",
+          "loader": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+          "loader_sha256": "87490526530f31bc31ee3f981a9b625540996aa67606cc4fb67b019502e4aad8",
+          "subtype": 2147483650,
+          "weak": true
+        },
+        {
+          "dylinker": false,
+          "install_name": "<outside-approved-roots:7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d2d4ffa9b1e90c4f2>",
+          "loader": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+          "loader_sha256": "87490526530f31bc31ee3f981a9b625540996aa67606cc4fb67b019502e4aad8",
+          "subtype": 2147483650,
+          "weak": true
+        }
+      ]
+    },
+    "event": "native-tool-preflight",
+    "host_seconds": 11.584166374999995,
+    "host_status": "complete",
+    "reason": "runtime-path-outside-approved-roots",
+    "schema": "codexbar.swift-test-evidence/v1",
+    "source_revision": "7b74d45cfccd0710204ce218f4d6975a2b7e8f00",
+    "status": "unavailable"
+  },
+  "head": "4d88540d0960a055d881156957296c34f65826a9",
+  "job_id": 121019287928,
+  "new_boundary_proposed": {
+    "exact_file": "/Library/Apple/usr/appleinternal/lib/libMobileRestoreInternalExtensions.dylib",
+    "framework_root": "/Library/Apple/System/Library/PrivateFrameworks/DeviceInterface.framework",
+    "new_aliases": [],
+    "parent_directories_admitted": false
+  },
+  "observed_at": "2026-10-24T23:43:39.751602+00:00",
+  "preservation": {
+    "index_clean": true,
+    "no_new_hosted_run_or_tests": true,
+    "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+    "root_is_sole_ci_watcher": true
+  },
+  "primary_source_urls": [
+    "https://raw.githubusercontent.com/apple-oss-distributions/dyld/main/dyld/JustInTimeLoader.cpp",
+    "https://raw.githubusercontent.com/apple-oss-distributions/dyld/main/dyld/Loader.cpp",
+    "https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPFrameworks/Concepts/WeakLinking.html"
+  ],
+  "producer_log": "/home/malcolmjones/.local/share/jones-code-reports/test-efficiency-20261024/codexbar-breakdown/run40143266253-producer.log",
+  "producer_log_sha256": "07ef5e23e95616d1a802cdcc942ab757c28cf7526d18144b4b361885e3ae2964",
+  "run_id": 40143266253,
+  "schema": "codexbar.mobiledevice-weak-import-evidence/v1",
+  "verified_declarations": [
+    {
+      "alias_metadata": "not observed",
+      "encoding": "ASCII",
+      "loader_sha256": "87490526530f31bc31ee3f981a9b625540996aa67606cc4fb67b019502e4aad8",
+      "matches_actual_declaration": true,
+      "path": "/Library/Apple/System/Library/PrivateFrameworks/DeviceInterface.framework/Versions/A/DeviceInterface",
+      "path_sha256": "007b89b1d29ed72a2fb9a48c74264545f343b4172db93cacb128c3be46822adb",
+      "presence": "uninspected/unknown",
+      "subtype": 2147483650,
+      "weak": true
+    },
+    {
+      "alias_metadata": "not observed",
+      "encoding": "ASCII",
+      "loader_sha256": "87490526530f31bc31ee3f981a9b625540996aa67606cc4fb67b019502e4aad8",
+      "matches_actual_declaration": true,
+      "path": "/Library/Apple/usr/appleinternal/lib/libMobileRestoreInternalExtensions.dylib",
+      "path_sha256": "7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d2d4ffa9b1e90c4f2",
+      "presence": "uninspected/unknown",
+      "subtype": 2147483650,
+      "weak": true
+    }
+  ],
+  "weak_semantics": {
+    "absent": "only actual approved candidate lookup absence with canonical ancestor validation and negative bounded cache membership; record weak edge with targets=[]",
+    "cache_only_external_without_supported_file_closure": "incomplete proof, never silently omitted",
+    "present": "canonical regular file, whole-file hash and recursive declared native closure",
+    "unsupported_or_access_error": "incomplete proof, never assumed absent"
+  },
+  "worktree": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024"
+}

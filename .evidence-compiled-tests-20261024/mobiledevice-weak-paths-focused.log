@@ -1,0 +1,61 @@
+Fixture scratch parent (owned): /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-lv3dx_fn
+Swift test profile: normal
++ python3 -m unittest test_swift_test_native
+.............................EF................F..............
+======================================================================
+ERROR: test_mobiledevice_cache_answer_cannot_bypass_alias_validation_or_full_hash (test_swift_test_native.NativeTests.test_mobiledevice_cache_answer_cannot_bypass_alias_validation_or_full_hash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/test_swift_test_native.py", line 1176, in test_mobiledevice_cache_answer_cannot_bypass_alias_validation_or_full_hash
+    fingerprint = host.closure(include_build=False)
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 704, in closure
+    return RuntimeClosure(self).collect(include_build=include_build)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 1011, in collect
+    raise failure from (error if failure is not error else None)
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 977, in collect
+    self.walk(key, (), key, mode, bindings, variant)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 941, in walk
+    target = self.resolve(dependency, chain, executable, mode, bindings)
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 900, in resolve
+    self.host.prove_missing(logical)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 674, in prove_missing
+    need(not self.cache_contains(path), "runtime-cache-only-dependency-unproven")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/ci_swift_test_native.py", line 79, in need
+    raise UnsupportedRuntime(reason)
+ci_swift_test_native.UnsupportedRuntime: runtime-cache-only-dependency-unproven
+
+======================================================================
+FAIL: test_mobiledevice_contained_version_links_work_but_leaf_escape_and_missing_target_reject (test_swift_test_native.NativeTests.test_mobiledevice_contained_version_links_work_but_leaf_escape_and_missing_target_reject)
+----------------------------------------------------------------------
+ci_swift_test_native.UnsupportedRuntime: runtime-missing-alias-unproven
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/test_swift_test_native.py", line 1260, in test_mobiledevice_contained_version_links_work_but_leaf_escape_and_missing_target_reject
+    with self.assertRaisesRegex(native.UnsupportedRuntime, "unresolved-runtime-dependency"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "unresolved-runtime-dependency" does not match "runtime-missing-alias-unproven"
+
+======================================================================
+FAIL: test_reviewed_mobiledevice_weak_paths_are_exact_observed_declarations (test_swift_test_native.NativeTests.test_reviewed_mobiledevice_weak_paths_are_exact_observed_declarations)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/Scripts/test_swift_test_native.py", line 613, in test_reviewed_mobiledevice_weak_paths_are_exact_observed_declarations
+    self.assertEqual(hashlib.sha256(os.fsencode(path)).hexdigest(), digest)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d2d4ffa9b1e90c4f2' != '7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d4ffa9b1e90c4f2'
+- 7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d2d4ffa9b1e90c4f2
+?                                                 --
++ 7b64426e60ed950a9c11fbc008a2006774e7371e561d7d2d4ffa9b1e90c4f2
+
+
+----------------------------------------------------------------------
+Ran 62 tests in 3.038s
+
+FAILED (failures=2, errors=1)
+Fixture scratch parent removed and absence verified: /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-lv3dx_fn

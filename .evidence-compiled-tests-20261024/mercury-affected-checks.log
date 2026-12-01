@@ -1,0 +1,41 @@
+Fixture scratch parent (owned): /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer
+Swift test profile: normal
++ /bin/bash -euc 
+export PYTHONDONTWRITEBYTECODE=1
+PYTHONPATH=Scripts python3 .evidence-compiled-tests-20261024/prove_mercury_repair.py > .evidence-compiled-tests-20261024/mercury-regression-result.json
+PYTHONPATH=Scripts python3 -m unittest test_swift_test_artifact test_swift_test_evidence test_ci_isolated_commands
+./Scripts/test_ci_path_gate.sh
+node Scripts/check-documentation-links.mjs
+
+................................................................................................CodexBarTests.Alpha/test_one()
+CodexBarTests.Alpha/test_two(argument:)
+CodexBarTests.Legacy/test_example
+CodexBarTests.`top/level works`()
+Recovered SwiftPM Sparkle test runtime; retrying discovery once.
+Swift test evidence: {"event": "discovery", "schema": "codexbar.swift-test-evidence/v1", "sha256": "340fc5d0e0f89f70e505236abf4c75d56cd4a611d1f2a72ba2c750251d998900", "source_revision": null, "test_ids": ["CodexBarTests.Alpha/test_one()", "CodexBarTests.Alpha/test_two(argument:)", "CodexBarTests.Legacy/test_example", "CodexBarTests.`top/level works`()"]}
+.CodexBarTests.Alpha/test_one()
+CodexBarTests.Alpha/test_two(argument:)
+CodexBarTests.Legacy/test_example
+CodexBarTests.`top/level works`()
++ swift test list
+Library not loaded: @rpath/Sparkle.framework/Versions/B/Sparkle
+tried: /fixture/PackageFrameworks/Sparkle.framework/Versions/B/Sparkle
+..............................................+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-5b3h7zzu/workspace/Scripts/test.sh --command swift test --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-lxxvhsxb/workspace/Scripts/test.sh --shard-index 0 --shard-count 2 --command swift test --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-vnt0wojy/workspace/Scripts/test.sh --command swift test --filter FocusedTests -j12
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-e63jlk91/workspace/Scripts/test.sh --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-dqajzv20/workspace/Scripts/test-plugin-engines.sh
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-orduo_ej/workspace/Scripts/test-plugin-engines.sh
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-8gca818z/workspace/Scripts/test-plugin-engines.sh --jsc-only
++ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-8gca818z/workspace/Scripts/test-plugin-engines.sh --jsc-only
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer/ci-command-proof-5ih52pqn/workspace/Scripts/test-plugin-engines.sh --unknown
+.
+----------------------------------------------------------------------
+Ran 151 tests in 14.759s
+
+OK
+Timestamp race fixture: {"race":{"changed":true,"injection":{"observed_after":[65028,4259242,33204,10,1700000005123456798,1792881747277938810],"observed_before":[65028,4259242,33204,10,1700000005123456798,1792881747277938810],"read_ordinal":1,"real_after":[65028,4259242,33204,10,1700000005123456798,1792881747281938813],"real_before":[65028,4259242,33204,10,1700000005123456798,1792881747277938810],"snapshot":1,"snapshot_read_ordinal":1},"read_ordinal":4,"reads_by_snapshot":{"1":2,"2":2},"snapshot":2},"receipt":{"applied":0,"attempted":0,"elapsed_seconds":0.001102,"input_byte_limit":67108864,"metadata_byte_limit":4194304,"mode":"replay","partial_replay_possible":false,"path_limit":8192,"reason":"input content differs from committed source","status":"failed","time_limit_seconds":20}}
+Timestamp race fixture: {"race":{"changed":true,"injection":{"observed_after":[65028,4259242,33204,10,1700000005123456798,1792881747373938873],"observed_before":[65028,4259242,33204,10,1700000005123456798,1792881747373938873],"read_ordinal":3,"real_after":[65028,4259242,33204,10,1700000005123456798,1792881747377938876],"real_before":[65028,4259242,33204,10,1700000005123456798,1792881747373938873],"snapshot":2,"snapshot_read_ordinal":1},"read_ordinal":6,"reads_by_snapshot":{"1":2,"2":4},"snapshot":2},"receipt":{"applied":2,"attempted":2,"before_matching":0,"elapsed_seconds":0.001462,"input_byte_limit":67108864,"last_path":"Package.swift","manifest_bytes":2357,"manifest_sha256":"6ea2d8715f75e539cd16284d0105d4f45a36d014935e7f08d3276d4a2df137f6","metadata_byte_limit":4194304,"mode":"replay","partial_replay_possible":true,"path_limit":8192,"producer":{"ref":"refs/heads/work/campaign","run_attempt":"1","run_id":"123"},"reason":"input content differs from committed source","status":"failed","time_limit_seconds":20}}
+CI path gate tests passed.
+documentation links OK: 302 local links
+Fixture scratch parent removed and absence verified: /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-2sb9zyer

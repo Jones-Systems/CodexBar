@@ -1,0 +1,108 @@
+{
+  "added_native_function": "framework_alias_record",
+  "admission": {
+    "admission": {
+      "agent_batch_ceiling": 10,
+      "broad_test_allowed": true,
+      "cpu_batch_ceiling": 10,
+      "measurements": {
+        "cpu_psi_some_avg10_percent": 1.63,
+        "cpu_used_percent": 17.39,
+        "effective_cpu_capacity": 16.0,
+        "normalized_load_one_minute": 0.3069,
+        "one_fully_used_core_percent": 6.25,
+        "ram_available_gib": 48.95,
+        "sampled_steal_percent": 0.311
+      },
+      "memory_batch_ceiling": 10,
+      "serial_test_process_ceiling": 1,
+      "summary": "CPU 17.39% used; 48.95 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."
+    },
+    "collected_at_utc": "2026-10-24T23:31:10Z",
+    "errors": [],
+    "schema": "work-capacity-admission/v1",
+    "status": "ok",
+    "unavailable_sources": [],
+    "warnings": []
+  },
+  "base": "05519fd74561d16156f81de7b19ea9cad8f3485d",
+  "changed_native_methods": [
+    "Host.__init__",
+    "Host.cached",
+    "Host.location",
+    "RuntimeClosure.add"
+  ],
+  "checks": {
+    "deduplicated_union": {
+      "exit_code": 0,
+      "log": ".evidence-compiled-tests-20261024/mobiledevice-alias-affected-recovered.log",
+      "log_sha256": "a7aed71272bfc4525be29e058429ba01c79c3df22215a08fa413ef2dd483b51d",
+      "seconds": 14.8,
+      "skips": 0,
+      "tests": 161
+    },
+    "local_documentation_links": 302,
+    "make_check": {
+      "exit_code": 2,
+      "reason": "local plutil unavailable"
+    },
+    "make_test": {
+      "exit_code": 2,
+      "reason": "local Swift unavailable"
+    },
+    "owned_scratch_cleanup": "verified; interrupted empty scratch recovery recorded separately",
+    "path_gate_and_aggregate": "passed"
+  },
+  "frozen_patches": {
+    ".handoff-compiled-tests-20261024/01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    ".handoff-compiled-tests-20261024/02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "limits": {
+    "both_shards_qualified": false,
+    "manual_campaign_requested": false,
+    "native_Mac_API_execution": false,
+    "native_runtime_content_proof": false,
+    "root_is_sole_CI_watcher": true
+  },
+  "other_native_methods_and_constants_unchanged": true,
+  "recorded_at": "2026-10-24T23:33:26.523257+00:00",
+  "regression": {
+    "after": {
+      "assertion": "exact relative alias, recursive hashes, actual alias binding, unchanged host context",
+      "outcome": "pass"
+    },
+    "base": "05519fd74561d16156f81de7b19ea9cad8f3485d",
+    "before": {
+      "outcome": "rejected",
+      "reason": "runtime-symlink-escapes-root"
+    },
+    "before_source_sha256": "2aa767372dff97d55e4d8e780bb809bed8897e0f92d177ddaaaa3cbb174f3e12",
+    "candidate_source_sha256": "1ed713ce0ff52643a46b7d2bc754dfddbe6f00ad4a2481bb743095a55a09a87e",
+    "check_sha256": "e0836cd1255968cd0d56b31e95469154e7d8bbd556b7e7ad49f1cd8b56effd6e",
+    "fixture": "test_observed_mobiledevice_alias_has_complete_recursive_fingerprint_without_context_mutation",
+    "fixture_sha256": "48ba7e33e7056e607ead7a9f0db665f854436cf4a68603108b25fcc9cc3970df",
+    "limitations": "Synthetic contained Linux fixture; not native Mac API or actual binary-content compatibility proof",
+    "schema": "codexbar.mobiledevice-alias-activation-regression/v1",
+    "scratch_removed": true
+  },
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schema": "codexbar.mobiledevice-alias-activation-checkpoint/v1",
+  "sole_git_owner": "CI/harness implementation lane",
+  "source_files": {
+    "Scripts/ci_swift_test_native.py": "1ed713ce0ff52643a46b7d2bc754dfddbe6f00ad4a2481bb743095a55a09a87e",
+    "Scripts/test_swift_test_artifact.py": "9998433970a701c7aef97f5060ec4d90121609c3957c71b5e88d15dc1e4fec14",
+    "Scripts/test_swift_test_native.py": "48ba7e33e7056e607ead7a9f0db665f854436cf4a68603108b25fcc9cc3970df",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "8d26b93572114d31b95c0f60c642c8b4648c3cdcb533801c9f22f39980c2ea15",
+    "docs/work-notes/compiled-test-native-compatibility.md": "0508326ff11552a91565cff2afd81ce7f4c20b9f337e49ea522bf8f91dcf3b8f"
+  },
+  "unchanged_contract_files": {
+    ".github/workflows/ci.yml": "fbab53fa9d65c02bc4944afd784135f3911fe7b00e1aa2035add28ebe561610a",
+    "AGENTS.md": "8c1e10a1827542fe22ccc1e0066ef428dbd62d91c17d1ffe363dd9d52d4a4f45",
+    "Scripts/ci_swift_test_artifact.py": "6de9fc8254514a14735391e3c0e153f91b0fb111c1c59b150034232828f4602c",
+    "Scripts/ci_swift_test_by_suite.py": "b5091e2cec36a61658e6d56e80f41117d9c8b7452afd548df2b2947c9612e195",
+    "Scripts/ci_swift_test_campaign.py": "4ba164f1f2644873c47c00d0341348472d50a2da8f74d8dcd964fb3797046619",
+    "Scripts/test.sh": "3b2a7e7df9c2364d457f65d59825bed779f5894d2985a503df42031b2245ee0b",
+    "docs/testing-profiles.md": "3e16574118734a25b4ae12b087c09c4c416e1325ccbdb4fd39b0770b10eb06a8"
+  },
+  "worktree": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024"
+}

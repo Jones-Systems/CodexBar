@@ -1,0 +1,29 @@
+{
+  "schema": "codexbar.mobiledevice-weak-paths-publication/v1",
+  "url": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "head": "1c94f73676de7c4b91e08c18ac2f354a8c046702",
+  "headBranch": "work/mac-build-once-test-shards-20261024",
+  "base": "work/used-feature-tests-20261024",
+  "baseSha": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "repository": "Jones-Systems/CodexBar",
+  "repositoryId": 1425008735,
+  "draft": false,
+  "state": "open",
+  "bodyMatches": true,
+  "checks": "pending parent-owned hosted observation; not polled",
+  "parentHead": "4d88540d0960a055d881156957296c34f65826a9",
+  "normalPush": true,
+  "childWatching": false,
+  "changedPaths": [
+    "Scripts/ci_swift_test_native.py",
+    "Scripts/test_swift_test_native.py",
+    "Scripts/test_swift_test_artifact.py",
+    "docs/engineering-specs/compiled-test-native-compatibility.md",
+    "docs/work-notes/compiled-test-native-compatibility.md"
+  ],
+  "checkpointSha256": "218e7997e4fd21cc41c3239748cc0714f4cee8058363b9a56298bb6d2bc716f0",
+  "residualDiffSha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "frozenPatchesUnchanged": true,
+  "nightlyScheduleUnchanged": true,
+  "limitations": "Source and Linux fixture proof only; target presence/bytes and complete native Mac closure/both-shard qualification/overhead/savings require parent-owned hosted evidence."
+}

@@ -1,0 +1,66 @@
+{
+  "base": "4d88540d0960a055d881156957296c34f65826a9",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "changed_native_functions": [
+    "Host.__init__",
+    "Host.cache_contains",
+    "Host.cached",
+    "Host.location",
+    "Host.path_policy",
+    "Host.prove_missing",
+    "RuntimeClosure.expanded",
+    "RuntimeClosure.label",
+    "RuntimeClosure.permitted",
+    "RuntimeClosure.resolve",
+    "RuntimeClosure.walk",
+    "validate_diagnostic"
+  ],
+  "checks": {
+    "documentation_local_links": 302,
+    "make_check": {
+      "exit": 2,
+      "reason": "plutil unavailable"
+    },
+    "make_test": {
+      "exit": 2,
+      "reason": "Swift unavailable"
+    },
+    "path_gate_aggregate": "pass",
+    "union": {
+      "exit": 0,
+      "log_sha256": "6b7ebeae28915efee897f0ec8082dfd140740c651eedcf2ca4d0f30f5c5618e9",
+      "seconds": 16.335,
+      "skips": 0,
+      "tests": 174
+    }
+  },
+  "git_owner": "CI/harness implementation lane",
+  "limitations": "Linux parser/contract fixtures only; actual two targets and native Mac closure/both-shard success/overhead/savings unproved; root sole CI watcher",
+  "owned_files": {
+    "Scripts/ci_swift_test_native.py": "0356e1ac4c3c7d9a6322a5870b33956610d43a9350059c4941bfe8b67457c545",
+    "Scripts/test_swift_test_artifact.py": "bda9ee0fc86471d8e20316cc70897cea804ea5cf357a5545613e2efad43521c2",
+    "Scripts/test_swift_test_native.py": "4b3b28c1ca67004ca3cf32e595221c0cdeb66a2cfb88d7b15d0227c4999ef07a",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "0db3f133d3457d4d597d1aa15396fb85b29df33a1b4ce1515eb3f35288034756",
+    "docs/work-notes/compiled-test-native-compatibility.md": "b1b006bb45db7f235880009894cc74e9ca887ac11d7c28fd86360285057a1d75"
+  },
+  "patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "regression_sha256": "2a8dbea629b995e7fac57ce4f3edc316c0d50517a425e286f108de29cf51dc23",
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schema": "codexbar.mobiledevice-weak-paths-checkpoint/v1",
+  "scratch_absent": {
+    ".test-fixtures-*": [],
+    ".test-native-runtime-*": []
+  },
+  "unchanged_contracts": [
+    ".github/workflows/ci.yml",
+    "AGENTS.md",
+    "Scripts/ci_swift_test_artifact.py",
+    "Scripts/ci_swift_test_by_suite.py",
+    "Scripts/test_profiles.json",
+    "docs/testing-profiles.md",
+    "docs/work-notes/compiled-test-normal-nightly.md"
+  ]
+}

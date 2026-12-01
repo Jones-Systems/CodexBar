@@ -1,0 +1,1441 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 374d92442..32a561f74 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -166,7 +166,7 @@ jobs:
+       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+ 
+       - name: Install lint tools
+-        run: ./Scripts/install_lint_tools.sh swiftlint oxlint oxfmt typescript
++        run: ./Scripts/install_lint_tools.sh swiftlint oxlint oxfmt
+ 
+       - name: Lint
+         run: ./Scripts/lint.sh lint-linux
+diff --git a/.github/workflows/release-cli.yml b/.github/workflows/release-cli.yml
+index 7cd8aa536..ba564f294 100644
+--- a/.github/workflows/release-cli.yml
++++ b/.github/workflows/release-cli.yml
+@@ -382,39 +382,61 @@ jobs:
+           SAFE_REF_NAME="${REF_NAME//\//-}"
+ 
+           BIN_DIR="${{ steps.build.outputs.bin_dir }}"
+-          OUT_DIR="$(mktemp -d)"
++          OUT_DIR="$(mktemp -d "$GITHUB_WORKSPACE/cli-package-XXXXXX")"
++          PACKAGE_READY=0
++          trap 'if [[ "$PACKAGE_READY" != 1 ]]; then rm -rf -- "$OUT_DIR"; fi' EXIT
++          trap 'exit 129' HUP
++          trap 'exit 130' INT
++          trap 'exit 143' TERM
++          echo "out_dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
++          python3 - "$OUT_DIR" >> "$GITHUB_OUTPUT" <<'PY'
++          import os, sys
++          info = os.stat(sys.argv[1])
++          print(f"out_dir_identity={info.st_dev}:{info.st_ino}")
++          PY
+           install -m 0755 "$BIN_DIR/CodexBarCLI" "$OUT_DIR/CodexBarCLI"
+           ln -s "CodexBarCLI" "$OUT_DIR/codexbar"
+           printf '%s\n' "${SAFE_REF_NAME#v}" > "$OUT_DIR/VERSION"
+ 
+-          CORE_RESOURCE_SOURCE=""
+-          for candidate in \
+-            "$BIN_DIR/CodexBar_CodexBarCore.bundle" \
+-            "$BIN_DIR/CodexBar_CodexBarCore.resources"; do
+-            if [[ -d "$candidate" ]]; then
+-              CORE_RESOURCE_SOURCE="$candidate"
+-              break
+-            fi
+-          done
+-          if [[ -z "$CORE_RESOURCE_SOURCE" ]]; then
+-            echo "Missing CodexBarCore resource bundle in $BIN_DIR" >&2
++          # Current tracked source, never cached build products, selects the bundle contract.
++          if [[ "$(git -C "$GITHUB_WORKSPACE" rev-parse --show-toplevel)" != "$GITHUB_WORKSPACE" ]]; then
++            echo "Core resource contract requires the exact source checkout root." >&2
+             exit 1
+           fi
+-          cp -R "$CORE_RESOURCE_SOURCE" "$OUT_DIR/CodexBar_CodexBarCore.bundle"
+-          DIRECT_RESOURCE_SMOKE_OUTPUT="$RUNNER_TEMP/codexbar-cli-resource-smoke-direct-${{ matrix.name }}.txt"
+-          CODEXBAR_RESOURCE_SMOKE=1 "$OUT_DIR/CodexBarCLI" > "$DIRECT_RESOURCE_SMOKE_OUTPUT"
+-          grep -Fx "CODEXBAR_RESOURCE_SMOKE_OK" "$DIRECT_RESOURCE_SMOKE_OUTPUT"
+-          SYMLINK_RESOURCE_SMOKE_OUTPUT="$RUNNER_TEMP/codexbar-cli-resource-smoke-symlink-${{ matrix.name }}.txt"
+-          CODEXBAR_RESOURCE_SMOKE=1 "$OUT_DIR/codexbar" > "$SYMLINK_RESOURCE_SMOKE_OUTPUT"
+-          grep -Fx "CODEXBAR_RESOURCE_SMOKE_OK" "$SYMLINK_RESOURCE_SMOKE_OUTPUT"
++          CORE_RESOURCE_INPUTS="$(git -C "$GITHUB_WORKSPACE" ls-files -- Sources/CodexBarCore/Resources/)"
++          PACKAGE_FILES=(CodexBarCLI codexbar VERSION)
++          if [[ -n "$CORE_RESOURCE_INPUTS" ]]; then
++            CORE_RESOURCE_SOURCE=""
++            for candidate in \
++              "$BIN_DIR/CodexBar_CodexBarCore.bundle" \
++              "$BIN_DIR/CodexBar_CodexBarCore.resources"; do
++              if [[ -d "$candidate" ]]; then
++                CORE_RESOURCE_SOURCE="$candidate"
++                break
++              fi
++            done
++            if [[ -z "$CORE_RESOURCE_SOURCE" ]]; then
++              echo "Missing CodexBarCore resource bundle in $BIN_DIR" >&2
++              exit 1
++            fi
++            cp -R "$CORE_RESOURCE_SOURCE" "$OUT_DIR/CodexBar_CodexBarCore.bundle"
++            PACKAGE_FILES+=(CodexBar_CodexBarCore.bundle)
++            CODEXBAR_RESOURCE_SMOKE=1 "$OUT_DIR/CodexBarCLI" > "$OUT_DIR/direct-probe.txt"
++            grep -Fx "CODEXBAR_RESOURCE_SMOKE_OK" "$OUT_DIR/direct-probe.txt"
++            CODEXBAR_RESOURCE_SMOKE=1 "$OUT_DIR/codexbar" > "$OUT_DIR/symlink-probe.txt"
++            grep -Fx "CODEXBAR_RESOURCE_SMOKE_OK" "$OUT_DIR/symlink-probe.txt"
++          else
++            env -u CODEXBAR_RESOURCE_SMOKE "$OUT_DIR/CodexBarCLI" --help > "$OUT_DIR/direct-probe.txt"
++            env -u CODEXBAR_RESOURCE_SMOKE "$OUT_DIR/codexbar" --help > "$OUT_DIR/symlink-probe.txt"
++            echo "CLI --help relocation passed; forced resource-load proof unavailable (Core resources removed)."
++          fi
+ 
+           ASSET="CodexBarCLI-${SAFE_REF_NAME}-${{ matrix.asset-platform }}-${{ matrix.asset-arch }}.tar.gz"
+-          (cd "$OUT_DIR" && tar czf "$ASSET" \
+-            CodexBarCLI codexbar VERSION CodexBar_CodexBarCore.bundle)
++          (cd "$OUT_DIR" && tar czf "$ASSET" "${PACKAGE_FILES[@]}")
+           Scripts/generate_release_checksum.sh "$OUT_DIR/$ASSET"
+ 
+-          echo "out_dir=$OUT_DIR" >> "$GITHUB_OUTPUT"
+           echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
++          PACKAGE_READY=1
+ 
+       - name: Upload release assets
+         if: github.event_name == 'release'
+@@ -437,6 +459,29 @@ jobs:
+             ${{ steps.pkg.outputs.out_dir }}/${{ steps.pkg.outputs.asset }}
+             ${{ steps.pkg.outputs.out_dir }}/${{ steps.pkg.outputs.asset }}.sha256
+ 
++      - name: Clean CLI package scratch
++        if: ${{ always() && steps.pkg.outputs.out_dir != '' }}
++        env:
++          CLI_PACKAGE_ROOT: ${{ steps.pkg.outputs.out_dir }}
++          CLI_PACKAGE_IDENTITY: ${{ steps.pkg.outputs.out_dir_identity }}
++        shell: bash
++        run: |
++          python3 - <<'PY'
++          import os, pathlib, shutil
++          root = pathlib.Path(os.environ["CLI_PACKAGE_ROOT"])
++          workspace = pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
++          if root.parent != workspace or not root.name.startswith("cli-package-") or root.is_symlink():
++              raise SystemExit("Refusing unowned CLI package scratch")
++          if root.exists():
++              info = root.stat()
++              if f"{info.st_dev}:{info.st_ino}" != os.environ["CLI_PACKAGE_IDENTITY"]:
++                  raise SystemExit("CLI package scratch identity changed; preserving it")
++              shutil.rmtree(root)
++          if os.path.lexists(root):
++              raise SystemExit("CLI package scratch remains")
++          print("CLI package scratch removed; absence verified")
++          PY
++
+   update-homebrew-tap:
+     runs-on: ubuntu-24.04
+     timeout-minutes: 80
+diff --git a/Scripts/ci_path_gate.sh b/Scripts/ci_path_gate.sh
+index 2de3139ec..19e92661c 100755
+--- a/Scripts/ci_path_gate.sh
++++ b/Scripts/ci_path_gate.sh
+@@ -57,7 +57,7 @@ portable_paths = {
+     "Scripts/check-site-locales.mjs", "Scripts/check-documentation-links.mjs", "Scripts/docs-list.mjs",
+     "Scripts/generate-llms.mjs", "Scripts/check_repository_size.sh", "Scripts/check_upstreams.sh",
+     ".github/workflows/upstream-monitor.yml", ".github/workflows/jones-app-candidate.yml",
+-    ".github/workflows/jones-menu-candidate.yml", ".oxfmtrc.json", ".oxlintrc.json", "tsconfig.plugins.json",
++    ".github/workflows/jones-menu-candidate.yml", ".oxfmtrc.json", ".oxlintrc.json",
+ }
+ 
+ 
+diff --git a/Scripts/install_lint_tools.sh b/Scripts/install_lint_tools.sh
+index d8dfea160..bccfaf6fc 100755
+--- a/Scripts/install_lint_tools.sh
++++ b/Scripts/install_lint_tools.sh
+@@ -11,7 +11,6 @@ SWIFTLINT_VERSION="0.65.0"
+ OXLINT_VERSION="1.76.0"
+ OXFMT_VERSION="0.61.0"
+ OXC_APPS_RELEASE="1.76.0"
+-TYPESCRIPT_VERSION="5.9.3"
+ 
+ SWIFTFORMAT_SHA256_DARWIN="b990400779aceb7d7020796eb9ba814d4480543f671d38fc0ff48cb72f04c584"
+ SWIFTLINT_SHA256_DARWIN="d6cb0aa7a2f5f1ef306fc9e37bcb54dc9a26facc8f7784ac0c3dd3eccf5c6ba6"
+@@ -27,7 +26,6 @@ OXFMT_SHA256_DARWIN_X86_64="38e17bbcd6a81744676ff3a6e4bdc1f22b34baed30f91e56be80
+ OXFMT_SHA256_DARWIN_ARM64="dcb656524237ad33a0a5d46a836a2b6f67843e644a3098e4709de96b6305b1be"
+ OXFMT_SHA256_LINUX_X86_64="91375457015624f93914744959795b40aa552bfc05d3c1c229186acf5bef4500"
+ OXFMT_SHA256_LINUX_ARM64="e604e0db4aaee11cb203b094df12f8f12ff2c3b9507430a8044b4693abdad53a"
+-TYPESCRIPT_SHA256="10e108c9cf7d5f2879053dff18515fb405abf2ccef63eaaf017d9c571687a1d3"
+ 
+ log() { printf '%s\n' "$*"; }
+ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+@@ -36,14 +34,12 @@ INSTALL_SWIFTFORMAT=false
+ INSTALL_SWIFTLINT=false
+ INSTALL_OXLINT=false
+ INSTALL_OXFMT=false
+-INSTALL_TYPESCRIPT=false
+ 
+ if [[ "$#" -eq 0 ]]; then
+   INSTALL_SWIFTFORMAT=true
+   INSTALL_SWIFTLINT=true
+   INSTALL_OXLINT=true
+   INSTALL_OXFMT=true
+-  INSTALL_TYPESCRIPT=true
+ else
+   for tool in "$@"; do
+     case "$tool" in
+@@ -52,7 +48,6 @@ else
+         INSTALL_SWIFTLINT=true
+         INSTALL_OXLINT=true
+         INSTALL_OXFMT=true
+-        INSTALL_TYPESCRIPT=true
+         ;;
+       swiftformat)
+         INSTALL_SWIFTFORMAT=true
+@@ -66,11 +61,8 @@ else
+       oxfmt)
+         INSTALL_OXFMT=true
+         ;;
+-      typescript)
+-        INSTALL_TYPESCRIPT=true
+-        ;;
+       *)
+-        fail "Unknown lint tool '${tool}'. Usage: $(basename "$0") [all|swiftformat|swiftlint|oxlint|oxfmt|typescript]..."
++        fail "Unknown lint tool '${tool}'. Usage: $(basename "$0") [all|swiftformat|swiftlint|oxlint|oxfmt]..."
+         ;;
+     esac
+   done
+@@ -174,30 +166,6 @@ install_tar_binary() {
+   rm -rf "$tmp_dir"
+ }
+ 
+-install_typescript() {
+-  local tmp_tar
+-  tmp_tar="$(mktemp -t "typescript.XXXX")"
+-  local tmp_dir
+-  tmp_dir="$(mktemp -d -t "typescript.XXXX")"
+-  local url="https://registry.npmjs.org/typescript/-/typescript-${TYPESCRIPT_VERSION}.tgz"
+-
+-  log "==> Downloading TypeScript ${TYPESCRIPT_VERSION}"
+-  download_file "$url" "$tmp_tar"
+-  local actual_sha
+-  actual_sha="$(sha256_value "$tmp_tar")"
+-  if [[ "$actual_sha" != "$TYPESCRIPT_SHA256" ]]; then
+-    rm -f "$tmp_tar"
+-    rm -rf "$tmp_dir"
+-    fail "TypeScript ${TYPESCRIPT_VERSION} SHA256 mismatch (expected ${TYPESCRIPT_SHA256}, got ${actual_sha})"
+-  fi
+-
+-  tar -xzf "$tmp_tar" -C "$tmp_dir"
+-  rm -rf "${TOOLS_DIR}/typescript"
+-  mv "${tmp_dir}/package" "${TOOLS_DIR}/typescript"
+-  rm -f "$tmp_tar"
+-  rm -rf "$tmp_dir"
+-}
+-
+ mkdir -p "$BIN_DIR"
+ 
+ swiftformat_installed() {
+@@ -220,16 +188,10 @@ oxfmt_installed() {
+     && [[ "$("${BIN_DIR}/oxfmt" --version 2>/dev/null || true)" == "Version: ${OXFMT_VERSION}" ]]
+ }
+ 
+-typescript_installed() {
+-  [[ -f "${TOOLS_DIR}/typescript/bin/tsc" ]] \
+-    && [[ "$(node "${TOOLS_DIR}/typescript/bin/tsc" --version 2>/dev/null || true)" == "Version ${TYPESCRIPT_VERSION}" ]]
+-}
+-
+ if { [[ "$INSTALL_SWIFTFORMAT" != true ]] || swiftformat_installed; } \
+   && { [[ "$INSTALL_SWIFTLINT" != true ]] || swiftlint_installed; } \
+   && { [[ "$INSTALL_OXLINT" != true ]] || oxlint_installed; } \
+-  && { [[ "$INSTALL_OXFMT" != true ]] || oxfmt_installed; } \
+-  && { [[ "$INSTALL_TYPESCRIPT" != true ]] || typescript_installed; }
++  && { [[ "$INSTALL_OXFMT" != true ]] || oxfmt_installed; }
+ then
+   log "==> Requested lint tools already installed"
+   exit 0
+@@ -238,11 +200,6 @@ fi
+ OS="$(uname -s)"
+ ARCH="$(uname -m)"
+ 
+-if [[ "$INSTALL_TYPESCRIPT" == true ]] && ! typescript_installed; then
+-  command -v node >/dev/null 2>&1 || fail "Node.js is required to run TypeScript."
+-  install_typescript
+-fi
+-
+ case "$OS" in
+   Darwin)
+     SWIFTFORMAT_URL="https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip"
+@@ -343,6 +300,3 @@ fi
+ if [[ "$INSTALL_OXFMT" == true ]]; then
+   "${BIN_DIR}/oxfmt" --version
+ fi
+-if [[ "$INSTALL_TYPESCRIPT" == true ]]; then
+-  node "${TOOLS_DIR}/typescript/bin/tsc" --version
+-fi
+diff --git a/Scripts/lint.sh b/Scripts/lint.sh
+index 6e092bcfe..f8d1d8fa8 100755
+--- a/Scripts/lint.sh
++++ b/Scripts/lint.sh
+@@ -23,10 +23,6 @@ ensure_oxfmt() {
+   "${ROOT_DIR}/Scripts/install_lint_tools.sh" oxfmt
+ }
+ 
+-ensure_typescript() {
+-  "${ROOT_DIR}/Scripts/install_lint_tools.sh" typescript
+-}
+-
+ check_codex_parser_hash() {
+   "${ROOT_DIR}/Scripts/regenerate-codex-parser-hash.sh" --check
+ }
+@@ -39,10 +35,6 @@ check_test_profiles() {
+   "${ROOT_DIR}/Scripts/test.sh" --command python3 -B "${ROOT_DIR}/Scripts/test_test_profiles.py"
+ }
+ 
+-check_plugin_javascript() {
+-  "${ROOT_DIR}/Scripts/regenerate-plugin-js.sh" --check
+-}
+-
+ check_package_product_paths() {
+   "${ROOT_DIR}/Scripts/test_package_product_paths.sh"
+ }
+@@ -149,7 +141,6 @@ run_portable_checks() {
+   check_codex_parser_hash
+   check_provider_manifests
+   check_test_profiles
+-  check_plugin_javascript
+   check_package_product_paths
+   check_package_strip
+   check_package_signing
+@@ -187,13 +178,9 @@ run_swiftlint() {
+ collect_javascript_files() {
+   JAVASCRIPT_FILES=("${ROOT_DIR}/docs/site.js")
+   local file
+-  for file in "${ROOT_DIR}"/Scripts/*.mjs "${ROOT_DIR}"/Sources/CodexBarCore/Resources/Plugins/*.js \
+-    "${ROOT_DIR}"/Sources/CodexBarCore/Resources/Plugins/*.ts
++  for file in "${ROOT_DIR}"/Scripts/*.mjs
+   do
+     [[ -f "$file" ]] || continue
+-    case "$(basename "$file")" in
+-      sucrase-*.min.js) continue ;;
+-    esac
+     JAVASCRIPT_FILES+=("$file")
+   done
+ }
+@@ -214,15 +201,9 @@ run_oxlint() {
+     "${JAVASCRIPT_FILES[@]}"
+ }
+ 
+-run_typescript_check() {
+-  ensure_typescript
+-  node "${ROOT_DIR}/.build/lint-tools/typescript/bin/tsc" --project "${ROOT_DIR}/tsconfig.plugins.json"
+-}
+-
+ run_javascript_checks() {
+   run_oxfmt_check
+   run_oxlint
+-  run_typescript_check
+ }
+ 
+ cmd="${1:-lint}"
+@@ -252,7 +233,6 @@ case "$cmd" in
+     ensure_oxfmt
+     collect_javascript_files
+     "${BIN_DIR}/oxfmt" --config "${ROOT_DIR}/.oxfmtrc.json" --write "${JAVASCRIPT_FILES[@]}"
+-    "${ROOT_DIR}/Scripts/regenerate-plugin-js.sh" --write
+     ;;
+   *)
+     printf 'Usage: %s [lint|lint-linux|lint-macos|format]\n' "$(basename "$0")" >&2
+diff --git a/Scripts/package_app.sh b/Scripts/package_app.sh
+index 646e77b10..970ae55a8 100755
+--- a/Scripts/package_app.sh
++++ b/Scripts/package_app.sh
+@@ -659,12 +659,25 @@ if [[ ! -f "$APP/Contents/Resources/Icon-classic.icns" ]]; then
+ fi
+ 
+ # SwiftPM resource bundles (e.g. KeyboardShortcuts) are emitted next to the built binary.
++# Select the Core contract from tracked source inputs, never stale build output.
++if [[ "$(git -C "$ROOT" rev-parse --show-toplevel)" != "$ROOT" ]]; then
++  echo "ERROR: Core resource contract requires the exact source checkout root." >&2
++  exit 1
++fi
++CORE_RESOURCE_INPUTS="$(git -C "$ROOT" ls-files -- Sources/CodexBarCore/Resources/)"
++CORE_RESOURCES_REQUIRED=0
++if [[ -n "$CORE_RESOURCE_INPUTS" ]]; then
++  CORE_RESOURCES_REQUIRED=1
++fi
+ shopt -s nullglob
+ SWIFTPM_BUNDLES=("${PREFERRED_BUILD_DIR}/"*.bundle)
+ shopt -u nullglob
+ if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then
+   for bundle in "${SWIFTPM_BUNDLES[@]}"; do
+     bundle_name="$(basename "$bundle")"
++    if [[ "$bundle_name" == "CodexBar_CodexBarCore.bundle" && "$CORE_RESOURCES_REQUIRED" == "0" ]]; then
++      continue
++    fi
+     cp -R "$bundle" "$APP/Contents/Resources/"
+   done
+ fi
+@@ -674,16 +687,18 @@ if [[ ! -d "$APP/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle"
+   exit 1
+ fi
+ 
+-# The helper CLI resolves CodexBarCore resources beside its executable. Keep a
+-# dedicated copy in Helpers; the app copy above remains in Contents/Resources.
++# Builds retaining Core resources resolve them beside the helper executable.
++# Keep the adjacent copy only while current source still requires that bundle.
+ CORE_RESOURCE_BUNDLE="${PREFERRED_BUILD_DIR}/CodexBar_CodexBarCore.bundle"
+-if [[ ! -d "$CORE_RESOURCE_BUNDLE" ]]; then
+-  echo "ERROR: Missing CodexBarCore SwiftPM resource bundle for CodexBarCLI." >&2
+-  echo "Expected: ${CORE_RESOURCE_BUNDLE}" >&2
+-  exit 1
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++  if [[ ! -d "$CORE_RESOURCE_BUNDLE" ]]; then
++    echo "ERROR: Missing CodexBarCore SwiftPM resource bundle for CodexBarCLI." >&2
++    echo "Expected: ${CORE_RESOURCE_BUNDLE}" >&2
++    exit 1
++  fi
++  rm -rf "$APP/Contents/Helpers/CodexBar_CodexBarCore.bundle"
++  cp -R "$CORE_RESOURCE_BUNDLE" "$APP/Contents/Helpers/"
+ fi
+-rm -rf "$APP/Contents/Helpers/CodexBar_CodexBarCore.bundle"
+-cp -R "$CORE_RESOURCE_BUNDLE" "$APP/Contents/Helpers/"
+ 
+ # Ensure contents are writable before stripping attributes and signing.
+ chmod -R u+w "$APP"
+@@ -696,7 +711,7 @@ find "$APP" -name '._*' -delete
+ if [[ -f "${APP}/Contents/Helpers/CodexBarCLI" ]]; then
+   codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBarCLI"
+ fi
+-if [[ -d "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" && -d "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
+   codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle"
+ fi
+ if [[ -f "${APP}/Contents/Helpers/CodexBarClaudeWatchdog" ]]; then
+diff --git a/Scripts/regenerate-plugin-js.sh b/Scripts/regenerate-plugin-js.sh
+deleted file mode 100755
+index f9b86ba9e..000000000
+--- a/Scripts/regenerate-plugin-js.sh
++++ /dev/null
+@@ -1,61 +0,0 @@
+-#!/usr/bin/env bash
+-
+-set -euo pipefail
+-
+-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+-PLUGIN_DIR="${ROOT_DIR}/Sources/CodexBarCore/Resources/Plugins"
+-SUCRASE_FILE="${PLUGIN_DIR}/sucrase-3.35.1.min.js"
+-OXFMT="${ROOT_DIR}/.build/lint-tools/bin/oxfmt"
+-MODE="${1:-write}"
+-
+-case "$MODE" in
+-  write | --write)
+-    CHECK_ONLY=0
+-    ;;
+-  check | --check)
+-    CHECK_ONLY=1
+-    ;;
+-  *)
+-    echo "Usage: $0 [write|--write|check|--check]" >&2
+-    exit 2
+-    ;;
+-esac
+-
+-count=0
+-"${ROOT_DIR}/Scripts/install_lint_tools.sh" oxfmt >/dev/null
+-for source in "${PLUGIN_DIR}"/*.ts; do
+-  [[ -f "$source" ]] || continue
+-  [[ "$source" == *.d.ts ]] && continue
+-  output="${source%.ts}.js"
+-  expected_dir="$(mktemp -d)"
+-  expected="${expected_dir}/$(basename "$output")"
+-  node "${ROOT_DIR}/Scripts/transpile-plugin-ts.mjs" "$source" "$SUCRASE_FILE" >"$expected"
+-  "$OXFMT" --config "${ROOT_DIR}/.oxfmtrc.json" --write "$expected" >/dev/null
+-  count=$((count + 1))
+-
+-  if [[ "$CHECK_ONLY" -eq 1 ]]; then
+-    if ! cmp -s "$expected" "$output"; then
+-      echo "error: ${output#${ROOT_DIR}/} is stale. Run Scripts/regenerate-plugin-js.sh and commit the result." >&2
+-      if [[ -f "$output" ]]; then
+-        diff -u "$output" "$expected" >&2 || true
+-      else
+-        diff -u /dev/null "$expected" >&2 || true
+-      fi
+-      rm -rf "$expected_dir"
+-      exit 1
+-    fi
+-    rm -rf "$expected_dir"
+-  else
+-    mv "$expected" "$output"
+-    rm -rf "$expected_dir"
+-    echo "Updated ${output#${ROOT_DIR}/}"
+-  fi
+-done
+-
+-if [[ "$count" -eq 0 ]]; then
+-  echo "error: no bundled TypeScript plugins found in ${PLUGIN_DIR#${ROOT_DIR}/}" >&2
+-  exit 1
+-fi
+-if [[ "$CHECK_ONLY" -eq 1 ]]; then
+-  echo "Bundled plugin JavaScript is current (${count} TypeScript source file(s))"
+-fi
+diff --git a/Scripts/regenerate-provider-manifests.sh b/Scripts/regenerate-provider-manifests.sh
+index 3601b1788..9fe9d0e71 100755
+--- a/Scripts/regenerate-provider-manifests.sh
++++ b/Scripts/regenerate-provider-manifests.sh
+@@ -76,8 +76,7 @@ render_descriptors() {
+ // Generated by Scripts/regenerate-provider-manifests.sh. Do not edit by hand.
+ import Foundation
+ 
+-/// Closed first-party bootstrap list. Runtime/plugin registrations remain owned by
+-/// `ProviderDescriptorRegistry.register(_:)`.
++/// Closed first-party bootstrap list.
+ public enum ProviderManifest {
+     public static let allDescriptors: [ProviderDescriptor] = [
+ SWIFT
+@@ -96,8 +95,7 @@ render_implementations() {
+ import CodexBarCore
+ import Foundation
+ 
+-/// Closed first-party bootstrap list. Runtime/plugin registrations remain owned by
+-/// `ProviderImplementationRegistry.register(_:)`.
++/// Closed first-party bootstrap list.
+ enum ProviderImplementationManifest {
+     static let makeImplementations: [@Sendable () -> any ProviderImplementation] = [
+ SWIFT
+diff --git a/Scripts/regenerate-sucrase-bundle.sh b/Scripts/regenerate-sucrase-bundle.sh
+deleted file mode 100755
+index e506b3032..000000000
+--- a/Scripts/regenerate-sucrase-bundle.sh
++++ /dev/null
+@@ -1,50 +0,0 @@
+-#!/usr/bin/env bash
+-# Reproducibly regenerates Sources/CodexBarCore/Resources/Plugins/sucrase-3.35.1.min.js
+-# from the official npm artifact. The vendored bundle MUST match EXPECTED_SHA256;
+-# review of the minified blob is by reproduction, not by reading.
+-set -euo pipefail
+-
+-SUCRASE_VERSION="3.35.1"
+-ESBUILD_VERSION="0.25.8"
+-EXPECTED_SHA256="4d997e15b72cbc9ccf6e743c30c6eb48bf4533f6709852367b40766be5eba70b"
+-
+-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+-OUTPUT_FILE="${ROOT_DIR}/Sources/CodexBarCore/Resources/Plugins/sucrase-${SUCRASE_VERSION}.min.js"
+-MODE="${1:-check}"
+-
+-WORK_DIR="$(mktemp -d /tmp/codexbar-sucrase-regen.XXXXXX)"
+-trap 'rm -rf "$WORK_DIR"' EXIT
+-cd "$WORK_DIR"
+-
+-npm init -y >/dev/null 2>&1
+-npm install --ignore-scripts --no-audit --no-fund "sucrase@${SUCRASE_VERSION}" >/dev/null
+-npx --yes "esbuild@${ESBUILD_VERSION}" node_modules/sucrase/dist/index.js \
+-  --bundle --minify --platform=browser --format=iife --global-name=sucrase \
+-  --banner:js="/*! Sucrase v${SUCRASE_VERSION} | MIT License | Copyright (c) 2012-present various contributors | https://github.com/alangpierce/sucrase */" \
+-  --outfile="${WORK_DIR}/sucrase.min.js" >/dev/null 2>&1
+-
+-ACTUAL_SHA256="$(shasum -a 256 "${WORK_DIR}/sucrase.min.js" | awk '{print $1}')"
+-if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+-  echo "error: reproduced bundle hash ${ACTUAL_SHA256} does not match expected ${EXPECTED_SHA256}" >&2
+-  echo "If the version or esbuild pin changed intentionally, update EXPECTED_SHA256." >&2
+-  exit 1
+-fi
+-
+-case "$MODE" in
+-  check | --check)
+-    VENDORED_SHA256="$(shasum -a 256 "$OUTPUT_FILE" | awk '{print $1}')"
+-    if [[ "$VENDORED_SHA256" != "$EXPECTED_SHA256" ]]; then
+-      echo "error: vendored bundle ${VENDORED_SHA256} does not match reproducible build ${EXPECTED_SHA256}" >&2
+-      exit 1
+-    fi
+-    echo "ok: vendored sucrase bundle matches reproducible build (${EXPECTED_SHA256})"
+-    ;;
+-  write | --write)
+-    cp "${WORK_DIR}/sucrase.min.js" "$OUTPUT_FILE"
+-    echo "wrote ${OUTPUT_FILE} (${EXPECTED_SHA256})"
+-    ;;
+-  *)
+-    echo "Usage: $0 [check|write]" >&2
+-    exit 2
+-    ;;
+-esac
+diff --git a/Scripts/test_test_profiles.py b/Scripts/test_test_profiles.py
+index 841f29a2d..278e1617f 100644
+--- a/Scripts/test_test_profiles.py
++++ b/Scripts/test_test_profiles.py
+@@ -37,6 +37,8 @@ class ProfileContractTests(unittest.TestCase):
+                 (root / profiles.MANIFEST).write_text(json.dumps(manifest))
+                 return profiles.load_manifest(root)
+             self.assertEqual(load(base), base)
++            empty = {**base, "full_only_groups": []}
++            self.assertEqual(load(empty), empty)
+             for path in ("Tests/../Sources/Example.swift", "/Tests/Example.swift", "Sources/Example.swift",
+                          "Tests/Missing.swift", "Tests//Example.swift"):
+                 changed = copy.deepcopy(base)
+diff --git a/Scripts/test_verify_packaged_app_launch.py b/Scripts/test_verify_packaged_app_launch.py
+index f3d4b6274..cd9a4fed5 100644
+--- a/Scripts/test_verify_packaged_app_launch.py
++++ b/Scripts/test_verify_packaged_app_launch.py
+@@ -1,11 +1,14 @@
+ #!/usr/bin/env python3
+-"""Exercise the real launch-smoke script with owned executable fixtures, never an app."""
++"""Exercise packaging resource contracts with owned executables, never a real app."""
+ 
+ import os
+ from pathlib import Path
++import shlex
++import shutil
+ import signal
+ import subprocess
+ import sys
++import tarfile
+ import tempfile
+ import textwrap
+ import unittest
+@@ -30,6 +33,11 @@ class LaunchSmokeTests(unittest.TestCase):
+         self.checkout = self.root / "checkout"
+         (self.checkout / "Scripts").mkdir(parents=True)
+         (self.checkout / ".build").mkdir()
++        self.resource_input = self.checkout / "Sources/CodexBarCore/Resources/fixture.js"
++        self.resource_input.parent.mkdir(parents=True)
++        self.resource_input.write_text("synthetic tracked resource\n")
++        self.git("init", "--quiet")
++        self.git("add", "--", str(self.resource_input.relative_to(self.checkout)))
+         self.script = self.checkout / "Scripts/verify_packaged_app_launch.sh"
+         self.write_executable(self.script, SCRIPT.read_text(encoding="utf-8"))
+         self.app = self.checkout / "Fixture.app"
+@@ -53,6 +61,13 @@ if executable == denied or denied in executable.parents:
+ os.execv(sys.argv[3], sys.argv[3:])
+ ''')
+         fixture = '''#!/bin/sh
++if [ "${1:-}" = --help ]; then
++  case "$0" in */codexbar) printf 'symlink-help\\n' >> "$FIXTURE_RECORD" ;;
++    *) printf 'helper-help\\n' >> "$FIXTURE_RECORD" ;; esac
++  if [ "${FIXTURE_PROBE_FAILURE:-0}" = 1 ]; then exit 17; fi
++  printf 'fixture help\\n'
++  exit 0
++fi
+ if [ "${CODEXBAR_RESOURCE_SMOKE:-0}" = 1 ]; then
+   printf 'probe\\n' >> "$FIXTURE_RECORD"
+   if [ "${FIXTURE_PROBE_FAILURE:-0}" = 1 ]; then exit 17; fi
+@@ -66,6 +81,16 @@ exec sleep 300
+         self.write_executable(cli, fixture)
+         self.record = self.root / "record"
+ 
++    def git(self, *arguments):
++        return subprocess.run(["/usr/bin/git", "-C", str(self.checkout), *arguments],
++                              env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1",
++                                   "GIT_CONFIG_GLOBAL": "/dev/null"},
++                              check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
++
++    def slim_source(self):
++        # Keep untracked source/output leftovers to prove the index selects the contract.
++        self.git("rm", "--quiet", "--cached", "--", str(self.resource_input.relative_to(self.checkout)))
++
+     @staticmethod
+     def write_executable(path, content):
+         path.write_text(content, encoding="utf-8")
+@@ -128,6 +153,164 @@ exec sleep 300
+         self.assertEqual(self.record.read_text().splitlines(), ["probe"])
+         self.assertIn("cannot load CodexBarCore resources", stderr)
+ 
++    def test_tracked_resources_require_bundle_before_launch(self):
++        shutil.rmtree(self.app / "Contents/Helpers/CodexBar_CodexBarCore.bundle")
++        result, stdout, stderr = self.run_smoke(resource_only=True)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertIn("missing CodexBarCore resource bundle", stderr)
++        self.assertFalse(self.record.exists())
++
++    def test_coreless_resource_only_proves_both_cli_routes_without_app_startup(self):
++        self.slim_source()
++        result, stdout, stderr = self.run_smoke(resource_only=True)
++        self.assertEqual(result, 0, stderr)
++        self.assertEqual(self.record.read_text().splitlines(), ["helper-help", "symlink-help"])
++        self.assertIn("app forced resource-load proof unavailable", stdout)
++        self.assertIn("application lifetime was not tested", stdout)
++        self.assertNotIn("resource probe OK", stdout)
++
++    def test_coreless_default_keeps_app_liveness_separate(self):
++        self.slim_source()
++        result, stdout, stderr = self.run_smoke()
++        self.assertEqual(result, 0, stderr)
++        self.assertEqual(self.record.read_text().splitlines(), ["helper-help", "symlink-help", "application"])
++        self.assertIn("app forced resource-load proof unavailable", stdout)
++        self.assertIn("Launch smoke check OK", stdout)
++
++    def test_coreless_cli_failure_cannot_start_the_app(self):
++        self.slim_source()
++        result, stdout, stderr = self.run_smoke(probe_failure=True)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertEqual(self.record.read_text().splitlines(), ["helper-help"])
++        self.assertIn("CLI --help failed", stderr)
++
++    def test_unverifiable_source_cannot_silently_select_coreless_contract(self):
++        (self.checkout / ".git").rename(self.checkout / ".git-unavailable")
++        result, stdout, _ = self.run_smoke(resource_only=True)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertFalse(self.record.exists())
++
++    def stage_app_resources(self, *, core_bundle=True):
++        build = self.root / "build-products"
++        build.mkdir()
++        for bundle in ("KeyboardShortcuts_KeyboardShortcuts.bundle", "Retained.bundle"):
++            (build / bundle).mkdir()
++        if core_bundle:
++            (build / "CodexBar_CodexBarCore.bundle").mkdir()
++        stage = self.root / "staged.app"
++        (stage / "Contents/Resources").mkdir(parents=True)
++        (stage / "Contents/Helpers").mkdir()
++        source = (ROOT / "Scripts/package_app.sh").read_text()
++        block = source.split("# SwiftPM resource bundles (", 1)[1].split("# Ensure contents are writable", 1)[0]
++        # Execute only the real resource-copy block, never build, signing, or launch.
++        block = "# SwiftPM resource bundles (" + block
++        environment = self.environment()
++        environment.update(ROOT=str(self.checkout), PREFERRED_BUILD_DIR=str(build), APP=str(stage))
++        result, stdout, stderr = self.run_process(["/bin/bash", "-euc", block], environment)
++        return stage, result, stdout, stderr
++
++    def test_app_staging_retains_required_and_non_core_bundles(self):
++        stage, result, _, stderr = self.stage_app_resources()
++        self.assertEqual(result, 0, stderr)
++        for relative in ("Resources/CodexBar_CodexBarCore.bundle", "Helpers/CodexBar_CodexBarCore.bundle",
++                         "Resources/KeyboardShortcuts_KeyboardShortcuts.bundle", "Resources/Retained.bundle"):
++            self.assertTrue((stage / "Contents" / relative).is_dir(), relative)
++
++    def test_app_staging_does_not_accept_missing_required_core_bundle(self):
++        _, result, stdout, stderr = self.stage_app_resources(core_bundle=False)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertIn("Missing CodexBarCore SwiftPM resource bundle", stderr)
++
++    def test_app_staging_excludes_stale_core_bundle_after_source_removal(self):
++        self.slim_source()
++        stage, result, _, stderr = self.stage_app_resources()
++        self.assertEqual(result, 0, stderr)
++        self.assertFalse(list(stage.rglob("CodexBar_CodexBarCore.bundle")))
++        self.assertTrue((stage / "Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle").is_dir())
++        self.assertTrue((stage / "Contents/Resources/Retained.bundle").is_dir())
++
++    @staticmethod
++    def workflow_command(name):
++        workflow = (ROOT / ".github/workflows/release-cli.yml").read_text()
++        step = workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
++        lines = []
++        for line in step.split("        run: |\n", 1)[1].splitlines():
++            if line and not line.startswith("          "):
++                break
++            lines.append(line[10:])
++        return "\n".join(lines) + "\n"
++
++    def package_cli_resources(self, *, core_bundle=True):
++        build = self.root / "cli-products"
++        build.mkdir()
++        shutil.copy2(self.app / "Contents/Helpers/CodexBarCLI", build / "CodexBarCLI")
++        if core_bundle:
++            (build / "CodexBar_CodexBarCore.resources").mkdir()
++        shutil.copy2(ROOT / "Scripts/generate_release_checksum.sh", self.checkout / "Scripts")
++        output = self.root / "package-output"
++        environment = self.environment()
++        environment.update(GITHUB_WORKSPACE=str(self.checkout), GITHUB_OUTPUT=str(output),
++                           RELEASE_TAG="v0.0.0", FIXTURE_BIN_DIR=str(build))
++        command = self.workflow_command("Package")
++        command = command.replace("${{ steps.build.outputs.bin_dir }}", "$FIXTURE_BIN_DIR")
++        command = command.replace("${{ matrix.asset-platform }}", "fixture")
++        command = command.replace("${{ matrix.asset-arch }}", "fixture")
++        members = []
++        try:
++            result, stdout, stderr = self.run_process(["/bin/bash", "-c", command], environment)
++            values = dict(line.split("=", 1) for line in output.read_text().splitlines())
++            stage = Path(values["out_dir"])
++            self.assertFalse(stage.name.startswith("."), "manual artifact uploads exclude hidden ancestors")
++            if result == 0:
++                with tarfile.open(stage / values["asset"]) as archive:
++                    members = archive.getnames()
++                self.assertTrue((stage / (values["asset"] + ".sha256")).is_file())
++        finally:
++            values = dict(line.split("=", 1) for line in output.read_text().splitlines())
++            environment.update(CLI_PACKAGE_ROOT=values["out_dir"], CLI_PACKAGE_IDENTITY=values["out_dir_identity"])
++            cleanup, _, error = self.run_process(
++                ["/bin/bash", "-euc", self.workflow_command("Clean CLI package scratch")], environment)
++            self.assertEqual(cleanup, 0, error)
++            self.assertEqual(list(self.checkout.glob("cli-package-*")), [])
++        return result, stdout, stderr, members
++
++    def test_cli_archive_keeps_required_resources_and_both_forced_probes(self):
++        result, _, stderr, members = self.package_cli_resources()
++        self.assertEqual(result, 0, stderr)
++        self.assertIn("CodexBar_CodexBarCore.bundle", members)
++        self.assertEqual(self.record.read_text().splitlines(), ["probe", "probe"])
++
++    def test_cli_archive_rejects_missing_required_resources_and_cleans_failure(self):
++        result, stdout, stderr, _ = self.package_cli_resources(core_bundle=False)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertIn("Missing CodexBarCore resource bundle", stderr)
++        self.assertFalse(self.record.exists())
++
++    def test_coreless_cli_archive_excludes_stale_resources_and_checks_help_routes(self):
++        self.slim_source()
++        result, stdout, stderr, members = self.package_cli_resources()
++        self.assertEqual(result, 0, stderr)
++        self.assertEqual(members, ["CodexBarCLI", "codexbar", "VERSION"])
++        self.assertEqual(self.record.read_text().splitlines(), ["helper-help", "symlink-help"])
++        self.assertIn("forced resource-load proof unavailable", stdout)
++
++    def test_cli_staging_cleanup_rejects_changed_identity(self):
++        stage = self.checkout / "cli-package-fixture"
++        stage.mkdir()
++        environment = self.environment()
++        environment.update(GITHUB_WORKSPACE=str(self.checkout), CLI_PACKAGE_ROOT=str(stage),
++                           CLI_PACKAGE_IDENTITY="0:0")
++        command = ["/bin/bash", "-euc", self.workflow_command("Clean CLI package scratch")]
++        result, stdout, stderr = self.run_process(command, environment)
++        self.assertNotEqual(result, 0, stdout)
++        self.assertIn("identity changed", stderr)
++        self.assertTrue(stage.is_dir())
++        info = stage.stat()
++        environment["CLI_PACKAGE_IDENTITY"] = f"{info.st_dev}:{info.st_ino}"
++        result, _, stderr = self.run_process(command, environment)
++        self.assertEqual(result, 0, stderr)
++        self.assertFalse(stage.exists())
++
+     def test_scratch_inside_denied_checkout_fails_before_any_probe_and_cleans_up(self):
+         scratch = self.checkout / ".build"
+         result, stdout, stderr = self.run_smoke(resource_only=True, scratch=scratch)
+@@ -141,7 +324,9 @@ exec sleep 300
+         step = workflow.split("      - name: Admit, package and statically verify the candidate\n", 1)[1]
+         step = step.split("\n      - name:", 1)[0]
+         command = textwrap.dedent(step.split("        run: |\n", 1)[1])
+-        self.write_executable(self.tools / "git", '#!/bin/sh\n[ "$1" = check-ignore ]\n')
++        self.write_executable(self.tools / "git", '#!/bin/sh\n'
++                              'if [ "$1" = check-ignore ]; then exit 0; fi\n'
++                              f'exec {shlex.quote(shutil.which("git"))} "$@"\n')
+         # Keep the actual workflow shell and smoke checker; replace only build/admission producers.
+         self.write_executable(self.tools / "python3", f"#!{sys.executable}\n" + '''
+ from pathlib import Path
+diff --git a/Scripts/test_verify_packaged_relocation.sh b/Scripts/test_verify_packaged_relocation.sh
+index 42eedfb82..41e33e597 100755
+--- a/Scripts/test_verify_packaged_relocation.sh
++++ b/Scripts/test_verify_packaged_relocation.sh
+@@ -37,8 +37,13 @@ class RelocationTests(unittest.TestCase):
+         self.checkout = self.root / 'checkout with "quotes"'
+         self.checkout.mkdir()
+         (self.checkout / "AGENTS.md").write_text("checkout sentinel\n")
++        self.resource_input = self.checkout / "Sources/CodexBarCore/Resources/fixture.js"
++        self.resource_input.parent.mkdir(parents=True)
++        self.resource_input.write_text("synthetic tracked resource\n")
++        self.git("init", "--quiet")
++        self.git("add", "--", "AGENTS.md", str(self.resource_input.relative_to(self.checkout)))
++        self.commit_source()
+         self.app = self.root / "Qualified.app"
+-        self.sha = "a" * 40
+         for relative in ("Contents/MacOS/CodexBar", "Contents/Helpers/CodexBarCLI"):
+             path = self.app / relative
+             path.parent.mkdir(parents=True, exist_ok=True)
+@@ -52,6 +57,36 @@ class RelocationTests(unittest.TestCase):
+                           "--scratch-parent", str(self.parent), "--qualified-source-commit", self.sha,
+                           "--resource-entrypoints-reviewed"]
+         self.phases = []
++        self.cli_mode = False
++        self.original_core_present = True
++
++    def git(self, *arguments):
++        return subprocess.run(["/usr/bin/git", "-C", str(self.checkout), "-c", "core.hooksPath=/dev/null",
++                               "-c", "commit.gpgsign=false", "-c", "user.name=Synthetic fixture",
++                               "-c", "user.email=fixture@example.invalid", *arguments],
++                              env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1",
++                                   "GIT_CONFIG_GLOBAL": "/dev/null"},
++                              check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
++
++    def commit_source(self):
++        self.git("commit", "--quiet", "-m", "synthetic source qualification")
++        self.sha = self.git("rev-parse", "HEAD").strip()
++
++    def slim_source(self):
++        self.git("rm", "--quiet", "--cached", "--", str(self.resource_input.relative_to(self.checkout)))
++        self.commit_source()
++        self.arguments[self.arguments.index("--qualified-source-commit") + 1] = self.sha
++        with (self.app / "Contents/Info.plist").open("wb") as stream:
++            plistlib.dump({"CodexGitCommit": self.sha[:7], "CFBundleIdentifier": "test.synthetic"}, stream)
++
++    def cli_arguments(self, *, remove_bundles=True):
++        self.slim_source()
++        self.cli_mode = True
++        self.arguments[-1:] = ["--mode", "cli-relocation", "--cli-entrypoints-reviewed"]
++        if remove_bundles:
++            for path in self.app.rglob("CodexBar_CodexBarCore.bundle"):
++                shutil.rmtree(path)
++            self.original_core_present = False
+ 
+     def fake_command(self, run, name, argv, environment):
+         self.phases.append(name)
+@@ -63,13 +98,22 @@ class RelocationTests(unittest.TestCase):
+         self.assertNotIn("(allow network", argv[2])
+         self.assertNotIn("(allow process-fork", argv[2])
+         self.assertIn(json.dumps(str(self.checkout)), argv[2])
+-        self.assertEqual(environment["CODEXBAR_RESOURCE_SMOKE"], "1")
++        if self.cli_mode:
++            self.assertNotIn("CODEXBAR_RESOURCE_SMOKE", environment)
++            self.assertNotIn("CODEXBAR_PLUGIN_ENGINE", environment)
++        else:
++            self.assertEqual(environment["CODEXBAR_RESOURCE_SMOKE"], "1")
+         self.assertEqual(environment["HOME"], str(run.root / "home"))
+         self.assertNotIn("CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS", environment)
+         if name == "read-control":
+             return 0, "owned-read-control\n"
+         if name == "checkout-denial":
+             return 1, "cat: Operation not permitted\n"
++        if self.cli_mode:
++            self.assertIn(name, ("helper-help", "symlink-help"))
++            self.assertEqual(argv[-1], "--help")
++            self.assertEqual(Path(argv[3]).resolve(), run.root / "CodexBar.app/Contents/Helpers/CodexBarCLI")
++            return 0, "synthetic CLI help\n"
+         if name.startswith("missing-"):
+             self.assertFalse(list((run.root / "CodexBar.app").rglob("CodexBar_CodexBarCore.bundle")))
+             return 1, proof.MISSING + "\n"
+@@ -98,7 +142,8 @@ class RelocationTests(unittest.TestCase):
+         for root in roots:
+             self.assertFalse(root.exists())
+         self.assertTrue(any(event["event"] == "cleanup" and event["absent"] for event in events))
+-        self.assertTrue((self.app / "Contents/Helpers/CodexBar_CodexBarCore.bundle").is_dir())
++        self.assertEqual((self.app / "Contents/Helpers/CodexBar_CodexBarCore.bundle").is_dir(),
++                         self.original_core_present)
+ 
+     def test_resources_and_negative_controls_cleanup(self):
+         status, events = self.invoke()
+@@ -107,6 +152,86 @@ class RelocationTests(unittest.TestCase):
+                                        "missing-helper", "missing-symlink", "missing-app"])
+         self.assert_clean(events)
+ 
++    def test_reviewed_cli_mode_only_runs_both_help_routes_and_reports_limits(self):
++        self.cli_arguments()
++        status, events = self.invoke()
++        self.assertEqual(status, 0)
++        self.assertEqual(self.phases, ["read-control", "checkout-denial", "helper-help", "symlink-help"])
++        identity = next(event for event in events if event["event"] == "identity")
++        self.assertEqual(identity["mode"], "cli-relocation")
++        self.assertIn("app resource proof unavailable", identity["proof"])
++        outcome = next(event for event in events if event["event"] == "cli-relocation")
++        self.assertEqual((outcome["app_resource_proof"], outcome["app_lifetime"]), ("unavailable", "not-tested"))
++        self.assertFalse(any(event["event"] == "resources" for event in events))
++        self.assert_clean(events)
++
++    def test_cli_mode_uses_tracked_source_instead_of_stale_bundles(self):
++        self.cli_arguments(remove_bundles=False)
++        status, events = self.invoke()
++        self.assertEqual(status, 0)
++        self.assertEqual(self.phases, ["read-control", "checkout-denial", "helper-help", "symlink-help"])
++        self.assert_clean(events)
++
++    def test_slim_source_cannot_run_resource_entrypoints(self):
++        self.slim_source()
++        status, events = self.invoke()
++        self.assertEqual(status, 2)
++        self.assertEqual(self.phases, [])
++        self.assertTrue(any("App resource proof unavailable" in event.get("message", "") for event in events))
++        self.assertFalse(any(event["event"] == "scratch" for event in events))
++
++    def test_retained_resources_cannot_downgrade_to_cli_mode(self):
++        arguments = self.arguments[:-1] + ["--mode", "cli-relocation", "--cli-entrypoints-reviewed"]
++        status, events = self.invoke(arguments=arguments)
++        self.assertEqual(status, 2)
++        self.assertEqual(self.phases, [])
++        self.assertFalse(any(event["event"] == "scratch" for event in events))
++
++    def test_cli_mode_requires_its_own_review_before_allocation_or_execution(self):
++        self.cli_arguments()
++        for review in ([], ["--resource-entrypoints-reviewed"],
++                       ["--cli-entrypoints-reviewed", "--resource-entrypoints-reviewed"]):
++            with self.subTest(review=review):
++                status, events = self.invoke(arguments=self.arguments[:-1] + review)
++                self.assertEqual(status, 2)
++                self.assertEqual(self.phases, [])
++                self.assertFalse(any(event["event"] == "scratch" for event in events))
++
++    def test_cli_failure_keeps_status_and_does_not_run_app_or_negative_controls(self):
++        self.cli_arguments()
++        for phase in ("helper-help", "symlink-help"):
++            with self.subTest(phase=phase):
++                self.phases = []
++                def command(run, name, argv, environment):
++                    return (17, "synthetic help failure") if name == phase else self.fake_command(run, name, argv, environment)
++                status, events = self.invoke(command)
++                self.assertEqual(status, 17)
++                self.assertNotIn("app-resource", self.phases)
++                self.assertFalse(any(event["event"] == "cli-relocation" for event in events))
++                self.assert_clean(events)
++
++    def test_checkout_identity_and_clean_tracked_source_required_before_execution(self):
++        (self.checkout / "AGENTS.md").write_text("unreviewed tracked change\n")
++        status, events = self.invoke()
++        self.assertEqual(status, 2)
++        self.assertEqual(self.phases, [])
++        self.assertFalse(any(event["event"] == "scratch" for event in events))
++        self.git("add", "--", "AGENTS.md")
++        self.commit_source()
++        status, events = self.invoke()
++        self.assertEqual(status, 2)
++        self.assertTrue(any("Checkout HEAD does not match" in event.get("message", "") for event in events))
++        self.assertFalse(any(event["event"] == "scratch" for event in events))
++
++    def test_cli_denial_control_cannot_be_an_arbitrary_error(self):
++        self.cli_arguments()
++        def command(run, name, argv, environment):
++            return (1, "No such file") if name == "checkout-denial" else self.fake_command(run, name, argv, environment)
++        status, events = self.invoke(command)
++        self.assertEqual(status, 1)
++        self.assertNotIn("helper-help", self.phases)
++        self.assert_clean(events)
++
+     def test_failure_preserves_status_and_diagnostics(self):
+         def command(run, name, argv, environment):
+             return (17, "deliberate failure") if name == "helper" else self.fake_command(run, name, argv, environment)
+diff --git a/Scripts/transpile-plugin-ts.mjs b/Scripts/transpile-plugin-ts.mjs
+deleted file mode 100644
+index b09fe3742..000000000
+--- a/Scripts/transpile-plugin-ts.mjs
++++ /dev/null
+@@ -1,19 +0,0 @@
+-import fs from "node:fs";
+-import vm from "node:vm";
+-
+-const [sourcePath, sucrasePath] = process.argv.slice(2);
+-if (!sourcePath || !sucrasePath) {
+-  console.error("Usage: transpile-plugin-ts.mjs <source.ts> <sucrase.min.js>");
+-  process.exit(2);
+-}
+-
+-const context = vm.createContext({
+-  __codexbarTypeScriptSource: fs.readFileSync(sourcePath, "utf8"),
+-});
+-vm.runInContext(fs.readFileSync(sucrasePath, "utf8"), context, { filename: sucrasePath });
+-const output = vm.runInContext(
+-  "sucrase.transform(__codexbarTypeScriptSource, {transforms:['typescript']}).code",
+-  context,
+-  { filename: "<sucrase-transform>" },
+-);
+-process.stdout.write(output);
+diff --git a/Scripts/verify_packaged_app_launch.sh b/Scripts/verify_packaged_app_launch.sh
+index 72e4d75f9..326ef2115 100755
+--- a/Scripts/verify_packaged_app_launch.sh
++++ b/Scripts/verify_packaged_app_launch.sh
+@@ -8,8 +8,9 @@
+ # user machine: it copies the packaged app to a temp directory, launches the
+ # binary directly (skipping LaunchServices, so it cannot re-activate a running
+ # production CodexBar) with every file read under the repo checkout denied via
+-# sandbox-exec, and requires the process to stay alive. A resource-bundle
+-# regression now fails packaging instead of shipping.
++# sandbox-exec, and requires the process to stay alive. Builds retaining Core
++# resources also force deterministic resource loads; Coreless builds verify
++# CLI --help relocation and app liveness, without equivalent resource proof.
+ 
+ set -euo pipefail
+ 
+@@ -37,7 +38,17 @@ if [[ ! -x "$APP_BUNDLE/Contents/Helpers/CodexBarCLI" ]]; then
+   echo "ERROR: Launch smoke check: missing Helpers/CodexBarCLI in ${APP_BUNDLE}" >&2
+   exit 1
+ fi
+-if [[ ! -d "$APP_BUNDLE/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
++# Current tracked source inputs select the contract, never leftover .build bundles.
++if [[ "$(git -C "$ROOT" rev-parse --show-toplevel)" != "$ROOT" ]]; then
++  echo "ERROR: Launch smoke resource contract requires the exact source checkout root." >&2
++  exit 1
++fi
++CORE_RESOURCE_INPUTS="$(git -C "$ROOT" ls-files -- Sources/CodexBarCore/Resources/)"
++CORE_RESOURCES_REQUIRED=0
++if [[ -n "$CORE_RESOURCE_INPUTS" ]]; then
++  CORE_RESOURCES_REQUIRED=1
++fi
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" && ! -d "$APP_BUNDLE/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
+   echo "ERROR: Launch smoke check: missing CodexBarCore resource bundle beside Helpers/CodexBarCLI" >&2
+   exit 1
+ fi
+@@ -128,10 +139,14 @@ fail_with_cli_symlink_probe_log() {
+ # Probe the executable-context resolver before the app-context resolver. The
+ # checkout denial proves the helper is using its adjacent bundle rather than
+ # SwiftPM's compile-time development path.
+-log "Launch smoke check: probing packaged Helpers CLI resource loads with ${ROOT} unreadable."
++log "Launch smoke check: probing packaged Helpers CLI with ${ROOT} unreadable."
+ (
+   cd "$SMOKE_DIR"
+-  exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_BIN"
++  if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++    exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_BIN"
++  else
++    exec env -u CODEXBAR_RESOURCE_SMOKE sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_BIN" --help
++  fi
+ ) >"$CLI_PROBE_LOG" 2>&1 &
+ SMOKE_PID=$!
+ CLI_PROBE_OK=0
+@@ -143,20 +158,31 @@ for _ in $(seq 1 60); do
+   sleep 0.5
+ done
+ if [[ "$CLI_PROBE_OK" == "0" ]]; then
+-  fail_with_cli_probe_log "Launch smoke check FAILED: Helpers CLI resource probe did not finish within 30s."
++  fail_with_cli_probe_log "Launch smoke check FAILED: Helpers CLI probe did not finish within 30s."
+ fi
+ CLI_PROBE_STATUS=0
+ wait "$SMOKE_PID" || CLI_PROBE_STATUS=$?
+ SMOKE_PID=""
+-if [[ "$CLI_PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$CLI_PROBE_LOG"; then
+-  fail_with_cli_probe_log "Launch smoke check FAILED: packaged Helpers CLI cannot load CodexBarCore resources without the build checkout. Exit status: ${CLI_PROBE_STATUS}."
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++  if [[ "$CLI_PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$CLI_PROBE_LOG"; then
++    fail_with_cli_probe_log "Launch smoke check FAILED: packaged Helpers CLI cannot load CodexBarCore resources without the build checkout. Exit status: ${CLI_PROBE_STATUS}."
++  fi
++  log "Launch smoke check: Helpers CLI resource probe OK."
++else
++  if [[ "$CLI_PROBE_STATUS" -ne 0 ]]; then
++    fail_with_cli_probe_log "Launch smoke check FAILED: packaged Helpers CLI --help failed without the build checkout. Exit status: ${CLI_PROBE_STATUS}."
++  fi
++  log "Launch smoke check: Helpers CLI --help relocation OK; forced resource loads were not tested."
+ fi
+-log "Launch smoke check: Helpers CLI resource probe OK."
+ 
+-log "Launch smoke check: probing symlinked Helpers CLI resource loads with ${ROOT} unreadable."
++log "Launch smoke check: probing symlinked Helpers CLI with ${ROOT} unreadable."
+ (
+   cd "$SMOKE_DIR"
+-  exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_SYMLINK"
++  if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++    exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_SYMLINK"
++  else
++    exec env -u CODEXBAR_RESOURCE_SMOKE sandbox-exec -p "$SANDBOX_PROFILE" "$CLI_SYMLINK" --help
++  fi
+ ) >"$CLI_SYMLINK_PROBE_LOG" 2>&1 &
+ SMOKE_PID=$!
+ CLI_SYMLINK_PROBE_OK=0
+@@ -168,49 +194,65 @@ for _ in $(seq 1 60); do
+   sleep 0.5
+ done
+ if [[ "$CLI_SYMLINK_PROBE_OK" == "0" ]]; then
+-  fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked Helpers CLI resource probe did not finish within 30s."
++  fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked Helpers CLI probe did not finish within 30s."
+ fi
+ CLI_SYMLINK_PROBE_STATUS=0
+ wait "$SMOKE_PID" || CLI_SYMLINK_PROBE_STATUS=$?
+ SMOKE_PID=""
+-if [[ "$CLI_SYMLINK_PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$CLI_SYMLINK_PROBE_LOG"; then
+-  fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked packaged Helpers CLI cannot load CodexBarCore resources without the build checkout. Exit status: ${CLI_SYMLINK_PROBE_STATUS}."
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++  if [[ "$CLI_SYMLINK_PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$CLI_SYMLINK_PROBE_LOG"; then
++    fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked packaged Helpers CLI cannot load CodexBarCore resources without the build checkout. Exit status: ${CLI_SYMLINK_PROBE_STATUS}."
++  fi
++  log "Launch smoke check: symlinked Helpers CLI resource probe OK."
++else
++  if [[ "$CLI_SYMLINK_PROBE_STATUS" -ne 0 ]]; then
++    fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked packaged Helpers CLI --help failed without the build checkout. Exit status: ${CLI_SYMLINK_PROBE_STATUS}."
++  fi
++  log "Launch smoke check: symlinked Helpers CLI --help relocation OK; forced resource loads were not tested."
+ fi
+-log "Launch smoke check: symlinked Helpers CLI resource probe OK."
+ 
+ # Phase 1 (deterministic, headless-safe): CODEXBAR_RESOURCE_SMOKE=1 makes the
+ # app force the resource loads that trapped in 0.48.0 and exit before any UI.
+ # The loads are lazy in normal operation, so the liveness phase below cannot be
+ # relied on alone to reach them.
+-log "Launch smoke check: probing packaged resource loads with ${ROOT} unreadable."
+-(
+-  cd "$SMOKE_DIR"
+-  exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$SMOKE_BIN"
+-) >"$PROBE_LOG" 2>&1 &
+-SMOKE_PID=$!
+-PROBE_OK=0
+-for _ in $(seq 1 60); do
+-  if ! kill -0 "$SMOKE_PID" 2>/dev/null; then
+-    PROBE_OK=1
+-    break
++if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++  log "Launch smoke check: probing packaged resource loads with ${ROOT} unreadable."
++  (
++    cd "$SMOKE_DIR"
++    exec env CODEXBAR_RESOURCE_SMOKE=1 sandbox-exec -p "$SANDBOX_PROFILE" "$SMOKE_BIN"
++  ) >"$PROBE_LOG" 2>&1 &
++  SMOKE_PID=$!
++  PROBE_OK=0
++  for _ in $(seq 1 60); do
++    if ! kill -0 "$SMOKE_PID" 2>/dev/null; then
++      PROBE_OK=1
++      break
++    fi
++    sleep 0.5
++  done
++  if [[ "$PROBE_OK" == "0" ]]; then
++    fail_with_probe_log "Launch smoke check FAILED: resource probe did not finish within 30s."
+   fi
+-  sleep 0.5
+-done
+-if [[ "$PROBE_OK" == "0" ]]; then
+-  fail_with_probe_log "Launch smoke check FAILED: resource probe did not finish within 30s."
+-fi
+-PROBE_STATUS=0
+-wait "$SMOKE_PID" || PROBE_STATUS=$?
+-SMOKE_PID=""
+-if [[ "$PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$PROBE_LOG"; then
+-  fail_with_probe_log "Launch smoke check FAILED: packaged app cannot load its resource bundles without the build checkout (the 0.48.0 crash class, #2738). Do not ship this build. Exit status: ${PROBE_STATUS}."
++  PROBE_STATUS=0
++  wait "$SMOKE_PID" || PROBE_STATUS=$?
++  SMOKE_PID=""
++  if [[ "$PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE_OK" "$PROBE_LOG"; then
++    fail_with_probe_log "Launch smoke check FAILED: packaged app cannot load its resource bundles without the build checkout (the 0.48.0 crash class, #2738). Do not ship this build. Exit status: ${PROBE_STATUS}."
++  fi
++  log "Launch smoke check: resource probe OK."
++else
++  log "Launch smoke check: app forced resource-load proof unavailable; Core resource smoke entrypoints were removed."
+ fi
+-log "Launch smoke check: resource probe OK."
+ 
+ # Candidate packaging can prove resources without starting provider/account work.
+-# All three probes above must still pass; this opt-in skips only the UI lifetime check.
++# Retained builds require all three resource probes; Coreless builds require both
++# CLI --help routes. This opt-in always skips ordinary app startup and lifetime.
+ if [[ "${CODEXBAR_LAUNCH_SMOKE_RESOURCE_ONLY:-0}" == "1" ]]; then
+-  log "Launch smoke check: resource-only verification complete; application lifetime was not tested."
++  if [[ "$CORE_RESOURCES_REQUIRED" == "1" ]]; then
++    log "Launch smoke check: resource-only verification complete; application lifetime was not tested."
++  else
++    log "Launch smoke check: CLI relocation only; app resource proof unavailable; application lifetime was not tested."
++  fi
+   exit 0
+ fi
+ 
+diff --git a/Scripts/verify_packaged_relocation.sh b/Scripts/verify_packaged_relocation.sh
+index 29016f60f..da0c1d258 100755
+--- a/Scripts/verify_packaged_relocation.sh
++++ b/Scripts/verify_packaged_relocation.sh
+@@ -154,7 +154,7 @@ class Run:
+             emit("cleanup", path=str(self.root), absent=True)
+ 
+ 
+-def validate_app(app, commit):
++def validate_app(app, commit, resources_required=True):
+     # Inspect only the explicitly supplied build; never discover installed apps.
+     if app == Path("/Applications") or Path("/Applications") in app.parents:
+         raise Failure("Supply a disposable qualified build, not an installed app", 2)
+@@ -173,13 +173,36 @@ def validate_app(app, commit):
+         path = app / relative
+         if not path.is_file() or not os.access(path, os.X_OK):
+             raise Failure("Missing executable: " + str(path), 2)
+-    for relative in ("Contents/Resources/CodexBar_CodexBarCore.bundle",
+-                     "Contents/Helpers/CodexBar_CodexBarCore.bundle"):
+-        if not (app / relative).is_dir():
+-            raise Failure("Missing packaged resource bundle: " + relative, 2)
++    if resources_required:
++        for relative in ("Contents/Resources/CodexBar_CodexBarCore.bundle",
++                         "Contents/Helpers/CodexBar_CodexBarCore.bundle"):
++            if not (app / relative).is_dir():
++                raise Failure("Missing packaged resource bundle: " + relative, 2)
+     return info
+ 
+ 
++def source_has_core_resources(checkout, commit):
++    # Inspect the exact reviewed source, not leftover products or executable metadata.
++    def git(*arguments):
++        try:
++            result = subprocess.run(
++                ["/usr/bin/git", "-C", str(checkout), "-c", "core.fsmonitor=false", *arguments],
++                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
++                text=True, timeout=10, check=False)
++        except (OSError, subprocess.TimeoutExpired) as error:
++            raise Failure("Qualified source inspection unavailable: " + str(error), 2) from error
++        if result.returncode != 0:
++            raise Failure("Qualified source inspection failed; require a clean tracked checkout", 2)
++        return result.stdout
++
++    if git("rev-parse", "--show-toplevel").strip() != str(checkout):
++        raise Failure("Checkout must be the exact qualified repository root", 2)
++    if git("rev-parse", "HEAD").strip() != commit:
++        raise Failure("Checkout HEAD does not match the qualified source commit", 2)
++    git("diff", "--quiet", "HEAD", "--")
++    return bool(git("ls-files", "--", "Sources/CodexBarCore/Resources/").strip())
++
++
+ def relocation(run, args):
+     app = canonical_directory(args.app)
+     checkout = canonical_directory(args.checkout)
+@@ -187,9 +210,23 @@ def relocation(run, args):
+         raise Failure("Scratch parent must be outside the denied checkout", 2)
+     if run.parent == app or app in run.parent.parents:
+         raise Failure("Scratch parent must be outside the supplied bundle", 2)
+-    if not args.resource_entrypoints_reviewed:
++    if args.mode == "resources" and not args.resource_entrypoints_reviewed:
+         raise Failure("Exact build source must be reviewed before resource entrypoints may execute", 2)
+-    info = validate_app(app, args.qualified_source_commit)
++    if args.mode == "cli-relocation" and not args.cli_entrypoints_reviewed:
++        raise Failure("Exact build source and CLI --help initialization must be reviewed before execution", 2)
++    if ((args.mode == "resources" and args.cli_entrypoints_reviewed)
++            or (args.mode == "cli-relocation" and args.resource_entrypoints_reviewed)):
++        raise Failure("Entrypoint review must match the explicit proof mode", 2)
++    resource_mode = args.mode == "resources"
++    info = validate_app(app, args.qualified_source_commit, resources_required=False)
++    has_resources = source_has_core_resources(checkout, args.qualified_source_commit)
++    if resource_mode and not has_resources:
++        raise Failure("App resource proof unavailable: qualified source removed Core resource entrypoints; "
++                      "use separately reviewed --mode cli-relocation for CLI --help only", 2)
++    if not resource_mode and has_resources:
++        raise Failure("Qualified source retains Core resources; use the reviewed resource proof mode", 2)
++    if resource_mode:
++        validate_app(app, args.qualified_source_commit)
+     run.allocate()
+     copied = run.root / "CodexBar.app"
+     shutil.copytree(app, copied, symlinks=True)
+@@ -201,12 +238,15 @@ def relocation(run, args):
+          embedded_source_commit=info.get("CodexGitCommit"),
+          source_bundle=str(app), copied_bundle=str(copied), checkout=str(checkout),
+          app_sha256=digest(binary), cli_sha256=digest(cli), os=platform.platform(),
+-         architecture=platform.machine(), proof="resources-only; no ordinary app/UI startup")
++         architecture=platform.machine(), mode=args.mode,
++         proof=("resources-only; no ordinary app/UI startup" if resource_mode else
++                "CLI --help relocation only; app resource proof unavailable; no ordinary app/UI startup"))
+     home = run.root / "home"
+     home.mkdir()
+     environment = {"PATH": "/usr/bin:/bin", "HOME": str(home), "CFFIXED_USER_HOME": str(home),
+-                   "TMPDIR": str(run.root), "LANG": "en_US.UTF-8", "TZ": "America/New_York",
+-                   "CODEXBAR_RESOURCE_SMOKE": "1", "CODEXBAR_PLUGIN_ENGINE": "quickjs"}
++                   "TMPDIR": str(run.root), "LANG": "en_US.UTF-8", "TZ": "America/New_York"}
++    if resource_mode:
++        environment.update(CODEXBAR_RESOURCE_SMOKE="1", CODEXBAR_PLUGIN_ENGINE="quickjs")
+     profile = sandbox_profile(run.root, checkout)
+ 
+     def probe(name, executable):
+@@ -226,6 +266,16 @@ def relocation(run, args):
+                                                    "/bin/cat", str(sentinel)], environment)
+     if status != 1 or not any(message in output for message in ("Operation not permitted", "Permission denied")):
+         raise Failure("Checkout denial was not proved")
++    if not resource_mode:
++        for name, executable in (("helper-help", cli), ("symlink-help", link)):
++            status, _ = run.command(name, ["/usr/bin/sandbox-exec", "-p", profile,
++                                          str(executable), "--help"], environment)
++            if status != 0:
++                raise Failure(name + " CLI relocation failed", status if 0 < status < 126 else 1)
++        emit("cli-relocation", result="passed", app_resource_proof="unavailable", app_lifetime="not-tested",
++             seconds=round(time.monotonic() - run.started, 3))
++        return
++
+     for name, executable in (("helper", cli), ("symlink", link), ("app-resource", binary)):
+         status, output = probe(name, executable)
+         if status != 0 or MARKER not in output.splitlines():
+@@ -279,13 +329,15 @@ def ax_trust_probe():
+ 
+ 
+ def main(argv=None):
+-    parser = argparse.ArgumentParser(description="Resource-only packaged relocation proof; never normal startup")
++    parser = argparse.ArgumentParser(description="Reviewed packaged relocation proofs; never normal app startup")
+     parser.add_argument("--ax-trust-probe", action="store_true")
+     parser.add_argument("--app")
+     parser.add_argument("--checkout")
+     parser.add_argument("--scratch-parent")
+     parser.add_argument("--qualified-source-commit")
++    parser.add_argument("--mode", choices=("resources", "cli-relocation"), default="resources")
+     parser.add_argument("--resource-entrypoints-reviewed", action="store_true")
++    parser.add_argument("--cli-entrypoints-reviewed", action="store_true")
+     args = parser.parse_args(argv)
+     run = None
+     status = 0
+@@ -297,7 +349,8 @@ def main(argv=None):
+             raise Failure("Unavailable: this proof requires macOS", 2)
+         if args.ax_trust_probe:
+             if any((args.app, args.checkout, args.scratch_parent, args.qualified_source_commit,
+-                    args.resource_entrypoints_reviewed)):
++                    args.resource_entrypoints_reviewed, args.cli_entrypoints_reviewed,
++                    args.mode != "resources")):
+                 raise Failure("AX probe is a separate mode; omit relocation arguments", 2)
+             return ax_trust_probe()
+         if not all((args.app, args.checkout, args.scratch_parent, args.qualified_source_commit)):
+diff --git a/docs/DEVELOPMENT.md b/docs/DEVELOPMENT.md
+index 230d3623f..23d249870 100644
+--- a/docs/DEVELOPMENT.md
++++ b/docs/DEVELOPMENT.md
+@@ -97,20 +97,26 @@ processes, access live accounts or credentials, sign, or publish.
+ 
+ ### Native workflow proofs
+ 
+-`Scripts/verify_packaged_relocation.sh` exercises only the packaged **resource**
+-entrypoints (CB-N6): copied helper, symlinked helper, and app resource smoke, followed
+-by all three missing-bundle negative controls. Every invocation sets
+-`CODEXBAR_RESOURCE_SMOKE=1`. It never executes ordinary app startup or the survival
+-phase in `verify_packaged_app_launch.sh`. Resource success is not menu, window,
+-provider, installed-app, or full native UI proof. This resource-only check needs no
+-Aqua session; a future ordinary-app/UI proof would need one and an independently
+-qualified synthetic startup boundary.
++`Scripts/verify_packaged_relocation.sh` has two explicit source-qualified modes.
++The default `resources` mode applies to builds retaining tracked Core resources.
++It exercises the packaged resource entrypoints (CB-N6): copied helper, symlinked
++helper, and app resource smoke, followed by all three missing-bundle negative
++controls. These probes set `CODEXBAR_RESOURCE_SMOKE=1` and force Core plugin loads.
++The `cli-relocation` mode applies only when the qualified source has removed Core
++resources. It runs only copied and symlinked helper `--help`, without the deleted
++smoke flag or ordinary app startup, and reports app resource proof unavailable.
++Wrong mode/source combinations fail before execution. Neither mode executes the
++survival phase in `verify_packaged_app_launch.sh`, needs Aqua, or proves menu,
++window, provider, installed-app, or full native UI behavior.
+ 
+ Before running, qualify the exact disposable build against its source and review
+-both smoke entrypoints plus their transitive initialization. The review flag below
+-records that prerequisite; it cannot prove provenance by itself. The script checks
+-the bundle's embedded commit prefix against the full supplied SHA and records copied
+-executable hashes. Build qualification, architecture/signature checks, and any build
++the selected entrypoints plus their transitive initialization. Resource mode requires
++`--resource-entrypoints-reviewed`; CLI mode separately requires
++`--cli-entrypoints-reviewed`, including review of `--help` initialization. A review
++flag records that prerequisite; it cannot prove provenance by itself. The script
++requires the exact checkout root, clean tracked source, and HEAD matching the supplied
++full SHA, checks the bundle's embedded commit prefix, and records copied executable
++hashes. Build qualification, architecture/signature checks, and any build
+ commands belong to the caller. Do not supply an installed app or build via an
+ automatic launch wrapper. When packaging is authorized separately, use the existing
+ `CODEXBAR_SKIP_LAUNCH_SMOKE=1` option to suppress its ordinary launch smoke.
+@@ -124,6 +130,27 @@ bash Scripts/verify_packaged_relocation.sh \
+   --resource-entrypoints-reviewed
+ ```
+ 
++For a qualified slim build with Core resource inputs removed, use the separate mode:
++
++```bash
++bash Scripts/verify_packaged_relocation.sh \
++  --app /absolute/path/to/qualified/CodexBar.app \
++  --checkout /absolute/path/to/source-checkout \
++  --scratch-parent /absolute/path/to/existing-owned-proof-parent \
++  --qualified-source-commit FULL_40_CHARACTER_SOURCE_SHA \
++  --mode cli-relocation --cli-entrypoints-reviewed
++```
++
++This proves CLI help relocation only. App resource-load proof is unavailable and
++application lifetime is not tested. `verify_packaged_app_launch.sh` separately
++retains bounded normal app liveness. Its `CODEXBAR_LAUNCH_SMOKE_RESOURCE_ONLY=1`
++mode runs only the selected resource probes or slim CLI help probes and explicitly
++does not test application lifetime. Ordinary liveness does not force lazy resource
++loads. Core smoke never forced KeyboardShortcuts or app-icon loads; their existing
++strict package presence checks remain, without a claim of deterministic runtime
++consumption. App/CLI packaging selects Core bundle membership from tracked source
++inputs and excludes stale Core bundles when those inputs have been removed.
++
+ Use an existing canonical, disk-backed scratch parent outside the denied checkout
+ and bundle. The caller owns that parent. The verifier allocates one private child,
+ copies the bundle, and removes only that child after its exact direct process drains.
+@@ -138,7 +165,7 @@ The sandbox denies by default, allowing system-library reads and owned scratch w
+ explicitly denying checkout reads. It allows reading the literal root directory for
+ dyld startup; that grant does not allow reading descendant file contents. It grants no network, preference/Keychain Mach
+ service access, or child forks. A readable control and a denied checkout read must
+-both succeed before any smoke entrypoint runs. This is needed even for the resource
++both succeed before either mode's entrypoints run. This is needed even for the resource
+ smoke: plugin engine selection currently consults `UserDefaults.standard`. Synthetic
+ `HOME` alone does not isolate defaults. If the restricted smoke cannot initialize,
+ report failure and investigate; do not weaken it to access live defaults or providers.
+@@ -151,7 +178,7 @@ failure and cleanup readback. A final status of zero is required; an intermediat
+ resource pass followed by cleanup failure is a failed run. Missing macOS or
+ `sandbox-exec` is unavailable (exit 2), never a skipped pass. Synthetic lifecycle
+ regressions are run separately with
+-`bash Scripts/test_verify_packaged_relocation.sh`; they use fake resource responses
++`bash Scripts/test_verify_packaged_relocation.sh`; they use fake resource/help responses
+ and owned Python children, not a real bundle, TCC, live stores, or providers.
+ 
+ G-CB1 is a separate, bounded no-prompt query:
+diff --git a/tsconfig.plugins.json b/tsconfig.plugins.json
+deleted file mode 100644
+index a8ac3bc40..000000000
+--- a/tsconfig.plugins.json
++++ /dev/null
+@@ -1,11 +0,0 @@
+-{
+-  "compilerOptions": {
+-    "lib": ["ES2022"],
+-    "noEmit": true,
+-    "strict": true,
+-    "target": "ES2022"
+-  },
+-  "include": [
+-    "Sources/CodexBarCore/Resources/Plugins/*.ts"
+-  ]
+-}

@@ -1,0 +1,343 @@
+{
+  "authority_effect": "none",
+  "canonical_main_read": {
+    "existing_manual_workflows": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/jones-menu-candidate.yml",
+      ".github/workflows/jones-app-candidate.yml"
+    ],
+    "head": "6db7cfb598405093e1de6e818417ed1340dad561",
+    "mutated": false,
+    "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.evidence-compiled-tests-20261024/cold-build-size-feasibility-20261025/canonical-main-ref.json",
+    "read_count": 1,
+    "sha256": "012791705a27872cd0ab3ed37770998faed0a8a54777b224af37ce5018db3cf4"
+  },
+  "effects_this_turn": {
+    "artifacts_downloaded": false,
+    "ci_dispatch_or_watch_or_poll": false,
+    "host_or_native_execution": false,
+    "new_agents_reviews": false,
+    "only_task_owned_evidence_written": true,
+    "protected_data_or_signing_access": false,
+    "source_index_refs_remote_mutated": false,
+    "tests_or_benchmarks_run": false
+  },
+  "endpoints": {
+    "alternative_protocol_baseline": "951c99a96b052e1a70898e75330554403bb643b3",
+    "candidate": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+    "measure_one_baseline_only": true,
+    "primary_protocol_baseline": "91bd5fb4af704da9181212bea636d527a058e615",
+    "reason": "91bd5fb is the exact pre-product baseline. Product/package/widget/assets in the audited input set equal 951c99a; five prior right-sizing test files differ by 110 deleted lines, confounding product-only test-compilation attribution if 951 is used.",
+    "recommended_product_only_baseline": "91bd5fb4af704da9181212bea636d527a058e615",
+    "requested_baseline": "951c99a96b052e1a70898e75330554403bb643b3"
+  },
+  "existing_ci": {
+    "artifacts": [
+      {
+        "name": "compiled test handoff",
+        "retention_days": 1,
+        "scope": "manifest plus GB whole .build tarball; unnecessary for a compile-only measurement"
+      },
+      {
+        "cleanup": "exact owned root after successful upload and proved drain; otherwise hosted teardown",
+        "max_bytes": 134217728,
+        "name": "manual campaign",
+        "retention_days": 7
+      },
+      {
+        "name": "synthetic reset captures",
+        "retention_days": 7
+      }
+    ],
+    "build_only_input": false,
+    "cold_input": "cache_mode=cold skips producer cache action, including its save hook",
+    "compare_requires_same_source_profile_manifest_discovery": true,
+    "complete_execution_required_by_capture": true,
+    "cross_source_compare_supported": false,
+    "inputs": {
+      "cache_mode": [
+        "seed",
+        "warm",
+        "cold"
+      ],
+      "expected_sha": "40 lowercase hex equals dispatch checkout/GITHUB_SHA",
+      "group_size": [
+        "4",
+        "12"
+      ],
+      "linux_cache_mode": [
+        "off",
+        "seed",
+        "warm"
+      ],
+      "linux_timestamp_mode": [
+        "off",
+        "record",
+        "replay"
+      ],
+      "shard_count": [
+        "1",
+        "2",
+        "3"
+      ],
+      "test_profile": [
+        "normal",
+        "full"
+      ]
+    },
+    "manual_platform_filter": false,
+    "producer_explicit_initial_build_absence_guard": false,
+    "size_input_or_metric": false,
+    "smallest_complete_existing_pair": {
+      "budget_note": "Sums checked-in job timeouts; estimates/caps, not observed use. Still runs two complete suites and all Linux branches; not recommended for this gap.",
+      "cache_mode": "cold",
+      "expected_sha": "matching selected endpoint",
+      "group_size": "12",
+      "jobs_pair": 16,
+      "jobs_per_ref": 8,
+      "linux_cache_mode": "off",
+      "linux_jobs_pair": 12,
+      "linux_timestamp_mode": "off",
+      "mac_jobs_pair": 4,
+      "nominal_configured_linux_runner_minute_cap_pair": 160,
+      "nominal_configured_mac_runner_minute_cap_pair": 320,
+      "shard_count": "1",
+      "test_profile": "normal"
+    },
+    "worker_campaign_cold_absence_guard": "prepare asserts worker .build absent before artifact download; this is not independent producer cold proof",
+    "workflow": ".github/workflows/ci.yml"
+  },
+  "existing_helpers": {
+    "build_export_runs_tests": false,
+    "build_export_still_discovers_fingerprints_archives": true,
+    "command_capture_campaign_incompatible": true,
+    "compile_only": [
+      "bash",
+      "Scripts/test.sh",
+      "--command",
+      "swift",
+      "build",
+      "--build-tests"
+    ],
+    "compile_only_available_as_script": true,
+    "compile_only_exposed_by_current_workflow": false,
+    "first_sign_precedes_complete_resource_widget_metadata_assembly": true,
+    "hosted_CODEXBAR_BUILD_JOBS_effect": "none; build_jobs admission passes original command unchanged for GitHub hosted identity",
+    "pure_tree_manifest_available": "Scripts/jones_candidate_artifact.py tree_manifest records contained files/links/modes/sizes/SHA256, but create_artifact/inspect_bundle require ad-hoc signatures",
+    "sign_modes": [
+      "adhoc",
+      "identity"
+    ],
+    "skip_launch_does_not_skip_signing": true,
+    "unsigned_package_supported": false
+  },
+  "existing_size_routes": {
+    "jones_app_candidate": {
+      "architecture": "arm64 x86_64 universal",
+      "artifact_bounds": {
+        "archive_max_bytes": 268435456,
+        "unpacked_max_bytes": 1073741824
+      },
+      "artifact_retention_days": 14,
+      "cleanup": "owned generated .build/app, overlay and scratch with drain guards; hosted teardown if unsafe",
+      "inputs": [],
+      "job_timeout_minutes": 180,
+      "jobs_per_ref": 1,
+      "metric": "provenance.json artifact.unpacked_size_bytes and archive_size_bytes are actual measured bundle/archive sizes",
+      "native_extra_work": "portable fixtures, packaging resource/liveness smoke, memory-only signed updater fixtures and native rejection/update proofs",
+      "runner": "macos-26-intel",
+      "signature": "adhoc required",
+      "suitable_for_unsigned_arm64_measurement": false,
+      "workflow": ".github/workflows/jones-app-candidate.yml"
+    },
+    "jones_menu_candidate": {
+      "architecture": "arm64",
+      "artifact_retention_days": 7,
+      "cleanup": "overlay always; build/app primarily fresh hosted VM lifecycle",
+      "extra_work": "make check and synthetic menu Swift tests before release packaging",
+      "inputs": [],
+      "job_timeout_minutes": 70,
+      "jobs_per_ref": 1,
+      "metric": "receipt source/executable SHA/architecture; no explicit expanded-app or CLI byte metric",
+      "runner": "macos-26",
+      "signature": "adhoc",
+      "smoke": "app launch skip only; signing still occurs",
+      "suitable_without_source_extension": false,
+      "workflow": ".github/workflows/jones-menu-candidate.yml"
+    },
+    "release_cli": {
+      "artifacts": "CLI tar.gz/checksum; retention not explicitly set",
+      "cache_mode_input": false,
+      "cleanup": "exact package root/identity verified and removed; build remains hosted VM owned",
+      "jobs_per_ref": 6,
+      "linux_jobs_per_ref": 4,
+      "mac_jobs_per_ref": 2,
+      "mac_labels": [
+        "macos-15",
+        "macos-15-intel"
+      ],
+      "manual_inputs": [
+        "tag"
+      ],
+      "manual_release_publish": false,
+      "matrix_filter_input": false,
+      "native_execution": "CLI config/--help/version and old resource or slim direct/symlink smoke",
+      "normal_source_checkout_guard": "no expected_sha input",
+      "permissions": "contents:write despite no publication on manual runs",
+      "suitable_for_same_arm64_xcode26_comparison": false,
+      "workflow": ".github/workflows/release-cli.yml"
+    }
+  },
+  "prior_test_rightsizing": {
+    "audited_product_inputs_equal": [
+      "Sources",
+      "WidgetExtension",
+      "Package.swift",
+      "Package.resolved",
+      "Scripts/package_app.sh",
+      "Scripts/package_product_paths.sh",
+      "Scripts/package_widget.py",
+      "version.env",
+      "Icon.icon",
+      "Icon.icns"
+    ],
+    "deleted_lines": 110,
+    "paths": [
+      "Tests/CodexBarTests/CLISnapshotTests.swift",
+      "Tests/CodexBarTests/CostUsageStoreTests.swift",
+      "Tests/CodexBarTests/MenuBarLayoutRendererTests.swift",
+      "Tests/CodexBarTests/SettingsStoreAdditionalTests.swift",
+      "Tests/CodexBarTests/SettingsStoreCoverageTests.swift"
+    ]
+  },
+  "recommended_minimal_protocol": {
+    "acceptance_checks_for_later_source_pr": [
+      "normal PR/push/schedule and candidate checks unchanged; no green qualification shortcut",
+      "nonempty cold-output refusal and compiler sentinel",
+      "fixed endpoint/toolchain/config identity with unchanged lock",
+      "complete bundle component inventory including old Core resource copies and retained KeyboardShortcuts/Sparkle/widget",
+      "path/link containment, byte metric and signature-state fixtures",
+      "exact owned cancellation/drain/cleanup fixture proof"
+    ],
+    "architecture": "arm64",
+    "automatic_retry": false,
+    "cold_definition": "No actions/cache restore/save; fresh per-source per-phase .build, dependency/shared cache and DerivedData under one owned workspace root. Assert absence before the timed command; do not delete unexpected existing state. SDK/prebuilt system modules/OS page caches are not cold. Record lock unchanged and local dependency overrides absent.",
+    "effect_status": "held for root coordination after a new scoped source capability PR; not a ready current dispatch",
+    "estimated_speedup": null,
+    "evidence": {
+      "artifact_type": "JSON, bounded text compiler/widget logs, source/target/profile/package/lock hashes and full file-size manifest only; no app binary or .build tar upload",
+      "cleanup": "After descendant drain, remove exact per-phase generated build/cache/DerivedData/unsigned-stage identities and verify absence on success/failure/cancel. Unknown drain preserves for hosted teardown and fails evidence; never sweep shared caches. Upload bounded evidence even on failures.",
+      "max_total_evidence_bytes_proposed": 33554432,
+      "retention_days_proposed": 7
+    },
+    "job_count": 1,
+    "job_timeout_minutes_proposed": 180,
+    "linux_or_test_shard_jobs_for_measurement": 0,
+    "maximum_concurrent_mac_jobs": 1,
+    "maximum_mac_runner_minutes_budget_proposed": 180,
+    "measurement_limit": "Single-pair object-cold result with known order, public dependency download and OS/toolchain page-cache noise; no statistical speedup/median/p90.",
+    "native_environment": {
+      "selection": "Select DEVELOPER_DIR once; fail if exact selected toolchain/SDK is absent or changes. No install, xcode-select mutation or unequal 26.2/26.3 fallback. Record actual SDK, native OS build, image, CPU and architecture before both samples.",
+      "swift": "Apple Swift 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)",
+      "swiftpm": "Swift Package Manager - Swift 6.2.4",
+      "toolchain_id_from_both_qualified_runs": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+      "xcode": "Xcode 26.3 build 17C529"
+    },
+    "new_pr_scope": [
+      "manual-only workflow measurement interface on existing path",
+      "fixed command/timer/size receipt driver and meaningful safety/metric fixtures",
+      "complete reusable unsigned assembly seam or measurement-only adapter; normal product/signing/bootstrap behavior must stay unchanged. Existing packager modes cannot satisfy this today."
+    ],
+    "order": "pre-product baseline then slim candidate, one pair only",
+    "phase_a": {
+      "command_template": [
+        "bash",
+        "Scripts/test.sh",
+        "--command",
+        "swift",
+        "build",
+        "--build-tests",
+        "--configuration",
+        "debug",
+        "--arch",
+        "arm64",
+        "--jobs",
+        "2",
+        "--cache-path",
+        "<fresh phase cache>"
+      ],
+      "discovery_or_handoff_archive": false,
+      "execute_tests": false,
+      "include_resolution_and_download_in_outer_wall": true,
+      "name": "test_products_debug",
+      "target": "all normal-profile test products and their dependencies at each exact manifest",
+      "test_profile": "normal",
+      "timers": [
+        "outer command monotonic wall",
+        "Swift Build complete internal timer"
+      ]
+    },
+    "phase_b": {
+      "bundle_stage": "requires a new complete no-explicit-signing assembly interface; no calls to normal codesign/launch/update/install stages; preserve resources, Sparkle, widget, helper identities and existing strip -x policy",
+      "dependency_preparation": "Before release compilation, preserve existing packager force-resolved-versions preparation and exact KeyboardShortcuts safe-bundle patch. Record pinned dependency revision, unchanged Package.resolved and patched Utilities.swift SHA256; bare SwiftPM alone does not reproduce production app bytes. Reuse/expose this bounded preparation through the new harness seam, without changing its behavior.",
+      "independent_from_test_build": true,
+      "metrics": [
+        "raw release app/CLI/watchdog file bytes and SHA256",
+        "actual completed app regular-file logical bytes plus contained link bytes/counts separately",
+        "stripped app executable and CLI helper bytes",
+        "widget/framework/resources/helper per-component totals",
+        "old standalone CLI adjacent Core resource payload, separately from CLI executable",
+        "signature presence/type, architecture and assembly harness revision"
+      ],
+      "name": "release_product_sizes",
+      "signed_component_caveat": "Do not call raw linker or vendored binaries signature-free without inspection. No signature removal or linker/signing override is implied. Stage is non-distributable, has no new package signature, and carries preserved upstream/component bytes.",
+      "swiftpm_command_template": [
+        "bash",
+        "Scripts/test.sh",
+        "--command",
+        "swift",
+        "build",
+        "--configuration",
+        "release",
+        "--arch",
+        "arm64",
+        "--jobs",
+        "2",
+        "--cache-path",
+        "<new release-phase cache>"
+      ],
+      "swiftpm_command_template_status": "Compiler command only, after required existing dependency preparation; no ready current unsigned assembly interface.",
+      "target": "same default product set at both source manifests, matching existing packager pass; unshipped replay/probe products excluded from bundle-size totals",
+      "widget": "same tracked CodexBarWidgetExtension project/scheme, Release, generic macOS, arm64, CODE_SIGNING_ALLOWED=NO, unique DerivedData; explicit -jobs 2 in new measurement driver, not CODEXBAR_BUILD_JOBS",
+      "widget_project": "Require the tracked WidgetExtension/CodexBarWidgetExtension.xcodeproj/project.pbxproj; no xcodegen install or regeneration."
+    },
+    "qualification_budget_separate": {
+      "additional_linux_jobs": 6,
+      "additional_mac_jobs": 3,
+      "combined_nominal_mac_runner_minute_cap": 420,
+      "combined_with_single_180_minute_measurement_max_jobs": 10,
+      "conservative_additional_jobs_if_all_platforms_selected": 9,
+      "estimate_only": true,
+      "nominal_linux_timeout_cap_minutes": 80,
+      "nominal_mac_timeout_cap_minutes": 240,
+      "note": "Normal source-PR qualification is separate from the observational measurement. New global/unknown harness scope can select all nine required jobs; none may be skipped/weakened to reduce this budget. No source PR or execution is authorized by this feasibility record."
+    },
+    "runner": "macos-26",
+    "samples": 2,
+    "source_identity": "Common reviewed measurement harness SHA distinct from exact measured source SHAs; clean read-only source checkouts. Never spoof GITHUB_SHA or weaken production candidate/update provenance admission.",
+    "workflow_location": "Extend existing .github/workflows/jones-menu-candidate.yml on a separate PR branch with a manual-only measurement job; retain normal candidate behavior and ordinary CI required checks. A new standalone workflow filename is not presumed dispatchable under no-merge."
+  },
+  "remaining_gaps": [
+    "No controlled cold or new app/CLI size values collected.",
+    "No current workflow input provides compile-only or complete unsigned app staging.",
+    "One future paired build would not provide confidence intervals, order-counterbalanced speedup, Linux CLI sizes or installed-app behavior.",
+    "Package assembly extraction/adapter is new source scope, not a reason to mutate qualified PR40/41 or silently broaden the earlier obsolete-resource block assignment.",
+    "A production-equivalent release build must preserve the existing pinned KeyboardShortcuts dependency patch; measuring bare SwiftPM outputs and treating them as the normal packaged app would omit that preparation."
+  ],
+  "schema": "codexbar.build-size-feasibility/v1",
+  "source_inventory": {
+    "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.evidence-compiled-tests-20261024/cold-build-size-feasibility-20261025/source-inventory.json",
+    "sha256": "9795d403d15739aff6e681945c878e5f5953ddabe50abde7bdfd2e811459f92c"
+  },
+  "status": "design_only_not_executed"
+}

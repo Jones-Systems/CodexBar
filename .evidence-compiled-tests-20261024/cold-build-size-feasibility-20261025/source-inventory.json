@@ -1,0 +1,2124 @@
+{
+  "authority_effect": "none",
+  "heads": {
+    "pr40": "951c99a96b052e1a70898e75330554403bb643b3",
+    "pr41": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+    "pre_product": "91bd5fb4af704da9181212bea636d527a058e615"
+  },
+  "records": [
+    {
+      "bytes": 45279,
+      "git_blob": "12ab4ffbad4bbff3c1388c664656d90033c36345",
+      "lines": 996,
+      "locators": [
+        {
+          "line": 11,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 13,
+          "text": "      test_profile:"
+        },
+        {
+          "line": 19,
+          "text": "      group_size:"
+        },
+        {
+          "line": 25,
+          "text": "      shard_count:"
+        },
+        {
+          "line": 31,
+          "text": "      expected_sha:"
+        },
+        {
+          "line": 35,
+          "text": "      cache_mode:"
+        },
+        {
+          "line": 41,
+          "text": "      linux_cache_mode:"
+        },
+        {
+          "line": 47,
+          "text": "      linux_timestamp_mode:"
+        },
+        {
+          "line": 66,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 67,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 166,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 167,
+          "text": "    timeout-minutes: 10"
+        },
+        {
+          "line": 180,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 181,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 250,
+          "text": "        timeout-minutes: 70"
+        },
+        {
+          "line": 266,
+          "text": "          retention-days: 1"
+        },
+        {
+          "line": 278,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 279,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 365,
+          "text": "        timeout-minutes: 70"
+        },
+        {
+          "line": 394,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 457,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 466,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 467,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 540,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 541,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 710,
+          "text": "          swift build -c \"$MUSL_BUILD_CONFIGURATION\" --product CodexBarCLI \\"
+        },
+        {
+          "line": 713,
+          "text": "          bin_path=\"$(swift build -c \"$MUSL_BUILD_CONFIGURATION\" --show-bin-path \\"
+        },
+        {
+          "line": 728,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 737,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 739,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 740,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 826,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 835,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 846,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 858,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 870,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 881,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 902,
+          "text": "          swift build \"${build_args[@]}\""
+        },
+        {
+          "line": 931,
+          "text": "          BIN_DIR=\"$(swift build \"${build_args[@]}\" --show-bin-path)\""
+        },
+        {
+          "line": 944,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 961,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 971,
+          "text": "        timeout-minutes: 1"
+        }
+      ],
+      "path": ".github/workflows/ci.yml",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "fbab53fa9d65c02bc4944afd784135f3911fe7b00e1aa2035add28ebe561610a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/.github/workflows/ci.yml"
+    },
+    {
+      "bytes": 14360,
+      "git_blob": "7b3d28e1b317b1154ec467d1da4c12b0cf312051",
+      "lines": 310,
+      "locators": [
+        {
+          "line": 21,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 50,
+          "text": "    runs-on: macos-26-intel"
+        },
+        {
+          "line": 53,
+          "text": "    timeout-minutes: 180"
+        },
+        {
+          "line": 56,
+          "text": "      ARCHES: arm64 x86_64"
+        },
+        {
+          "line": 59,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: '0'"
+        },
+        {
+          "line": 203,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 216,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 290,
+          "text": "          retention-days: 14"
+        }
+      ],
+      "path": ".github/workflows/jones-app-candidate.yml",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "9706a25320f55c4348f04d2808bdd8a0ab9e37081d0f5bc36d9743822e59f7d3",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/.github/workflows/jones-app-candidate.yml"
+    },
+    {
+      "bytes": 6798,
+      "git_blob": "49b8016370f63aa1421ff1c4360e778f8c28a310",
+      "lines": 156,
+      "locators": [
+        {
+          "line": 4,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 47,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 48,
+          "text": "    timeout-minutes: 70"
+        },
+        {
+          "line": 50,
+          "text": "      ARCHES: arm64"
+        },
+        {
+          "line": 52,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: 1"
+        },
+        {
+          "line": 110,
+          "text": "          codesign --verify --deep --strict CodexBar.app"
+        },
+        {
+          "line": 152,
+          "text": "          retention-days: 7"
+        }
+      ],
+      "path": ".github/workflows/jones-menu-candidate.yml",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "70b763c2aac19c1aff8433f158c58f103783b813fcdf792b7a54e6550916aa9e",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/.github/workflows/jones-menu-candidate.yml"
+    },
+    {
+      "bytes": 19817,
+      "git_blob": "7cd8aa5362b3e125ad3e3083df0b8bd781eaf682",
+      "lines": 504,
+      "locators": [
+        {
+          "line": 6,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 25,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 36,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 47,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 58,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 69,
+          "text": "            runs-on: macos-15"
+        },
+        {
+          "line": 80,
+          "text": "            runs-on: macos-15-intel"
+        },
+        {
+          "line": 90,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 292,
+          "text": "          BUILD_ARGS=(swift build -c release --product CodexBarCLI)"
+        },
+        {
+          "line": 303,
+          "text": "          SHOW_BIN_ARGS=(swift build -c release --product CodexBarCLI --show-bin-path)"
+        },
+        {
+          "line": 316,
+          "text": "        timeout-minutes: 5"
+        },
+        {
+          "line": 441,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 442,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 497,
+          "text": "        timeout-minutes: 70"
+        }
+      ],
+      "path": ".github/workflows/release-cli.yml",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "b94562f11dc5ce293c8e6630f3652794c7b44c180c31bdee17941aa09091dc3a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/.github/workflows/release-cli.yml"
+    },
+    {
+      "bytes": 80549,
+      "git_blob": "5b5621ed13a23f83f9651c300691731e7d4097e4",
+      "lines": 1396,
+      "locators": [
+        {
+          "line": 63,
+          "text": "def resolve_plan(event, group_size=\"\", shard_count=\"\", expected_sha=\"\", source_sha=\"\", cache_mode=\"\","
+        },
+        {
+          "line": 107,
+          "text": "def prepare(environment, checkout_sha):"
+        },
+        {
+          "line": 550,
+          "text": "def compare(baseline, candidate):"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_campaign.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "4ba164f1f2644873c47c00d0341348472d50a2da8f74d8dcd964fb3797046619",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/ci_swift_test_campaign.py"
+    },
+    {
+      "bytes": 62381,
+      "git_blob": "92223232ae969f2bf072dc43d43b32ec2f64269d",
+      "lines": 1294,
+      "locators": [
+        {
+          "line": 135,
+          "text": "    group_size: int = 0"
+        },
+        {
+          "line": 137,
+          "text": "    shard_count: int | None = None"
+        },
+        {
+          "line": 553,
+          "text": "def run_command(command: list[str], timeout: int | None = None, *, stdout=None, stderr=None) -> int:"
+        },
+        {
+          "line": 878,
+          "text": "def shard_groups(groups: list[list[TestSelection]], shard_index: int | None, shard_count: int | None) -> list[list[TestSelection]]:"
+        },
+        {
+          "line": 885,
+          "text": "    if shard_index < 0 or shard_index >= shard_count:"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_by_suite.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "c4169b0fcb8466792a76db82cb2d243ab20bcb1fe44b22216a907c8b703e976c",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/ci_swift_test_by_suite.py"
+    },
+    {
+      "bytes": 23568,
+      "git_blob": "f88fef76d303c504f4f82fd003e452965de3cce7",
+      "lines": 459,
+      "locators": [],
+      "path": "Scripts/ci_swift_test_artifact.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "8694adbddd969e9b28046642d40c10a0a9d4a1219e049d4a19c8b8b69bfe8218",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/ci_swift_test_artifact.py"
+    },
+    {
+      "bytes": 1666,
+      "git_blob": "1f236d5b4031238c6e245633076451f44e633668",
+      "lines": 46,
+      "locators": [],
+      "path": "Scripts/test.sh",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "3b2a7e7df9c2364d457f65d59825bed779f5894d2985a503df42031b2245ee0b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/test.sh"
+    },
+    {
+      "bytes": 20203,
+      "git_blob": "27c97307f8d8e0191c25542e3e3e526cbc6a6494",
+      "lines": 447,
+      "locators": [
+        {
+          "line": 339,
+          "text": "def admission(command: list[str], kind: str = \"swift\", *, cleanup_proved=None):"
+        }
+      ],
+      "path": "Scripts/build_jobs.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "eca90f9ce45c429743ae1ad859f1464f17ee84dac740e1c92bc301a7724510d6",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/build_jobs.py"
+    },
+    {
+      "bytes": 28856,
+      "git_blob": "646e77b1050e0417699cfebd087e58b7a425e5e1",
+      "lines": 750,
+      "locators": [
+        {
+          "line": 102,
+          "text": "resolve_package_signing_mode() {"
+        },
+        {
+          "line": 129,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$sparkle\" || return 1"
+        },
+        {
+          "line": 130,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$bundle\" || return 1"
+        },
+        {
+          "line": 136,
+          "text": "resolve_package_signing_mode"
+        },
+        {
+          "line": 170,
+          "text": "ARCH_LIST=( ${ARCHES:-} )"
+        },
+        {
+          "line": 337,
+          "text": "  python3 \"$ROOT/Scripts/build_jobs.py\" -- swift build -c \"$CONF\" --arch \"$ARCH\""
+        },
+        {
+          "line": 524,
+          "text": "strip_release_binary() {"
+        },
+        {
+          "line": 551,
+          "text": "build_widget_extension() {"
+        },
+        {
+          "line": 583,
+          "text": "    CODE_SIGNING_ALLOWED=NO \\"
+        },
+        {
+          "line": 599,
+          "text": "install_widget_extension() {"
+        },
+        {
+          "line": 610,
+          "text": "strip_release_binary \"$APP/Contents/MacOS/CodexBar\""
+        },
+        {
+          "line": 613,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 616,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 617,
+          "text": "install_widget_extension"
+        },
+        {
+          "line": 618,
+          "text": "strip_release_binary \"$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget\""
+        },
+        {
+          "line": 640,
+          "text": "function resign() { codesign \"${CODESIGN_ARGS[@]}\" \"$1\"; }"
+        },
+        {
+          "line": 663,
+          "text": "SWIFTPM_BUNDLES=(\"${PREFERRED_BUILD_DIR}/\"*.bundle)"
+        },
+        {
+          "line": 665,
+          "text": "if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then"
+        },
+        {
+          "line": 666,
+          "text": "  for bundle in \"${SWIFTPM_BUNDLES[@]}\"; do"
+        },
+        {
+          "line": 697,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 700,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle\""
+        },
+        {
+          "line": 703,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 721,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 724,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 736,
+          "text": "codesign \"${CODESIGN_ARGS[@]}\" \\"
+        }
+      ],
+      "path": "Scripts/package_app.sh",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "2969c6c6d3fc3e039a5f107e7eac4c91951911ed757510caf607daa8690d09f9",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/package_app.sh"
+    },
+    {
+      "bytes": 1843,
+      "git_blob": "66fb805df72db9a6dab08ae5de8330126efc04b3",
+      "lines": 73,
+      "locators": [
+        {
+          "line": 7,
+          "text": "  local command=(python3 \"$helper\" -- swift build --show-bin-path -c \"$conf\")"
+        }
+      ],
+      "path": "Scripts/package_product_paths.sh",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "c913fe5d8b11c1d91b3c894f9d4c4aafc2276bdf0d36b545697228bb872f0ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/package_product_paths.sh"
+    },
+    {
+      "bytes": 9281,
+      "git_blob": "8bbb5039f70802cd5dceded2ab59fe96fae35aae",
+      "lines": 217,
+      "locators": [],
+      "path": "Scripts/package_widget.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "2bd50737a1b8fd7e48392d0e5b386f99f724ade0360b801b9e7453546de74ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/package_widget.py"
+    },
+    {
+      "bytes": 28505,
+      "git_blob": "3f82dcd5904312aedf4f73620e8bd38e858be260",
+      "lines": 561,
+      "locators": [
+        {
+          "line": 282,
+          "text": "def tree_manifest(bundle, check_quarantine=False):"
+        },
+        {
+          "line": 461,
+          "text": "def create_artifact(bundle, output, context, channel):"
+        },
+        {
+          "line": 493,
+          "text": "                         \"unpacked_size_bytes\": unpacked,"
+        }
+      ],
+      "path": "Scripts/jones_candidate_artifact.py",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "64b8dc19e8ea25ee6822a4ef3eaf735a286e97f934a201bdd9e21e0c68c2763d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/jones_candidate_artifact.py"
+    },
+    {
+      "bytes": 47376,
+      "git_blob": "ed2216d39c41bca763d7762cf6109eaf3a077441",
+      "lines": 1043,
+      "locators": [],
+      "path": "Scripts/test_profiles.json",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Scripts/test_profiles.json"
+    },
+    {
+      "bytes": 13011,
+      "git_blob": "ec42283124a13e36a7a9af0ea53620b2199878f3",
+      "lines": 288,
+      "locators": [],
+      "path": "Package.swift",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Package.swift"
+    },
+    {
+      "bytes": 2217,
+      "git_blob": "86032ac98b9fb1829dc1ce209dd92670048c987e",
+      "lines": 77,
+      "locators": [],
+      "path": "Package.resolved",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/Package.resolved"
+    },
+    {
+      "bytes": 42,
+      "git_blob": "d7d8637f4cdbf85db8f9c5567b602dcf109e8f36",
+      "lines": 2,
+      "locators": [],
+      "path": "version.env",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "8af6143596e913b5d5f76794fbae0bddc2158221a5a0ce76055bb3f6523c73e0",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/version.env"
+    },
+    {
+      "bytes": 6360,
+      "git_blob": "9cc247adf6660babe6bc8859e17a69f6e0d89136",
+      "lines": 102,
+      "locators": [],
+      "path": "docs/compiler-resource-limits.md",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "230f9f4ba131db501f9b417c8757c8cf20f05005d61e12ec77b37f9994f5065d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/docs/compiler-resource-limits.md"
+    },
+    {
+      "bytes": 5508,
+      "git_blob": "a10131652ccb32927b70105f6969e64fc645914d",
+      "lines": 79,
+      "locators": [],
+      "path": "docs/ci-test-build-handoff.md",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "a39ea4c99f945df2601333a8f85dce632ec66240a2a46a031436a6ffac8e1fa2",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/docs/ci-test-build-handoff.md"
+    },
+    {
+      "bytes": 13081,
+      "git_blob": "4669a971247f895c2f9f4e875b37a8f74c947c6f",
+      "lines": 154,
+      "locators": [
+        {
+          "line": 20,
+          "text": "In the CI workflow\u2019s manual dispatch, select `test_profile: full` and provide the"
+        }
+      ],
+      "path": "docs/testing-profiles.md",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "3e16574118734a25b4ae12b087c09c4c416e1325ccbdb4fd39b0770b10eb06a8",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/docs/testing-profiles.md"
+    },
+    {
+      "bytes": 58462,
+      "git_blob": "f4b00062cac9a283420bd895fefa918d87d9edc9",
+      "lines": 875,
+      "locators": [
+        {
+          "line": 557,
+          "text": "The manual option is `linux_timestamp_mode: off|record|replay`, default `off`."
+        }
+      ],
+      "path": "docs/work-notes/test-runtime-optimization.md",
+      "present": true,
+      "revision": "951c99a96b052e1a70898e75330554403bb643b3",
+      "revision_label": "pr40",
+      "sha256": "27b448c4dc009c079de033faaf48153d02c2cb9515769bc5e4aa38db8d05991b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/951c99a96b052e1a70898e75330554403bb643b3/docs/work-notes/test-runtime-optimization.md"
+    },
+    {
+      "bytes": 40159,
+      "git_blob": "374d924423adbde6d89cb3f39eed340e945b9305",
+      "lines": 887,
+      "locators": [
+        {
+          "line": 8,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 10,
+          "text": "      test_profile:"
+        },
+        {
+          "line": 16,
+          "text": "      group_size:"
+        },
+        {
+          "line": 22,
+          "text": "      shard_count:"
+        },
+        {
+          "line": 28,
+          "text": "      expected_sha:"
+        },
+        {
+          "line": 32,
+          "text": "      cache_mode:"
+        },
+        {
+          "line": 38,
+          "text": "      linux_cache_mode:"
+        },
+        {
+          "line": 44,
+          "text": "      linux_timestamp_mode:"
+        },
+        {
+          "line": 63,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 64,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 163,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 164,
+          "text": "    timeout-minutes: 10"
+        },
+        {
+          "line": 180,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 181,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 267,
+          "text": "        timeout-minutes: 70"
+        },
+        {
+          "line": 285,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 352,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 361,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 362,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 431,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 432,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 601,
+          "text": "          swift build -c \"$MUSL_BUILD_CONFIGURATION\" --product CodexBarCLI \\"
+        },
+        {
+          "line": 604,
+          "text": "          bin_path=\"$(swift build -c \"$MUSL_BUILD_CONFIGURATION\" --show-bin-path \\"
+        },
+        {
+          "line": 619,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 628,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 630,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 631,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 717,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 726,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 737,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 749,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 761,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 772,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 793,
+          "text": "          swift build \"${build_args[@]}\""
+        },
+        {
+          "line": 822,
+          "text": "          BIN_DIR=\"$(swift build \"${build_args[@]}\" --show-bin-path)\""
+        },
+        {
+          "line": 835,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 852,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 862,
+          "text": "        timeout-minutes: 1"
+        }
+      ],
+      "path": ".github/workflows/ci.yml",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "c13cda37af2c93c3170f5db21eee3d9d5833a7127d5f02d9851ff5e4d458348e",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/.github/workflows/ci.yml"
+    },
+    {
+      "bytes": 14360,
+      "git_blob": "7b3d28e1b317b1154ec467d1da4c12b0cf312051",
+      "lines": 310,
+      "locators": [
+        {
+          "line": 21,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 50,
+          "text": "    runs-on: macos-26-intel"
+        },
+        {
+          "line": 53,
+          "text": "    timeout-minutes: 180"
+        },
+        {
+          "line": 56,
+          "text": "      ARCHES: arm64 x86_64"
+        },
+        {
+          "line": 59,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: '0'"
+        },
+        {
+          "line": 203,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 216,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 290,
+          "text": "          retention-days: 14"
+        }
+      ],
+      "path": ".github/workflows/jones-app-candidate.yml",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "9706a25320f55c4348f04d2808bdd8a0ab9e37081d0f5bc36d9743822e59f7d3",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/.github/workflows/jones-app-candidate.yml"
+    },
+    {
+      "bytes": 6798,
+      "git_blob": "49b8016370f63aa1421ff1c4360e778f8c28a310",
+      "lines": 156,
+      "locators": [
+        {
+          "line": 4,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 47,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 48,
+          "text": "    timeout-minutes: 70"
+        },
+        {
+          "line": 50,
+          "text": "      ARCHES: arm64"
+        },
+        {
+          "line": 52,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: 1"
+        },
+        {
+          "line": 110,
+          "text": "          codesign --verify --deep --strict CodexBar.app"
+        },
+        {
+          "line": 152,
+          "text": "          retention-days: 7"
+        }
+      ],
+      "path": ".github/workflows/jones-menu-candidate.yml",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "70b763c2aac19c1aff8433f158c58f103783b813fcdf792b7a54e6550916aa9e",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/.github/workflows/jones-menu-candidate.yml"
+    },
+    {
+      "bytes": 19817,
+      "git_blob": "7cd8aa5362b3e125ad3e3083df0b8bd781eaf682",
+      "lines": 504,
+      "locators": [
+        {
+          "line": 6,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 25,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 36,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 47,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 58,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 69,
+          "text": "            runs-on: macos-15"
+        },
+        {
+          "line": 80,
+          "text": "            runs-on: macos-15-intel"
+        },
+        {
+          "line": 90,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 292,
+          "text": "          BUILD_ARGS=(swift build -c release --product CodexBarCLI)"
+        },
+        {
+          "line": 303,
+          "text": "          SHOW_BIN_ARGS=(swift build -c release --product CodexBarCLI --show-bin-path)"
+        },
+        {
+          "line": 316,
+          "text": "        timeout-minutes: 5"
+        },
+        {
+          "line": 441,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 442,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 497,
+          "text": "        timeout-minutes: 70"
+        }
+      ],
+      "path": ".github/workflows/release-cli.yml",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "b94562f11dc5ce293c8e6630f3652794c7b44c180c31bdee17941aa09091dc3a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/.github/workflows/release-cli.yml"
+    },
+    {
+      "bytes": 80549,
+      "git_blob": "5b5621ed13a23f83f9651c300691731e7d4097e4",
+      "lines": 1396,
+      "locators": [
+        {
+          "line": 63,
+          "text": "def resolve_plan(event, group_size=\"\", shard_count=\"\", expected_sha=\"\", source_sha=\"\", cache_mode=\"\","
+        },
+        {
+          "line": 107,
+          "text": "def prepare(environment, checkout_sha):"
+        },
+        {
+          "line": 550,
+          "text": "def compare(baseline, candidate):"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_campaign.py",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "4ba164f1f2644873c47c00d0341348472d50a2da8f74d8dcd964fb3797046619",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/ci_swift_test_campaign.py"
+    },
+    {
+      "bytes": 54590,
+      "git_blob": "d492910555e4b002c54fa732c1869726308cb06b",
+      "lines": 1175,
+      "locators": [
+        {
+          "line": 133,
+          "text": "    group_size: int = 0"
+        },
+        {
+          "line": 135,
+          "text": "    shard_count: int | None = None"
+        },
+        {
+          "line": 545,
+          "text": "def run_command(command: list[str], timeout: int | None = None, *, stdout=None, stderr=None) -> int:"
+        },
+        {
+          "line": 866,
+          "text": "def shard_groups(groups: list[list[TestSelection]], shard_index: int | None, shard_count: int | None) -> list[list[TestSelection]]:"
+        },
+        {
+          "line": 873,
+          "text": "    if shard_index < 0 or shard_index >= shard_count:"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_by_suite.py",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "269e8cf0ac3161791c5211f3187f3f781a39dc85e2377237c8b6a82f44b9a0f7",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/ci_swift_test_by_suite.py"
+    },
+    {
+      "path": "Scripts/ci_swift_test_artifact.py",
+      "present": false,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product"
+    },
+    {
+      "bytes": 1666,
+      "git_blob": "1f236d5b4031238c6e245633076451f44e633668",
+      "lines": 46,
+      "locators": [],
+      "path": "Scripts/test.sh",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "3b2a7e7df9c2364d457f65d59825bed779f5894d2985a503df42031b2245ee0b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/test.sh"
+    },
+    {
+      "bytes": 20203,
+      "git_blob": "27c97307f8d8e0191c25542e3e3e526cbc6a6494",
+      "lines": 447,
+      "locators": [
+        {
+          "line": 339,
+          "text": "def admission(command: list[str], kind: str = \"swift\", *, cleanup_proved=None):"
+        }
+      ],
+      "path": "Scripts/build_jobs.py",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "eca90f9ce45c429743ae1ad859f1464f17ee84dac740e1c92bc301a7724510d6",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/build_jobs.py"
+    },
+    {
+      "bytes": 28856,
+      "git_blob": "646e77b1050e0417699cfebd087e58b7a425e5e1",
+      "lines": 750,
+      "locators": [
+        {
+          "line": 102,
+          "text": "resolve_package_signing_mode() {"
+        },
+        {
+          "line": 129,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$sparkle\" || return 1"
+        },
+        {
+          "line": 130,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$bundle\" || return 1"
+        },
+        {
+          "line": 136,
+          "text": "resolve_package_signing_mode"
+        },
+        {
+          "line": 170,
+          "text": "ARCH_LIST=( ${ARCHES:-} )"
+        },
+        {
+          "line": 337,
+          "text": "  python3 \"$ROOT/Scripts/build_jobs.py\" -- swift build -c \"$CONF\" --arch \"$ARCH\""
+        },
+        {
+          "line": 524,
+          "text": "strip_release_binary() {"
+        },
+        {
+          "line": 551,
+          "text": "build_widget_extension() {"
+        },
+        {
+          "line": 583,
+          "text": "    CODE_SIGNING_ALLOWED=NO \\"
+        },
+        {
+          "line": 599,
+          "text": "install_widget_extension() {"
+        },
+        {
+          "line": 610,
+          "text": "strip_release_binary \"$APP/Contents/MacOS/CodexBar\""
+        },
+        {
+          "line": 613,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 616,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 617,
+          "text": "install_widget_extension"
+        },
+        {
+          "line": 618,
+          "text": "strip_release_binary \"$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget\""
+        },
+        {
+          "line": 640,
+          "text": "function resign() { codesign \"${CODESIGN_ARGS[@]}\" \"$1\"; }"
+        },
+        {
+          "line": 663,
+          "text": "SWIFTPM_BUNDLES=(\"${PREFERRED_BUILD_DIR}/\"*.bundle)"
+        },
+        {
+          "line": 665,
+          "text": "if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then"
+        },
+        {
+          "line": 666,
+          "text": "  for bundle in \"${SWIFTPM_BUNDLES[@]}\"; do"
+        },
+        {
+          "line": 697,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 700,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle\""
+        },
+        {
+          "line": 703,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 721,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 724,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 736,
+          "text": "codesign \"${CODESIGN_ARGS[@]}\" \\"
+        }
+      ],
+      "path": "Scripts/package_app.sh",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "2969c6c6d3fc3e039a5f107e7eac4c91951911ed757510caf607daa8690d09f9",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/package_app.sh"
+    },
+    {
+      "bytes": 1843,
+      "git_blob": "66fb805df72db9a6dab08ae5de8330126efc04b3",
+      "lines": 73,
+      "locators": [
+        {
+          "line": 7,
+          "text": "  local command=(python3 \"$helper\" -- swift build --show-bin-path -c \"$conf\")"
+        }
+      ],
+      "path": "Scripts/package_product_paths.sh",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "c913fe5d8b11c1d91b3c894f9d4c4aafc2276bdf0d36b545697228bb872f0ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/package_product_paths.sh"
+    },
+    {
+      "bytes": 9281,
+      "git_blob": "8bbb5039f70802cd5dceded2ab59fe96fae35aae",
+      "lines": 217,
+      "locators": [],
+      "path": "Scripts/package_widget.py",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "2bd50737a1b8fd7e48392d0e5b386f99f724ade0360b801b9e7453546de74ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/package_widget.py"
+    },
+    {
+      "bytes": 28505,
+      "git_blob": "3f82dcd5904312aedf4f73620e8bd38e858be260",
+      "lines": 561,
+      "locators": [
+        {
+          "line": 282,
+          "text": "def tree_manifest(bundle, check_quarantine=False):"
+        },
+        {
+          "line": 461,
+          "text": "def create_artifact(bundle, output, context, channel):"
+        },
+        {
+          "line": 493,
+          "text": "                         \"unpacked_size_bytes\": unpacked,"
+        }
+      ],
+      "path": "Scripts/jones_candidate_artifact.py",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "64b8dc19e8ea25ee6822a4ef3eaf735a286e97f934a201bdd9e21e0c68c2763d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/jones_candidate_artifact.py"
+    },
+    {
+      "bytes": 47376,
+      "git_blob": "ed2216d39c41bca763d7762cf6109eaf3a077441",
+      "lines": 1043,
+      "locators": [],
+      "path": "Scripts/test_profiles.json",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Scripts/test_profiles.json"
+    },
+    {
+      "bytes": 13011,
+      "git_blob": "ec42283124a13e36a7a9af0ea53620b2199878f3",
+      "lines": 288,
+      "locators": [],
+      "path": "Package.swift",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Package.swift"
+    },
+    {
+      "bytes": 2217,
+      "git_blob": "86032ac98b9fb1829dc1ce209dd92670048c987e",
+      "lines": 77,
+      "locators": [],
+      "path": "Package.resolved",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/Package.resolved"
+    },
+    {
+      "bytes": 42,
+      "git_blob": "d7d8637f4cdbf85db8f9c5567b602dcf109e8f36",
+      "lines": 2,
+      "locators": [],
+      "path": "version.env",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "8af6143596e913b5d5f76794fbae0bddc2158221a5a0ce76055bb3f6523c73e0",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/version.env"
+    },
+    {
+      "bytes": 6360,
+      "git_blob": "9cc247adf6660babe6bc8859e17a69f6e0d89136",
+      "lines": 102,
+      "locators": [],
+      "path": "docs/compiler-resource-limits.md",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "230f9f4ba131db501f9b417c8757c8cf20f05005d61e12ec77b37f9994f5065d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/docs/compiler-resource-limits.md"
+    },
+    {
+      "path": "docs/ci-test-build-handoff.md",
+      "present": false,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product"
+    },
+    {
+      "bytes": 11851,
+      "git_blob": "20ed55ef040514d1d4da909b954f2e8af835c513",
+      "lines": 137,
+      "locators": [
+        {
+          "line": 20,
+          "text": "In the CI workflow\u2019s manual dispatch, select `test_profile: full` and provide the"
+        }
+      ],
+      "path": "docs/testing-profiles.md",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "66817699f939f554c00dee853c904a09f9cd2fcdb7e61335fbfe7dad944716a6",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/docs/testing-profiles.md"
+    },
+    {
+      "bytes": 58462,
+      "git_blob": "f4b00062cac9a283420bd895fefa918d87d9edc9",
+      "lines": 875,
+      "locators": [
+        {
+          "line": 557,
+          "text": "The manual option is `linux_timestamp_mode: off|record|replay`, default `off`."
+        }
+      ],
+      "path": "docs/work-notes/test-runtime-optimization.md",
+      "present": true,
+      "revision": "91bd5fb4af704da9181212bea636d527a058e615",
+      "revision_label": "pre_product",
+      "sha256": "27b448c4dc009c079de033faaf48153d02c2cb9515769bc5e4aa38db8d05991b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/91bd5fb4af704da9181212bea636d527a058e615/docs/work-notes/test-runtime-optimization.md"
+    },
+    {
+      "bytes": 45034,
+      "git_blob": "7c9890234ce2812672cc387a31f58191fc2f51f3",
+      "lines": 991,
+      "locators": [
+        {
+          "line": 11,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 13,
+          "text": "      test_profile:"
+        },
+        {
+          "line": 19,
+          "text": "      group_size:"
+        },
+        {
+          "line": 25,
+          "text": "      shard_count:"
+        },
+        {
+          "line": 31,
+          "text": "      expected_sha:"
+        },
+        {
+          "line": 35,
+          "text": "      cache_mode:"
+        },
+        {
+          "line": 41,
+          "text": "      linux_cache_mode:"
+        },
+        {
+          "line": 47,
+          "text": "      linux_timestamp_mode:"
+        },
+        {
+          "line": 66,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 67,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 166,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 167,
+          "text": "    timeout-minutes: 10"
+        },
+        {
+          "line": 180,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 181,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 250,
+          "text": "        timeout-minutes: 70"
+        },
+        {
+          "line": 266,
+          "text": "          retention-days: 1"
+        },
+        {
+          "line": 278,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 279,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 365,
+          "text": "        timeout-minutes: 70"
+        },
+        {
+          "line": 389,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 452,
+          "text": "          retention-days: 7"
+        },
+        {
+          "line": 461,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 462,
+          "text": "    timeout-minutes: 5"
+        },
+        {
+          "line": 535,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 536,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 705,
+          "text": "          swift build -c \"$MUSL_BUILD_CONFIGURATION\" --product CodexBarCLI \\"
+        },
+        {
+          "line": 708,
+          "text": "          bin_path=\"$(swift build -c \"$MUSL_BUILD_CONFIGURATION\" --show-bin-path \\"
+        },
+        {
+          "line": 723,
+          "text": "    timeout-minutes: 20"
+        },
+        {
+          "line": 732,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 734,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 735,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 821,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 830,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 841,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 853,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 865,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 876,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 897,
+          "text": "          swift build \"${build_args[@]}\""
+        },
+        {
+          "line": 926,
+          "text": "          BIN_DIR=\"$(swift build \"${build_args[@]}\" --show-bin-path)\""
+        },
+        {
+          "line": 939,
+          "text": "        timeout-minutes: 1"
+        },
+        {
+          "line": 956,
+          "text": "        timeout-minutes: 2"
+        },
+        {
+          "line": 966,
+          "text": "        timeout-minutes: 1"
+        }
+      ],
+      "path": ".github/workflows/ci.yml",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "1a7b5846638a84607dbc8dd2c3ede43c9333f5044088e14cf16e06954c2198e4",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/.github/workflows/ci.yml"
+    },
+    {
+      "bytes": 14360,
+      "git_blob": "7b3d28e1b317b1154ec467d1da4c12b0cf312051",
+      "lines": 310,
+      "locators": [
+        {
+          "line": 21,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 50,
+          "text": "    runs-on: macos-26-intel"
+        },
+        {
+          "line": 53,
+          "text": "    timeout-minutes: 180"
+        },
+        {
+          "line": 56,
+          "text": "      ARCHES: arm64 x86_64"
+        },
+        {
+          "line": 59,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: '0'"
+        },
+        {
+          "line": 203,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 216,
+          "text": "          retention-days: 14"
+        },
+        {
+          "line": 290,
+          "text": "          retention-days: 14"
+        }
+      ],
+      "path": ".github/workflows/jones-app-candidate.yml",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "9706a25320f55c4348f04d2808bdd8a0ab9e37081d0f5bc36d9743822e59f7d3",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/.github/workflows/jones-app-candidate.yml"
+    },
+    {
+      "bytes": 6798,
+      "git_blob": "49b8016370f63aa1421ff1c4360e778f8c28a310",
+      "lines": 156,
+      "locators": [
+        {
+          "line": 4,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 47,
+          "text": "    runs-on: macos-26"
+        },
+        {
+          "line": 48,
+          "text": "    timeout-minutes: 70"
+        },
+        {
+          "line": 50,
+          "text": "      ARCHES: arm64"
+        },
+        {
+          "line": 52,
+          "text": "      CODEXBAR_SKIP_LAUNCH_SMOKE: 1"
+        },
+        {
+          "line": 110,
+          "text": "          codesign --verify --deep --strict CodexBar.app"
+        },
+        {
+          "line": 152,
+          "text": "          retention-days: 7"
+        }
+      ],
+      "path": ".github/workflows/jones-menu-candidate.yml",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "70b763c2aac19c1aff8433f158c58f103783b813fcdf792b7a54e6550916aa9e",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/.github/workflows/jones-menu-candidate.yml"
+    },
+    {
+      "bytes": 22087,
+      "git_blob": "ba564f294816043a0761825bc7ba083c1f680b2d",
+      "lines": 549,
+      "locators": [
+        {
+          "line": 6,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 25,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 36,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 47,
+          "text": "            runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 58,
+          "text": "            runs-on: ubuntu-24.04-arm"
+        },
+        {
+          "line": 69,
+          "text": "            runs-on: macos-15"
+        },
+        {
+          "line": 80,
+          "text": "            runs-on: macos-15-intel"
+        },
+        {
+          "line": 90,
+          "text": "    runs-on: ${{ matrix.runs-on }}"
+        },
+        {
+          "line": 292,
+          "text": "          BUILD_ARGS=(swift build -c release --product CodexBarCLI)"
+        },
+        {
+          "line": 303,
+          "text": "          SHOW_BIN_ARGS=(swift build -c release --product CodexBarCLI --show-bin-path)"
+        },
+        {
+          "line": 316,
+          "text": "        timeout-minutes: 5"
+        },
+        {
+          "line": 406,
+          "text": "          CORE_RESOURCE_INPUTS=\"$(git -C \"$GITHUB_WORKSPACE\" ls-files -- Sources/CodexBarCore/Resources/)\""
+        },
+        {
+          "line": 408,
+          "text": "          if [[ -n \"$CORE_RESOURCE_INPUTS\" ]]; then"
+        },
+        {
+          "line": 486,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 487,
+          "text": "    timeout-minutes: 80"
+        },
+        {
+          "line": 542,
+          "text": "        timeout-minutes: 70"
+        }
+      ],
+      "path": ".github/workflows/release-cli.yml",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "4628ff483fab12b268110290797e244d556a2184726bd2558042a8752408d7ec",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/.github/workflows/release-cli.yml"
+    },
+    {
+      "bytes": 80549,
+      "git_blob": "5b5621ed13a23f83f9651c300691731e7d4097e4",
+      "lines": 1396,
+      "locators": [
+        {
+          "line": 63,
+          "text": "def resolve_plan(event, group_size=\"\", shard_count=\"\", expected_sha=\"\", source_sha=\"\", cache_mode=\"\","
+        },
+        {
+          "line": 107,
+          "text": "def prepare(environment, checkout_sha):"
+        },
+        {
+          "line": 550,
+          "text": "def compare(baseline, candidate):"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_campaign.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "4ba164f1f2644873c47c00d0341348472d50a2da8f74d8dcd964fb3797046619",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/ci_swift_test_campaign.py"
+    },
+    {
+      "bytes": 60975,
+      "git_blob": "1cb2bac711fd175c46c7d56fb6c913fcc7086b70",
+      "lines": 1267,
+      "locators": [
+        {
+          "line": 135,
+          "text": "    group_size: int = 0"
+        },
+        {
+          "line": 137,
+          "text": "    shard_count: int | None = None"
+        },
+        {
+          "line": 552,
+          "text": "def run_command(command: list[str], timeout: int | None = None, *, stdout=None, stderr=None) -> int:"
+        },
+        {
+          "line": 877,
+          "text": "def shard_groups(groups: list[list[TestSelection]], shard_index: int | None, shard_count: int | None) -> list[list[TestSelection]]:"
+        },
+        {
+          "line": 884,
+          "text": "    if shard_index < 0 or shard_index >= shard_count:"
+        }
+      ],
+      "path": "Scripts/ci_swift_test_by_suite.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "d4fb79d52b23ee2c66ebb726384e2de387469fedbe8d7d13d784623bd1de7ab1",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/ci_swift_test_by_suite.py"
+    },
+    {
+      "bytes": 23568,
+      "git_blob": "f88fef76d303c504f4f82fd003e452965de3cce7",
+      "lines": 459,
+      "locators": [],
+      "path": "Scripts/ci_swift_test_artifact.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "8694adbddd969e9b28046642d40c10a0a9d4a1219e049d4a19c8b8b69bfe8218",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/ci_swift_test_artifact.py"
+    },
+    {
+      "bytes": 1666,
+      "git_blob": "1f236d5b4031238c6e245633076451f44e633668",
+      "lines": 46,
+      "locators": [],
+      "path": "Scripts/test.sh",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "3b2a7e7df9c2364d457f65d59825bed779f5894d2985a503df42031b2245ee0b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/test.sh"
+    },
+    {
+      "bytes": 20203,
+      "git_blob": "27c97307f8d8e0191c25542e3e3e526cbc6a6494",
+      "lines": 447,
+      "locators": [
+        {
+          "line": 339,
+          "text": "def admission(command: list[str], kind: str = \"swift\", *, cleanup_proved=None):"
+        }
+      ],
+      "path": "Scripts/build_jobs.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "eca90f9ce45c429743ae1ad859f1464f17ee84dac740e1c92bc301a7724510d6",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/build_jobs.py"
+    },
+    {
+      "bytes": 29517,
+      "git_blob": "970ae55a84b212abaecef78e0445493351df0361",
+      "lines": 765,
+      "locators": [
+        {
+          "line": 102,
+          "text": "resolve_package_signing_mode() {"
+        },
+        {
+          "line": 129,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$sparkle\" || return 1"
+        },
+        {
+          "line": 130,
+          "text": "  codesign --verify --deep --strict --verbose=2 \"$bundle\" || return 1"
+        },
+        {
+          "line": 136,
+          "text": "resolve_package_signing_mode"
+        },
+        {
+          "line": 170,
+          "text": "ARCH_LIST=( ${ARCHES:-} )"
+        },
+        {
+          "line": 337,
+          "text": "  python3 \"$ROOT/Scripts/build_jobs.py\" -- swift build -c \"$CONF\" --arch \"$ARCH\""
+        },
+        {
+          "line": 524,
+          "text": "strip_release_binary() {"
+        },
+        {
+          "line": 551,
+          "text": "build_widget_extension() {"
+        },
+        {
+          "line": 583,
+          "text": "    CODE_SIGNING_ALLOWED=NO \\"
+        },
+        {
+          "line": 599,
+          "text": "install_widget_extension() {"
+        },
+        {
+          "line": 610,
+          "text": "strip_release_binary \"$APP/Contents/MacOS/CodexBar\""
+        },
+        {
+          "line": 613,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 616,
+          "text": "strip_release_binary \"$APP/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 617,
+          "text": "install_widget_extension"
+        },
+        {
+          "line": 618,
+          "text": "strip_release_binary \"$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget\""
+        },
+        {
+          "line": 640,
+          "text": "function resign() { codesign \"${CODESIGN_ARGS[@]}\" \"$1\"; }"
+        },
+        {
+          "line": 667,
+          "text": "CORE_RESOURCE_INPUTS=\"$(git -C \"$ROOT\" ls-files -- Sources/CodexBarCore/Resources/)\""
+        },
+        {
+          "line": 669,
+          "text": "if [[ -n \"$CORE_RESOURCE_INPUTS\" ]]; then"
+        },
+        {
+          "line": 673,
+          "text": "SWIFTPM_BUNDLES=(\"${PREFERRED_BUILD_DIR}/\"*.bundle)"
+        },
+        {
+          "line": 675,
+          "text": "if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then"
+        },
+        {
+          "line": 676,
+          "text": "  for bundle in \"${SWIFTPM_BUNDLES[@]}\"; do"
+        },
+        {
+          "line": 712,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarCLI\""
+        },
+        {
+          "line": 715,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle\""
+        },
+        {
+          "line": 718,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \"${APP}/Contents/Helpers/CodexBarClaudeWatchdog\""
+        },
+        {
+          "line": 736,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 739,
+          "text": "  codesign \"${CODESIGN_ARGS[@]}\" \\"
+        },
+        {
+          "line": 751,
+          "text": "codesign \"${CODESIGN_ARGS[@]}\" \\"
+        }
+      ],
+      "path": "Scripts/package_app.sh",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "2936801eea2a84a46b661d2d0f4e0efb1e234f17d34a959a7e4abab86233df20",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/package_app.sh"
+    },
+    {
+      "bytes": 1843,
+      "git_blob": "66fb805df72db9a6dab08ae5de8330126efc04b3",
+      "lines": 73,
+      "locators": [
+        {
+          "line": 7,
+          "text": "  local command=(python3 \"$helper\" -- swift build --show-bin-path -c \"$conf\")"
+        }
+      ],
+      "path": "Scripts/package_product_paths.sh",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "c913fe5d8b11c1d91b3c894f9d4c4aafc2276bdf0d36b545697228bb872f0ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/package_product_paths.sh"
+    },
+    {
+      "bytes": 9281,
+      "git_blob": "8bbb5039f70802cd5dceded2ab59fe96fae35aae",
+      "lines": 217,
+      "locators": [],
+      "path": "Scripts/package_widget.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "2bd50737a1b8fd7e48392d0e5b386f99f724ade0360b801b9e7453546de74ddc",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/package_widget.py"
+    },
+    {
+      "bytes": 28505,
+      "git_blob": "3f82dcd5904312aedf4f73620e8bd38e858be260",
+      "lines": 561,
+      "locators": [
+        {
+          "line": 282,
+          "text": "def tree_manifest(bundle, check_quarantine=False):"
+        },
+        {
+          "line": 461,
+          "text": "def create_artifact(bundle, output, context, channel):"
+        },
+        {
+          "line": 493,
+          "text": "                         \"unpacked_size_bytes\": unpacked,"
+        }
+      ],
+      "path": "Scripts/jones_candidate_artifact.py",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "64b8dc19e8ea25ee6822a4ef3eaf735a286e97f934a201bdd9e21e0c68c2763d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/jones_candidate_artifact.py"
+    },
+    {
+      "bytes": 125,
+      "git_blob": "de02fdad2d05e52982e6387a33b5a90d4a5892c0",
+      "lines": 9,
+      "locators": [],
+      "path": "Scripts/test_profiles.json",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "136f44cb5604cf4364709c429e2e7ff8d275c0065d26bfb4896e1899008865d8",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Scripts/test_profiles.json"
+    },
+    {
+      "bytes": 11617,
+      "git_blob": "3fa6070712fd37a166bd74f17421a1cd809a4b27",
+      "lines": 257,
+      "locators": [],
+      "path": "Package.swift",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "ffabd7fa8b1b564c6fea67cff797115a68616d731a1fb91f9b4a76fea5d4f81d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Package.swift"
+    },
+    {
+      "bytes": 2217,
+      "git_blob": "86032ac98b9fb1829dc1ce209dd92670048c987e",
+      "lines": 77,
+      "locators": [],
+      "path": "Package.resolved",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/Package.resolved"
+    },
+    {
+      "bytes": 42,
+      "git_blob": "d7d8637f4cdbf85db8f9c5567b602dcf109e8f36",
+      "lines": 2,
+      "locators": [],
+      "path": "version.env",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "8af6143596e913b5d5f76794fbae0bddc2158221a5a0ce76055bb3f6523c73e0",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/version.env"
+    },
+    {
+      "bytes": 6360,
+      "git_blob": "9cc247adf6660babe6bc8859e17a69f6e0d89136",
+      "lines": 102,
+      "locators": [],
+      "path": "docs/compiler-resource-limits.md",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "230f9f4ba131db501f9b417c8757c8cf20f05005d61e12ec77b37f9994f5065d",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/docs/compiler-resource-limits.md"
+    },
+    {
+      "bytes": 5519,
+      "git_blob": "f6a27d7a61c1190669058b6c17cecb9fffa8d31e",
+      "lines": 80,
+      "locators": [],
+      "path": "docs/ci-test-build-handoff.md",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "4c052869c61d0716e6f6ddd80d18a337a41c7beb1ab9b3b065e6c18353393160",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/docs/ci-test-build-handoff.md"
+    },
+    {
+      "bytes": 3650,
+      "git_blob": "c95a666ff6d4627544c59d8f1a94f1cbf49a448d",
+      "lines": 65,
+      "locators": [
+        {
+          "line": 25,
+          "text": "In the CI workflow\u2019s manual dispatch, select `test_profile: full` and provide the"
+        }
+      ],
+      "path": "docs/testing-profiles.md",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "7774ba2ae05a3b9cf1aab49d7cc5dd1edde27c00074e42f2beb37dfdd8b1e18e",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/docs/testing-profiles.md"
+    },
+    {
+      "bytes": 58462,
+      "git_blob": "f4b00062cac9a283420bd895fefa918d87d9edc9",
+      "lines": 875,
+      "locators": [
+        {
+          "line": 557,
+          "text": "The manual option is `linux_timestamp_mode: off|record|replay`, default `off`."
+        }
+      ],
+      "path": "docs/work-notes/test-runtime-optimization.md",
+      "present": true,
+      "revision": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+      "revision_label": "pr41",
+      "sha256": "27b448c4dc009c079de033faaf48153d02c2cb9515769bc5e4aa38db8d05991b",
+      "source_url": "https://github.com/Jones-Systems/CodexBar/blob/ba523f60b7161e70a3afd201f87d49dd2b0e37fe/docs/work-notes/test-runtime-optimization.md"
+    }
+  ],
+  "schema": "codexbar.measurement-feasibility-source-inventory/v1",
+  "source": "read-only exact local Git objects; no checkout or fetch"
+}

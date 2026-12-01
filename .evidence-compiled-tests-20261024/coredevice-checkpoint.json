@@ -1,0 +1,92 @@
+{
+  "admission": {
+    "admission": {
+      "agent_batch_ceiling": 10,
+      "broad_test_allowed": true,
+      "cpu_batch_ceiling": 10,
+      "measurements": {
+        "cpu_psi_some_avg10_percent": 1.37,
+        "cpu_used_percent": 25.79,
+        "effective_cpu_capacity": 16.0,
+        "normalized_load_one_minute": 0.2313,
+        "one_fully_used_core_percent": 6.25,
+        "ram_available_gib": 48.64,
+        "sampled_steal_percent": 0.0
+      },
+      "memory_batch_ceiling": 10,
+      "serial_test_process_ceiling": 1,
+      "summary": "CPU 25.79% used; 48.64 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."
+    },
+    "collected_at_utc": "2026-10-24T22:13:40Z",
+    "errors": [],
+    "schema": "work-capacity-admission/v1",
+    "status": "ok",
+    "unavailable_sources": [],
+    "warnings": []
+  },
+  "affected_union": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 14.293,
+    "skipped": 0,
+    "tests": 147
+  },
+  "base": "a61c4c6c2c36e62f188d5ec0686a4c9887a37228",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "early_gate": "Complete host plus unsupported selected-tool closure fails before compilation; unavailable-host and existing postbuild/worker strict fallback retained.",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "make_check": {
+    "earlier_lock_busy": true,
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "native_gap": "Real CoreDevice closure, native runtime completeness and both-shard qualification remain unproved. No further external roots admitted. Root owns hosted watching.",
+  "regression": {
+    "after": {
+      "assertion": "all three test launchers use the constructed test environment; ordinary tool stays plain",
+      "outcome": "pass"
+    },
+    "base": "a61c4c6c2c36e62f188d5ec0686a4c9887a37228",
+    "before": {
+      "outcome": "incomplete",
+      "reason": "runtime-path-outside-approved-roots"
+    },
+    "before_source_sha256": "e3d70b7b92bde765c9e7a3fa1b40abf091c7bab8ec7f81b302caec222bf8f89d",
+    "candidate_source_sha256": "8f67385258f6ce3b9ba8c7baa72964021e2805c315aa65ff8084c369cd3dee40",
+    "check_sha256": "477ede2abaac5e027845733bbd5985c406a7ffe098382952ac47e67dc6b94295",
+    "fixture": "test_selected_test_launchers_use_only_swiftpm_environment_without_invented_plain_launch",
+    "fixture_sha256": "8d2afecbe53066851f6c333232bb8b06c3c4bc414c454f1566e5a097e3794986",
+    "limitations": "Linux synthetic Mach-O fixture; no native API or real CoreDevice binary execution",
+    "schema": "codexbar.test-launch-regression/v1",
+    "scratch_removed": true
+  },
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "residual_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "schema": "codexbar.native-selected-runtime-checkpoint/v1",
+  "source_sha256": {
+    "Scripts/ci_swift_test_by_suite.py": "b5091e2cec36a61658e6d56e80f41117d9c8b7452afd548df2b2947c9612e195",
+    "Scripts/ci_swift_test_native.py": "8f67385258f6ce3b9ba8c7baa72964021e2805c315aa65ff8084c369cd3dee40",
+    "Scripts/test_swift_test_artifact.py": "ed5251532a5cd7a1958d2b26948e0626b8dc3f0276e5fcf923997f619fb9ce7e",
+    "Scripts/test_swift_test_native.py": "8d2afecbe53066851f6c333232bb8b06c3c4bc414c454f1566e5a097e3794986",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "8ba23665fe81d959e9737b6d618991d89412c4d49a61cf9dd878d0bfc5f1501d",
+    "docs/work-notes/compiled-test-native-compatibility.md": "52f0e4ab24e06269b15ca7a97aa7a79abb36d14a949d8199db474b97b35d4c21"
+  }
+}

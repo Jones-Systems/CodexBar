@@ -1,0 +1,91 @@
+{
+  "observed_at": "2026-10-25T11:25:36.682710+00:00",
+  "pr": {
+    "head": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+    "base": "work/test-value-bar-pass2-20261024",
+    "base_sha": "91bd5fb4af704da9181212bea636d527a058e615",
+    "draft": false,
+    "state": "open"
+  },
+  "run": {
+    "id": 40186271235,
+    "head": "ba523f60b7161e70a3afd201f87d49dd2b0e37fe",
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 2
+  },
+  "jobs": [
+    {
+      "id": 121153914336,
+      "name": "build-linux-musl-cli",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T11:19:30Z",
+      "completed_at": "2026-10-25T11:23:23Z"
+    },
+    {
+      "id": 121153915095,
+      "name": "changes",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T10:48:21Z",
+      "completed_at": "2026-10-25T10:48:36Z"
+    },
+    {
+      "id": 121153915315,
+      "name": "lint",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T10:48:22Z",
+      "completed_at": "2026-10-25T10:50:36Z"
+    },
+    {
+      "id": 121153915371,
+      "name": "swift-test-macos (1, 2)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T11:04:35Z",
+      "completed_at": "2026-10-25T11:15:02Z"
+    },
+    {
+      "id": 121153915416,
+      "name": "swift-build-macos",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T10:48:40Z",
+      "completed_at": "2026-10-25T11:04:33Z"
+    },
+    {
+      "id": 121153915488,
+      "name": "build-linux-cli (linux-arm64, ubuntu-24.04-arm)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T10:48:40Z",
+      "completed_at": "2026-10-25T10:50:47Z"
+    },
+    {
+      "id": 121153915532,
+      "name": "build-linux-cli (linux-x64, ubuntu-24.04)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T10:48:37Z",
+      "completed_at": "2026-10-25T10:50:52Z"
+    },
+    {
+      "id": 121153916234,
+      "name": "swift-test-macos (0, 2)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T11:04:36Z",
+      "completed_at": "2026-10-25T11:18:16Z"
+    },
+    {
+      "id": 121154735584,
+      "name": "lint-build-test",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-10-25T11:23:25Z",
+      "completed_at": "2026-10-25T11:23:30Z"
+    }
+  ]
+}

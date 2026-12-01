@@ -1,0 +1,79 @@
+{
+  "admission": {
+    "cpu_percent": 24.21,
+    "nonblocking_lock": "acquired",
+    "one_core_percent": 6.25,
+    "ram_available_gib": 48.7,
+    "serial_processes": 1
+  },
+  "affected_union": {
+    "documentation_local_links": 302,
+    "path_gate_aggregate": "pass",
+    "result": "pass",
+    "scratch_removed": true,
+    "seconds": 13.395,
+    "skipped": 0,
+    "tests": 140
+  },
+  "base": "c358e0ffc73c8bf9619200249d4e974e54fea86c",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "hosted": {
+    "exact_external_conflict": "unknown",
+    "last_native_reason": "ambiguous-runtime-dependency",
+    "last_run": "40128626857",
+    "native_completeness": "unproved",
+    "qualification": "pending-root-owned-observation"
+  },
+  "make_check": {
+    "exit_code": 2,
+    "reason": "missing-plutil",
+    "result": "unavailable"
+  },
+  "make_test": {
+    "exit_code": 2,
+    "reason": "missing-swift",
+    "result": "unavailable"
+  },
+  "preflight_unavailable_policy": "emit-before-build; retain original exact-image fallback; full postbuild and staged proofs required for image differences",
+  "regression": {
+    "after": {
+      "assertion": "each launch resolves its own Shared.dylib",
+      "outcome": "pass"
+    },
+    "base": "c358e0ffc73c8bf9619200249d4e974e54fea86c",
+    "before": {
+      "outcome": "incomplete",
+      "reason": "ambiguous-runtime-dependency"
+    },
+    "candidate_source_sha256": "e3d70b7b92bde765c9e7a3fa1b40abf091c7bab8ec7f81b302caec222bf8f89d",
+    "check_sha256": "9fedd951594f9db802daea31296f35400039c8d2e3c1d4e10e4e8dc20c9d01e4",
+    "environment": "Linux synthetic Mach-O files; fixed cache stub; no native API execution",
+    "inputs": {
+      "Xcode.app/Contents/Developer/usr/bin/swift-package": "79e4214b770ec982f202b553b1f70eaa9f1888135d7d4a341d378153fe193e6d",
+      "Xcode.app/Contents/Developer/usr/bin/swiftpm-xctest-helper": "79e4214b770ec982f202b553b1f70eaa9f1888135d7d4a341d378153fe193e6d",
+      "Xcode.app/Contents/Developer/usr/bin/xctest": "79e4214b770ec982f202b553b1f70eaa9f1888135d7d4a341d378153fe193e6d",
+      "workspace/.build/ExampleTests.xctest/Contents/MacOS/ExampleTests": "585fdebfad4433c39c332b006389600aaf9ef30c3c84383ba708cd22268c2ecf",
+      "workspace/.build/First/helper": "8cf13020c7dfca567f34e92c59c0f682847115b63cff97345fdbb88f3048d0ab",
+      "workspace/.build/First/lib/Shared.dylib": "e2f8eff22bfe2c4ecfe17a6a270ae5da250f6e5a75b9a86b77f1810c370526d4",
+      "workspace/.build/Second/helper": "8cf13020c7dfca567f34e92c59c0f682847115b63cff97345fdbb88f3048d0ab",
+      "workspace/.build/Second/lib/Shared.dylib": "e628efa591609cf6fcf7960a00ee0a789102edd240038e5c8083e04e4726e955"
+    },
+    "old_source_sha256": "c0b47207b2ae13c3dfc8609b00c8c0ce54604830c7ac91a2cfd85f494922ce66",
+    "schema": "codexbar.resolver-regression/v1",
+    "scratch_removed": true
+  },
+  "schema": "codexbar.resolver-checkpoint/v1",
+  "source_sha256": {
+    "Scripts/ci_swift_test_artifact.py": "6de9fc8254514a14735391e3c0e153f91b0fb111c1c59b150034232828f4602c",
+    "Scripts/ci_swift_test_by_suite.py": "fc64bcc46fe4d825f2323688fd27c1f4b7bbef4ce901dda97b6f4a64edf41021",
+    "Scripts/ci_swift_test_native.py": "e3d70b7b92bde765c9e7a3fa1b40abf091c7bab8ec7f81b302caec222bf8f89d",
+    "Scripts/test_swift_test_artifact.py": "71031f3ea215af00c0aedb318d0f613aeccc7c0e70f966897f2dd4aacd8ad37d",
+    "Scripts/test_swift_test_native.py": "448c44f4d5bb5d34e25c2380838dac402ef098db79a284970e4fe865f524101f",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "499faf6175929c6578bae58037c36f80d279e376f53a49a1e814be60fa8bec0a",
+    "docs/work-notes/compiled-test-native-compatibility.md": "a8f2b9c6884597cca9beb234216081df92e6e43a8022f4c3afa78d55291105ba"
+  }
+}

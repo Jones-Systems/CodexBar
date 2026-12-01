@@ -1,0 +1,28 @@
+{
+  "checkpoint_sha256": "6cca00a9d1a65fdb298473572ff7e3db95919c8fa362cd5a08bbc8ee30769c61",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "head": "4a9391a4028c18152a8d807f010a7f034285b53e",
+  "hosted_qualification": "unverified; root owns existing watch; no extra campaign",
+  "parent": "a61c4c6c2c36e62f188d5ec0686a4c9887a37228",
+  "pr": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "pr_base_branch": "work/used-feature-tests-20261024",
+  "pr_base_sha": "515334773b60c8ff278710d96738d6055ed1a2b0",
+  "publication": "normal fast-forward push; PR open non-draft metadata/body read back; no merge/install",
+  "remote_head_readback": "4a9391a4028c18152a8d807f010a7f034285b53e",
+  "residual_paths_unchanged": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "schema": "codexbar.selected-runtime-publication/v1",
+  "scope_quiescent": true
+}

@@ -1,0 +1,39 @@
+Fixture scratch parent (owned): /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa
+Swift test profile: normal
++ /bin/bash -euc PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=Scripts python3 .evidence-compiled-tests-20261024/prove_fat_layout_regression.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=Scripts python3 -m unittest test_swift_test_artifact test_swift_test_evidence test_ci_isolated_commands
+./Scripts/test_ci_path_gate.sh
+node Scripts/check-documentation-links.mjs
+{"candidate_source_sha256": "c0b47207b2ae13c3dfc8609b00c8c0ce54604830c7ac91a2cfd85f494922ce66", "check": "test_distinct_arm64_variants_keep_all_dependencies_rpaths_and_full_abi", "check_source_sha256": "d712c16935780a96d60d0c79c74ae6489ebb302c7a03db33a3a164b32e39f99b", "platform": "Linux", "preimage": "9b7a1ef81fbf333ba09118d149d86baf011e4c6f", "preimage_source_sha256": "4510bd3e9d80c15ec41f0e2b017194c882b8e1157cc08d218ef5f4b47d4b7d54", "python": "3.13.5", "results": {"candidate": {"seconds": 0.0025898399762809277, "subcase_errors": 0, "success": true, "tests_run": 1}, "preimage": {"discriminating_failure": "unsupported-fat-arm64-slices", "seconds": 0.005432381993159652, "subcase_errors": 6, "success": false, "tests_run": 1}}, "source": "Scripts/ci_swift_test_native.py"}
+........................................................................CodexBarTests.Alpha/test_one()
+CodexBarTests.Alpha/test_two(argument:)
+CodexBarTests.Legacy/test_example
+CodexBarTests.`top/level works`()
+Recovered SwiftPM Sparkle test runtime; retrying discovery once.
+Swift test evidence: {"event": "discovery", "schema": "codexbar.swift-test-evidence/v1", "sha256": "340fc5d0e0f89f70e505236abf4c75d56cd4a611d1f2a72ba2c750251d998900", "source_revision": null, "test_ids": ["CodexBarTests.Alpha/test_one()", "CodexBarTests.Alpha/test_two(argument:)", "CodexBarTests.Legacy/test_example", "CodexBarTests.`top/level works`()"]}
+.CodexBarTests.Alpha/test_one()
+CodexBarTests.Alpha/test_two(argument:)
+CodexBarTests.Legacy/test_example
+CodexBarTests.`top/level works`()
++ swift test list
+Library not loaded: @rpath/Sparkle.framework/Versions/B/Sparkle
+tried: /fixture/PackageFrameworks/Sparkle.framework/Versions/B/Sparkle
+..............................................+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-v9uaoo2b/workspace/Scripts/test.sh --command swift test --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-57_2vpud/workspace/Scripts/test.sh --shard-index 0 --shard-count 2 --command swift test --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-hhr33bst/workspace/Scripts/test.sh --command swift test --filter FocusedTests -j12
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-rfeybvv5/workspace/Scripts/test.sh --parallel
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-l4b9_5ml/workspace/Scripts/test-plugin-engines.sh
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-xxe8wram/workspace/Scripts/test-plugin-engines.sh
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-xi6mn2l1/workspace/Scripts/test-plugin-engines.sh --jsc-only
++ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-xi6mn2l1/workspace/Scripts/test-plugin-engines.sh --jsc-only
+.+ /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa/ci-command-proof-pliw8a03/workspace/Scripts/test-plugin-engines.sh --unknown
+.
+----------------------------------------------------------------------
+Ran 127 tests in 12.726s
+
+OK
+Timestamp race fixture: {"race":{"changed":true,"injection":{"observed_after":[65028,4259026,33204,10,1700000005123456798,1792872476690621627],"observed_before":[65028,4259026,33204,10,1700000005123456798,1792872476690621627],"read_ordinal":1,"real_after":[65028,4259026,33204,10,1700000005123456798,1792872476690621627],"real_before":[65028,4259026,33204,10,1700000005123456798,1792872476690621627],"snapshot":1,"snapshot_read_ordinal":1},"read_ordinal":4,"reads_by_snapshot":{"1":2,"2":2},"snapshot":2},"receipt":{"applied":0,"attempted":0,"elapsed_seconds":0.001115,"input_byte_limit":67108864,"metadata_byte_limit":4194304,"mode":"replay","partial_replay_possible":false,"path_limit":8192,"reason":"input content differs from committed source","status":"failed","time_limit_seconds":20}}
+Timestamp race fixture: {"race":{"changed":true,"injection":{"observed_after":[65028,4259026,33204,10,1700000005123456798,1792872476802626343],"observed_before":[65028,4259026,33204,10,1700000005123456798,1792872476802626343],"read_ordinal":3,"real_after":[65028,4259026,33204,10,1700000005123456798,1792872476802626343],"real_before":[65028,4259026,33204,10,1700000005123456798,1792872476802626343],"snapshot":2,"snapshot_read_ordinal":1},"read_ordinal":6,"reads_by_snapshot":{"1":2,"2":4},"snapshot":2},"receipt":{"applied":2,"attempted":2,"before_matching":0,"elapsed_seconds":0.00154,"input_byte_limit":67108864,"last_path":"Package.swift","manifest_bytes":2357,"manifest_sha256":"6ea2d8715f75e539cd16284d0105d4f45a36d014935e7f08d3276d4a2df137f6","metadata_byte_limit":4194304,"mode":"replay","partial_replay_possible":true,"path_limit":8192,"producer":{"ref":"refs/heads/work/campaign","run_attempt":"1","run_id":"123"},"reason":"input content differs from committed source","status":"failed","time_limit_seconds":20}}
+CI path gate tests passed.
+documentation links OK: 302 local links
+Fixture scratch parent removed and absence verified: /home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.test-fixtures-1ofywsxa

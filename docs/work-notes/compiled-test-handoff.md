@@ -73,12 +73,42 @@ Implement and verify the artifact producer and fail-closed workers, publish a no
 `work/used-feature-tests-20261024`, natively link it, and report exact head/base/check limitations to root.
 Root alone coordinates CI observation, hosted measurements, integration with the product sibling, and merge.
 
-Additional root-assigned product-dependent consumers are deferred from this checkpoint: the plugin-only
-`CodexBar_CodexBarCore.bundle` copy/sign block in `Scripts/package_app.sh`, resource-smoke assumptions in
-`Scripts/verify_packaged_app_launch.sh`, and the direct/symlink resource-smoke step in
-`.github/workflows/release-cli.yml`. Preserve app/helper launch, identity, signing, frameworks and widget
-checks. PR26 signing head was reported as `fe03150aa02651dccd190452e2dc0105c955b4be`; recheck before these
-overlapping files are edited and limit package changes to the obsolete resource block/variables.
+The first checkpoint is non-draft [PR40](https://github.com/Jones-Systems/CodexBar/pull/40), head
+`e6e061589d60be5dd3aeddf48546b577b1e1dc2a`, base `work/used-feature-tests-20261024` at exact `5153347`.
+It is natively linked. Root owns observation of hosted run `40118502022`; this lane does not duplicate watching.
+
+The coordinator then assigned product-compatible Core resource consumers in `Scripts/package_app.sh`,
+`Scripts/verify_packaged_app_launch.sh`, `.github/workflows/release-cli.yml`,
+`Scripts/verify_packaged_relocation.sh`, its fixtures and affected DEVELOPMENT claims. The follow-up selects
+the contract from tracked source in the exact repository root and excludes stale built Core bundles after
+source removal. Unslimmed builds retain required bundles and all forced resource probes/negative controls.
+Slim builds retain both relocated CLI help checks, separate bounded app liveness, and explicit proof limits.
+The stricter relocation verifier adds a distinct reviewed CLI mode while preserving sandbox, source identity,
+read/checkout controls, deadlines, process drain, and exact scratch cleanup. No real app/Mac execution is
+authorized by this follow-up. Existing app/helper identity, signing, framework, and widget checks stay intact.
+PR26 signing head was rechecked before edits at `fe03150aa02651dccd190452e2dc0105c955b4be`; package changes
+remain inside its Core bundle block/variables. CLI workflow staging now uses owned workspace scratch with
+failure cleanup and an always-run identity-checked cleanup after uploads. No release was dispatched.
+
+The initial follow-up fixture run failed at its workflow block extractor including the following job and
+exposed Git's upward repository discovery after a fixture `.git` disappeared. The extractor now stops at
+the YAML literal boundary; resource gates require the exact repository root before inspecting tracked inputs.
+All fixture roots were removed. Source audit confirms forced smoke only loads Core plugin resources, not
+retained KeyboardShortcuts or app-icon resources; their strict package presence checks remain.
+
+Follow-up verification passed: 17 real-shell app/CLI resource-staging and launch fixtures; 18 strict
+relocation fixtures including legacy negative controls, explicit CLI admission, source identity, failure,
+cancellation, timeout and cleanup; existing product-path, strip, stubbed-signing, Info.plist, checksum,
+shell syntax and 300 documentation-link checks. Reattempted `make test` and `make check` still fail at
+absent Swift and plutil respectively. No tool installation or actual app/signing/launch took place.
+
+Hosted run `40118502022` at the first checkpoint failed compiled-test upload; both shards skipped and
+the aggregate correctly failed. Linux and lint passed according to the coordinator. Export step reports
+success, but its retrieved log tail does not expose a `build-exported` event or payload sizes; no payload
+creation or runtime proof is claimed from that run. Repair commit
+`19749e9e59c41d5a345cfcd8256add571755dbff` uses a visible owned transfer root and uploads only the two exact
+manifest/archive files, with hidden files excluded. Its 86 artifact/evidence fixtures and CI path gate
+passed. Root watches the repaired head; packaging publication is kept separate while it qualifies.
 
 After product deletion, remove dead `Scripts/regenerate-plugin-js.sh`, its sole
 `Scripts/transpile-plugin-ts.mjs` consumer, plugin-only `Scripts/regenerate-sucrase-bundle.sh`,
@@ -87,3 +117,9 @@ fixtures only after those features are absent. This checkpoint retains those scr
 PR38 coverage, conditions plugin generation/typechecking/JSC on actual resources, and accepts an empty
 legitimate profile partition without relaxing manifest/discovery validation. The separately owned nightly
 commit remains `0110a56430470106ad7ffed6c96707d3eb5cc636` for coordinator integration.
+
+An additional exact product-dependent generator patch changes only the two
+`Scripts/regenerate-provider-manifests.sh` comment templates in `render_descriptors` and
+`render_implementations`: replace `Runtime/plugin registrations remain owned by …register` with
+`Closed first-party bootstrap list.` after integrating the product-owned generated Swift counterparts.
+Do not apply the templates alone to the unslimmed checkpoint; that would intentionally fail `--check`.

@@ -85,3 +85,31 @@ normal historical baseline: 49.6333 macOS runner-minutes excluding queues, 26m27
 of duplicate test compilation. This is a historical comparison, not a controlled same-source benchmark.
 The 390-second per-job goal remains unchanged; report measured exceptions.
 <!-- codex-section:end id="spec.compiled-test-handoff#ac.proof.001" -->
+
+<!-- codex-section:begin id="spec.compiled-test-handoff#dec.resources.001" -->
+## Product resource compatibility follow-up
+
+The coordinator separately assigns the Core resource blocks in `package_app.sh`,
+`verify_packaged_app_launch.sh`, and `release-cli.yml`. Select their contract from current tracked
+`Sources/CodexBarCore/Resources` inputs, never cached `.build` output. While those inputs exist, retain
+strict bundle presence and all existing forced resource probes. Without those inputs, exclude stale
+Core bundles from app and CLI packaging and retain relocated direct/symlink CLI `--help` checks.
+Preserve bounded normal app liveness and existing framework, widget, identity, and signing validation.
+
+Deleting the smoke entrypoints removes deterministic forced Core resource-load proof. Direct inspection
+of `CodexBarCoreResourceSmoke.failures()` finds only Core plugin resources/runtime loads; it does not
+force retained KeyboardShortcuts or app-icon loads. Keep their existing package presence checks.
+Ordinary liveness is not equivalent resource proof. Resource-only
+mode must still avoid ordinary app startup and explicitly report that application lifetime was not tested.
+The default relocation-resource mode remains applicable only to builds retaining those entrypoints.
+The coordinator also assigns a distinct `cli-relocation` mode to that verifier and its fixtures. Require
+separate explicit CLI source/initialization review, matching clean checkout HEAD, and absent tracked Core
+resources before executing only direct/symlink `--help`. Preserve the existing default-deny sandbox,
+read/checkout-denial controls, identity, timeout, scratch, and process-drain boundaries. Retained-resource
+mode keeps all positive probes and missing-bundle negative controls; reject mismatched modes before launch.
+
+Before the follow-up commit, exercise the real modified shell blocks and launch checker with synthetic
+tracked-source, bundle, CLI, and app fixtures: retained resources, missing required bundles, deleted inputs
+with stale output, both relocated CLI routes, CLI failure, normal liveness, and resource-only limits.
+Run shell syntax and documentation checks. Recheck PR26's head and preserve its signing scope.
+<!-- codex-section:end id="spec.compiled-test-handoff#dec.resources.001" -->

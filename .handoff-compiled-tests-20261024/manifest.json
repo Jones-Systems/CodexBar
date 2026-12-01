@@ -1,0 +1,80 @@
+{
+  "schema": "codexbar.product-harness-patch-handoff/v1",
+  "compile_pr": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "remote_compile_head_unchanged": "19749e9e59c41d5a345cfcd8256add571755dbff",
+  "patches": [
+    {
+      "file": "01-product-independent.patch",
+      "base_head": "91bd5fb4af704da9181212bea636d527a058e615",
+      "sha256": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+      "bytes": 71229,
+      "paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/release-cli.yml",
+        "Scripts/ci_path_gate.sh",
+        "Scripts/install_lint_tools.sh",
+        "Scripts/lint.sh",
+        "Scripts/package_app.sh",
+        "Scripts/regenerate-plugin-js.sh",
+        "Scripts/regenerate-provider-manifests.sh",
+        "Scripts/regenerate-sucrase-bundle.sh",
+        "Scripts/test_test_profiles.py",
+        "Scripts/test_verify_packaged_app_launch.py",
+        "Scripts/test_verify_packaged_relocation.sh",
+        "Scripts/transpile-plugin-ts.mjs",
+        "Scripts/verify_packaged_app_launch.sh",
+        "Scripts/verify_packaged_relocation.sh",
+        "docs/DEVELOPMENT.md",
+        "tsconfig.plugins.json"
+      ],
+      "deleted_paths": [
+        "Scripts/regenerate-plugin-js.sh",
+        "Scripts/regenerate-sucrase-bundle.sh",
+        "Scripts/transpile-plugin-ts.mjs",
+        "tsconfig.plugins.json"
+      ]
+    },
+    {
+      "file": "02-after-compile-once.patch",
+      "base_head": "19749e9e59c41d5a345cfcd8256add571755dbff",
+      "sha256": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77",
+      "bytes": 14486,
+      "paths": [
+        ".github/workflows/ci.yml",
+        "Scripts/ci_swift_test_by_suite.py",
+        "Scripts/test-plugin-engines.sh",
+        "Scripts/test_ci_isolated_commands.py",
+        "Scripts/test_swift_test_artifact.py",
+        "Scripts/test_swift_test_evidence.py",
+        "docs/ci-test-build-handoff.md"
+      ],
+      "deleted_paths": [
+        "Scripts/test-plugin-engines.sh"
+      ]
+    }
+  ],
+  "limitations": [
+    "Swift and plutil unavailable locally",
+    "signing fixtures stubbed",
+    "no real Mac/app verification",
+    "product integration and generator --check require product owner application",
+    "Patch01 alone leaves the precompile workflow full-JSC consumer obsolete after product source deletion; final full-profile qualification requires compile-once plus patch02 or a separately coordinated resolution."
+  ],
+  "ordering": [
+    "Product owner applies 01 after actual Core resource/runtime removal and matching generated Swift comment changes; no producer/shard change is included.",
+    "After qualified compile-once19749e9 (or its diagnosed CI-repair descendant) is merged with the product, apply02; recheck the patch against the exact integrated head. It removes the obsolete compiled-worker engine path and then its wrapper/fixtures.",
+    "Before combined qualification, integrate nightly0110a56430470106ad7ffed6c96707d3eb5cc636 preserving05:00 America/New_York normal profile and separate concurrency."
+  ],
+  "checks": {
+    "packaging_launch_fixtures": "17 passed",
+    "strict_relocation_fixtures": "18 passed",
+    "combined_patch_synthetic_handoff_contracts": "90 passed; exact post-merge harness bytes, synthetic empty profile, no real Swift",
+    "legacy_packaging_checks": "product paths, strip, stubbed signing, Info.plist, checksum passed",
+    "syntax_and_docs": "affected shell syntax passed;300 local documentation links passed",
+    "patch_apply_check": "FINAL split: both exact base fixture trees passed git apply --check on 2026-10-24; patch SHA256 and path scopes verified",
+    "required_native_local": "make test exit2 absent swift; make check exit2 absent plutil",
+    "product_owner_required": "actual integrated generator --check, profile validation, source checks, native CI and exact head qualification pending"
+  },
+  "ownership": "Frozen patch bytes; root transfers application ownership to the product Git owner. No Git mutation or application was performed in the product worktree. Urgent PR40 image-mismatch repair remains separate.",
+  "retention": "Durable workspace handoff retained until root confirms consumption; creating lane owns exact scratch cleanup."
+}

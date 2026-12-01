@@ -1,0 +1,2311 @@
+{
+  "all_nine_exact_head_jobs_success": true,
+  "artifact": {
+    "archive_bytes": 1091455335,
+    "archive_sha256": "4e10fd692620c3b6cadcc78dd22ef78f2047daf0350385c8dc6761f520017799",
+    "entries": 22022,
+    "event": "build-exported",
+    "identity": {
+      "image_os": "macos26",
+      "image_version": "20261013.0424.1",
+      "package_sha256": "6f1ccbe25904c3cf59d37711f6391172dc4efe34e487707a6252ba6e08152c87",
+      "profile": "normal",
+      "profile_manifest_sha256": "c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436",
+      "repository": "Jones-Systems/CodexBar",
+      "resolved_sha256": "8d7387e9eaf0363455c6179275efa996ef445a6cd392d19e48fdbcddce616e9a",
+      "run_attempt": "1",
+      "run_id": "40148474449",
+      "runner_arch": "ARM64",
+      "runner_os": "macOS",
+      "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+      "toolchain_id": "ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f",
+      "workflow_ref": "Jones-Systems/CodexBar/.github/workflows/ci.yml@refs/pull/40/merge",
+      "workspace": "/Users/runner/work/CodexBar/CodexBar"
+    },
+    "manifest_sha256": "f035b43ba33d3a5501d9b34b449afee09ff21bf4bc3c1a738cffa430bee29420",
+    "payload_bytes": 3764789311,
+    "schema": "codexbar.swift-test-evidence/v1",
+    "seconds": 44.52675824999994,
+    "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b"
+  },
+  "artifact_upload_outer_zip": {
+    "artifact_id": 12582012303,
+    "bytes": 1098222449,
+    "derived_from_producer_log": true,
+    "sha256": "a063d72fe02a00d26de548db09c09852a3ba70506100a89e054dd76e5e061f72",
+    "upload_log": {
+      "line": 10633,
+      "message": "Artifact swift-test-build-40148474449-1-c0b54c684f21e12c3e86c7ae70888f3bec07fa4b-normal has been successfully uploaded! Final size is 1098222449 bytes. Artifact ID is 12582012303",
+      "utc": "2026-10-25T01:08:16.4432870Z"
+    }
+  },
+  "cache_evidence": [
+    {
+      "line": 197,
+      "message": "Cache Size: ~949 MB (995114948 B)",
+      "utc": "2026-10-25T00:54:24.3060200Z"
+    },
+    {
+      "line": 200,
+      "message": "Cache restored from key: swiftpm-macos26-v3-ARM64-ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f-normal-c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436-cebf9751b5002e72a3bb8aa508c206da57bb6e345b764428e7e6a14647540d64-a3adc5390ccbcd9903b850bb0cf6edb3873ca3c6",
+      "utc": "2026-10-25T00:54:37.5853440Z"
+    },
+    {
+      "line": 10657,
+      "message": "Cache saved with key: swiftpm-macos26-v3-ARM64-ba0d494e3bd99ca718c3b866478aecef3929bd982e54bdcc30bc90259845ac4f-normal-c250e960d2f57b13eaba5e2eb51104aae580dc472dc9841c2d6add309d5a7436-cebf9751b5002e72a3bb8aa508c206da57bb6e345b764428e7e6a14647540d64-c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+      "utc": "2026-10-25T01:08:49.8510110Z"
+    }
+  ],
+  "cache_restored_and_saved_keys_differ": true,
+  "checkout_revision_note": "GitHub pull_request merge checkout; jobs API head_sha binds the PR head, which differs from the merge checkout SHA.",
+  "checkout_source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+  "discovery": {
+    "all_first_pass": true,
+    "all_three_arrays_equal": true,
+    "attempt_selections_exactly_match_groups": true,
+    "groups": 175,
+    "identities": 7358,
+    "normal_selected_selections": 697,
+    "retries": 0,
+    "sha256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+    "timeouts": 0,
+    "worker_partition_union_count": 697,
+    "worker_partitions_disjoint": true
+  },
+  "historical_unpaired_reference": {
+    "cache_misses": 2,
+    "controlled_savings_claim": false,
+    "current_minus_historical_critical_path_seconds": 119.0,
+    "current_minus_historical_runner_minutes_from_rounded_reference": -8.366633333333333,
+    "current_minus_historical_runner_percent_from_rounded_reference": -16.85689513559109,
+    "groups": 175,
+    "harness_build_seconds": [
+      783.8,
+      810.8
+    ],
+    "harness_execution_seconds": [
+      661.9,
+      509.9
+    ],
+    "mac_longest_job_seconds": 1587,
+    "mac_runner_minutes_reported": 49.6333,
+    "provenance": "Owner-supplied historical completed normal-run figures; no additional historical API read.",
+    "run_id": 40111837084
+  },
+  "interpretation": [
+    "Job/step API timestamps have one-second resolution. Runner-minutes are sums of active job intervals, not billing-rounded or OS-multiplied credits.",
+    "Mac critical path is producer duration plus the longer dependent shard duration. The current workflow critical path additionally includes changes and aggregate; independent lint and gated Linux branches are shorter. Interjob queue/dispatch gaps are excluded.",
+    "Swift Build complete timing and harness build timing measure different boundaries; keep both. Harness summary timings are rounded to 0.1 seconds.",
+    "Worker restore inclusive timing contains native host precheck and staged closure. Subtracted residual includes manifest/archive integrity, extraction, install and bookkeeping, not an isolated extraction benchmark.",
+    "Worker execution and total timings include restored-build cleanup. Last-attempt-to-summary interval is an upper bound, not a dedicated cleanup measurement. Fixture-wrapper cleanup and transfer cleanup are separate.",
+    "Swift Testing successful-run reported counts include its own parameter/skip reporting semantics; do not equate their sum with discovery identities or claim every discovered identity executed.",
+    "Normal profile qualifies. Opt-in native UI/live-proof skips remain skips; full-profile hosted qualification, installed app behavior and scheduled execution are not proved here.",
+    "Current producer restored a prior-prefix SwiftPM cache; historical reference had two misses. Source/image/cache/load are unpaired. Numeric differences do not establish controlled savings or long-term cache effectiveness.",
+    "This completed run proves one compiled artifact verified by both skip-build shards across two image revisions. PR41 product integration still needs its own qualification.",
+    "No additional benchmark, artifact download, native execution, agent, watcher, remote/source/index mutation, merge or install was performed."
+  ],
+  "jobs": {
+    "producer": {
+      "active_job_seconds": 890.0,
+      "cleanup": {
+        "fixture_absence_log": {
+          "line": 10469,
+          "message": "Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-emwqdqcm",
+          "utc": "2026-10-25T01:08:03.7311060Z"
+        },
+        "fixture_wrapper_tail_log_interval_seconds": 7.802273,
+        "last_attempt_to_summary_upper_bound_seconds": null,
+        "restored_build_cleanup": "not applicable",
+        "restored_cleanup_inside_execution_and_total_timers": false,
+        "transfer_step": {
+          "completed_at": "2026-10-25T01:08:17Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "seconds": 1.0,
+          "started_at": "2026-10-25T01:08:16Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        }
+      },
+      "command_evidence": {
+        "all_test_commands_skip_build": true,
+        "build_commands": [
+          {
+            "command": "swift build --build-tests",
+            "line": 280,
+            "utc": "2026-10-25T00:56:07.4416340Z"
+          }
+        ],
+        "group_no_parallel_command_count": 0,
+        "test_command_count": 1
+      },
+      "completed_at_eastern": "2026-10-24 21:08:55 EDT",
+      "completed_at_utc": "2026-10-25T01:08:55Z",
+      "harness_summary": {
+        "Build artifact seconds": "44.5",
+        "Discovered selections": "0",
+        "Discovered test identities": "7358",
+        "Discovery manifest SHA256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+        "Discovery seconds": "6.3",
+        "Execution seconds": "0.0",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "0",
+        "Full-group retries": "0",
+        "Group size": "12",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "0",
+        "Selected manifest SHA256": "",
+        "Selected selections": "0",
+        "Shard": "none",
+        "Test build seconds": "622.5",
+        "Timed out groups": "0",
+        "Total seconds": "734.6"
+      },
+      "job_id": 121034849021,
+      "job_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40148474449/job/121034849021",
+      "log": {
+        "bytes": 1943414,
+        "lines": 10695,
+        "path": "/home/malcolmjones/.local/share/jones-code-reports/test-efficiency-20261024/codexbar-breakdown/run40148474449-producer.log",
+        "sha256": "0b79c5a596c56a6e7f18f9f4e03cc3093eb89ad59ec6e01081c0164667f00472"
+      },
+      "name": "swift-build-macos",
+      "native": {
+        "postbuild": {
+          "closure_seconds": 26.917362292000007,
+          "diagnostic": null,
+          "event": "native-compatibility-produced",
+          "host_seconds": 8.13516920799998,
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "complete",
+          "work": {
+            "attempted_edges": 9597,
+            "images": 85,
+            "memo_hits": 844,
+            "memo_misses": 645,
+            "processes": 51,
+            "resolved_edges": 9597
+          }
+        },
+        "preflight": {
+          "build_allowed": true,
+          "closure_seconds": 15.003585457999975,
+          "diagnostic": null,
+          "event": "native-tool-preflight",
+          "host_seconds": 8.389079207999998,
+          "host_status": "complete",
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "complete",
+          "work": {
+            "attempted_edges": 6238,
+            "images": 61,
+            "memo_hits": 456,
+            "memo_misses": 449,
+            "processes": 7,
+            "resolved_edges": 6238
+          }
+        }
+      },
+      "phases": {
+        "attempt_execution_sum_seconds": 0.0,
+        "compile_harness_reported_seconds": 622.5,
+        "compile_swift_reported_seconds": 617.02,
+        "discovery_harness_reported_seconds": 6.3,
+        "execution_harness_reported_seconds": 0.0,
+        "export_seconds": 44.52675824999994,
+        "harness_total_reported_seconds": 734.6,
+        "native_postbuild_closure_seconds": 26.917362292000007,
+        "native_postbuild_host_seconds": 8.13516920799998,
+        "native_preflight_closure_seconds": 15.003585457999975,
+        "native_preflight_host_seconds": 8.389079207999998,
+        "native_total_seconds": 58.44519616599996,
+        "upload_blob_log_boundaries": [
+          {
+            "line": 10497,
+            "message": "Beginning upload of artifact content to blob storage",
+            "utc": "2026-10-25T01:08:04.9565290Z"
+          },
+          {
+            "line": 10629,
+            "message": "Finished uploading artifact content to blob storage!",
+            "utc": "2026-10-25T01:08:16.0006280Z"
+          }
+        ],
+        "upload_blob_log_interval_seconds": 11.044099,
+        "upload_step": {
+          "completed_at": "2026-10-25T01:08:16Z",
+          "conclusion": "success",
+          "name": "Upload compiled macOS tests",
+          "number": 10,
+          "seconds": 13.0,
+          "started_at": "2026-10-25T01:08:03Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        }
+      },
+      "result_evidence": {
+        "failed_attempts": 0,
+        "first_attempt_groups": 0,
+        "skip_records": [],
+        "swift_testing_reported_test_count": 0,
+        "swift_testing_successful_run_summaries": 0,
+        "swift_testing_zero_test_run_summaries": 0,
+        "xctest_failures": 0,
+        "xctest_selected_cases": 0,
+        "xctest_skipped_cases": 0
+      },
+      "started_at_eastern": "2026-10-24 20:54:05 EDT",
+      "started_at_utc": "2026-10-25T00:54:05Z",
+      "step_evidence": [
+        {
+          "completed_at": "2026-10-25T00:54:06Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "started_at": "2026-10-25T00:54:05Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:54:10Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 2,
+          "started_at": "2026-10-25T00:54:06Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:54:12Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "number": 3,
+          "started_at": "2026-10-25T00:54:10Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:54:15Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "number": 4,
+          "started_at": "2026-10-25T00:54:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:54:37Z",
+          "conclusion": "success",
+          "name": "Restore SwiftPM build cache",
+          "number": 5,
+          "started_at": "2026-10-25T00:54:15Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:54:37Z",
+          "conclusion": "success",
+          "name": "Require an exact cache hit for a warm campaign",
+          "number": 6,
+          "started_at": "2026-10-25T00:54:37Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:55:40Z",
+          "conclusion": "success",
+          "name": "Check app locales and Swift formatting",
+          "number": 7,
+          "started_at": "2026-10-25T00:54:37Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T00:55:41Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "number": 8,
+          "started_at": "2026-10-25T00:55:40Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:03Z",
+          "conclusion": "success",
+          "name": "Build and export macOS tests once",
+          "number": 9,
+          "started_at": "2026-10-25T00:55:41Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:16Z",
+          "conclusion": "success",
+          "name": "Upload compiled macOS tests",
+          "number": 10,
+          "started_at": "2026-10-25T01:08:03Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:17Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "started_at": "2026-10-25T01:08:16Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:49Z",
+          "conclusion": "success",
+          "name": "Post Restore SwiftPM build cache",
+          "number": 21,
+          "started_at": "2026-10-25T01:08:17Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:50Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 22,
+          "started_at": "2026-10-25T01:08:49Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:08:54Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 23,
+          "started_at": "2026-10-25T01:08:50Z",
+          "status": "completed"
+        }
+      ]
+    },
+    "shard0": {
+      "active_job_seconds": 770.0,
+      "cleanup": {
+        "fixture_absence_log": {
+          "line": 18728,
+          "message": "Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-yjhfltty",
+          "utc": "2026-10-25T01:21:43.0937660Z"
+        },
+        "fixture_wrapper_tail_log_interval_seconds": 0.177902,
+        "last_attempt_to_summary_upper_bound_seconds": 1.506702,
+        "restored_build_cleanup": "source-bound successful finally path verifies exact directory identity and absence; not separately timed",
+        "restored_cleanup_inside_execution_and_total_timers": true,
+        "transfer_step": {
+          "completed_at": "2026-10-25T01:21:43Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "seconds": 0.0,
+          "started_at": "2026-10-25T01:21:43Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        }
+      },
+      "command_evidence": {
+        "all_test_commands_skip_build": true,
+        "build_commands": [],
+        "group_no_parallel_command_count": 88,
+        "test_command_count": 89
+      },
+      "completed_at_eastern": "2026-10-24 21:21:48 EDT",
+      "completed_at_utc": "2026-10-25T01:21:48Z",
+      "harness_summary": {
+        "Build artifact seconds": "57.9",
+        "Discovered selections": "697",
+        "Discovered test identities": "7358",
+        "Discovery manifest SHA256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+        "Discovery seconds": "15.9",
+        "Execution seconds": "636.0",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "88",
+        "Full-group retries": "0",
+        "Group size": "4",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "88",
+        "Selected manifest SHA256": "7e8b7d421445c59eb1a95222f939358609b1c21bde38bfcb90ff14f9849b025a",
+        "Selected selections": "349",
+        "Shard": "1/2",
+        "Test build seconds": "0.0",
+        "Timed out groups": "0",
+        "Total seconds": "713.0"
+      },
+      "job_id": 121037780364,
+      "job_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40148474449/job/121037780364",
+      "log": {
+        "bytes": 4960564,
+        "lines": 18861,
+        "path": "/home/malcolmjones/.local/share/jones-code-reports/test-efficiency-20261024/codexbar-breakdown/run40148474449-shard0.log",
+        "sha256": "f7bcc07462e7f74344add51da5148020c0ee72ee331982bf455ad5a6fdaa8da0"
+      },
+      "name": "swift-test-macos (0, 2)",
+      "native": {
+        "host_precheck": {
+          "diagnostic": null,
+          "event": "native-host-precheck",
+          "host_seconds": 12.911516750000033,
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "complete"
+        },
+        "verification": {
+          "closure_seconds": 25.64666275000002,
+          "diagnostic": null,
+          "event": "native-compatibility",
+          "host_seconds": 12.911516750000033,
+          "mode": "complete-fingerprint",
+          "producer_image": "20261013.0424.1",
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "verified",
+          "work": {
+            "attempted_edges": 9597,
+            "images": 85,
+            "memo_hits": 844,
+            "memo_misses": 645,
+            "processes": 51,
+            "resolved_edges": 9597
+          },
+          "worker_image": "20261021.0445.8"
+        }
+      },
+      "phases": {
+        "attempt_execution_sum_seconds": 634.475964,
+        "compile_harness_reported_seconds": 0,
+        "discovery_after_native_verification": true,
+        "discovery_harness_reported_seconds": 15.9,
+        "download_log_boundaries": [
+          {
+            "line": 214,
+            "message": "Starting download of artifact to: /Users/runner/work/CodexBar/CodexBar/swift-test-build-jto_oymj",
+            "utc": "2026-10-25T01:09:12.6569840Z"
+          },
+          {
+            "line": 218,
+            "message": "Artifact download completed successfully.",
+            "utc": "2026-10-25T01:09:48.7164460Z"
+          }
+        ],
+        "download_log_interval_seconds": 36.059462,
+        "download_step": {
+          "completed_at": "2026-10-25T01:09:48Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "number": 8,
+          "seconds": 37.0,
+          "started_at": "2026-10-25T01:09:11Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        },
+        "execution_harness_reported_seconds": 636.0,
+        "groups": [
+          [
+            "AdaptiveReplayCLITests.CLIArgumentsTests",
+            "AdaptiveReplayKitTests.ActivityCoverageStatsTests",
+            "AdaptiveReplayKitTests.AdaptiveRefreshPolicyCoreTests",
+            "AdaptiveReplayKitTests.AdaptiveReplayEngineTests"
+          ],
+          [
+            "AdaptiveReplayKitTests.ReplayTraceSegmentationTests",
+            "CodexBarLinuxTests.CAAMRetirementLinuxTests",
+            "CodexBarLinuxTests.CLICardsClaudeSwapTests",
+            "CodexBarLinuxTests.CLICardsRendererTests"
+          ],
+          [
+            "CodexBarLinuxTests.ClaudeNativeProfileServiceLinuxTests",
+            "CodexBarLinuxTests.ClaudeOAuthCredentialHistoryLinuxTests",
+            "CodexBarLinuxTests.ClaudeOAuthDelegatedRefreshLinuxTests",
+            "CodexBarLinuxTests.CodexBarLoggingPerformanceTests"
+          ],
+          [
+            "CodexBarLinuxTests.CostUsageScanExecutorLinuxTests",
+            "CodexBarLinuxTests.CredentialFileWriterTests",
+            "CodexBarLinuxTests.JonesDiagnosticDestinationTests",
+            "CodexBarLinuxTests.NetdataLoopbackClientLinuxTests"
+          ],
+          [
+            "CodexBarLinuxTests.OpenAIDashboardParserLinuxTests",
+            "CodexBarLinuxTests.PlatformGatingTests",
+            "CodexBarLinuxTests.ProcNetTCPListeningPortParserLinuxTests",
+            "CodexBarLinuxTests.ProviderEndpointOverrideSecurityLinuxTests"
+          ],
+          [
+            "CodexBarLinuxTests.UsageFormatterLinuxTests",
+            "CodexBarPluginTests.CodexBarCoreResourcesPortableTests",
+            "CodexBarTests.APITokenFetchStrategyTests",
+            "CodexBarTests.AccountMenuLayoutPlannerTests"
+          ],
+          [
+            "CodexBarTests.AdminAPIUsageLocalDaySelectionTests",
+            "CodexBarTests.AgentSessionJSONTests",
+            "CodexBarTests.AgentSessionMenuDescriptorTests",
+            "CodexBarTests.AgentSessionParserTests"
+          ],
+          [
+            "CodexBarTests.AntigravityLocalReaderTests",
+            "CodexBarTests.AppAutoVerifierAccountScopeTests",
+            "CodexBarTests.AppDelegateTests",
+            "CodexBarTests.AppGroupSupportTests"
+          ],
+          [
+            "CodexBarTests.BrowserCookieAccessGateTests",
+            "CodexBarTests.BrowserCookieOrderStatusStringTests",
+            "CodexBarTests.BrowserDetectionTests",
+            "CodexBarTests.BurnDownWidgetConfigurationTests"
+          ],
+          [
+            "CodexBarTests.CLIConfigCommandTests",
+            "CodexBarTests.CLICookieRefreshTests",
+            "CodexBarTests.CLICostTests",
+            "CodexBarTests.CLIDiagnoseCommandTests"
+          ],
+          [
+            "CodexBarTests.CLIServeDashboardIdentityTests",
+            "CodexBarTests.CLIServeRawHTTPTests",
+            "CodexBarTests.CLIServeRouterTests",
+            "CodexBarTests.CLIServeTimeoutTests"
+          ],
+          [
+            "CodexBarTests.CLIWebFallbackTests",
+            "CodexBarTests.ChartAxisLabelLayoutTests",
+            "CodexBarTests.ChartBarHoverSelectionTests",
+            "CodexBarTests.ClaudeActiveAccountIdentityInvalidationTests"
+          ],
+          [
+            "CodexBarTests.ClaudeAutoFetcherCharacterizationTests",
+            "CodexBarTests.ClaudeBaselineCharacterizationTests",
+            "CodexBarTests.ClaudeCLIAuthStatusProbeTests",
+            "CodexBarTests.ClaudeCLIBackgroundAvailabilityTests"
+          ],
+          [
+            "CodexBarTests.ClaudeConfigPathsTests",
+            "CodexBarTests.ClaudeCredentialOwnershipBoundaryTests",
+            "CodexBarTests.ClaudeCredentialRoutingTests",
+            "CodexBarTests.ClaudeDailyRoutinesMenuCardTests"
+          ],
+          [
+            "CodexBarTests.ClaudeExtraWindowQuotaWarningTests",
+            "CodexBarTests.ClaudeFleetProfileDiscoveryTests",
+            "CodexBarTests.ClaudeKeychainLiveProofTests",
+            "CodexBarTests.ClaudeKeychainOverrideIsolationTests"
+          ],
+          [
+            "CodexBarTests.ClaudeNativeProfileAccountsTests",
+            "CodexBarTests.ClaudeNativeProfileCredentialCacheIsolationTests",
+            "CodexBarTests.ClaudeNativeProfileFetchTests",
+            "CodexBarTests.ClaudeNativeProfileIntegrationTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreIsolatedSecurityCLITests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreMCPOnlyGuardTests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreNeverPromptCacheTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthCredentialsStoreTests",
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshCoordinatorTests",
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshEpochTests",
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshMCPProfileTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthFetchStrategyAvailabilityTests",
+            "CodexBarTests.ClaudeOAuthFetchStrategyProfileRoutingTests",
+            "CodexBarTests.ClaudeOAuthHistoryCredentialRoutingTests",
+            "CodexBarTests.ClaudeOAuthKeychainAccessGateTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthRateLimitResilienceTests",
+            "CodexBarTests.ClaudeOAuthRefreshChainOwnershipTests",
+            "CodexBarTests.ClaudeOAuthRefreshDispositionTests",
+            "CodexBarTests.ClaudeOAuthRefreshFailureGateTests"
+          ],
+          [
+            "CodexBarTests.ClaudePlanResolverTests",
+            "CodexBarTests.ClaudeProbeWorkingDirectoryTests",
+            "CodexBarTests.ClaudeProviderImplementationTests",
+            "CodexBarTests.ClaudeProviderRuntimeTests"
+          ],
+          [
+            "CodexBarTests.ClaudeScopedWeeklySettingsTests",
+            "CodexBarTests.ClaudeScopedWeeklyWidgetRowTests",
+            "CodexBarTests.ClaudeSessionMappingTests",
+            "CodexBarTests.ClaudeSourcePlannerTests"
+          ],
+          [
+            "CodexBarTests.ClaudeSwapMenuBarSnapshotTests",
+            "CodexBarTests.ClaudeSwapMenuPrecedenceTests",
+            "CodexBarTests.ClaudeSwapSwitchParserTests",
+            "CodexBarTests.ClaudeSyntheticPlaceholderNotificationTests"
+          ],
+          [
+            "CodexBarTests.ClaudeUsageTests",
+            "CodexBarTests.ClaudeVersionRecoveryTests",
+            "CodexBarTests.ClaudeWebAccountInfoTests",
+            "CodexBarTests.ClaudeWebBackgroundRecoveryTests"
+          ],
+          [
+            "CodexBarTests.ClaudeWebFetchDeadlineTests",
+            "CodexBarTests.ClaudeWebRecoveryMenuTests",
+            "CodexBarTests.ClaudeWebRefreshResilienceTests",
+            "CodexBarTests.ClaudeWebUsageExtraWindowTests"
+          ],
+          [
+            "CodexBarTests.CodexAccountPromotionExecutionTests",
+            "CodexBarTests.CodexAccountPromotionPlanningTests",
+            "CodexBarTests.CodexAccountPromotionPreparationTests",
+            "CodexBarTests.CodexAccountPromotionServiceTests"
+          ],
+          [
+            "CodexBarTests.CodexAccountsSettingsSectionTests",
+            "CodexBarTests.CodexActiveSourceConfigTests",
+            "CodexBarTests.CodexAdditionalRateLimitsTests",
+            "CodexBarTests.CodexBackgroundRefreshCoalescingTests"
+          ],
+          [
+            "CodexBarTests.CodexBarTests",
+            "CodexBarTests.CodexBarWidgetProviderTests",
+            "CodexBarTests.CodexBaselineCharacterizationTests",
+            "CodexBarTests.CodexBusinessSwitcherTests"
+          ],
+          [
+            "CodexBarTests.CodexCompactSubagentAccountingTests",
+            "CodexBarTests.CodexConsumerProjectionCharacterizationTests",
+            "CodexBarTests.CodexConsumerProjectionTests",
+            "CodexBarTests.CodexCostCatchUpPolicyTests"
+          ],
+          [
+            "CodexBarTests.CodexFleetProfileDiscoveryTests",
+            "CodexBarTests.CodexFleetProfileIntegrationTests",
+            "CodexBarTests.CodexForkAppendResumeTests",
+            "CodexBarTests.CodexHistoricalPricingProofTests"
+          ],
+          [
+            "CodexBarTests.CodexLocalProjectUsageTests",
+            "CodexBarTests.CodexLocalSessionCostSettingsTests",
+            "CodexBarTests.CodexLoginRunnerTests",
+            "CodexBarTests.CodexManagedOpenAIWebRefreshTests"
+          ],
+          [
+            "CodexBarTests.CodexModelsAnalyticsTests",
+            "CodexBarTests.CodexModelsExportFormattingTests",
+            "CodexBarTests.CodexModelsPerformanceTests",
+            "CodexBarTests.CodexMonthlyCreditPreservationTests"
+          ],
+          [
+            "CodexBarTests.CodexOAuthManagedWorkspaceRecoveryTests",
+            "CodexBarTests.CodexOAuthRequestTests",
+            "CodexBarTests.CodexOAuthResetCreditFetchTests",
+            "CodexBarTests.CodexOAuthTests"
+          ],
+          [
+            "CodexBarTests.CodexPriorityDatabaseIsolationTests",
+            "CodexBarTests.CodexProfileHomeAccountTests",
+            "CodexBarTests.CodexProviderSettingsBuilderTests",
+            "CodexBarTests.CodexRPCLoggingTests"
+          ],
+          [
+            "CodexBarTests.CodexResetCreditsMenuCardTests",
+            "CodexBarTests.CodexSelectedAccountCacheTests",
+            "CodexBarTests.CodexSessionQuotaFalseRestoreTests",
+            "CodexBarTests.CodexSessionRolloutTests"
+          ],
+          [
+            "CodexBarTests.CodexSystemAccountObserverTests",
+            "CodexBarTests.CodexSystemPromotionUITests",
+            "CodexBarTests.CodexThreadMetadataReaderTests",
+            "CodexBarTests.CodexUsageFetcherFallbackTests"
+          ],
+          [
+            "CodexBarTests.CodexWeeklyCapSurfaceTests",
+            "CodexBarTests.CodexWeeklyResetConfirmationTests",
+            "CodexBarTests.CodexWeeklyResetDiagnosticsTests",
+            "CodexBarTests.CodexWorkspaceDisplayScreenshotTests"
+          ],
+          [
+            "CodexBarTests.ConfigurationDocsProviderIDTests",
+            "CodexBarTests.CookieHeaderCacheConditionalMutationTests",
+            "CodexBarTests.CookieHeaderCacheTests",
+            "CodexBarTests.CookieHeaderNormalizerTests"
+          ],
+          [
+            "CodexBarTests.CostUsageBoundedProgressTests",
+            "CodexBarTests.CostUsageBucketTimeZoneTests",
+            "CodexBarTests.CostUsageCacheWideMigrationTests",
+            "CodexBarTests.CostUsageCachedTokenDetailTests"
+          ],
+          [
+            "CodexBarTests.CostUsageClaudeKimiAliasTests",
+            "CodexBarTests.CostUsageClaudeMetadataParsingTests",
+            "CodexBarTests.CostUsageClaudeResolverTests",
+            "CodexBarTests.CostUsageClaudeVertexClassifierTests"
+          ],
+          [
+            "CodexBarTests.CostUsageDailyReportMergeTests",
+            "CodexBarTests.CostUsageDecodingTests",
+            "CodexBarTests.CostUsageDiscoveryRecoveryTests",
+            "CodexBarTests.CostUsageEmptyFragmentTests"
+          ],
+          [
+            "CodexBarTests.CostUsageFixtureSeedTests",
+            "CodexBarTests.CostUsageJsonlPerformanceTests",
+            "CodexBarTests.CostUsageJsonlScannerTests",
+            "CodexBarTests.CostUsageJsonlShapeBenchmarkTests"
+          ],
+          [
+            "CodexBarTests.CostUsageScannerBreakdownTests",
+            "CodexBarTests.CostUsageScannerClaudeDesktopTests",
+            "CodexBarTests.CostUsageScannerClaudeFableTests",
+            "CodexBarTests.CostUsageScannerClaudeMemoTests"
+          ],
+          [
+            "CodexBarTests.CostUsageScannerCodexPriorityTests",
+            "CodexBarTests.CostUsageScannerForkSplitTests",
+            "CodexBarTests.CostUsageScannerPriorityTests",
+            "CodexBarTests.CostUsageScannerTests"
+          ],
+          [
+            "CodexBarTests.CostUsageStoreReadWorkTests",
+            "CodexBarTests.CostUsageStoreScaleProofTests",
+            "CodexBarTests.CostUsageStoreTests",
+            "CodexBarTests.CostUsageTimestampOrderTests"
+          ],
+          [
+            "CodexBarTests.CurlCaptureParserTests",
+            "CodexBarTests.DarwinProcessEnumeratorTests",
+            "CodexBarTests.DashboardClaudeSwapSnapshotTests",
+            "CodexBarTests.DashboardSnapshotBuilderTests"
+          ],
+          [
+            "CodexBarTests.DocumentationLinkTests",
+            "CodexBarTests.FactoryMenuCardModelTests",
+            "CodexBarTests.GeminiCurlScratchTests",
+            "CodexBarTests.GeminiLoginScratchTests"
+          ],
+          [
+            "CodexBarTests.InlineCostHistoryCalendarTests",
+            "CodexBarTests.InlineCostHistoryDashboardLabelTests",
+            "CodexBarTests.InlineCostHistoryScreenshotTests",
+            "CodexBarTests.InlineUsageDashboardBarColorTests"
+          ],
+          [
+            "CodexBarTests.JonesAccountAggregateTests",
+            "CodexBarTests.JonesAccountDisplayLabelTests",
+            "CodexBarTests.JonesCodexAppLaunchEnvironmentTests",
+            "CodexBarTests.JonesCodexFleetPromotionBoundaryTests"
+          ],
+          [
+            "CodexBarTests.JonesGroupedCompactAccountPresentationTests",
+            "CodexBarTests.JonesProviderScratchTests",
+            "CodexBarTests.JonesStateRootTests",
+            "CodexBarTests.JonesUpdateAdmissionTests"
+          ],
+          [
+            "CodexBarTests.JonesUpdateTrustPolicyTests",
+            "CodexBarTests.KeyboardShortcutsBundleTests",
+            "CodexBarTests.KeychainAccessGateConcurrencyTests",
+            "CodexBarTests.KeychainAccessGateDefaultsTests"
+          ],
+          [
+            "CodexBarTests.KiroStatusProbeTests",
+            "CodexBarTests.LaunchAtLoginManagerTests",
+            "CodexBarTests.LiveAccountTests",
+            "CodexBarTests.LoadingPatternTests"
+          ],
+          [
+            "CodexBarTests.MainThreadHangWatchdogTests",
+            "CodexBarTests.ManagedCodexAccountCoordinatorTests",
+            "CodexBarTests.ManagedCodexAccountServiceTests",
+            "CodexBarTests.MemoryPressureCacheTrimTests"
+          ],
+          [
+            "CodexBarTests.MenuBarMetricWindowResolverTests",
+            "CodexBarTests.MenuBarPaceTextTests",
+            "CodexBarTests.MenuBarResetTimeDisplayTests",
+            "CodexBarTests.MenuBarSmartResetIntegrationTests"
+          ],
+          [
+            "CodexBarTests.MenuCardCostHintTests",
+            "CodexBarTests.MenuCardHeightFingerprintTests",
+            "CodexBarTests.MenuCardMetricTimingTests",
+            "CodexBarTests.MenuCardModelCodexBusinessCreditsTests"
+          ],
+          [
+            "CodexBarTests.MenuCardOptionalUsageModelTests",
+            "CodexBarTests.MenuCardOverrideIsolationTests",
+            "CodexBarTests.MenuCardProviderRegressionTests",
+            "CodexBarTests.MenuCardQuotaWarningMarkerTests"
+          ],
+          [
+            "CodexBarTests.MenuLayoutScreenshotRenderTests",
+            "CodexBarTests.MenuOpenRefreshPlanTests",
+            "CodexBarTests.MenuRebuildRequestRegistryTests",
+            "CodexBarTests.MenuRowContainerSizingTests"
+          ],
+          [
+            "CodexBarTests.MiniMaxMenuCardModelTests",
+            "CodexBarTests.ModelsDevPricingTests",
+            "CodexBarTests.OpenAIDashboardBrowserCookieImporterTests",
+            "CodexBarTests.OpenAIDashboardFetcherCreditsWaitTests"
+          ],
+          [
+            "CodexBarTests.OpenAIDashboardScrapeScriptTests",
+            "CodexBarTests.OpenAIDashboardSparkTests",
+            "CodexBarTests.OpenAIDashboardWebViewCacheTests",
+            "CodexBarTests.OpenAISubscriptionMetadataTests"
+          ],
+          [
+            "CodexBarTests.OpenCodexUsageFanOutTests",
+            "CodexBarTests.OpenCodexUsageParserTests",
+            "CodexBarTests.OpenCodexUsageStoreIncrementalTests",
+            "CodexBarTests.OverviewFleetAccountsTests"
+          ],
+          [
+            "CodexBarTests.PaceVisibilityTests",
+            "CodexBarTests.PathBuilderTests",
+            "CodexBarTests.PersistentRefreshAccessibilityTests",
+            "CodexBarTests.PiFamilySessionTests"
+          ],
+          [
+            "CodexBarTests.PlanUtilizationHistoryChartMenuViewTests",
+            "CodexBarTests.PopupLocalizationTests",
+            "CodexBarTests.PredictivePaceWarningTests",
+            "CodexBarTests.PreferencesAdvancedPaneTests"
+          ],
+          [
+            "CodexBarTests.ProviderAccentRefreshRevisionTests",
+            "CodexBarTests.ProviderArchitectureGatekeeperTests",
+            "CodexBarTests.ProviderCandidateRetryRunnerTests",
+            "CodexBarTests.ProviderChangelogLinkTests"
+          ],
+          [
+            "CodexBarTests.ProviderDetailSectionTests",
+            "CodexBarTests.ProviderDetailSectionsContentTests",
+            "CodexBarTests.ProviderDetectionPolicyTests",
+            "CodexBarTests.ProviderDiagnosticExportTests"
+          ],
+          [
+            "CodexBarTests.ProviderHistoryCapabilityTests",
+            "CodexBarTests.ProviderIconResourcesTests",
+            "CodexBarTests.ProviderInlineDashboardModelTests",
+            "CodexBarTests.ProviderInstanceIDTests"
+          ],
+          [
+            "CodexBarTests.ProviderPlanLineParsingTests",
+            "CodexBarTests.ProviderPresentationPolicyCharacterizationTests",
+            "CodexBarTests.ProviderQuotaFixtureContractTests",
+            "CodexBarTests.ProviderRefreshCoordinatorTests"
+          ],
+          [
+            "CodexBarTests.ProviderStorageFootprintTests",
+            "CodexBarTests.ProviderSwitcherEventPeekGateTests",
+            "CodexBarTests.ProviderToggleStoreTests",
+            "CodexBarTests.ProviderTokenResolverTests"
+          ],
+          [
+            "CodexBarTests.QuotaWarningAlertPresentationStateTests",
+            "CodexBarTests.QuotaWarningNotificationLogicTests",
+            "CodexBarTests.RPCChildProcessTeardownTests",
+            "CodexBarTests.RateWindowSyntheticPlaceholderTests"
+          ],
+          [
+            "CodexBarTests.SessionQuotaNotificationLogicTests",
+            "CodexBarTests.SettingsApplicationMenuTests",
+            "CodexBarTests.SettingsStoreAdditionalTests",
+            "CodexBarTests.SettingsStoreCoverageTests"
+          ],
+          [
+            "CodexBarTests.SettingsWindowControllerTests",
+            "CodexBarTests.ShareStatsTests",
+            "CodexBarTests.ShellCommandForegroundTests",
+            "CodexBarTests.ShellCommandLocatorProcessTests"
+          ],
+          [
+            "CodexBarTests.SpendDashboardClockRolloverTests",
+            "CodexBarTests.SpendDashboardControllerRevisionTests",
+            "CodexBarTests.SpendDashboardControllerTests",
+            "CodexBarTests.SpendDashboardDateTruthTests"
+          ],
+          [
+            "CodexBarTests.SpendDashboardMetricTextTests",
+            "CodexBarTests.SpendDashboardModelTests",
+            "CodexBarTests.SpendDashboardOpenCodexSourceTests",
+            "CodexBarTests.SpendDashboardPartialCostTests"
+          ],
+          [
+            "CodexBarTests.SpendDashboardTokenActivityIntegrationTests",
+            "CodexBarTests.SpendDashboardTokenProvenanceTests",
+            "CodexBarTests.StatusItemAnimationCapTests",
+            "CodexBarTests.StatusItemAnimationCodexCreditsTests"
+          ],
+          [
+            "CodexBarTests.StatusItemConditionalSignatureTests",
+            "CodexBarTests.StatusItemControllerMenuTests",
+            "CodexBarTests.StatusItemControllerShutdownTests",
+            "CodexBarTests.StatusItemControllerSplitLifecycleTests"
+          ],
+          [
+            "CodexBarTests.StatusItemQuotaWarningFlashTests",
+            "CodexBarTests.StatusItemReuseRegressionTests",
+            "CodexBarTests.StatusMenuAppearanceTests",
+            "CodexBarTests.StatusMenuClaudeNativeProfileAccountsTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuCompactAccountLayoutTests",
+            "CodexBarTests.StatusMenuCostMenuCardTests",
+            "CodexBarTests.StatusMenuHostedSubmenuRefreshTests",
+            "CodexBarTests.StatusMenuHostedSubmenuReleaseTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuOverviewScrollTests",
+            "CodexBarTests.StatusMenuPersistentRefreshTests",
+            "CodexBarTests.StatusMenuProviderNativeProofTests",
+            "CodexBarTests.StatusMenuScopedCodexRefreshTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuSwitcherWarmupTests",
+            "CodexBarTests.StatusMenuTests",
+            "CodexBarTests.StatusMenuTokenAccountSwitcherTests",
+            "CodexBarTests.StatusMenuUsageReadinessTests"
+          ],
+          [
+            "CodexBarTests.StubURLProtocolHandlerConcurrencyTests",
+            "CodexBarTests.SubprocessRunnerTests",
+            "CodexBarTests.SubscriptionDetectionTests",
+            "CodexBarTests.TTYCommandRunnerEnvTests"
+          ],
+          [
+            "CodexBarTests.TestProcessCleanupTests",
+            "CodexBarTests.TestProcessSafetyTests",
+            "CodexBarTests.TextParsingTests",
+            "CodexBarTests.TokenAccountEnvironmentPrecedenceTests"
+          ],
+          [
+            "CodexBarTests.UsageFormatterTests",
+            "CodexBarTests.UsageMenuCardLayoutTests",
+            "CodexBarTests.UsagePaceTests",
+            "CodexBarTests.UsagePaceTextTests"
+          ],
+          [
+            "CodexBarTests.UsageStoreCodexCostCatchUpTests",
+            "CodexBarTests.UsageStoreCoverageTests",
+            "CodexBarTests.UsageStoreDisabledProviderCleanupTests",
+            "CodexBarTests.UsageStoreHighestUsageTests"
+          ],
+          [
+            "CodexBarTests.UsageStorePlanUtilizationClaudeIdentityBoundaryTests",
+            "CodexBarTests.UsageStorePlanUtilizationClaudeIdentityTests",
+            "CodexBarTests.UsageStorePlanUtilizationCodexMergeTests",
+            "CodexBarTests.UsageStorePlanUtilizationCodexOwnershipTests"
+          ],
+          [
+            "CodexBarTests.UsageStoreResetBoundaryRefreshTests",
+            "CodexBarTests.UsageStoreSessionQuotaTransitionTests",
+            "CodexBarTests.UsageStoreSpendDashboardCodexCostCatchUpTests",
+            "CodexBarTests.UsageStoreTimeoutTests"
+          ],
+          [
+            "CodexBarTests.UsageStoreWidgetSnapshotTests",
+            "CodexBarTests.UsageStoreWidgetSnapshotVisibilityTests",
+            "CodexBarTests.UserFacingLocalizationCoverageTests",
+            "CodexBarTests.WebKitTeardownTests"
+          ],
+          [
+            "CodexBarTests.ZaiTokenAccountEnvironmentPrecedenceTests",
+            "CodexBarTests.`FileManagedCodexAccountStore canonicalizes decoded emails`()",
+            "CodexBarTests.`FileManagedCodexAccountStore drops duplicate IDs on load`()",
+            "CodexBarTests.`FileManagedCodexAccountStore drops duplicate canonical emails on load`()"
+          ],
+          [
+            "CodexBarTests.`FileManagedCodexAccountStore normalizes stored version to current schema`()",
+            "CodexBarTests.`FileManagedCodexAccountStore rejects unsupported on disk versions`()",
+            "CodexBarTests.`FileManagedCodexAccountStore round trip`()",
+            "CodexBarTests.`FileManagedCodexAccountStore upgrades v1 rows and writes readable v2 file without reauth`()"
+          ],
+          [
+            "CodexBarTests.`managed account set keeps same provider account I D when emails differ`()"
+          ]
+        ],
+        "harness_total_reported_seconds": 713.0,
+        "native_closure_seconds": 25.64666275000002,
+        "native_host_seconds": 12.911516750000033,
+        "native_total_seconds": 38.55817950000005,
+        "restore_inclusive_seconds": 57.89248708300005,
+        "restore_integrity_extraction_install_bookkeeping_residual_seconds": 19.334307582999998,
+        "selection_sha256": "7e8b7d421445c59eb1a95222f939358609b1c21bde38bfcb90ff14f9849b025a"
+      },
+      "result_evidence": {
+        "failed_attempts": 0,
+        "first_attempt_groups": 88,
+        "skip_records": [
+          {
+            "framework": "Swift Testing",
+            "line": 5391,
+            "message": "\u279c Test \"writes redacted real scan proof for GPT56 historical pricing\" skipped: \"Set CODEXBAR_SPEND_PROOF_DIR to write historical pricing proof artifacts.\""
+          },
+          {
+            "framework": "XCTest",
+            "line": 6568,
+            "message": "Test Case '-[CodexBarTests.CodexWorkspaceDisplayScreenshotTests test_renderSyntheticWorkspaceLabels]' skipped (0.009 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 9774,
+            "message": "Test Case '-[CodexBarTests.InlineCostHistoryScreenshotTests test_renderCalendarWindows]' skipped (0.007 seconds)."
+          },
+          {
+            "framework": "Swift Testing",
+            "line": 10226,
+            "message": "\u279c Test \"concurrent override writes, resets, and reads are race-free\" skipped."
+          },
+          {
+            "framework": "Swift Testing",
+            "line": 10310,
+            "message": "\u279c Test \"codex account email is present\" skipped: \"Set LIVE_TEST=1 to run live Codex account checks.\""
+          },
+          {
+            "framework": "XCTest",
+            "line": 10830,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderAntigravitySemanticLayoutProof]' skipped (0.003 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10833,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderCachedCostRefreshScreenshots]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10836,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderCatalanLocalizationProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10839,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderClaudeExtraUsageFillProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10842,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderClaudeUsageDetailProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10845,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderCursorOverviewCoverageProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10848,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderDeepSeekMenuBarLayoutProof]' skipped (0.001 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10851,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderEarlyWeeklyPaceTokenProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10854,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderLayoutOverrideDisclosureProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10857,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderMultiAccountLayoutScreenshots]' skipped (0.001 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10860,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderOllamaMonthlyCompatibilityProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10863,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderOpenRouterLimitClarityProof]' skipped (0.001 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10866,
+            "message": "Test Case '-[CodexBarTests.MenuLayoutScreenshotRenderTests test_renderSingularResetLabelProof]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 14250,
+            "message": "Test Case '-[CodexBarTests.StatusMenuProviderNativeProofTests test_warmedStatusProviderMenu]' skipped (0.003 seconds)."
+          },
+          {
+            "framework": "Swift Testing",
+            "line": 16368,
+            "message": "\u279c Test \"concurrent stub handler writes and reads are race-free\" skipped."
+          }
+        ],
+        "swift_testing_reported_test_count": 3773,
+        "swift_testing_successful_run_summaries": 88,
+        "swift_testing_zero_test_run_summaries": 0,
+        "xctest_failures": 0,
+        "xctest_selected_cases": 51,
+        "xctest_skipped_cases": 16
+      },
+      "started_at_eastern": "2026-10-24 21:08:58 EDT",
+      "started_at_utc": "2026-10-25T01:08:58Z",
+      "step_evidence": [
+        {
+          "completed_at": "2026-10-25T01:09:00Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "started_at": "2026-10-25T01:08:58Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:04Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 2,
+          "started_at": "2026-10-25T01:09:00Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:07Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "number": 3,
+          "started_at": "2026-10-25T01:09:04Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:11Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "number": 4,
+          "started_at": "2026-10-25T01:09:07Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:11Z",
+          "conclusion": "skipped",
+          "name": "Prepare campaign evidence",
+          "number": 5,
+          "started_at": "2026-10-25T01:09:11Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:11Z",
+          "conclusion": "success",
+          "name": "Require producer artifact identity",
+          "number": 6,
+          "started_at": "2026-10-25T01:09:11Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:11Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "number": 7,
+          "started_at": "2026-10-25T01:09:11Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:48Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "number": 8,
+          "started_at": "2026-10-25T01:09:11Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:48Z",
+          "conclusion": "success",
+          "name": "Prepare synthetic reset timing captures",
+          "number": 9,
+          "started_at": "2026-10-25T01:09:48Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:43Z",
+          "conclusion": "success",
+          "name": "Swift Test",
+          "number": 10,
+          "started_at": "2026-10-25T01:09:48Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:43Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "started_at": "2026-10-25T01:21:43Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:44Z",
+          "conclusion": "success",
+          "name": "Upload synthetic reset timing captures",
+          "number": 12,
+          "started_at": "2026-10-25T01:21:43Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:44Z",
+          "conclusion": "success",
+          "name": "Remove runner-local reset timing captures",
+          "number": 13,
+          "started_at": "2026-10-25T01:21:44Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:44Z",
+          "conclusion": "skipped",
+          "name": "Collect crash reports on failure",
+          "number": 14,
+          "started_at": "2026-10-25T01:21:44Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:45Z",
+          "conclusion": "success",
+          "name": "Summarize macOS shard",
+          "number": 15,
+          "started_at": "2026-10-25T01:21:44Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:45Z",
+          "conclusion": "skipped",
+          "name": "Validate campaign evidence",
+          "number": 16,
+          "started_at": "2026-10-25T01:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:45Z",
+          "conclusion": "skipped",
+          "name": "Upload campaign evidence",
+          "number": 17,
+          "started_at": "2026-10-25T01:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:45Z",
+          "conclusion": "skipped",
+          "name": "Remove uploaded campaign evidence",
+          "number": 18,
+          "started_at": "2026-10-25T01:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:45Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 36,
+          "started_at": "2026-10-25T01:21:45Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:21:46Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 37,
+          "started_at": "2026-10-25T01:21:45Z",
+          "status": "completed"
+        }
+      ]
+    },
+    "shard1": {
+      "active_job_seconds": 816.0,
+      "cleanup": {
+        "fixture_absence_log": {
+          "line": 15970,
+          "message": "Fixture scratch parent removed and absence verified: /Users/runner/work/CodexBar/CodexBar/.test-fixtures-94nlls4v",
+          "utc": "2026-10-25T01:22:25.2498850Z"
+        },
+        "fixture_wrapper_tail_log_interval_seconds": 0.414447,
+        "last_attempt_to_summary_upper_bound_seconds": 2.383284,
+        "restored_build_cleanup": "source-bound successful finally path verifies exact directory identity and absence; not separately timed",
+        "restored_cleanup_inside_execution_and_total_timers": true,
+        "transfer_step": {
+          "completed_at": "2026-10-25T01:22:25Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "seconds": 0.0,
+          "started_at": "2026-10-25T01:22:25Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        }
+      },
+      "command_evidence": {
+        "all_test_commands_skip_build": true,
+        "build_commands": [],
+        "group_no_parallel_command_count": 87,
+        "test_command_count": 88
+      },
+      "completed_at_eastern": "2026-10-24 21:22:34 EDT",
+      "completed_at_utc": "2026-10-25T01:22:34Z",
+      "harness_summary": {
+        "Build artifact seconds": "76.2",
+        "Discovered selections": "697",
+        "Discovered test identities": "7358",
+        "Discovery manifest SHA256": "67d0307bbff37082f0df4ff1e1a95181e8bacf43d886e13801fd28f72216a49b",
+        "Discovery seconds": "23.1",
+        "Execution seconds": "614.8",
+        "First-pass failed groups": "0",
+        "First-pass successful groups": "87",
+        "Full-group retries": "0",
+        "Group size": "4",
+        "Isolated selection retries": "0",
+        "Recovered groups": "0",
+        "Selected groups": "87",
+        "Selected manifest SHA256": "6f5f474d4c0166b8bf1c534b674fc0465bea10c56d14905bf9bd3ad6e170273e",
+        "Selected selections": "348",
+        "Shard": "2/2",
+        "Test build seconds": "0.0",
+        "Timed out groups": "0",
+        "Total seconds": "718.1"
+      },
+      "job_id": 121037780442,
+      "job_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40148474449/job/121037780442",
+      "log": {
+        "bytes": 4026456,
+        "lines": 16103,
+        "path": "/home/malcolmjones/.local/share/jones-code-reports/test-efficiency-20261024/codexbar-breakdown/run40148474449-shard1.log",
+        "sha256": "695e7da834d0b5b7497ea8dc94e72df163cf19b5c160d0d96398cf02528286e3"
+      },
+      "name": "swift-test-macos (1, 2)",
+      "native": {
+        "host_precheck": {
+          "diagnostic": null,
+          "event": "native-host-precheck",
+          "host_seconds": 13.345625541000004,
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "complete"
+        },
+        "verification": {
+          "closure_seconds": 39.256801542000005,
+          "diagnostic": null,
+          "event": "native-compatibility",
+          "host_seconds": 13.345625541000004,
+          "mode": "complete-fingerprint",
+          "producer_image": "20261013.0424.1",
+          "reason": null,
+          "schema": "codexbar.swift-test-evidence/v1",
+          "source_revision": "c0b54c684f21e12c3e86c7ae70888f3bec07fa4b",
+          "status": "verified",
+          "work": {
+            "attempted_edges": 9597,
+            "images": 85,
+            "memo_hits": 844,
+            "memo_misses": 645,
+            "processes": 51,
+            "resolved_edges": 9597
+          },
+          "worker_image": "20261021.0445.8"
+        }
+      },
+      "phases": {
+        "attempt_execution_sum_seconds": 612.415221,
+        "compile_harness_reported_seconds": 0,
+        "discovery_after_native_verification": true,
+        "discovery_harness_reported_seconds": 23.1,
+        "download_log_boundaries": [
+          {
+            "line": 214,
+            "message": "Starting download of artifact to: /Users/runner/work/CodexBar/CodexBar/swift-test-build-nusclfnx",
+            "utc": "2026-10-25T01:09:14.0861930Z"
+          },
+          {
+            "line": 218,
+            "message": "Artifact download completed successfully.",
+            "utc": "2026-10-25T01:10:25.4214520Z"
+          }
+        ],
+        "download_log_interval_seconds": 71.335259,
+        "download_step": {
+          "completed_at": "2026-10-25T01:10:25Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "number": 8,
+          "seconds": 72.0,
+          "started_at": "2026-10-25T01:09:13Z",
+          "status": "completed",
+          "timestamp_resolution_seconds": 1
+        },
+        "execution_harness_reported_seconds": 614.8,
+        "groups": [
+          [
+            "AdaptiveReplayKitTests.AdaptiveReplayModeTests",
+            "AdaptiveReplayKitTests.AdaptiveReplayPolicyTests",
+            "AdaptiveReplayKitTests.AdaptiveReplayTraceParserTests",
+            "AdaptiveReplayKitTests.RecordedScheduleAuditTests"
+          ],
+          [
+            "CodexBarLinuxTests.CLIGuardDecisionTests",
+            "CodexBarLinuxTests.CLITerminalCapabilitiesTests",
+            "CodexBarLinuxTests.CLITimeZoneBootstrapTests",
+            "CodexBarLinuxTests.ClaudeJSONObjectTests"
+          ],
+          [
+            "CodexBarLinuxTests.CodexNativeJWTExpiryTests",
+            "CodexBarLinuxTests.CodexOAuthCredentialsStoreLinuxTests",
+            "CodexBarLinuxTests.CodexWarmCacheResumeLinuxTests",
+            "CodexBarLinuxTests.CostUsageJsonlDifferentialTests"
+          ],
+          [
+            "CodexBarLinuxTests.NetdataObservabilityBridgeLinuxTests",
+            "CodexBarLinuxTests.NetdataRefreshStateLinuxTests",
+            "CodexBarLinuxTests.NetdataSystemsStateLinuxTests",
+            "CodexBarLinuxTests.ObservabilityHubLinuxTests"
+          ],
+          [
+            "CodexBarLinuxTests.RepositorySyncCoordinatorTests",
+            "CodexBarLinuxTests.RepositorySyncJournalTests",
+            "CodexBarLinuxTests.RepositorySyncModelsTests",
+            "CodexBarLinuxTests.SettingsReaderQuoteUnwrapTrapTests"
+          ],
+          [
+            "CodexBarTests.AdaptiveRefreshHeuristicsTests",
+            "CodexBarTests.AdaptiveRefreshPerformanceTests",
+            "CodexBarTests.AdaptiveRefreshPolicyTests",
+            "CodexBarTests.AdaptiveRefreshTimerTests"
+          ],
+          [
+            "CodexBarTests.AgentSessionsStoreSchedulerTests",
+            "CodexBarTests.AlibabaTokenPlanRegionSelectionTests",
+            "CodexBarTests.AliyunCookieScratchTests",
+            "CodexBarTests.AntigravityLocalPublicationTests"
+          ],
+          [
+            "CodexBarTests.BackgroundWorkPowerPolicyTests",
+            "CodexBarTests.BatteryDrainDiagnosticTests",
+            "CodexBarTests.BoundedChildProcessProofTests",
+            "CodexBarTests.BoundedOutputBufferTests"
+          ],
+          [
+            "CodexBarTests.CLIArgumentParsingTests",
+            "CodexBarTests.CLICacheTests",
+            "CodexBarTests.CLICardsClaudeSwapTests",
+            "CodexBarTests.CLICardsRendererTests"
+          ],
+          [
+            "CodexBarTests.CLIOpenAIDashboardCacheTests",
+            "CodexBarTests.CLIOutputTests",
+            "CodexBarTests.CLIProviderSelectionTests",
+            "CodexBarTests.CLIServeAuthTests"
+          ],
+          [
+            "CodexBarTests.CLIServeWebUITests",
+            "CodexBarTests.CLISnapshotTests",
+            "CodexBarTests.CLIToonSnapshotTests",
+            "CodexBarTests.CLIUnificationGoldenTests"
+          ],
+          [
+            "CodexBarTests.ClaudeAdminAPIInlineDashboardModelTests",
+            "CodexBarTests.ClaudeAdminAPIUsageTests",
+            "CodexBarTests.ClaudeAllModelsWeeklyDuplicateTests",
+            "CodexBarTests.ClaudeAuthenticatedTransitionLiveProofTests"
+          ],
+          [
+            "CodexBarTests.ClaudeCLIScopedWeeklyUsageTests",
+            "CodexBarTests.ClaudeCLISessionTests",
+            "CodexBarTests.ClaudeCLITimeoutRetryTests",
+            "CodexBarTests.ClaudeCLIUsageSpawnThrottleTests"
+          ],
+          [
+            "CodexBarTests.ClaudeDailyRoutinesSettingsTests",
+            "CodexBarTests.ClaudeDebugDiagnosticsTests",
+            "CodexBarTests.ClaudeDirectUsageFallbackTests",
+            "CodexBarTests.ClaudeEducationAvailabilityTests"
+          ],
+          [
+            "CodexBarTests.ClaudeLoginFlowTests",
+            "CodexBarTests.ClaudeLoginRunnerTests",
+            "CodexBarTests.ClaudeMenuCardCostTests",
+            "CodexBarTests.ClaudeNativeKeychainProfileTests"
+          ],
+          [
+            "CodexBarTests.ClaudeNativeProfileMenuSelectionTests",
+            "CodexBarTests.ClaudeNativeProfileSelectionTests",
+            "CodexBarTests.ClaudeOAuthApplicationDefaultsTests",
+            "CodexBarTests.ClaudeOAuthCredentialsProfileCacheTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthCredentialsStorePromptPolicyTests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreSecurityCLIFallbackPolicyTests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreSecurityCLITests",
+            "CodexBarTests.ClaudeOAuthCredentialsStoreTemporaryKeychainCacheTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshProfileIsolationTests",
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshRecoveryTests",
+            "CodexBarTests.ClaudeOAuthDelegatedRefreshUnreadableResultTests",
+            "CodexBarTests.ClaudeOAuthDirectKeychainReadConsentTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthKeychainPreAlertGateTests",
+            "CodexBarTests.ClaudeOAuthNoninteractiveCredentialLoadTests",
+            "CodexBarTests.ClaudeOAuthPendingCacheClearStoreTests",
+            "CodexBarTests.ClaudeOAuthPromptCoalescingTests"
+          ],
+          [
+            "CodexBarTests.ClaudeOAuthRotationErrorTests",
+            "CodexBarTests.ClaudeOAuthTests",
+            "CodexBarTests.ClaudeOAuthUpgradeCompatibilityTests",
+            "CodexBarTests.ClaudeOAuthUsageMappingTests"
+          ],
+          [
+            "CodexBarTests.ClaudeResetJSONParserTests",
+            "CodexBarTests.ClaudeResetOccurrenceTests",
+            "CodexBarTests.ClaudeResilienceTests",
+            "CodexBarTests.ClaudeScopedWeeklyLimitMapperTests"
+          ],
+          [
+            "CodexBarTests.ClaudeSwapAccountAliasProjectionTests",
+            "CodexBarTests.ClaudeSwapAccountProjectionTests",
+            "CodexBarTests.ClaudeSwapAccountReaderTests",
+            "CodexBarTests.ClaudeSwapListParserTests"
+          ],
+          [
+            "CodexBarTests.ClaudeTokenAccountRoutingTests",
+            "CodexBarTests.ClaudeUsageDelegatedRefreshEnvironmentTests",
+            "CodexBarTests.ClaudeUsageDetailNoteTests",
+            "CodexBarTests.ClaudeUsageErrorClassificationTests"
+          ],
+          [
+            "CodexBarTests.ClaudeWebBrowserFallbackTests",
+            "CodexBarTests.ClaudeWebCloudflareChallengeTests",
+            "CodexBarTests.ClaudeWebCookieRenewalTests",
+            "CodexBarTests.ClaudeWebEnterpriseUsageTests"
+          ],
+          [
+            "CodexBarTests.ClickToCopyOverlayTests",
+            "CodexBarTests.CloudSyncSettingsTests",
+            "CodexBarTests.CodexAccountFingerprintReconciliationTests",
+            "CodexBarTests.CodexAccountMenuDisplaySnapshotTests"
+          ],
+          [
+            "CodexBarTests.CodexAccountProviderIdentityReconciliationTests",
+            "CodexBarTests.CodexAccountReconciliationTests",
+            "CodexBarTests.CodexAccountScopedRefreshTests",
+            "CodexBarTests.CodexAccountsSectionStateTests"
+          ],
+          [
+            "CodexBarTests.CodexBarConfigMigratorTests",
+            "CodexBarTests.CodexBarConfigUnknownProviderTests",
+            "CodexBarTests.CodexBarCoreResourcesTests",
+            "CodexBarTests.CodexBarLaunchModeTests"
+          ],
+          [
+            "CodexBarTests.CodexCLIBackendConfigurationTests",
+            "CodexBarTests.CodexCLILaunchGateTests",
+            "CodexBarTests.CodexCLIWindowNormalizationTests",
+            "CodexBarTests.CodexCombinedMetricHighestUsageTests"
+          ],
+          [
+            "CodexBarTests.CodexCredentialFileAccessTests",
+            "CodexBarTests.CodexDashboardAuthorityTests",
+            "CodexBarTests.CodexDashboardWorkedExampleParityTests",
+            "CodexBarTests.CodexExecutableResolverTests"
+          ],
+          [
+            "CodexBarTests.CodexHistoryOwnershipTests",
+            "CodexBarTests.CodexIdentityResolverTests",
+            "CodexBarTests.CodexLegacyWidgetSnapshotTests",
+            "CodexBarTests.CodexLimitResetOwnerKeyTests"
+          ],
+          [
+            "CodexBarTests.CodexManagedOpenAIWebTests",
+            "CodexBarTests.CodexManagedRemoteOwnerReconciliationTests",
+            "CodexBarTests.CodexManagedRoutingTests",
+            "CodexBarTests.CodexModelsAnalyticsParityTests"
+          ],
+          [
+            "CodexBarTests.CodexOAuthCredentialReadTests",
+            "CodexBarTests.CodexOAuthCredentialsStorePermissionsTests",
+            "CodexBarTests.CodexOAuthCreditLimitTests",
+            "CodexBarTests.CodexOAuthExpiryPipelineTests"
+          ],
+          [
+            "CodexBarTests.CodexOpenAIWorkspaceResolverTests",
+            "CodexBarTests.CodexPATTests",
+            "CodexBarTests.CodexPlanFormattingTests",
+            "CodexBarTests.CodexPresentationCharacterizationTests"
+          ],
+          [
+            "CodexBarTests.CodexRateLimitResetCreditsTests",
+            "CodexBarTests.CodexResetBackfillSemanticsTests",
+            "CodexBarTests.CodexResetCreditExpiryNotifierTests",
+            "CodexBarTests.CodexResetCreditOutcomeTests"
+          ],
+          [
+            "CodexBarTests.CodexSpendControlsMonthlyUsageTests",
+            "CodexBarTests.CodexSubagentAccountingIntegrationTests",
+            "CodexBarTests.CodexSubagentFrozenTargetTests",
+            "CodexBarTests.CodexSubagentRolloutShapeTests"
+          ],
+          [
+            "CodexBarTests.CodexUserFacingErrorTests",
+            "CodexBarTests.CodexVisibleAccountProjectionRuntimeIdentityTests",
+            "CodexBarTests.CodexVisibleAccountTests",
+            "CodexBarTests.CodexWebDashboardStrategyAuthorityTests"
+          ],
+          [
+            "CodexBarTests.CodexWorkspaceDisplayTests",
+            "CodexBarTests.CodexWorkspacesNativeProofTests",
+            "CodexBarTests.CodexWorkspacesNavigationTests",
+            "CodexBarTests.ConfigValidationTests"
+          ],
+          [
+            "CodexBarTests.CookieImporterOverrideIsolationTests",
+            "CodexBarTests.CostHistoryChartMenuViewTests",
+            "CodexBarTests.CostProvenanceTests",
+            "CodexBarTests.CostSummarySettingsSectionTests"
+          ],
+          [
+            "CodexBarTests.CostUsageCalendarTests",
+            "CodexBarTests.CostUsageCancellationTests",
+            "CodexBarTests.CostUsageCatchUpCompletionTests",
+            "CodexBarTests.CostUsageCatchUpProgressTests"
+          ],
+          [
+            "CodexBarTests.CostUsageCompletedSnapshotTests",
+            "CodexBarTests.CostUsageCoverageAggregationTests",
+            "CodexBarTests.CostUsageCoverageCompatibilityTests",
+            "CodexBarTests.CostUsageCustomPricingTests"
+          ],
+          [
+            "CodexBarTests.CostUsageFairSchedulingTests",
+            "CodexBarTests.CostUsageFetcherCacheSnapshotTests",
+            "CodexBarTests.CostUsageFetcherTests",
+            "CodexBarTests.CostUsageFetcherUnknownModelPricingTests"
+          ],
+          [
+            "CodexBarTests.CostUsagePerformanceGateTests",
+            "CodexBarTests.CostUsagePricingRaceTests",
+            "CodexBarTests.CostUsagePricingTests",
+            "CodexBarTests.CostUsageScanExecutorTests"
+          ],
+          [
+            "CodexBarTests.CostUsageScannerClaudePricingMemoTests",
+            "CodexBarTests.CostUsageScannerClaudeRegressionTests",
+            "CodexBarTests.CostUsageScannerCodexPricingMemoTests",
+            "CodexBarTests.CostUsageScannerCodexPriorityCursorTests"
+          ],
+          [
+            "CodexBarTests.CostUsageStoreCrashSafetyTests",
+            "CodexBarTests.CostUsageStoreCutoverTests",
+            "CodexBarTests.CostUsageStoreExecutorIsolationTests",
+            "CodexBarTests.CostUsageStoreFailureInjectionTests"
+          ],
+          [
+            "CodexBarTests.CostUsageTimestampTests",
+            "CodexBarTests.CostUsageTokenSnapshotDaySelectionTests",
+            "CodexBarTests.CostUsageWindowSummaryTests",
+            "CodexBarTests.CrofQuotaNotificationTests"
+          ],
+          [
+            "CodexBarTests.DeferredMenuInteractionRefreshTailTests",
+            "CodexBarTests.DirectoryMetadataScanBudgetTests",
+            "CodexBarTests.DisplayIntervalOverrideConcurrencyTests",
+            "CodexBarTests.DockIconPolicyDecisionTests"
+          ],
+          [
+            "CodexBarTests.HistoricalUsagePaceTests",
+            "CodexBarTests.IconRendererHideCrittersTests",
+            "CodexBarTests.IconRendererScreenshotRenderTests",
+            "CodexBarTests.IconRendererStatusOverlayTests"
+          ],
+          [
+            "CodexBarTests.InstallOriginTests",
+            "CodexBarTests.Issue2037FixtureHarnessTests",
+            "CodexBarTests.Issue2037ProvenanceFixtureTests",
+            "CodexBarTests.Issue2037ScannerIntegrationTests"
+          ],
+          [
+            "CodexBarTests.JonesCodexFleetPromotionMenuTests",
+            "CodexBarTests.JonesCodexFleetPromotionTests",
+            "CodexBarTests.JonesCompactAccountPresentationTests",
+            "CodexBarTests.JonesFrameworkIsolationTests"
+          ],
+          [
+            "CodexBarTests.JonesUpdateApplyPolicyTests",
+            "CodexBarTests.JonesUpdateControllerTests",
+            "CodexBarTests.JonesUpdateHarnessTests",
+            "CodexBarTests.JonesUpdateLifecycleTests"
+          ],
+          [
+            "CodexBarTests.KeychainCacheStoreTests",
+            "CodexBarTests.KeychainNoUIQueryTests",
+            "CodexBarTests.KeychainPromptCoordinatorTests",
+            "CodexBarTests.KeychainPromptSafetyAuditTests"
+          ],
+          [
+            "CodexBarTests.LocalizationBundleCacheTests",
+            "CodexBarTests.LocalizationBundleTests",
+            "CodexBarTests.LocalizationLanguageCatalogTests",
+            "CodexBarTests.LoginNotificationLogicTests"
+          ],
+          [
+            "CodexBarTests.MenuBarCountdownRefreshTests",
+            "CodexBarTests.MenuBarLayoutEditorTests",
+            "CodexBarTests.MenuBarLayoutRendererTests",
+            "CodexBarTests.MenuBarLayoutTests"
+          ],
+          [
+            "CodexBarTests.MenuBarVisibilityWatcherTests",
+            "CodexBarTests.MenuCardBindingQuotaTests",
+            "CodexBarTests.MenuCardClaudeSwapAccountTests",
+            "CodexBarTests.MenuCardCostComparisonTests"
+          ],
+          [
+            "CodexBarTests.MenuCardModelCodexDegradedQuotaTests",
+            "CodexBarTests.MenuCardModelCodexProjectionTests",
+            "CodexBarTests.MenuCardModelCodexSparkVisibilityTests",
+            "CodexBarTests.MenuCardModelTests"
+          ],
+          [
+            "CodexBarTests.MenuCardRefreshTests",
+            "CodexBarTests.MenuCardSubtitleTests",
+            "CodexBarTests.MenuCardWorkdayPaceTests",
+            "CodexBarTests.MenuDescriptorCodexManagedFallbackTests"
+          ],
+          [
+            "CodexBarTests.MenuSessionCoordinatorTests",
+            "CodexBarTests.MenuSwitchFlickerProbeTests",
+            "CodexBarTests.MetricTextUpdateLayoutTests",
+            "CodexBarTests.MiniMaxLogRedactorTests"
+          ],
+          [
+            "CodexBarTests.OpenAIDashboardModelsTests",
+            "CodexBarTests.OpenAIDashboardNavigationDelegateTests",
+            "CodexBarTests.OpenAIDashboardOffscreenHostTests",
+            "CodexBarTests.OpenAIDashboardParserTests"
+          ],
+          [
+            "CodexBarTests.OpenAIWebAccountSwitchTests",
+            "CodexBarTests.OpenAIWebRefreshGateTests",
+            "CodexBarTests.OpenCodeGoEstimatedPaceTests",
+            "CodexBarTests.OpenCodexRouteDispatcherTests"
+          ],
+          [
+            "CodexBarTests.OverviewMenuCardVisibilityTests",
+            "CodexBarTests.OverviewSpendSummaryTests",
+            "CodexBarTests.PaceVisibilityScreenshotRenderTests",
+            "CodexBarTests.PaceVisibilitySettingsTests"
+          ],
+          [
+            "CodexBarTests.PiSessionCostCompatibilityTests",
+            "CodexBarTests.PiSessionCostScannerRebuildTests",
+            "CodexBarTests.PiSessionCostScannerTests",
+            "CodexBarTests.PlaceholderSettingsWindowGuardTests"
+          ],
+          [
+            "CodexBarTests.PreferencesPaneSmokeTests",
+            "CodexBarTests.PreferencesSelectionTests",
+            "CodexBarTests.ProviderAccentColorScreenshotRenderTests",
+            "CodexBarTests.ProviderAccentColorTests"
+          ],
+          [
+            "CodexBarTests.ProviderConfigByteStabilityTests",
+            "CodexBarTests.ProviderConfigEnvironmentTests",
+            "CodexBarTests.ProviderCookieSettingsResolverTests",
+            "CodexBarTests.ProviderCredentialCharacterizationTests"
+          ],
+          [
+            "CodexBarTests.ProviderEndpointOverrideSecurityTests",
+            "CodexBarTests.ProviderEnvironmentResolverTests",
+            "CodexBarTests.ProviderFetchErrorTests",
+            "CodexBarTests.ProviderHTTPClientTests"
+          ],
+          [
+            "CodexBarTests.ProviderInstanceIdentityCharacterizationTests",
+            "CodexBarTests.ProviderLabelMetadataCharacterizationTests",
+            "CodexBarTests.ProviderMetadataStatusLinkTests",
+            "CodexBarTests.ProviderPaceCapabilityTests"
+          ],
+          [
+            "CodexBarTests.ProviderRefreshRequestContextTests",
+            "CodexBarTests.ProviderRegistryTests",
+            "CodexBarTests.ProviderSessionStoreFileTests",
+            "CodexBarTests.ProviderSettingsDescriptorTests"
+          ],
+          [
+            "CodexBarTests.ProviderVersionDetectionGatingTests",
+            "CodexBarTests.ProviderVersionDetectorTests",
+            "CodexBarTests.ProvidersPaneCoverageTests",
+            "CodexBarTests.QuotaLowHookAccountScopingTests"
+          ],
+          [
+            "CodexBarTests.RefreshFailureHookStatusTests",
+            "CodexBarTests.ResetCountdownDayRolloverTests",
+            "CodexBarTests.ResetTimeBackfillTests",
+            "CodexBarTests.SessionEquivalentForecastTests"
+          ],
+          [
+            "CodexBarTests.SettingsStoreKeychainPreferenceTests",
+            "CodexBarTests.SettingsStoreRefreshDefaultTests",
+            "CodexBarTests.SettingsStoreTests",
+            "CodexBarTests.SettingsWindowAppearanceTests"
+          ],
+          [
+            "CodexBarTests.SpawnedProcessGroupTests",
+            "CodexBarTests.SpendActivityHeatmapTests",
+            "CodexBarTests.SpendDashboardAllTimeTokenSnapshotTests",
+            "CodexBarTests.SpendDashboardCachedPresentationTests"
+          ],
+          [
+            "CodexBarTests.SpendDashboardExportTests",
+            "CodexBarTests.SpendDashboardForceStateMachineTests",
+            "CodexBarTests.SpendDashboardFreshnessScannerTests",
+            "CodexBarTests.SpendDashboardFreshnessTests"
+          ],
+          [
+            "CodexBarTests.SpendDashboardPublicationTests",
+            "CodexBarTests.SpendDashboardRequestTimeTests",
+            "CodexBarTests.SpendDashboardScreenshotRenderTests",
+            "CodexBarTests.SpendDashboardSourceConcurrencyTests"
+          ],
+          [
+            "CodexBarTests.StatusItemAnimationSignatureTests",
+            "CodexBarTests.StatusItemAnimationTests",
+            "CodexBarTests.StatusItemBalanceDisplayTests",
+            "CodexBarTests.StatusItemCombinedMetricPlaceholderTests"
+          ],
+          [
+            "CodexBarTests.StatusItemExtraUsageMetricTests",
+            "CodexBarTests.StatusItemIconObservationSignatureTests",
+            "CodexBarTests.StatusItemLayoutPaceSignatureTests",
+            "CodexBarTests.StatusItemPurchaseURLTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuClaudeSwapCompactTests",
+            "CodexBarTests.StatusMenuCodexCostHistoryRefreshTests",
+            "CodexBarTests.StatusMenuCodexSwitcherPresentationTests",
+            "CodexBarTests.StatusMenuCodexSwitcherTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuLocalizationRefreshTests",
+            "CodexBarTests.StatusMenuMergedOverviewRefreshTests",
+            "CodexBarTests.StatusMenuNativeSectionSpacingTests",
+            "CodexBarTests.StatusMenuOverviewClickTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuSwitcherClickTests",
+            "CodexBarTests.StatusMenuSwitcherLayoutTests",
+            "CodexBarTests.StatusMenuSwitcherRefreshTests",
+            "CodexBarTests.StatusMenuSwitcherTrackingTests"
+          ],
+          [
+            "CodexBarTests.StatusMenuViewportRestoreTests",
+            "CodexBarTests.StatusProbeTests",
+            "CodexBarTests.StatuspageSummaryTests",
+            "CodexBarTests.StorageBreakdownSegmentTests"
+          ],
+          [
+            "CodexBarTests.TTYIntegrationTests",
+            "CodexBarTests.TailscaleSessionTests",
+            "CodexBarTests.TerminalAppTests",
+            "CodexBarTests.TestFixtureScratchTests"
+          ],
+          [
+            "CodexBarTests.ToonFormatterTests",
+            "CodexBarTests.UpdateChannelTests",
+            "CodexBarTests.UsageBreakdownChartMenuViewTests",
+            "CodexBarTests.UsageChartScaleTests"
+          ],
+          [
+            "CodexBarTests.UsagePercentTests",
+            "CodexBarTests.UsageStoreAccountQuotaWarningTests",
+            "CodexBarTests.UsageStoreCachedTokenHydrationTests",
+            "CodexBarTests.UsageStoreCodexCostCatchUpPublicationTests"
+          ],
+          [
+            "CodexBarTests.UsageStoreLocalLedgerPublicationTests",
+            "CodexBarTests.UsageStoreManualTokenRefreshTests",
+            "CodexBarTests.UsageStorePathDebugTests",
+            "CodexBarTests.UsageStorePlanUtilizationAsyncLoadTests"
+          ],
+          [
+            "CodexBarTests.UsageStorePlanUtilizationDerivedChartTests",
+            "CodexBarTests.UsageStorePlanUtilizationExactFitResetTests",
+            "CodexBarTests.UsageStorePlanUtilizationResetCoalescingTests",
+            "CodexBarTests.UsageStorePlanUtilizationTests"
+          ],
+          [
+            "CodexBarTests.UsageStoreTokenRefreshCadenceTests",
+            "CodexBarTests.UsageStoreTokenRetryPolicyTests",
+            "CodexBarTests.UsageStoreWidgetSnapshotAccountTests",
+            "CodexBarTests.UsageStoreWidgetSnapshotAntigravityFamilyTests"
+          ],
+          [
+            "CodexBarTests.WidgetProviderChoiceTests",
+            "CodexBarTests.WidgetSnapshotBoundedIOTests",
+            "CodexBarTests.WidgetSnapshotTestIsolationTests",
+            "CodexBarTests.WidgetSnapshotTests"
+          ],
+          [
+            "CodexBarTests.`FileManagedCodexAccountStore hydrates provider account I D from id token when account field is absent`()",
+            "CodexBarTests.`FileManagedCodexAccountStore ignores legacy active account key on load`()",
+            "CodexBarTests.`FileManagedCodexAccountStore keeps same email rows when hydrated provider account I Ds differ`()",
+            "CodexBarTests.`FileManagedCodexAccountStore missing file loads empty set`()"
+          ],
+          [
+            "CodexBarTests.`FileManagedCodexAccountStore v1 upgrade keeps deleted home row with nil provider account I D`()",
+            "CodexBarTests.`FileTokenAccountStore round trip`()",
+            "CodexBarTests.`ProviderTokenAccountData encoding`()",
+            "CodexBarTests.`managed account set keeps explicit same email workspaces separate from legacy`()"
+          ]
+        ],
+        "harness_total_reported_seconds": 718.1,
+        "native_closure_seconds": 39.256801542000005,
+        "native_host_seconds": 13.345625541000004,
+        "native_total_seconds": 52.60242708300001,
+        "restore_inclusive_seconds": 76.17551645799998,
+        "restore_integrity_extraction_install_bookkeeping_residual_seconds": 23.573089374999967,
+        "selection_sha256": "6f5f474d4c0166b8bf1c534b674fc0465bea10c56d14905bf9bd3ad6e170273e"
+      },
+      "result_evidence": {
+        "failed_attempts": 0,
+        "first_attempt_groups": 87,
+        "skip_records": [
+          {
+            "framework": "Swift Testing",
+            "line": 2271,
+            "message": "\u279c Test \"capture actual SwiftUI profile menu rows with synthetic enrollment\" skipped."
+          },
+          {
+            "framework": "XCTest",
+            "line": 6444,
+            "message": "Test Case '-[CodexBarTests.CodexWorkspacesNativeProofTests test_nativeMenuAndWindowLifecycle]' skipped (0.004 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 7756,
+            "message": "Test Case '-[CodexBarTests.IconRendererScreenshotRenderTests test_renderSyntheticMergedWarpTransition]' skipped (0.003 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 7759,
+            "message": "Test Case '-[CodexBarTests.IconRendererScreenshotRenderTests test_renderSyntheticSingleQuotaIcon]' skipped (0.001 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 7762,
+            "message": "Test Case '-[CodexBarTests.IconRendererScreenshotRenderTests test_renderSyntheticSingleQuotaStatusBadge]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 9916,
+            "message": "Test Case '-[CodexBarTests.PaceVisibilityScreenshotRenderTests test_renderOpenCodeGoEstimateScreenshots]' skipped (0.003 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 9919,
+            "message": "Test Case '-[CodexBarTests.PaceVisibilityScreenshotRenderTests test_renderPaceVisibilityScreenshots]' skipped (0.000 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10078,
+            "message": "Test Case '-[CodexBarTests.ProviderAccentColorScreenshotRenderTests test_renderAccentColorSettingsScreenshots]' skipped (0.004 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 10718,
+            "message": "Test Case '-[CodexBarTests.ProviderVersionDetectorTests test_claudeVersion_realExecutableProof]' skipped (0.003 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 12133,
+            "message": "Test Case '-[CodexBarTests.SpendDashboardScreenshotRenderTests test_renderCostHistoryPrivacyScreenshots]' skipped (0.004 seconds)."
+          },
+          {
+            "framework": "XCTest",
+            "line": 12136,
+            "message": "Test Case '-[CodexBarTests.SpendDashboardScreenshotRenderTests test_renderUsageSpendRangeScreenshots]' skipped (0.001 seconds)."
+          }
+        ],
+        "swift_testing_reported_test_count": 3451,
+        "swift_testing_successful_run_summaries": 87,
+        "swift_testing_zero_test_run_summaries": 0,
+        "xctest_failures": 0,
+        "xctest_selected_cases": 41,
+        "xctest_skipped_cases": 10
+      },
+      "started_at_eastern": "2026-10-24 21:08:58 EDT",
+      "started_at_utc": "2026-10-25T01:08:58Z",
+      "step_evidence": [
+        {
+          "completed_at": "2026-10-25T01:09:01Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "started_at": "2026-10-25T01:08:59Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:05Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 2,
+          "started_at": "2026-10-25T01:09:01Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:08Z",
+          "conclusion": "success",
+          "name": "Select Xcode 26.3 or 26.2",
+          "number": 3,
+          "started_at": "2026-10-25T01:09:05Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:12Z",
+          "conclusion": "success",
+          "name": "Swift toolchain version",
+          "number": 4,
+          "started_at": "2026-10-25T01:09:08Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:12Z",
+          "conclusion": "skipped",
+          "name": "Prepare campaign evidence",
+          "number": 5,
+          "started_at": "2026-10-25T01:09:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:12Z",
+          "conclusion": "success",
+          "name": "Require producer artifact identity",
+          "number": 6,
+          "started_at": "2026-10-25T01:09:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:09:13Z",
+          "conclusion": "success",
+          "name": "Prepare compiled test transfer",
+          "number": 7,
+          "started_at": "2026-10-25T01:09:12Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:10:25Z",
+          "conclusion": "success",
+          "name": "Download exact producer build",
+          "number": 8,
+          "started_at": "2026-10-25T01:09:13Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:10:25Z",
+          "conclusion": "success",
+          "name": "Prepare synthetic reset timing captures",
+          "number": 9,
+          "started_at": "2026-10-25T01:10:25Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:25Z",
+          "conclusion": "success",
+          "name": "Swift Test",
+          "number": 10,
+          "started_at": "2026-10-25T01:10:25Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:25Z",
+          "conclusion": "success",
+          "name": "Remove runner-local compiled test transfer",
+          "number": 11,
+          "started_at": "2026-10-25T01:22:25Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "success",
+          "name": "Upload synthetic reset timing captures",
+          "number": 12,
+          "started_at": "2026-10-25T01:22:25Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "success",
+          "name": "Remove runner-local reset timing captures",
+          "number": 13,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "skipped",
+          "name": "Collect crash reports on failure",
+          "number": 14,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "success",
+          "name": "Summarize macOS shard",
+          "number": 15,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "skipped",
+          "name": "Validate campaign evidence",
+          "number": 16,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "skipped",
+          "name": "Upload campaign evidence",
+          "number": 17,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "skipped",
+          "name": "Remove uploaded campaign evidence",
+          "number": 18,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:28Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
+          "number": 36,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        },
+        {
+          "completed_at": "2026-10-25T01:22:31Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 37,
+          "started_at": "2026-10-25T01:22:28Z",
+          "status": "completed"
+        }
+      ]
+    }
+  },
+  "jobs_api_provenance": {
+    "bytes": 31864,
+    "completed_run_read_count": 1,
+    "path": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.evidence-compiled-tests-20261024/qualification-40148474449/completed-jobs.json",
+    "polling": false,
+    "sha256": "b66dd460e4881a3a7a36650854bdc27c6a53c7cf051abd1cbb1165791fcd0a1c"
+  },
+  "pr_url": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "qualified_pr_head": "951c99a96b052e1a70898e75330554403bb643b3",
+  "qualified_source_sha256": {
+    ".github/workflows/ci.yml": "fbab53fa9d65c02bc4944afd784135f3911fe7b00e1aa2035add28ebe561610a",
+    "Scripts/ci_swift_test_artifact.py": "8694adbddd969e9b28046642d40c10a0a9d4a1219e049d4a19c8b8b69bfe8218",
+    "Scripts/ci_swift_test_by_suite.py": "c4169b0fcb8466792a76db82cb2d243ab20bcb1fe44b22216a907c8b703e976c",
+    "Scripts/ci_swift_test_native.py": "46e865b36ef32c095394e7defc3639ddca6dcc32048f880beff951a7feb960f0"
+  },
+  "repository": "Jones-Systems/CodexBar",
+  "required_jobs": [
+    {
+      "completed_at": "2026-10-25T00:56:13Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034805864,
+      "name": "lint",
+      "started_at": "2026-10-25T00:53:51Z"
+    },
+    {
+      "completed_at": "2026-10-25T00:54:03Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034805956,
+      "name": "changes",
+      "started_at": "2026-10-25T00:53:51Z"
+    },
+    {
+      "completed_at": "2026-10-25T00:59:09Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034849009,
+      "name": "build-linux-musl-cli",
+      "started_at": "2026-10-25T00:54:06Z"
+    },
+    {
+      "completed_at": "2026-10-25T01:08:55Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034849021,
+      "name": "swift-build-macos",
+      "started_at": "2026-10-25T00:54:05Z"
+    },
+    {
+      "completed_at": "2026-10-25T00:56:31Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034849102,
+      "name": "build-linux-cli (linux-arm64, ubuntu-24.04-arm)",
+      "started_at": "2026-10-25T00:54:08Z"
+    },
+    {
+      "completed_at": "2026-10-25T00:57:04Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121034849140,
+      "name": "build-linux-cli (linux-x64, ubuntu-24.04)",
+      "started_at": "2026-10-25T00:54:06Z"
+    },
+    {
+      "completed_at": "2026-10-25T01:21:48Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121037780364,
+      "name": "swift-test-macos (0, 2)",
+      "started_at": "2026-10-25T01:08:58Z"
+    },
+    {
+      "completed_at": "2026-10-25T01:22:34Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121037780442,
+      "name": "swift-test-macos (1, 2)",
+      "started_at": "2026-10-25T01:08:58Z"
+    },
+    {
+      "completed_at": "2026-10-25T01:22:42Z",
+      "conclusion": "success",
+      "head_sha": "951c99a96b052e1a70898e75330554403bb643b3",
+      "id": 121040521018,
+      "name": "lint-build-test",
+      "started_at": "2026-10-25T01:22:36Z"
+    }
+  ],
+  "run_id": 40148474449,
+  "run_url": "https://github.com/Jones-Systems/CodexBar/actions/runs/40148474449",
+  "schema": "codexbar.compiled-test-qualified-run/v1",
+  "totals": {
+    "harness_execution_attempt_sum_seconds": 1246.891185,
+    "harness_execution_reported_seconds": 1250.8,
+    "mac_active_job_seconds": 2476.0,
+    "mac_dependency_critical_path_excluding_interjob_gaps_seconds": 1706.0,
+    "mac_jobs_above_390_seconds": [
+      "swift-build-macos",
+      "swift-test-macos (0, 2)",
+      "swift-test-macos (1, 2)"
+    ],
+    "mac_observed_span_including_interjob_gaps_seconds": 1709.0,
+    "mac_runner_minutes": 41.266666666666666,
+    "native_collection_all_jobs_runner_minutes": 2.493430045816667,
+    "native_collection_all_jobs_seconds": 149.60580274900002,
+    "required_workflow_dependency_critical_path_excluding_interjob_gaps_seconds": 1724.0,
+    "required_workflow_observed_span_including_interjob_gaps_seconds": 1731.0
+  }
+}

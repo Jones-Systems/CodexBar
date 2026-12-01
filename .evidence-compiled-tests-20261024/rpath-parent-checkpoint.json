@@ -1,0 +1,94 @@
+{
+  "all_native_constants_imports_unchanged": true,
+  "base": "6b0ee22549375c2397af8d2085020aae1b95230d",
+  "changed_native_functions": [
+    "Host.rpath_join",
+    "RuntimeClosure.candidates",
+    "RuntimeClosure.collect",
+    "RuntimeClosure.join_label",
+    "RuntimeClosure.resolve",
+    "RuntimeClosure.state",
+    "RuntimeClosure.walk",
+    "rpath_suffix",
+    "validate_diagnostic"
+  ],
+  "checks": {
+    "documentation_local_links": 302,
+    "exit": 0,
+    "make_check": {
+      "final_attempt": "nonblocking lock busy",
+      "final_attempt_exit": 75,
+      "final_attempts": 4,
+      "prior_exit": 2,
+      "reason": "plutil unavailable"
+    },
+    "make_test": {
+      "exit": 2,
+      "reason": "Swift unavailable"
+    },
+    "path_gate_aggregate": "pass",
+    "seconds": 18.283,
+    "skips": 0,
+    "tests": 199,
+    "union_log_sha256": "f345d906915d99116b8a05eae2359d6a6d745cd5365aaaca59f350a7613bc1d4"
+  },
+  "git_owner": "CI/harness implementation lane",
+  "limitations": "Contained Linux filesystem/parser/contract evidence only; complete Mac/native closure, both-shard qualification, overhead/savings pending parent-owned observation",
+  "owned_files": {
+    "Scripts/ci_swift_test_native.py": "46e865b36ef32c095394e7defc3639ddca6dcc32048f880beff951a7feb960f0",
+    "Scripts/test_swift_test_artifact.py": "5ffca513ebea6c6371531fe56eb28b9865c6afa75d496d7690f1557e8de7568c",
+    "Scripts/test_swift_test_native.py": "563c0c29163d62656b1a5a5a6b29c84c34d95a2d2e581b539e8f35f0db2100b1",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "f02f010ec56ef83e7ef8f37453a7650dc4a704a9dda50b04f88d4d67aeaba0f4",
+    "docs/work-notes/compiled-test-native-compatibility.md": "7a97693a02cdc16361667ac90a6db4293259ad8418b02715f7c02761ab8c8eec"
+  },
+  "patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "primary_dyld_commit": "fd8d0c4d52320ebf64db34f3cb280310d905c5ae",
+  "regression": {
+    "after": {
+      "outcome": "pass",
+      "reference": "actual raw-path realpath/stat and whole-file SHA256"
+    },
+    "base": "6b0ee22549375c2397af8d2085020aae1b95230d",
+    "before": {
+      "outcome": "rejected",
+      "reason": "unsafe-rpath-dependency"
+    },
+    "before_source_sha256": "0631cb519edea178c2e073759ebc7b5baa733e9ee60860e2ce31d9ce4c175f01",
+    "candidate_source_sha256": "46e865b36ef32c095394e7defc3639ddca6dcc32048f880beff951a7feb960f0",
+    "check_sha256": "fbe6f44531587f20199ff721109754f7bd1d8f09bfb46d224f37e2ee40f51716",
+    "fixture": "test_observed_compiler_parent_suffix_matches_actual_filesystem_resolution",
+    "fixture_sha256": "563c0c29163d62656b1a5a5a6b29c84c34d95a2d2e581b539e8f35f0db2100b1",
+    "limitations": "Contained Linux filesystem/parser contracts only; no Mac native API/layout, full closure or qualification proof",
+    "ordinary_rpath_reference": {
+      "images": 9,
+      "normalization": false,
+      "outcome": "exact full fingerprint equality"
+    },
+    "schema": "codexbar.native-rpath-parent-regression/v1",
+    "scratch_removed": true
+  },
+  "regression_sha256": "781a07a3af8bc969a1c5a2ff835ecde73a524fa367eacac7f5f9911edb1f6454",
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schema": "codexbar.native-rpath-parent-checkpoint/v1",
+  "scratch_absent": {
+    ".test-fixtures-*": [],
+    ".test-native-runtime-*": []
+  },
+  "source_log_sha256": "10aea7289f26b6472fee5f9c13113498ce97f11afcd5e42193bc46f30bd3a9e3",
+  "unchanged_contracts": [
+    ".github/workflows/ci.yml",
+    "AGENTS.md",
+    "Package.swift",
+    "Package.resolved",
+    "Scripts/test_profiles.json",
+    "Scripts/test.sh",
+    "Scripts/ci_path_gate.sh",
+    "docs/testing-profiles.md",
+    "docs/work-notes/compiled-test-normal-nightly.md",
+    "Scripts/ci_swift_test_artifact.py",
+    "Scripts/ci_swift_test_by_suite.py"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "git_owner": "compile-once implementation lane (this thread)",
+  "head": "951c99a96b052e1a70898e75330554403bb643b3",
+  "index_empty": true,
+  "prior_receipt_sha256": "88536d840604e4a00438c4f037a3c7556ecf1aa9ecb2dd68ac302d2e2c0daa1a",
+  "tracked_diff_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "tracked_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "write_scope": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024/.evidence-compiled-tests-20261024/slim-macos-40186271235-attempt1"
+}

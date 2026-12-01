@@ -1,0 +1,127 @@
+{
+  "admission": {
+    "admission": {
+      "agent_batch_ceiling": 10,
+      "broad_test_allowed": true,
+      "cpu_batch_ceiling": 10,
+      "measurements": {
+        "cpu_psi_some_avg10_percent": 1.5,
+        "cpu_used_percent": 14.87,
+        "effective_cpu_capacity": 16.0,
+        "normalized_load_one_minute": 0.22,
+        "one_fully_used_core_percent": 6.25,
+        "ram_available_gib": 47.45,
+        "sampled_steal_percent": 0.0
+      },
+      "memory_batch_ceiling": 10,
+      "serial_test_process_ceiling": 1,
+      "summary": "CPU 14.87% used; 47.45 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."
+    },
+    "collected_at_utc": "2026-10-24T22:58:53Z",
+    "errors": [],
+    "schema": "work-capacity-admission/v1",
+    "status": "ok",
+    "unavailable_sources": [],
+    "warnings": []
+  },
+  "admitted_roots_or_aliases": [],
+  "affected_union": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 14.647,
+    "skipped": 0,
+    "tests": 154
+  },
+  "base": "d2e395c15f7843cba9399f050297c0dfbc806c23",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "early_gate_batching_fallback": "unchanged",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "initial_fixture_failure": {
+    "corrected": true,
+    "errors": 1,
+    "failures": 1,
+    "reason": "sentinel blocked source lstat dispatch through stat(follow_symlinks=False)"
+  },
+  "make_check": {
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "metadata_contract": {
+    "links": 1,
+    "metadata_exec": false,
+    "raw_link_bytes_exclusive": 4096,
+    "source_prefixes": 32,
+    "target_io": "none beyond the original pre-existing canonical path resolution",
+    "time": "existing shared budget"
+  },
+  "native_gap": "Actual MobileDevice canonical destination/first alias is unknown; no root or alias admitted. Known precompile failure remains. Root alone watches hosted evidence before proposing an exact mapping.",
+  "observed_escape_evidence_sha256": "4de3ef159c232dcd1bd3df2bce0aa9dd0612af3782001cc1ea906cbcea36aa38",
+  "regression": {
+    "after": {
+      "assertion": "bounded canonical/first-alias evidence without target hash or admission",
+      "escape": "rejected",
+      "outcome": "pass"
+    },
+    "base": "d2e395c15f7843cba9399f050297c0dfbc806c23",
+    "before": {
+      "escape": "rejected",
+      "outcome": "missing-diagnostic",
+      "reason": "canonical/alias metadata absent"
+    },
+    "before_source_sha256": "73ee60fa7c72aa822e9e9a80e63f9045b4e2af6dd58d1d3a7ec6f7ded7ff7521",
+    "candidate_source_sha256": "2aa767372dff97d55e4d8e780bb809bed8897e0f92d177ddaaaa3cbb174f3e12",
+    "check_sha256": "c6f3ef7757aae6e188ea079c433bd64f7178f30702d3b1610143ee35d520a0e1",
+    "fixture": "test_mobiledevice_escape_retains_canonical_and_first_alias_without_admission",
+    "fixture_sha256": "694b874e94e5165cb03cba046089befa2c317727cf1cd6b6351c290ccb5a7951",
+    "limitations": "Synthetic Linux alias fixture, not actual runner MobileDevice metadata or native API proof; no roots/aliases admitted",
+    "schema": "codexbar.mobiledevice-diagnostic-regression/v1",
+    "scratch_removed": true
+  },
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "residual_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "schema": "codexbar.native-selected-runtime-checkpoint/v1",
+  "source_sha256": {
+    "Scripts/ci_swift_test_native.py": "2aa767372dff97d55e4d8e780bb809bed8897e0f92d177ddaaaa3cbb174f3e12",
+    "Scripts/test_swift_test_artifact.py": "dee85aae402e225def9f12d8d3c0055b51d5b2dd722610bed26c5419d8d72a9c",
+    "Scripts/test_swift_test_native.py": "694b874e94e5165cb03cba046089befa2c317727cf1cd6b6351c290ccb5a7951",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "8d178f01eb3ffcbe1741df735430f6c92505f5b72131b91fdea52036a8c0c0f6",
+    "docs/work-notes/compiled-test-native-compatibility.md": "022240304c9cfcbd092722fe4956d14e3b655b850296ddcd44f36e218df6e7bc"
+  },
+  "stable_contract_sha256": {
+    ".github/workflows/ci.yml": "fbab53fa9d65c02bc4944afd784135f3911fe7b00e1aa2035add28ebe561610a",
+    "Scripts/ci_swift_test_artifact.py": "6de9fc8254514a14735391e3c0e153f91b0fb111c1c59b150034232828f4602c",
+    "Scripts/ci_swift_test_by_suite.py": "b5091e2cec36a61658e6d56e80f41117d9c8b7452afd548df2b2947c9612e195"
+  },
+  "unchanged_policy_assignments": [
+    "SYSTEM_ROOTS",
+    "APPLE_RUNTIME_FRAMEWORKS",
+    "TEST_LAUNCHERS",
+    "MAX_DECLARATION_INSPECTIONS"
+  ],
+  "unchanged_policy_methods": [
+    "None.safe_absolute",
+    "None.same_native_fingerprint",
+    "Host.cached",
+    "RuntimeClosure.unapproved_declarations",
+    "RuntimeClosure.resolve",
+    "RuntimeClosure.walk"
+  ]
+}

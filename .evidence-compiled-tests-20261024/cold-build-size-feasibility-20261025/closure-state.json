@@ -1,0 +1,64 @@
+{
+  "authority_effect": "none",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "ci_dispatch_campaign_poll_watch": false,
+  "files": {
+    "WORK_NOTE.md": {
+      "bytes": 1643,
+      "sha256": "d95bf5be7c1f2a6144de09cdca08279c818fe7b6a9e031fe4ac29a8f71b9c2fb"
+    },
+    "canonical-main-ref.json": {
+      "bytes": 342,
+      "sha256": "012791705a27872cd0ab3ed37770998faed0a8a54777b224af37ce5018db3cf4"
+    },
+    "feasibility.json": {
+      "bytes": 17058,
+      "sha256": "5b8b7b3404cc3ae5757e4933e6a2d13b147b21c5341a88cb89a6ad0e6819f116"
+    },
+    "feasibility.sha256": {
+      "bytes": 83,
+      "sha256": "59dd43d7e931f29daedd10ca3fd041d9a081fb1ca17acae0de6049d3a3e27495"
+    },
+    "initial-state.json": {
+      "bytes": 1202,
+      "sha256": "ad4b2e149ed87a3b2a0c3a6b5ff1c1dc8cdf2904e8b0db6711e9d8d9e4f82516"
+    },
+    "primary-sources.json": {
+      "bytes": 1259,
+      "sha256": "1a94bec04d10e8fa3e0678b646dcf0f06641b56e0f65c9860be66d129417b50c"
+    },
+    "protocol.md": {
+      "bytes": 17608,
+      "sha256": "d21003cc761a9e5d93519aff4c2093696022fd2de59b2426a0ba6612b613239f"
+    },
+    "source-inventory.json": {
+      "bytes": 68116,
+      "sha256": "9795d403d15739aff6e681945c878e5f5953ddabe50abde7bdfd2e811459f92c"
+    }
+  },
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "held_head": "951c99a96b052e1a70898e75330554403bb643b3",
+  "index_empty": true,
+  "native_or_host_mutation": false,
+  "new_agent_review_or_artifact_download": false,
+  "prior_receipts_unchanged": true,
+  "retained_total_bytes_excluding_this_manifest": 107311,
+  "schema": "codexbar.build-size-feasibility-closure/v1",
+  "scope": "Only this untracked design/evidence directory changed. Protocol is held, not implemented or executed. Root coordinates next effect.",
+  "source_index_refs_remote_mutated": false,
+  "tracked_diff_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "tracked_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86"
+}

@@ -1,0 +1,99 @@
+{
+  "added_root": "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework",
+  "admission": {
+    "admission": {
+      "agent_batch_ceiling": 10,
+      "broad_test_allowed": true,
+      "cpu_batch_ceiling": 10,
+      "measurements": {
+        "cpu_psi_some_avg10_percent": 2.2,
+        "cpu_used_percent": 16.36,
+        "effective_cpu_capacity": 16.0,
+        "normalized_load_one_minute": 0.2412,
+        "one_fully_used_core_percent": 6.25,
+        "ram_available_gib": 47.26,
+        "sampled_steal_percent": 0.309
+      },
+      "memory_batch_ceiling": 10,
+      "serial_test_process_ceiling": 1,
+      "summary": "CPU 16.36% used; 47.26 GiB RAM available; one fully used core is 6.25% of capacity; next agent batch ceiling 10."
+    },
+    "collected_at_utc": "2026-10-24T22:42:20Z",
+    "errors": [],
+    "schema": "work-capacity-admission/v1",
+    "status": "ok",
+    "unavailable_sources": [],
+    "warnings": []
+  },
+  "affected_union": {
+    "documentation_links": 302,
+    "path_gate_aggregate": "pass",
+    "scratch_removed": true,
+    "seconds": 14.759,
+    "skipped": 0,
+    "tests": 151
+  },
+  "base": "ae59e4509595390808c2052d81dfbaf8058bc127",
+  "boundary_readback": "root message October 24, 2026 18:40:40 EDT",
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "early_gate_batching_fallback": "unchanged",
+  "edge_sha256": "2d3223142fcf34aa7bb5f17da075c3d3a547856993f899e1f202ce04da702d86",
+  "frozen_patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "make_check": {
+    "exit": 2,
+    "reason": "plutil unavailable"
+  },
+  "make_test": {
+    "exit": 2,
+    "reason": "Swift unavailable"
+  },
+  "native_gap": "Mercury was unread in the prior snapshot; its further declared runtime closure, native completeness and both-shard qualification remain unproved. Root sole hosted watch.",
+  "observed_edge_evidence_sha256": "aea3d9227cfa99ea9ca2e3eda753fed6f399a22c863f6536002134c86173f993",
+  "regression": {
+    "after": {
+      "assertion": "both ARM64e imports require the exact Apple/System Mercury root; Developer/Mercury remains rejected",
+      "outcome": "pass"
+    },
+    "base": "ae59e4509595390808c2052d81dfbaf8058bc127",
+    "before": {
+      "outcome": "incomplete",
+      "reason": "runtime-path-outside-approved-roots"
+    },
+    "before_source_sha256": "2a895f7ffc8daf14866a71035f1688fd3d3c9cde501f7fa28bbe4b4f62f11d58",
+    "candidate_source_sha256": "73ee60fa7c72aa822e9e9a80e63f9045b4e2af6dd58d1d3a7ec6f7ded7ff7521",
+    "check_sha256": "c542a0ca548a256d06f6fd9d642804353403d44ba25cd2954a7cf5feab41712f",
+    "fixture": "test_mercury_shared_arm64e_import_requires_exact_apple_system_root",
+    "fixture_sha256": "9ac3c906f89c26c53125b8066634dd06ccb5b17b3f345ac01fa7aa47326fc5d1",
+    "limitations": "Linux synthetic Mach-O fixture maps each version's exact permitted roots into owned scratch; no native API or Apple framework execution",
+    "schema": "codexbar.mercury-regression/v1",
+    "scratch_removed": true
+  },
+  "rejected_root": "/Library/Developer/PrivateFrameworks/Mercury.framework",
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "residual_paths": [
+    ".github/workflows/release-cli.yml",
+    "Scripts/package_app.sh",
+    "Scripts/test_verify_packaged_app_launch.py",
+    "Scripts/test_verify_packaged_relocation.sh",
+    "Scripts/verify_packaged_app_launch.sh",
+    "Scripts/verify_packaged_relocation.sh",
+    "docs/DEVELOPMENT.md",
+    "docs/engineering-specs/compiled-test-handoff.md",
+    "docs/work-notes/compiled-test-handoff.md"
+  ],
+  "schema": "codexbar.native-selected-runtime-checkpoint/v1",
+  "source_sha256": {
+    "Scripts/ci_swift_test_native.py": "73ee60fa7c72aa822e9e9a80e63f9045b4e2af6dd58d1d3a7ec6f7ded7ff7521",
+    "Scripts/test_swift_test_native.py": "9ac3c906f89c26c53125b8066634dd06ccb5b17b3f345ac01fa7aa47326fc5d1",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "e9b912d1015fe2a10e8faa32d91cf91e6741a7fcef471d956c80c64ba2e5bba8",
+    "docs/work-notes/compiled-test-native-compatibility.md": "a41fe136236402bb483af19eb473186d0383042af4a5fbb673d50daf06d3cbd6"
+  },
+  "stable_contract_sha256": {
+    ".github/workflows/ci.yml": "fbab53fa9d65c02bc4944afd784135f3911fe7b00e1aa2035add28ebe561610a",
+    "Scripts/ci_swift_test_artifact.py": "6de9fc8254514a14735391e3c0e153f91b0fb111c1c59b150034232828f4602c",
+    "Scripts/ci_swift_test_by_suite.py": "b5091e2cec36a61658e6d56e80f41117d9c8b7452afd548df2b2947c9612e195"
+  }
+}

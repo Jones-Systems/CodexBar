@@ -1,0 +1,2100 @@
+{
+  "archive_sha256": "5ab806efa71be7440e41a71d6ea499d2fa3d67ae5660df6ab4b22fbb5f2d587a",
+  "artifact_id": 12571152240,
+  "artifact_zip_sha256": "864ce77b3a1cf7a16d103775164fe3c299739dc448f29a151c5fe9cfb2e60874",
+  "entries": 22022,
+  "images": {
+    ".build/arm64-apple-macosx/debug/AdaptiveReplayCLI": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBar": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "@rpath/Sparkle.framework/Versions/B/Sparkle"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Charts.framework/Versions/A/Charts"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 2147483672,
+          "path": "/System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Network.framework/Versions/A/Network"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreLocation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIntents.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftSpatial.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreGraphics.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarCLI": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarClaudeWatchdog": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarClaudeWebProbe": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarCostStoreCrashProbe": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarPackageTests.xctest/Contents/MacOS/CodexBarPackageTests": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 12,
+          "path": "@rpath/Sparkle.framework/Versions/B/Sparkle"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Charts.framework/Versions/A/Charts"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 2147483672,
+          "path": "/System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Network.framework/Versions/A/Network"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/_AppIntents_SwiftUI.framework/Versions/A/_AppIntents_SwiftUI"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreLocation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIntents.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftSpatial.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        },
+        {
+          "command": 12,
+          "path": "@rpath/Testing.framework/Versions/A/Testing"
+        },
+        {
+          "command": 12,
+          "path": "@rpath/libXCTestSwiftSupport.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreGraphics.dylib"
+        }
+      ],
+      "kind": 8,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path/../../../",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/CodexBarWidget": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libsqlite3.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/_AppIntents_SwiftUI.framework/Versions/A/_AppIntents_SwiftUI"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreImage.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreLocation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIntents.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftMetal.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftOSLog.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObservation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftQuartzCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftSpatial.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_Concurrency.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswift_StringProcessing.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftos.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftsimd.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Autoupdate": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libz.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libbz2.1.0.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libxar.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Sparkle": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        }
+      ],
+      "kind": 6,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/arm64-apple-macosx/debug/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Autoupdate": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libz.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libbz2.1.0.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libxar.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Sparkle": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+        }
+      ],
+      "kind": 6,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/BinaryDelta": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libbz2.1.0.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libxar.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libxml2.2.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libz.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftFoundation.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/generate_appcast": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libbz2.1.0.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libxar.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libcompression.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libz.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftFoundation.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/generate_keys": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftFoundation.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/artifacts/sparkle/Sparkle/bin/sign_update": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftFoundation.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    },
+    ".build/lint-tools/bin/swiftformat": {
+      "cpu": 16777228,
+      "dependencies": [
+        {
+          "command": 14,
+          "path": "/usr/lib/dyld"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libSystem.B.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+        },
+        {
+          "command": 12,
+          "path": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libc++.1.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftCore.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftCoreFoundation.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftDarwin.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftDispatch.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftIOKit.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftObjectiveC.dylib"
+        },
+        {
+          "command": 2147483672,
+          "path": "/usr/lib/swift/libswiftXPC.dylib"
+        },
+        {
+          "command": 12,
+          "path": "/usr/lib/swift/libswiftFoundation.dylib"
+        }
+      ],
+      "kind": 2,
+      "rpaths": [
+        "/usr/lib/swift",
+        "@loader_path",
+        "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.5/macosx"
+      ],
+      "special_commands": [],
+      "subtype": 0
+    }
+  },
+  "limitations": [
+    "Static Mach-O headers only; no native code or loader was executed.",
+    "External runtime files require actual hosted fingerprinting before mixed-image activation."
+  ],
+  "manifest_sha256": "4782a5774cc3652874b806c4ce8163e6f107a32010e0c5dbe8c48c482f80b794",
+  "payload_bytes": 3764723547,
+  "schema": "codexbar.compiled-native-runtime-inspection/v1",
+  "seconds": 24.864549226942472,
+  "source_revision": "beba4178b557a826ace303bd3bfecb1d474de652"
+}

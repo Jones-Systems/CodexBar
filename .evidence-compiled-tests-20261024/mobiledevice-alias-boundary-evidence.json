@@ -1,0 +1,124 @@
+{
+  "activation_status": "proposal-only; no source allowlist or alias exception changed",
+  "binary_bytes_read_or_hashed_for_this_verification": false,
+  "branch": "work/mac-build-once-test-shards-20261024",
+  "head": "05519fd74561d16156f81de7b19ea9cad8f3485d",
+  "meaning": "Hash equality identifies the observed path and raw relative link bytes; the canonical binary path digest is not a binary-content hash or compatibility proof.",
+  "preservation": {
+    "hosted_run_requested": false,
+    "index_clean": true,
+    "remote_push_performed": false,
+    "root_is_sole_ci_watcher": true,
+    "tracked_residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86"
+  },
+  "proposed_fixed_alias": {
+    "canonical_framework": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework",
+    "raw_relative_target": "../../../Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework",
+    "source_framework": "/System/Library/PrivateFrameworks/MobileDevice.framework"
+  },
+  "pull_request": "https://github.com/Jones-Systems/CodexBar/pull/40",
+  "recorded_at": "2026-10-24T23:09:57.350603+00:00",
+  "schema": "codexbar.mobiledevice-alias-boundary-evidence/v1",
+  "source": {
+    "job_id": 121012806567,
+    "log_path": "/home/malcolmjones/.local/share/jones-code-reports/test-efficiency-20261024/codexbar-breakdown/run40141076460-producer.log",
+    "log_sha256": "18c8f0d488f128f641e8b760ee02c7db8510c72670a4fc7b7868a4be26817bfd",
+    "preflight_event": {
+      "build_allowed": false,
+      "closure_seconds": 7.537253458999999,
+      "diagnostic": {
+        "candidates": [
+          {
+            "canonical": null,
+            "kind": "missing",
+            "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/MobileDevice.framework/Versions/A/MobileDevice",
+            "sha256": null
+          },
+          {
+            "canonical": null,
+            "kind": "missing",
+            "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+            "sha256": null
+          },
+          {
+            "canonical": "<outside-approved-roots:4f608c6a4ce73221c54703c8537fa301d34df138169be8b329de19d6033cbc16>",
+            "kind": "uninspected",
+            "path": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+            "sha256": null
+          }
+        ],
+        "chain": [
+          {
+            "path": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+            "subtype": 2147483650
+          },
+          {
+            "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Versions/A/XCUIAutomation",
+            "subtype": 0
+          },
+          {
+            "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework/Versions/A/XCTest",
+            "subtype": 0
+          },
+          {
+            "path": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+            "subtype": 0
+          }
+        ],
+        "executable": "<xcode>/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest",
+        "install_name": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+        "loader": "/Library/Developer/PrivateFrameworks/CoreDevice.framework/Versions/A/CoreDevice",
+        "location": {
+          "canonical": "<outside-approved-roots:4f608c6a4ce73221c54703c8537fa301d34df138169be8b329de19d6033cbc16>",
+          "first_symlink": {
+            "path": "/System/Library/PrivateFrameworks/MobileDevice.framework",
+            "raw_target_sha256": "07f8a0bffc980890bdef20b697b173e9cc32e5a01ca0b8d855b25c6003506769",
+            "relative": true,
+            "target": "<outside-approved-roots:ac888c17d1c5d8148858ac86815997ebd61e036f7c934678bb5574abf8cf8d39>"
+          },
+          "path": "/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+          "root": "/System/Library/PrivateFrameworks",
+          "root_canonical": "/System/Library/PrivateFrameworks",
+          "status": "first-link"
+        },
+        "mode": "swiftpm-test",
+        "rpaths": [],
+        "truncated": false,
+        "type": "resolver",
+        "unapproved_declarations": []
+      },
+      "event": "native-tool-preflight",
+      "host_seconds": 7.41308270799999,
+      "host_status": "complete",
+      "reason": "runtime-symlink-escapes-root",
+      "schema": "codexbar.swift-test-evidence/v1",
+      "source_revision": "f2c859d933abaf69511a96cd73f4f0382c82505b",
+      "status": "unavailable"
+    },
+    "run_id": 40141076460
+  },
+  "verified_hashes": [
+    {
+      "encoding": "ASCII",
+      "field": "raw_relative_link_bytes",
+      "matches_observed": true,
+      "public_literal": "../../../Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework",
+      "sha256": "07f8a0bffc980890bdef20b697b173e9cc32e5a01ca0b8d855b25c6003506769"
+    },
+    {
+      "encoding": "ASCII",
+      "field": "normalized_framework_target_path",
+      "matches_observed": true,
+      "public_literal": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework",
+      "sha256": "ac888c17d1c5d8148858ac86815997ebd61e036f7c934678bb5574abf8cf8d39"
+    },
+    {
+      "encoding": "ASCII",
+      "field": "complete_canonical_binary_path",
+      "matches_observed": true,
+      "public_literal": "/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework/Versions/A/MobileDevice",
+      "sha256": "4f608c6a4ce73221c54703c8537fa301d34df138169be8b329de19d6033cbc16"
+    }
+  ],
+  "worktree": "/home/malcolmjones/.t3/worktrees/Jones-CodexBar/work-mac-build-once-test-shards-20261024"
+}

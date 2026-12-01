@@ -1,0 +1,95 @@
+{
+  "all_native_constants_unchanged": true,
+  "base": "1c94f73676de7c4b91e08c18ac2f354a8c046702",
+  "changed_artifact_functions": [
+    "native_finish",
+    "restore_build"
+  ],
+  "changed_native_functions": [
+    "Host.closure",
+    "RuntimeClosure.__init__",
+    "RuntimeClosure.candidates",
+    "RuntimeClosure.collect",
+    "RuntimeClosure.inherited_matches",
+    "RuntimeClosure.launch",
+    "RuntimeClosure.merge_requirement",
+    "RuntimeClosure.resolve",
+    "RuntimeClosure.walk",
+    "RuntimeClosure.work",
+    "validate_diagnostic",
+    "validate_work"
+  ],
+  "checks": {
+    "documentation_local_links": 302,
+    "exit": 0,
+    "make_check": {
+      "exit": 2,
+      "reason": "plutil unavailable"
+    },
+    "make_test": {
+      "exit": 2,
+      "reason": "Swift unavailable"
+    },
+    "path_gate_aggregate": "pass",
+    "seconds": 18.242,
+    "skips": 0,
+    "tests": 186,
+    "union_log_sha256": "0c8f9b65340238f6d60b85cceb56ce2d493bb92286a463d1169f291a6bfe11e2"
+  },
+  "git_owner": "CI/harness implementation lane",
+  "limitations": "Synthetic parser/contract evidence only; hosted graph counters/native completeness/both-shard qualification/overhead/savings pending parent-owned observation",
+  "owned_files": {
+    "Scripts/ci_swift_test_artifact.py": "8694adbddd969e9b28046642d40c10a0a9d4a1219e049d4a19c8b8b69bfe8218",
+    "Scripts/ci_swift_test_by_suite.py": "c4169b0fcb8466792a76db82cb2d243ab20bcb1fe44b22216a907c8b703e976c",
+    "Scripts/ci_swift_test_native.py": "0631cb519edea178c2e073759ebc7b5baa733e9ee60860e2ce31d9ce4c175f01",
+    "Scripts/test_swift_test_artifact.py": "0a80181b09f4cd4e2693622f5b70ef8fa9a3c6e2288d541844b84543937e4b67",
+    "Scripts/test_swift_test_native.py": "367cac8c3e106ecaf718c47556fa806d7cd2d58a51d6aeb73924ea78df5ead89",
+    "docs/engineering-specs/compiled-test-native-compatibility.md": "4f3a668f37235c4fe8b0600240f43833033834e9e8af04c3ce949be09fd171cf",
+    "docs/work-notes/compiled-test-native-compatibility.md": "8b7339f2cfffd57911fa39a992e406709aeefc3ccaad2ca774415d6831770265"
+  },
+  "patches": {
+    "01-product-independent.patch": "8ffcef255af71270e4d555692e5e5407867c7bd8f20d8955356947c0141a649b",
+    "02-after-compile-once.patch": "1633958a3be59d768be2afc3722c71146c047a84db27cd043a69ada774af6d77"
+  },
+  "regression_sha256": "5ec8d370e48b61b5ef60ee3dbc605fb28c7ef323f8a5c2246554f2cf65a6c536",
+  "residual_diff_sha256": "653049d3a6fd8a717e5d3f0a19f8f494de5ced514933f1ea6b5000f80a68fb86",
+  "schema": "codexbar.native-context-reuse-checkpoint/v1",
+  "scratch_absent": {
+    ".test-fixtures-*": [],
+    ".test-native-runtime-*": []
+  },
+  "suite_diff_only_observation_keywords": true,
+  "synthetic_dag": {
+    "after": {
+      "outcome": "pass",
+      "work": {
+        "attempted_edges": 135,
+        "images": 24,
+        "memo_hits": 48,
+        "memo_misses": 24,
+        "processes": 4,
+        "resolved_edges": 135
+      }
+    },
+    "before": {
+      "outcome": "rejected",
+      "reason": "native-runtime-edge-budget",
+      "work": {
+        "contexts": 1265,
+        "images": 24,
+        "resolved_edges": 16385
+      }
+    }
+  },
+  "unchanged_contracts": [
+    ".github/workflows/ci.yml",
+    "AGENTS.md",
+    "Package.swift",
+    "Package.resolved",
+    "Scripts/test_profiles.json",
+    "Scripts/test.sh",
+    "Scripts/ci_path_gate.sh",
+    "docs/testing-profiles.md",
+    "docs/work-notes/compiled-test-normal-nightly.md"
+  ]
+}

@@ -1,0 +1,10 @@
+Authority effect: none
+
+Evidence-only follow-up for PR41 head ba523f60b7161e70a3afd201f87d49dd2b0e37fe, run 40186271235 attempt 1. Read original completed producer 121147664261 and shards 121150862828/121150862820 exactly once, plus attempt-1 job steps. Compare observed phases and native/test contracts to the prior PR40 receipt. Treat attempt-1 musl prebuild crash and aggregate failure honestly; the root-owned targeted retry is not observed and inherited Mac jobs are not new execution.
+
+Only this task-owned untracked directory may change. No source, index, refs, remote, frozen patch/residual mutation, test/build/native execution, artifact download, new agent, CI campaign, poll, watcher, merge or install. Logs/receipts are durable task evidence retained for root synthesis; no temporary files or cleanup needed.
+
+
+Result: original Mac execution is exactly 953 + 820 + 627 = 2,400 active seconds (40 runner-minutes); producer plus longer shard is 1,773 seconds excluding gaps. All 170 groups pass first attempt, zero worker test-product builds/retries/timeouts. Full identity/discovery/selection and framework skip evidence is retained. New discovery has 763 removed and 80 added IDs, so net 683 fewer must not be described as 683 deletions. Qualified PR40 comparison is observed/unpaired, with different profile/source/cache/image/transfer conditions; app size and cold-build effects remain unmeasured.
+
+Root supplied the completed successful targeted musl retry/aggregate receipt during this task. Its inherited Mac records have original timestamps and are deduplicated from execution totals. All-nine green is root-supplied evidence; this lane never read in-progress retry state. Offline derivation validates source/run/attempt/manifest/archive identity, ID digests and arrays, all first-pass group results, explicit skip cross-counts and the recorded timing boundaries. No local tests/native validation were run for this evidence-only task. Durable evidence is held for root synthesis; no cleanup/retirement is implied.
