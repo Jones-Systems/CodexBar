@@ -47,7 +47,8 @@ struct JonesAccountAggregateTests {
         tertiaryRemaining: Double? = nil,
         windowMinutes: Int? = 300,
         resetsAt: Date? = nil,
-        secondary: RateWindow? = nil) -> ProviderAccountUsageSnapshot
+        secondary: RateWindow? = nil,
+        updatedAt: Date = Self.now) -> ProviderAccountUsageSnapshot
     {
         ProviderAccountUsageSnapshot(
             id: ProviderAccountIdentity(
@@ -67,7 +68,7 @@ struct JonesAccountAggregateTests {
                     tertiary: tertiaryRemaining.map {
                         RateWindow(usedPercent: 100 - $0, windowMinutes: nil, resetsAt: nil, resetDescription: nil)
                     },
-                    updatedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                    updatedAt: updatedAt,
                     identity: ProviderIdentitySnapshot(
                         providerID: provider.instanceID,
                         accountEmail: email,
@@ -140,6 +141,29 @@ struct JonesAccountAggregateTests {
         #expect(total.reportingCount == 2)
         #expect(total.summedRemainingPercent == 160)
         #expect(total.maximumPercent == 500)
+    }
+
+    @Test(arguments: [true, false])
+    func `duplicate Codex aliases use the latest observation for their shared seat`(firstAliasIsOlder: Bool) throws {
+        let accounts = [
+            self.visible("malcolm", email: " SAME@example.test ", workspace: " SHARED "),
+            self.visible("jace", email: "same@example.test", workspace: "shared"),
+            self.visible("umich", email: "other@example.test", workspace: "shared"),
+        ]
+        let older = accounts[firstAliasIsOlder ? 0 : 1].id
+        let newer = accounts[firstAliasIsOlder ? 1 : 0].id
+        let rows = [
+            self.row(older, remaining: 0, resetsAt: Self.now, updatedAt: Self.now.addingTimeInterval(-30)),
+            self.row(newer, remaining: 80, resetsAt: Self.now.addingTimeInterval(17900)),
+            self.row("umich", remaining: 40),
+        ]
+
+        let total = try #require(JonesAccountAggregate.codex(
+            projection: self.projection(accounts), accounts: rows, now: Self.now))
+        #expect(total.reportingCount == 2)
+        #expect(total.summedRemainingPercent == 120)
+        #expect(total.maximumPercent == 500)
+        #expect(total.exhaustion == .unknown(.partialRoster))
     }
 
     @Test
@@ -280,6 +304,76 @@ struct JonesAccountAggregateTests {
         #expect(total.paceTargetPercent == 370)
         #expect(total.paceMarkerPercent == 74)
         #expect(total.summedRemainingPercent == 250)
+    }
+
+    @Test(arguments: [false, true])
+    func `a cached zero needs a still binding window at the reset boundary`(weeklyAlsoExhausted: Bool) throws {
+        let aliases = JonesAccountAggregate.codexAliases
+        let sessionReset = Self.now.addingTimeInterval(9000)
+        let weeklyReset = Self.now.addingTimeInterval(4 * 86400)
+        let overlappingWeekly = RateWindow(
+            usedPercent: weeklyAlsoExhausted ? 100 : 20,
+            windowMinutes: 10080,
+            resetsAt: weeklyReset,
+            resetDescription: nil)
+        let rows = aliases.enumerated().map { index, alias in
+            self.row(
+                alias,
+                remaining: 0,
+                windowMinutes: index == 0 ? 300 : 10080,
+                resetsAt: index == 0 ? sessionReset : weeklyReset,
+                secondary: index == 0 ? overlappingWeekly : nil)
+        }
+        let projection = self.projection(aliases.map { self.visible($0) })
+
+        let before = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: Self.now))
+        #expect(before.exhaustion == .exhaustedNow)
+        #expect(before.firstReset == (weeklyAlsoExhausted ? weeklyReset : sessionReset))
+
+        let atReset = try #require(JonesAccountAggregate.codex(
+            projection: projection,
+            accounts: rows,
+            now: sessionReset))
+        #expect(atReset.reportingCount == 5)
+        #expect(atReset.summedRemainingPercent == 0)
+        #expect((atReset.paceTargetPercent != nil) == weeklyAlsoExhausted)
+        #expect(atReset.firstReset == (weeklyAlsoExhausted ? weeklyReset : nil))
+        #expect(atReset.exhaustion == (weeklyAlsoExhausted ? .exhaustedNow : .unknown(.missingTiming)))
+    }
+
+    @Test
+    func `overlapping windows use the first reset that can lift a limiting quota`() throws {
+        let aliases = JonesAccountAggregate.codexAliases
+        let firstReset = Self.now.addingTimeInterval(9000)
+        let rows = aliases.enumerated().map { index, alias in
+            self.row(
+                alias,
+                remaining: index == 1 ? 40 : 50,
+                resetsAt: Self.now.addingTimeInterval(7200 + Double(min(index, 2)) * 1800),
+                secondary: RateWindow(
+                    usedPercent: index == 0 ? 50 : 40,
+                    windowMinutes: 10080,
+                    resetsAt: Self.now.addingTimeInterval(4 * 86400),
+                    resetDescription: nil))
+        }
+        let projection = self.projection(aliases.map { self.visible($0) })
+
+        let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: Self.now))
+        #expect(total.summedRemainingPercent == 240)
+        #expect(total.paceTargetPercent == 287)
+        #expect(total.firstReset == firstReset)
+        guard case let .runsOut(date, beforeFirstReset) = total.exhaustion else {
+            Issue.record("Expected pooled forecast")
+            return
+        }
+        #expect(abs(date.timeIntervalSince(Self.now) - 8666.480914) < 0.001)
+        #expect(beforeFirstReset)
+
+        let expired = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: firstReset))
+        #expect(expired.summedRemainingPercent == 240)
+        #expect(expired.paceTargetPercent == nil)
+        #expect(expired.firstReset == nil)
+        #expect(expired.exhaustion == .unknown(.missingTiming))
     }
 
     @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration", "credit"])
@@ -512,6 +606,49 @@ struct JonesAccountAggregateTests {
         }
         let rate = 70 / 9000.0 + 4 * 70 / (2.5 * 86400)
         #expect(abs(mixedDate.timeIntervalSince(now) - 150 / rate) < 0.001)
+    }
+
+    @Test
+    func `weekend early-use guard follows the pooled clock without changing weekly targets`() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-10-18T12:00:00Z"))
+        let sessionReset = now.addingTimeInterval(9000)
+        let weeklyReset = now.addingTimeInterval(5.5 * 86400)
+        let aliases = JonesAccountAggregate.codexAliases
+        let projection = self.projection(aliases.map { self.visible($0) })
+        let weeklyRows = aliases.map {
+            self.row(
+                $0,
+                remaining: 90,
+                resetsAt: sessionReset,
+                secondary: RateWindow(
+                    usedPercent: 60, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil),
+                updatedAt: now)
+        }
+        let weekly = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: weeklyRows, now: now, workDays: 5, calendar: calendar))
+        #expect(weekly.paceTargetPercent == 500)
+        #expect(weekly.exhaustion == .unknown(.tooEarly))
+
+        var mixedRows = weeklyRows
+        mixedRows[0] = self.row(
+            aliases[0],
+            remaining: 20,
+            resetsAt: sessionReset,
+            secondary: RateWindow(usedPercent: 10, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil),
+            updatedAt: now)
+        let mixed = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: mixedRows, now: now, workDays: 5, calendar: calendar))
+        #expect(mixed.summedRemainingPercent == 180)
+        #expect(mixed.paceTargetPercent == 450)
+        #expect(mixed.firstReset == sessionReset)
+        guard case let .runsOut(date, beforeFirstReset) = mixed.exhaustion else {
+            Issue.record("Expected mixed-clock forecast")
+            return
+        }
+        #expect(abs(date.timeIntervalSince(now) - 16758.620690) < 0.001)
+        #expect(!beforeFirstReset)
     }
 
     @Test
