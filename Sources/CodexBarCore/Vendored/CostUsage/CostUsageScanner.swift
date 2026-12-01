@@ -1998,7 +1998,7 @@ enum CostUsageScanner {
                 now: now,
                 options: options,
                 checkCancellation: checkCancellation)
-        default:
+        case .antigravity:
             return CostUsageDailyReport(data: [], summary: nil)
         }
     }
