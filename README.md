@@ -1,6 +1,6 @@
 # CodexBar 🎚️ — May your tokens never run out.
 
-> Codex and Claude usage, in your menu bar.
+> Codex, Claude, and Antigravity usage in your menu bar.
 
 This is the [Jones Systems source fork](https://github.com/Jones-Systems/CodexBar) of
 [steipete/CodexBar](https://github.com/steipete/CodexBar), a menu bar app for monitoring
@@ -18,7 +18,7 @@ or the [fork guide](docs/FORK_QUICK_START.md). Coding agents start at [AGENTS.md
 [![License: MIT](https://img.shields.io/badge/license-MIT-6e5aff?style=flat-square)](LICENSE)
 [![Site](https://img.shields.io/badge/site-codexbar.app-16d3b4?style=flat-square)](https://codexbar.app)
 
-Tiny macOS 14+ menu bar app that keeps **Codex and Claude limits visible** and shows when each window resets. One status item per provider, or Merge Icons mode with a provider switcher. No Dock icon, minimal UI, dynamic bar icons.
+Tiny macOS 14+ menu bar app that keeps **Codex, Claude, and Antigravity limits visible** and shows when each window resets. One status item per provider, or Merge Icons mode with a provider switcher. No Dock icon, minimal UI, dynamic bar icons.
 
 <img src="docs/codexbar.png" alt="CodexBar menu popover with provider tiles, usage bars, and reset countdowns" width="520" />
 
@@ -103,10 +103,11 @@ See [CLI configuration](docs/cli-configuration.md) for the full flow.
 
 ## Providers
 
-This product supports 2 providers: Codex and Claude.
+This product supports 3 providers: Codex, Claude, and Antigravity.
 
 - [Codex](docs/codex.md) — OAuth API or local Codex CLI, plus optional OpenAI web dashboard extras.
 - [Claude](docs/claude.md) — OAuth API, browser cookies or CLI fallback; session/weekly quotas and local spend history.
+- [Antigravity](docs/antigravity.md) — Google AI quota and reset times from the signed-in Antigravity CLI.
 
 Other providers, provider plugins/QuickJS, hooks and iCloud synchronization are
 removed from this product. Source and tests can be restored deliberately from

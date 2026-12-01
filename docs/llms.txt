@@ -1,9 +1,9 @@
 # CodexBar
 
-A tiny macOS menu bar app that tracks usage windows, credits, costs, and resets across 2 providers — Codex and Claude.
+A tiny macOS menu bar app that tracks usage windows, credits, costs, and resets across 3 providers — Codex, Claude, and Antigravity.
 
 Canonical documentation:
-- CodexBar — Codex and Claude in your menu bar: https://codexbar.app/ - A tiny macOS menu bar app that tracks usage windows, credits, costs, and resets across 2 providers — Codex and Claude.
+- CodexBar — Codex, Claude, and Antigravity in your menu bar: https://codexbar.app/ - A tiny macOS menu bar app that tracks usage windows, credits, costs, and resets across 3 providers — Codex, Claude, and Antigravity.
 
 Source: https://github.com/steipete/CodexBar
 

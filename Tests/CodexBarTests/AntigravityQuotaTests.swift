@@ -4,7 +4,7 @@ import Testing
 
 struct AntigravityQuotaTests {
     @Test
-    func`parses independent quota buckets without inventing identity or percentages`() throws {
+    func `parses reported quota buckets and preserves unknown identity`() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let output = """
         {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
@@ -33,7 +33,7 @@ struct AntigravityQuotaTests {
     }
 
     @Test
-    func`accepts only the read-only command output and requires a supported CLI version`() {
+    func `accepts only the read-only response and requires a supported CLI version`() {
         #expect(AntigravityQuota.supportsQuotaCommand("Antigravity CLI 1.1.11\n"))
         #expect(AntigravityQuota.supportsQuotaCommand("1.5.21\n"))
         #expect(!AntigravityQuota.supportsQuotaCommand("1.1.10"))
@@ -49,7 +49,7 @@ struct AntigravityQuotaTests {
     }
 
     @Test
-    func`normalizes the retired OAuth source while preserving the opt-in`() {
+    func `normalizes the retired OAuth source and preserves the opt-in`() {
         let config = CodexBarConfig(providers: [
             ProviderConfig(id: .antigravity, enabled: true, source: .oauth),
         ]).normalized()

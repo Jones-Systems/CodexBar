@@ -8,7 +8,8 @@ read_when:
 
 # Providers
 
-CodexBar registers `codex`, `claude`, and `antigravity`.
+CodexBar currently registers 3 provider IDs.
+They are `codex`, `claude`, and `antigravity`.
 
 Other providers, provider plugins, hooks and iCloud synchronization are removed. Historical
 provider guides describe the pre-removal implementation; restore from Git
