@@ -470,8 +470,8 @@ struct StatusMenuCodexSwitcherPresentationTests {
         #expect(hydrated.isEmpty)
     }
 
-    @Test
-    func `codex account snapshot store keeps same composite owner after auth fingerprint changes`() {
+    @Test(arguments: [false, true])
+    func `codex snapshot hydration keeps same-owner usage and binds errors to their credentials`(failed: Bool) {
         let fileURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
@@ -503,14 +503,45 @@ struct StatusMenuCodexSwitcherPresentationTests {
             CodexAccountUsageSnapshot(
                 account: oldAccount,
                 snapshot: self.snapshot(email: oldAccount.email, percent: 71),
-                error: nil,
+                error: failed ? "401 Unauthorized" : nil,
                 sourceLabel: "test"),
         ])
 
+        #expect(store.load(for: [oldAccount]).first?.error == (failed ? "401 Unauthorized" : nil))
         let hydrated = store.load(for: [newAccount])
 
-        #expect(hydrated.map(\.id) == [newAccount.id])
-        #expect(hydrated.first?.snapshot?.primary?.usedPercent == 71)
+        #expect(hydrated.map(\.id) == (failed ? [] : [newAccount.id]))
+        #expect(hydrated.first?.snapshot?.primary?.usedPercent == (failed ? nil : 71))
+    }
+
+    @Test
+    func `codex snapshot hydration drops ambiguous legacy records for one alias only`() {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let accounts = ["malcolm", "jace"].map { alias in
+            CodexVisibleAccount(
+                id: "profile:/synthetic/\(alias)",
+                email: "shared-seat@example.test",
+                workspaceAccountID: "shared-workspace",
+                storedAccountID: nil,
+                selectionSource: .profileHome(path: "/synthetic/\(alias)"),
+                isActive: false,
+                isLive: false,
+                canReauthenticate: false,
+                canRemove: false)
+        }
+        let store = FileCodexAccountUsageSnapshotStore(fileURL: fileURL)
+        store.store(zip([accounts[0], accounts[0], accounts[1]], [88.0, 25, 40]).map { account, percent in
+            CodexAccountUsageSnapshot(
+                account: account,
+                snapshot: self.snapshot(email: account.email, percent: percent),
+                error: nil,
+                sourceLabel: "legacy-cache")
+        })
+
+        let hydrated = store.load(for: accounts)
+        #expect(hydrated.map(\.id) == [accounts[1].id])
+        #expect(hydrated.first?.snapshot?.primary?.usedPercent == 40)
     }
 
     @Test

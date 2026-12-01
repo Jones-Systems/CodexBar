@@ -134,7 +134,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             self.selectionSource = account.selectionSource
         }
 
-        func matches(_ account: CodexVisibleAccount) -> Bool {
+        func matches(_ account: CodexVisibleAccount, requiresCurrentCredential: Bool) -> Bool {
             guard let normalizedEmail = self.normalizedEmail,
                   normalizedEmail == CodexIdentityResolver.normalizeEmail(account.email),
                   let workspaceAccountID = self.workspaceAccountID,
@@ -143,7 +143,8 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             else {
                 return false
             }
-            return true
+            return !requiresCurrentCredential || (self.selectionSource == account.selectionSource &&
+                self.authFingerprint == CodexAuthFingerprint.normalize(account.authFingerprint))
         }
     }
 
@@ -166,10 +167,11 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             return []
         }
 
-        let accountsByID = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) })
-        return payload.records.compactMap { record in
-            guard let account = accountsByID[record.id] else { return nil }
-            guard record.accountIdentity?.matches(account) == true else { return nil }
+        let accountsByID = Dictionary(grouping: accounts, by: \.id)
+        let snapshots = payload.records.compactMap { record -> CodexAccountUsageSnapshot? in
+            guard let matches = accountsByID[record.id], matches.count == 1, let account = matches.first,
+                  record.accountIdentity?.matches(account, requiresCurrentCredential: record.error != nil) == true
+            else { return nil }
             return CodexAccountUsageSnapshot(
                 account: account,
                 snapshot: Self.relabelSnapshot(record.snapshot, for: account),
@@ -178,6 +180,8 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
                 credits: record.credits,
                 weeklyResetCandidate: Self.relabelCandidate(record.weeklyResetCandidate, for: account))
         }
+        let snapshotsByID = Dictionary(grouping: snapshots, by: \.id)
+        return snapshots.filter { snapshotsByID[$0.id]?.count == 1 }
     }
 
     func store(_ snapshots: [CodexAccountUsageSnapshot]) {
