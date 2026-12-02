@@ -24,13 +24,20 @@ the existing conservative build and Sparkle discovery recovery.
 Use **rerun all jobs** after a failure: a worker-only rerun cannot accept the
 producer's artifact from an earlier attempt.
 
+Hosted runners with the same label can receive different macOS builds during
+an image rollout. The producer records its macOS build and each worker compares
+it with its own before downloading the archive. A mismatch reports both builds
+and directs the operator to rerun all jobs. Matching builds proceed to artifact
+and native compatibility checks.
+
 Runner image revisions are retained as provenance. Different revisions require
 matching native OS build and dyld shared-cache UUID, selected SDK/toolchain/helper
 hashes, and the complete declared runtime dependency closure. The worker checks
 native host context before extraction and recomputes closure in its owned staging
-tree before installation or Swift test discovery. Unsupported/incomplete evidence
-retains the original exact-image gate; a complete fingerprint mismatch fails even
-on equal images. Known loader/toolchain overrides are rejected. Mode and native
+tree before installation or Swift test discovery. Host-context errors identify
+which fields differ. Unsupported/incomplete evidence retains the original
+exact-image gate; a complete fingerprint mismatch fails even on equal images.
+Known loader/toolchain overrides are rejected. Mode and native
 collection durations are logged separately. See the [native compatibility contract](engineering-specs/compiled-test-native-compatibility.md)
 for fixed APIs, contained roots, parser/collection limits and current proof gaps.
 Implementation and portable fixtures do not establish native hosted success.

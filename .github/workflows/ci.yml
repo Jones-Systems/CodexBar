@@ -183,8 +183,13 @@ jobs:
       artifact-id: ${{ steps.build-upload.outputs.artifact-id }}
       manifest-sha256: ${{ steps.swift-build.outputs.manifest-sha256 }}
       cache-hit: ${{ steps.swift-cache.outputs.cache-hit }}
+      os-build: ${{ steps.host-os.outputs.os-build }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Record producer macOS build
+        id: host-os
+        run: python3 Scripts/ci_swift_test_artifact.py record-os-build
 
       - name: Select Xcode 26.3 or 26.2
         run: |
@@ -305,6 +310,11 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.macos-matrix) }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Check producer and shard macOS builds
+        env:
+          CODEXBAR_TEST_PRODUCER_OS_BUILD: ${{ needs.swift-build-macos.outputs.os-build }}
+        run: python3 Scripts/ci_swift_test_artifact.py check-os-build
 
       - name: Select Xcode 26.3 or 26.2
         run: |

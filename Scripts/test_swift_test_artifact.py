@@ -289,6 +289,29 @@ class BuildArtifactTests(unittest.TestCase):
         extract.assert_not_called()
         self.assert_no_restore()
 
+    def test_native_host_mismatch_names_only_source_known_context_fields(self):
+        manifest, _, fingerprint = self.native_export()
+        producer = {**fingerprint["context"], "sdk_build": "producer-secret-sdk",
+                    "manifest_only_key": "must-never-appear"}
+        host_context = {"os_build": "25G332", "sdk_build": "worker-secret-sdk", "tools": {"swift": 1},
+                        "swiftpm_config_sha256": None}
+        state = {"host": SimpleNamespace(context=host_context), "reason": None, "host_seconds": 0}
+        manifest["native_runtime"]["fingerprint"]["context"] = producer
+        (self.root / artifact.MANIFEST).write_text(json.dumps(manifest, sort_keys=True) + "\n")
+        digest = artifact.sha256(self.root / artifact.MANIFEST)
+        with patch.object(artifact, "ENABLE_NATIVE_COMPATIBILITY", True), \
+                patch.object(artifact, "extract_build") as extract, \
+                self.assertRaisesRegex(ValueError, "before restore") as error:
+            artifact.restore_build(self.workspace, self.root, digest, self.current, state)
+        extract.assert_not_called()
+        self.assert_no_restore()
+        message = str(error.exception)
+        for hidden in ("must-never-appear", "manifest_only_key", "secret-sdk", "25G83", "25G332"):
+            self.assertNotIn(hidden, message)
+        details = json.loads(message.split("context_differences=", 1)[1])
+        self.assertEqual(details, {"fields": ["os_build", "sdk_build", "swiftpm_config_sha256", "tools"],
+                                   "unexpected_fields": True})
+
     def test_incomplete_native_identity_uses_only_strict_exact_image_fallback(self):
         _, digest, _ = self.native_export(complete=False)
         state = {"host":None, "reason":"native-cache-api-unavailable", "host_seconds":0.1}
@@ -797,6 +820,79 @@ class BuildArtifactTests(unittest.TestCase):
                 patch.object(artifact, "cleanup_restored_build", side_effect=ValueError("cleanup failure")):
             execute.return_value = 37
             self.assertEqual(runner.run_suites(), 37)
+
+
+class OSBuildSkewTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix=".test-os-build-", dir=ROOT)
+        self.addCleanup(self.temporary.cleanup)
+        self.output = Path(self.temporary.name) / "github-output"
+
+    @staticmethod
+    def sw_vers(stdout="25G332\n", error=None):
+        def run(command, **kwargs):
+            assert command == ["/usr/bin/sw_vers", "-buildVersion"], command
+            if error is not None:
+                raise error
+            return SimpleNamespace(stdout=stdout)
+        return run
+
+    def main(self, command, environment, run):
+        with patch.object(artifact.subprocess, "run", run), \
+                patch.dict(os.environ, environment, clear=True), \
+                patch.object(sys, "argv", ["artifact", command]):
+            artifact.main()
+
+    def test_record_emits_validated_build_to_github_output_without_workspace(self):
+        for build in ("25G83", "25G332", "25A5316i"):
+            self.output.write_text("")
+            with self.subTest(build=build):
+                self.main("record-os-build", {"GITHUB_OUTPUT": str(self.output)}, self.sw_vers(build + "\n"))
+                self.assertEqual(self.output.read_text(), f"os-build={build}\n")
+
+    def test_record_rejects_missing_output_and_malformed_or_failed_build(self):
+        for stdout in ("", "25G332\nextra=1", "25g332", "../25G332", "x" * 17, "25G\n332"):
+            with self.subTest(stdout=stdout), self.assertRaises(SystemExit) as error:
+                self.main("record-os-build", {"GITHUB_OUTPUT": str(self.output)}, self.sw_vers(stdout))
+            self.assertIn("malformed", str(error.exception.code))
+            self.assertFalse(self.output.exists() and self.output.read_text())
+        with self.assertRaises(SystemExit):
+            self.main("record-os-build", {}, self.sw_vers())
+        with self.assertRaises(SystemExit):
+            self.main("record-os-build", {"GITHUB_OUTPUT": str(self.output)},
+                      self.sw_vers(error=subprocess.CalledProcessError(1, "sw_vers")))
+        self.assertFalse(self.output.exists() and self.output.read_text())
+
+    def test_check_accepts_matching_build_and_reports_both_builds_on_skew(self):
+        env = {artifact.PRODUCER_OS_BUILD_ENV: "25G332"}
+        self.main("check-os-build", env, self.sw_vers("25G332\n"))
+        for producer, shard in (("25G83", "25G332"), ("25G332", "25G83")):
+            with self.subTest(producer=producer), self.assertRaises(SystemExit) as error:
+                self.main("check-os-build", {artifact.PRODUCER_OS_BUILD_ENV: producer}, self.sw_vers(shard + "\n"))
+            message = str(error.exception.code)
+            self.assertIn(f"producer={producer}", message)
+            self.assertIn(f"shard={shard}", message)
+            self.assertIn("Rerun all jobs", message)
+
+    def test_check_rejects_missing_or_malformed_producer_evidence_without_echoing_it(self):
+        for value in (None, "", "bad\n::error::injected", "25g332", "x" * 100, "25G332\n"):
+            env = {} if value is None else {artifact.PRODUCER_OS_BUILD_ENV: value}
+            with self.subTest(value=value), self.assertRaises(SystemExit) as error:
+                self.main("check-os-build", env, self.sw_vers())
+            self.assertNotIn("injected", str(error.exception.code))
+            self.assertNotIn("x" * 100, str(error.exception.code))
+        with self.assertRaises(SystemExit):
+            self.main("check-os-build", {artifact.PRODUCER_OS_BUILD_ENV: "25G332"}, self.sw_vers("garbage"))
+
+    def test_os_commands_never_touch_workspace_archive_guards_or_extraction(self):
+        env = {artifact.PRODUCER_OS_BUILD_ENV: "25G83", "GITHUB_OUTPUT": str(self.output)}
+        with patch.object(artifact, "extract_build") as extract, patch.object(artifact, "restore_build") as restore, \
+                patch.object(artifact, "read_manifest") as manifest, patch.object(artifact, "transfer_root") as root:
+            with self.assertRaises(SystemExit):
+                self.main("check-os-build", env, self.sw_vers("25G332\n"))
+            self.main("record-os-build", env, self.sw_vers("25G332\n"))
+        for guard in (extract, restore, manifest, root):
+            guard.assert_not_called()
 
 
 if __name__ == "__main__":
