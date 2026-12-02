@@ -40,6 +40,9 @@ IDENTITY_FIELDS = frozenset({
     "profile_manifest_sha256", "package_sha256", "resolved_sha256", "toolchain_id", "runner_os",
     "runner_arch", "image_os", "image_version",
 })
+# Apple build identifiers such as 25G83, 25G332 or 25A5316i.
+OS_BUILD_PATTERN = re.compile(r"[0-9]{1,3}[A-Z][0-9]{1,5}[a-z]?")
+PRODUCER_OS_BUILD_ENV = "CODEXBAR_TEST_PRODUCER_OS_BUILD"
 
 
 def require(condition, message):
@@ -231,6 +234,29 @@ def require_identity(producer, current):
                      + json.dumps(differences, sort_keys=True, ensure_ascii=True))
 
 
+def local_os_build():
+    value = subprocess.check_output(["/usr/bin/sw_vers", "-buildVersion"], text=True, timeout=30).strip()
+    require(OS_BUILD_PATTERN.fullmatch(value), "local macOS build version is missing or malformed")
+    return value
+
+
+def record_os_build(environment):
+    path = environment.get("GITHUB_OUTPUT")
+    require(path, "GITHUB_OUTPUT is required to record the macOS build version")
+    value = local_os_build()
+    with open(path, "a") as output:
+        output.write(f"os-build={value}\n")
+
+
+def check_os_build(environment):
+    producer = environment.get(PRODUCER_OS_BUILD_ENV, "")
+    require(OS_BUILD_PATTERN.fullmatch(producer), "producer macOS build version is missing or malformed")
+    local = local_os_build()
+    require(producer == local,
+            f"macOS build mismatch: producer={producer} shard={local}. "
+            "Rerun all jobs to start a new producer and both shards.")
+
+
 def native_precheck(workspace, capture, swift_command=None):
     if not ENABLE_NATIVE_COMPATIBILITY:
         return None
@@ -324,8 +350,17 @@ def read_manifest(root, expected_sha256, current, native_state=None):
                 and not any(c in version for c in "\r\n\0"), "invalid producer image provenance")
         require_identity({key: value for key, value in manifest["identity"].items() if key != "image_version"},
                          {key: value for key, value in current.items() if key != "image_version"})
-        require(proof["fingerprint"]["context"] == native_state["host"].context,
-                "native host identity differs before restore")
+        producer_context = proof["fingerprint"]["context"]
+        host_context = native_state["host"].context
+        if producer_context != host_context:
+            # Emit only field names from the locally constructed context.
+            differences = {
+                "fields": sorted(key for key, value in host_context.items()
+                                 if key not in producer_context or producer_context[key] != value),
+                "unexpected_fields": any(key not in host_context for key in producer_context),
+            }
+            raise ValueError("native host identity differs before restore; context_differences="
+                             + json.dumps(differences, sort_keys=True, ensure_ascii=True))
     else:
         require_identity(manifest["identity"], current)
     for key, ceiling in (("archive_bytes", MAX_ARCHIVE_BYTES), ("payload_bytes", MAX_PAYLOAD_BYTES),
@@ -432,8 +467,16 @@ def cleanup_restored_build(workspace, identity, cleanup_safe):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare-transfer", "cleanup-transfer"))
+    parser.add_argument("command", choices=("prepare-transfer", "cleanup-transfer", "record-os-build",
+                                            "check-os-build"))
     args = parser.parse_args()
+    if args.command in ("record-os-build", "check-os-build"):
+        # Neither command needs a workspace or touches the transfer tree.
+        try:
+            (record_os_build if args.command == "record-os-build" else check_os_build)(os.environ)
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            raise SystemExit(f"{args.command}: {error}") from None
+        return
     workspace = Path(os.environ["GITHUB_WORKSPACE"])
     require(workspace.resolve(strict=True) == workspace, "workspace must be canonical")
     if args.command == "prepare-transfer":
