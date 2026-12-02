@@ -213,6 +213,51 @@ struct ClaudeNativeProfileFetchTests {
             } catch {
                 #expect((error is CancellationError) == cancelled)
                 #expect(strategy.shouldFallback(on: error, context: context) == !cancelled)
+                if !cancelled {
+                    guard case ClaudeNativeProfileSelectionError.unavailable = error else {
+                        Issue.record("ClaudeNativeProfileSelectionError must not be double-wrapped: \(error)")
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    func `background CLI unavailability reports manual refresh hint instead of removed profile`() async throws {
+        try await self.withNativeFixture(named: true, expired: false) { baseEnvironment, _ in
+            var environment = baseEnvironment
+            environment["CLAUDE_CLI_PATH"] = "/bin/echo"
+            try Self.writeAccountID("selected-uuid", environment: environment)
+            let strategy = ClaudeNativeProfileFetchStrategy(base: ClaudeCLIFetchStrategy(
+                useWebExtras: false,
+                includePrepaidBalance: false,
+                manualCookieHeader: nil,
+                browserDetection: BrowserDetection(cacheTTL: 0),
+                hasWebFallback: false))
+            let context = self.context(environment: environment, source: .auto)
+            await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
+                await KeychainAccessGate.withTaskOverrideForTesting(false) {
+                    await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.onlyOnUserAction) {
+                        await ClaudeOAuthFetchStrategy.$directCredentialIsMissingOverride.withValue(false) {
+                            await ProviderInteractionContext.$current.withValue(.background) {
+                                do {
+                                    _ = try await strategy.fetch(context)
+                                    Issue.record("Background CLI fetch without established marker must fail")
+                                } catch let error as ClaudeNativeProfileSelectionError {
+                                    guard case .backgroundRefreshUnavailable = error else {
+                                        Issue.record("Expected backgroundRefreshUnavailable, got \(error)")
+                                        return
+                                    }
+                                    #expect(error.localizedDescription.contains("manual Refresh"))
+                                    #expect(!error.localizedDescription.contains("removed"))
+                                } catch {
+                                    Issue.record("Unexpected error: \(error)")
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

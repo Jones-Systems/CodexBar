@@ -7,33 +7,46 @@ import Testing
 /// behind a summary row, and per-account expansion back to full cards.
 struct AccountMenuLayoutPlannerTests {
     @Test
-    func `limiting windows retain planner order and exclude synthetic and unknown usage`() {
-        let known = RateWindow(usedPercent: 80, windowMinutes: 10080, resetsAt: Self.now, resetDescription: nil)
+    func `limiting windows prefer weekly over session and model scoped extras`() {
+        let weekly = RateWindow(usedPercent: 31, windowMinutes: 10080, resetsAt: Self.now, resetDescription: nil)
+        let session = RateWindow(usedPercent: 1, windowMinutes: 300, resetsAt: Self.now, resetDescription: nil)
+        let fable = RateWindow(usedPercent: 50, windowMinutes: 10080, resetsAt: Self.now, resetDescription: nil)
         let unknown = RateWindow(usedPercent: 100, windowMinutes: 10080, resetsAt: Self.now, resetDescription: nil)
         let row = ProviderAccountUsageSnapshot(
-            id: .init(source: "synthetic", opaqueID: "limits"),
+            id: .init(source: "claude-native-profile", opaqueID: "jace"),
             provider: .claude,
-            displayLabel: "Synthetic",
+            displayLabel: "Jace",
             isActive: false,
             snapshot: UsageSnapshot(
-                primary: RateWindow(
-                    usedPercent: 100,
-                    windowMinutes: 300,
-                    resetsAt: nil,
-                    resetDescription: nil,
-                    isSyntheticPlaceholder: true),
-                secondary: known,
+                primary: session,
+                secondary: weekly,
                 extraRateWindows: [
                     NamedRateWindow(id: "unknown", title: "Unknown", window: unknown, usageKnown: false),
-                    NamedRateWindow(id: "known", title: "Known", window: known),
+                    NamedRateWindow(id: "fable", title: "Fable only", window: fable),
                 ],
                 updatedAt: Self.now),
             error: nil,
             sourceLabel: nil)
         let windows = AccountMenuLayoutPlanner.limitingWindows(for: row)
-        #expect(windows == [known, known])
+        #expect(windows == [weekly])
         #expect(windows.first?.remainingPercent == AccountMenuLayoutPlanner.headroomPercent(for: row))
-        #expect(AccountMenuLayoutPlanner.headroomPercent(for: row) == 20)
+        #expect(AccountMenuLayoutPlanner.headroomPercent(for: row) == 69)
+    }
+
+    @Test
+    func `limiting windows ignore lower five hour session when weekly window is present`() {
+        let session = RateWindow(usedPercent: 85, windowMinutes: 300, resetsAt: Self.now, resetDescription: nil)
+        let weekly = RateWindow(usedPercent: 18, windowMinutes: 10080, resetsAt: Self.now, resetDescription: nil)
+        let row = ProviderAccountUsageSnapshot(
+            id: .init(source: "codex-account", opaqueID: "malcolm"),
+            provider: .codex,
+            displayLabel: "Malcolm",
+            isActive: false,
+            snapshot: UsageSnapshot(primary: session, secondary: weekly, updatedAt: Self.now),
+            error: nil,
+            sourceLabel: nil)
+        #expect(AccountMenuLayoutPlanner.headroomPercent(for: row) == 82)
+        #expect(AccountMenuLayoutPlanner.limitingWindows(for: row) == [weekly])
     }
 
     @Test
@@ -157,11 +170,11 @@ struct AccountMenuLayoutPlannerTests {
         #expect(first.opaqueID == "1")
 
         let compacts = self.compactRows(in: plan)
-        #expect(compacts.map(\.label) == ["burner@example.com", "spare@example.com"])
+        #expect(compacts.map(\.label) == ["burner@example.com", "work@example.com"])
 
         let constrained = compacts[0]
-        #expect(constrained.headroomPercent == 0)
-        #expect(constrained.severity == .critical)
+        #expect(constrained.headroomPercent == 43)
+        #expect(constrained.severity == .warning)
         #expect(constrained.constraintDetail == "Fable 0% · Weekly 43%")
         #expect(!constrained.isBestCandidate)
 
@@ -183,7 +196,7 @@ struct AccountMenuLayoutPlannerTests {
         #expect(plan.rows[0] == .card(accounts[0].id))
         #expect(plan.rows[1] == .card(constrained))
         let compacts = self.compactRows(in: plan)
-        #expect(compacts.map(\.label) == ["spare@example.com"])
+        #expect(compacts.map(\.label) == ["work@example.com"])
         #expect(plan.rows.last == .collapsedHealthy(count: 3))
     }
 
@@ -195,8 +208,8 @@ struct AccountMenuLayoutPlannerTests {
         #expect(compacts.map(\.label) == [
             "burner@example.com",
             "team@example.com",
-            "work@example.com",
             "backup@example.com",
+            "work@example.com",
             "spare@example.com",
         ])
         #expect(!plan.rows.contains { row in
@@ -230,6 +243,13 @@ struct AccountMenuLayoutPlannerTests {
     @Test
     func `best candidate requires activation support`() {
         var accounts = self.screenshotFixture()
+        accounts[1] = self.account(
+            slot: 2,
+            email: "work@example.com",
+            canActivate: false,
+            sessionUsed: 3,
+            weeklyUsed: 0,
+            scopedUsed: [("Fable", 3)])
         accounts[2] = self.account(
             slot: 3,
             email: "spare@example.com",
@@ -282,7 +302,7 @@ struct AccountMenuLayoutPlannerTests {
         }
         #expect(row.accountID == accounts[0].id)
         #expect(row.label == accounts[0].displayLabel)
-        #expect(row.headroomPercent == 96)
+        #expect(row.headroomPercent == 99)
         #expect(!row.isBestCandidate)
         #expect(Array(collapsed.rows.dropFirst()) == Array(initial.rows.dropFirst()))
         let expanded = AccountMenuLayoutPlanner.plan(accounts: accounts, expandedAccountIDs: [accounts[0].id])
@@ -310,7 +330,7 @@ struct AccountMenuLayoutPlannerTests {
 
         #expect(plan.rows.first == .card(accounts[0].id))
         #expect(self.compactRows(in: plan).map(\.accountID) == [
-            accounts[4].id, accounts[6].id, accounts[3].id, accounts[2].id,
+            accounts[4].id, accounts[6].id, accounts[3].id, accounts[1].id,
         ])
         #expect(plan.rows.last == .collapsedHealthy(count: 2))
         #expect(plan.rows.count == 6)
@@ -318,7 +338,7 @@ struct AccountMenuLayoutPlannerTests {
             accounts: accounts, healthyTailExpanded: true, minimumVisibleAccountCount: 5)
         #expect(revealed.rows.count == 7)
         #expect(self.compactRows(in: revealed).map(\.accountID) == [
-            accounts[4].id, accounts[6].id, accounts[3].id, accounts[1].id, accounts[5].id, accounts[2].id,
+            accounts[4].id, accounts[6].id, accounts[3].id, accounts[5].id, accounts[1].id, accounts[2].id,
         ])
     }
 
@@ -328,11 +348,11 @@ struct AccountMenuLayoutPlannerTests {
         let plan = AccountMenuLayoutPlanner.plan(accounts: accounts, minimumVisibleAccountCount: 5)
         #expect(plan == AccountMenuLayoutPlanner.plan(accounts: accounts, healthyTailExpanded: true))
 
-        let collapsed = AccountMenuLayoutPlanner.plan(accounts: accounts, collapsedAccountIDs: [accounts[1].id])
-        #expect(self.compactRows(in: collapsed).contains { $0.accountID == accounts[1].id })
+        let collapsed = AccountMenuLayoutPlanner.plan(accounts: accounts, collapsedAccountIDs: [accounts[5].id])
+        #expect(self.compactRows(in: collapsed).contains { $0.accountID == accounts[5].id })
         #expect(collapsed.rows.last == .collapsedHealthy(count: 2))
-        let expanded = AccountMenuLayoutPlanner.plan(accounts: accounts, expandedAccountIDs: [accounts[1].id])
-        #expect(expanded.rows.contains(.card(accounts[1].id)))
+        let expanded = AccountMenuLayoutPlanner.plan(accounts: accounts, expandedAccountIDs: [accounts[5].id])
+        #expect(expanded.rows.contains(.card(accounts[5].id)))
         #expect(expanded.rows.last == .collapsedHealthy(count: 2))
     }
 
@@ -383,7 +403,7 @@ struct AccountMenuLayoutPlannerTests {
             policy: .init(compactLayoutMinimumAccountCount: 1, minimumCollapsedHealthyRowCount: 1))
         #expect(plan.rows.first == .card(accounts[0].id))
         #expect(self.compactRows(in: plan).map(\.accountID) == [
-            accounts[4].id, accounts[3].id, accounts[1].id, accounts[2].id,
+            accounts[4].id, accounts[3].id, accounts[5].id, accounts[1].id,
         ])
         #expect(plan.rows.last == .collapsedHealthy(count: 1))
         #expect(AccountMenuLayoutPlanner.plan(accounts: accounts, minimumVisibleAccountCount: 5).rows.count == 6)

@@ -156,9 +156,10 @@ public enum AccountMenuLayoutPlanner {
         return .healthy
     }
 
-    /// Lowest remaining percent across the account's real usage windows.
+    /// Remaining percent for the account's primary summary window: Weekly when present,
+    /// falling back to Session and then remaining windows only when Weekly is absent.
     public static func headroomPercent(for account: ProviderAccountUsageSnapshot) -> Double? {
-        self.labeledWindows(for: account).map(\.window.remainingPercent).min()
+        self.summaryWindows(for: account).map(\.remainingPercent).min()
     }
 
     private static func sortedCompactRows(for accounts: [ProviderAccountUsageSnapshot]) -> [CompactRow] {
@@ -180,7 +181,7 @@ public enum AccountMenuLayoutPlanner {
         isBestCandidate: Bool) -> CompactRow
     {
         let windows = self.labeledWindows(for: account)
-        let headroom = windows.map(\.window.remainingPercent).min()
+        let headroom = self.headroomPercent(for: account)
         let constrained = windows
             .filter { $0.window.remainingPercent <= self.warningHeadroomPercent }
             .sorted { $0.window.remainingPercent < $1.window.remainingPercent }
@@ -214,9 +215,27 @@ public enum AccountMenuLayoutPlanner {
     }
 
     public static func limitingWindows(for account: ProviderAccountUsageSnapshot) -> [RateWindow] {
-        let windows = self.labeledWindows(for: account).map(\.window)
+        let windows = self.summaryWindows(for: account)
         guard let minimum = windows.map(\.remainingPercent).min() else { return [] }
         return windows.filter { $0.remainingPercent == minimum }
+    }
+
+    private static func summaryWindows(for account: ProviderAccountUsageSnapshot) -> [RateWindow] {
+        guard let snapshot = account.snapshot else { return [] }
+        if let secondary = snapshot.secondary, !secondary.isSyntheticPlaceholder {
+            return [secondary]
+        }
+        if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
+            return [primary]
+        }
+        var fallback: [RateWindow] = []
+        if let tertiary = snapshot.tertiary {
+            fallback.append(tertiary)
+        }
+        for extra in snapshot.extraRateWindows ?? [] where extra.usageKnown {
+            fallback.append(extra.window)
+        }
+        return fallback
     }
 
     private static func labeledWindows(

@@ -6,8 +6,8 @@ public enum AntigravityProviderDescriptor {
         metadata: ProviderMetadata(
             id: .antigravity,
             displayName: "Antigravity",
-            sessionLabel: "Most used five-hour limit",
-            weeklyLabel: "Most used weekly limit",
+            sessionLabel: "Session",
+            weeklyLabel: "Weekly",
             opusLabel: nil,
             supportsOpus: false,
             supportsCredits: false,
@@ -26,7 +26,6 @@ public enum AntigravityProviderDescriptor {
         tokenCost: ProviderTokenCostConfig(
             supportsTokenCost: false,
             noDataMessage: { "Antigravity does not report costs through this source." }),
-        presentation: ProviderUsagePresentation(extraRateWindowSelector: { $0.extraRateWindows ?? [] }),
         fetchPlan: ProviderFetchPlan(
             sourceModes: [.auto, .cli],
             pipeline: ProviderFetchPipeline(resolveStrategies: { _ in [AntigravityQuotaStrategy()] })),

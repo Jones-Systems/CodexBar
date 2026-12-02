@@ -57,4 +57,22 @@ struct AntigravityQuotaTests {
         #expect(config.providerConfig(for: .antigravity)?.enabled == true)
         #expect(!AntigravityProviderDescriptor.descriptor.fetchPlan.sourceModes.contains(.oauth))
     }
+
+    @Test
+    func `uses standard session and weekly labels without duplicating bucket rows`() throws {
+        let descriptor = AntigravityProviderDescriptor.descriptor
+        #expect(descriptor.metadata.sessionLabel == "Session")
+        #expect(descriptor.metadata.weeklyLabel == "Weekly")
+
+        let output = """
+        {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
+            {"name":"Gemini Models","buckets":[
+                {"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.91},
+                {"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.97}
+            ]}
+        ]}}}
+        """
+        let snapshot = try AntigravityQuota.parse(output)
+        #expect(descriptor.presentation.extraRateWindows(snapshot: snapshot).isEmpty)
+    }
 }
