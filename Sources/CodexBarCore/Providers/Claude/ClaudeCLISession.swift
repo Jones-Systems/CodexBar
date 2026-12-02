@@ -279,6 +279,8 @@ actor ClaudeCLISession {
         let deadline = Date().addingTimeInterval(timeout)
         var lastOutputAt = Date()
         var lastEnterAt = Date()
+        var lastCommandSentAt = Date()
+        var commandResendCount = 0
         var stoppedEarly = false
         // Only send periodic Enter when the caller explicitly asks for it (used for /usage rendering).
         // For /status, periodic input can keep producing output and prevent idle-timeout short-circuiting.
@@ -322,6 +324,17 @@ actor ClaudeCLISession {
             {
                 stoppedEarly = true
                 break
+            }
+
+            if trimmed == "/usage",
+               commandResendCount < 2,
+               Date().timeIntervalSince(lastCommandSentAt) >= 4.0,
+               !Self.usageCommandAppearsActive(normalizedScan)
+            {
+                try? self.send(trimmed)
+                try? self.send("\r")
+                lastCommandSentAt = Date()
+                commandResendCount += 1
             }
 
             self.sendPeriodicEnterIfNeeded(every: effectiveEnterEvery, lastEnterAt: &lastEnterAt)
@@ -636,6 +649,14 @@ actor ClaudeCLISession {
     {
         guard let idleTimeout, !bufferIsEmpty else { return false }
         return Date().timeIntervalSince(lastOutputAt) >= idleTimeout
+    }
+
+    private static func usageCommandAppearsActive(_ normalizedText: String) -> Bool {
+        normalizedText.contains("currentsession")
+            || normalizedText.contains("loadingusage")
+            || normalizedText.contains("showplan")
+            || normalizedText.contains("failedtoloadusagedata")
+            || normalizedText.contains("currentlyusingyoursubscription")
     }
 
     private func sendPeriodicEnterIfNeeded(every: TimeInterval?, lastEnterAt: inout Date) {

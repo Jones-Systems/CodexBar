@@ -1068,8 +1068,7 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
                 throw error
             }
             if let backgroundAvailabilityMarker,
-               !(ClaudeCLIBackgroundAvailability.isEstablished(backgroundAvailabilityMarker) &&
-                   Self.isTransientBackgroundFailure(error))
+               !Self.isTransientBackgroundFailure(error)
             {
                 ClaudeCLIBackgroundAvailability.revoke(backgroundAvailabilityMarker)
             }
