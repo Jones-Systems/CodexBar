@@ -62,10 +62,16 @@ extension UsageStore {
     }
 
     nonisolated static func isClaudeCLIRateLimitFailure(_ error: Error) -> Bool {
-        ClaudeUsageFetcher.isCLIRateLimitError(error)
+        if case let ClaudeNativeProfileSelectionError.usageUnavailable(underlying) = error {
+            return self.isClaudeCLIRateLimitFailure(underlying)
+        }
+        return ClaudeUsageFetcher.isCLIRateLimitError(error)
     }
 
     nonisolated static func isClaudeCLIUsageParseFailure(_ error: Error) -> Bool {
+        if case let ClaudeNativeProfileSelectionError.usageUnavailable(underlying) = error {
+            return self.isClaudeCLIUsageParseFailure(underlying)
+        }
         if case let ClaudeStatusProbeError.parseFailed(message) = error {
             return !ClaudeStatusProbe.isSubscriptionQuotaUnavailableDescription(message)
         }

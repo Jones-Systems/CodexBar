@@ -1447,7 +1447,10 @@ extension UsageStore {
         }
     }
 
-    private static func isClaudeUsageProbeTimeout(_ error: Error) -> Bool {
+    nonisolated static func isClaudeUsageProbeTimeout(_ error: Error) -> Bool {
+        if case let ClaudeNativeProfileSelectionError.usageUnavailable(underlying) = error {
+            return self.isClaudeUsageProbeTimeout(underlying)
+        }
         if case ClaudeStatusProbeError.timedOut = error {
             return true
         }

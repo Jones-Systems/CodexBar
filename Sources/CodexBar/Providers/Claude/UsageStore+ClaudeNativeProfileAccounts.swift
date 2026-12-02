@@ -159,8 +159,10 @@ extension UsageStore {
                     error = nil
                     sourceLabel = result.sourceLabel
                 case let .failure(failure):
+                    let preservesTransientPriorSnapshot = old?.snapshot != nil && old?.error == nil &&
+                        (Self.isClaudeUsageProbeTimeout(failure) || Self.isClaudeCLIRateLimitFailure(failure))
                     snapshot = old?.snapshot
-                    error = failure.localizedDescription
+                    error = preservesTransientPriorSnapshot ? nil : failure.localizedDescription
                     sourceLabel = old?.sourceLabel
                 }
                 self.replaceNativeProfileRow(self.nativeProfileAccount(
