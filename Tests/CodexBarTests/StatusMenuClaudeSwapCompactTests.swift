@@ -137,8 +137,8 @@ final class StatusMenuClaudeSwapCompactTests: XCTestCase {
         XCTAssertEqual(ids, [
             "claudeSwapCard-1",
             "claudeSwapCompact-5",
-            "claudeSwapCompact-4",
             "claudeSwapCompact-2",
+            "claudeSwapCompact-4",
             "claudeSwapCompact-6",
             "claudeSwapCompact-3",
         ])
