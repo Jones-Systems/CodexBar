@@ -80,6 +80,7 @@ public enum ClaudeNativeProfileSelection {
 
 public enum ClaudeNativeProfileSelectionError: LocalizedError, Sendable {
     case unavailable
+    case backgroundRefreshUnavailable
     case independentCredential
     case usageUnavailable(any Error)
 
@@ -88,6 +89,8 @@ public enum ClaudeNativeProfileSelectionError: LocalizedError, Sendable {
         case .unavailable:
             "Selected Claude native profile is unavailable, removed, or has invalid enrollment metadata. " +
                 "Choose an enrolled profile in Claude Settings."
+        case .backgroundRefreshUnavailable:
+            "Selected Claude native profile needs a manual Refresh to enable background CLI usage updates."
         case .independentCredential:
             "Selected Claude native profile has no usable native credential. Independent CodexBar credentials " +
                 "cannot stand in for this profile."

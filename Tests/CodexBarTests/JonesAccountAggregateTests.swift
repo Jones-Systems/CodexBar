@@ -156,15 +156,62 @@ struct JonesAccountAggregateTests {
     }
 
     @Test
-    func `rounding and tertiary constraint match compact account rows`() throws {
+    func `rounding and weekly preference match compact account rows`() throws {
         let account = self.visible("malcolm")
         let row = self.row("malcolm", remaining: 98.9, tertiaryRemaining: 24.6)
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection([account]), accounts: [row]))
         let headroom = try #require(AccountMenuLayoutPlanner.headroomPercent(for: row))
         #expect(total.summedRemainingPercent == Int(headroom.rounded()))
-        #expect(total.summedRemainingPercent == 25)
-        #expect(total.normalizedPercent == 5)
+        #expect(total.summedRemainingPercent == 99)
+        #expect(total.normalizedPercent == 19.8)
+    }
+
+    @Test
+    func `Claude total remaining uses weekly headroom instead of fable or five hour session`() throws {
+        let jace = ProviderAccountUsageSnapshot(
+            id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "jace"),
+            provider: .claude,
+            displayLabel: "Jace",
+            isActive: false,
+            snapshot: UsageSnapshot(
+                primary: RateWindow(
+                    usedPercent: 1,
+                    windowMinutes: 300,
+                    resetsAt: Self.now.addingTimeInterval(3 * 3600),
+                    resetDescription: nil),
+                secondary: RateWindow(
+                    usedPercent: 31,
+                    windowMinutes: 10080,
+                    resetsAt: Self.now.addingTimeInterval(2 * 86400),
+                    resetDescription: nil),
+                extraRateWindows: [
+                    NamedRateWindow(
+                        id: "claude-weekly-scoped-fable",
+                        title: "Fable only",
+                        window: RateWindow(
+                            usedPercent: 50,
+                            windowMinutes: 10080,
+                            resetsAt: Self.now.addingTimeInterval(2 * 86400),
+                            resetDescription: nil)),
+                ],
+                updatedAt: Self.now,
+                identity: ProviderIdentitySnapshot(
+                    providerID: .claude,
+                    accountEmail: nil,
+                    accountOrganization: nil,
+                    loginMethod: nil,
+                    accountID: "jace-id")),
+            error: nil,
+            sourceLabel: "claude")
+        let total = try #require(JonesAccountAggregate.claude(
+            enrolledAliases: ["default", "jace"],
+            accounts: [jace],
+            now: Self.now))
+        #expect(total.reportingCount == 1)
+        #expect(total.summedRemainingPercent == 69)
+        #expect(total.normalizedPercent == 34.5)
+        #expect(total.remainingLabel == "≥69% / 200%")
     }
 
     @Test
@@ -273,16 +320,16 @@ struct JonesAccountAggregateTests {
                 remaining: 50,
                 windowMinutes: index == 0 ? 300 : 10080,
                 resetsAt: Self.now.addingTimeInterval(index == 0 ? 9000 : 10080 * 60 * 0.8),
-                secondary: weekly)
+                secondary: index == 0 ? nil : weekly)
         }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
         #expect(total.paceTargetPercent == 370)
         #expect(total.paceMarkerPercent == 74)
-        #expect(total.summedRemainingPercent == 250)
+        #expect(total.summedRemainingPercent == 410)
     }
 
-    @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration", "credit"])
+    @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration"])
     func `invalid limiting timing hides pacing without changing actual coverage`(kind: String) throws {
         let aliases = JonesAccountAggregate.codexAliases
         var rows = aliases.map {
@@ -290,7 +337,6 @@ struct JonesAccountAggregateTests {
         }
         rows[0] = self.row(
             aliases[0],
-            tertiaryRemaining: kind == "credit" ? 20 : nil,
             windowMinutes: kind == "missing-duration" ? nil : kind == "zero-duration" ? 0 : 300,
             resetsAt: kind == "missing-reset" ? nil : Self.now.addingTimeInterval(
                 kind == "past-reset" ? -1 : kind == "future-reset" ? 18001 : 9000))
@@ -324,7 +370,7 @@ struct JonesAccountAggregateTests {
     }
 
     @Test(arguments: [false, true])
-    func `tied limits use the latest valid reset and planner order for equal resets`(equalReset: Bool) throws {
+    func `weekly window controls pacing even when session has an earlier or equal reset`(equalReset: Bool) throws {
         let aliases = JonesAccountAggregate.codexAliases
         let reset = Self.now.addingTimeInterval(9000)
         let weekly = RateWindow(
@@ -337,7 +383,10 @@ struct JonesAccountAggregateTests {
         }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
-        #expect(total.paceTargetPercent == (equalReset ? 250 : 400))
+        let expectedPace = try #require(UsagePace.weekly(
+            window: weekly, now: Self.now, defaultWindowMinutes: 10080))
+        let expectedTarget = Int((100 - expectedPace.expectedUsedPercent).rounded()) * aliases.count
+        #expect(total.paceTargetPercent == expectedTarget)
         let missingSession = aliases.map { self.row($0, secondary: weekly) }
         let fallback = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: missingSession, now: Self.now))

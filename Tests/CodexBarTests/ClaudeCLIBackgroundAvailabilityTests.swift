@@ -114,6 +114,33 @@ struct ClaudeCLIBackgroundAvailabilityTests {
     }
 
     @Test
+    func `transient timeout does not revoke an established background marker`() async throws {
+        let strategy = self.makeStrategy()
+        let profile = try self.makeProfile(accountID: "account-a")
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        let context = self.makeContext(environment: profile.environment)
+        let fetchOverride: @Sendable (String, TimeInterval, Bool) async throws
+            -> ClaudeStatusSnapshot = { _, _, _ in
+                throw ClaudeStatusProbeError.timedOut
+            }
+
+        await self.withBackgroundGates(
+            keychainDisabled: false,
+            promptMode: .always,
+            establishedBinary: "/bin/echo",
+            establishedEnvironment: context.env)
+        {
+            #expect(await strategy.isAvailable(context))
+            await #expect(throws: ClaudeStatusProbeError.self) {
+                try await ClaudeStatusProbe.$fetchOverride.withValue(fetchOverride) {
+                    try await strategy.fetch(context)
+                }
+            }
+            #expect(await strategy.isAvailable(context))
+        }
+    }
+
+    @Test
     func `enabled Keychain revocation is not bypassed by the OAuth absence deadlock breaker`() async throws {
         let strategy = self.makeStrategy()
         let profile = try self.makeProfile(accountID: "account-a")

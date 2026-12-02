@@ -1067,7 +1067,10 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
             if Task.isCancelled || ClaudeOAuthFetchError.isCancellation(error) {
                 throw error
             }
-            if let backgroundAvailabilityMarker {
+            if let backgroundAvailabilityMarker,
+               !(ClaudeCLIBackgroundAvailability.isEstablished(backgroundAvailabilityMarker) &&
+                   Self.isTransientBackgroundFailure(error))
+            {
                 ClaudeCLIBackgroundAvailability.revoke(backgroundAvailabilityMarker)
             }
             throw error
@@ -1098,6 +1101,19 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
             environment: context.env,
             useWebExtras: self.useWebExtras,
             includePrepaidBalance: self.includePrepaidBalance && context.includeOptionalUsage)
+    }
+
+    private static func isTransientBackgroundFailure(_ error: Error) -> Bool {
+        if case ClaudeStatusProbeError.timedOut = error {
+            return true
+        }
+        if ClaudeUsageFetcher.isCLIRateLimitError(error) {
+            return true
+        }
+        if case let ClaudeStatusProbeError.parseFailed(message) = error {
+            return message.lowercased().contains("still loading usage")
+        }
+        return false
     }
 
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {
@@ -1153,7 +1169,11 @@ enum ClaudeCLIBackgroundAvailability {
 
     static func isEstablished(binary: String, environment: [String: String]) -> Bool {
         guard let marker = self.captureMarker(binary: binary, environment: environment) else { return false }
-        return self.store.contains(marker)
+        return self.isEstablished(marker)
+    }
+
+    static func isEstablished(_ marker: Marker) -> Bool {
+        self.store.contains(marker)
     }
 
     static func allowsOpaqueChildExecution(binary: String, environment: [String: String]) -> Bool {
