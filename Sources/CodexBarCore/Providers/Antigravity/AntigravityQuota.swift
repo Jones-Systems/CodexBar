@@ -102,11 +102,13 @@ enum AntigravityQuota {
                 return window
             }
         }
-        guard !windows.isEmpty else { throw QuotaError.noQuota }
+        let primary = Self.bindingWindow(windows, minutes: 300)
+        let secondary = Self.bindingWindow(windows, minutes: 10080)
+        guard primary != nil || secondary != nil else { throw QuotaError.noQuota }
         return UsageSnapshot(
-            primary: Self.bindingWindow(windows, minutes: 300),
-            secondary: Self.bindingWindow(windows, minutes: 10080),
-            extraRateWindows: windows,
+            primary: primary,
+            secondary: secondary,
+            extraRateWindows: nil,
             updatedAt: now,
             dataConfidence: .percentOnly)
     }
