@@ -240,6 +240,7 @@ final class SettingsStore {
     var costUsageSettingsRevision: UInt64 = 0
     var providerOrder: [ProviderInstanceID] = []
     var providerEnablement: [ProviderInstanceID: Bool] = [:]
+    var antigravityJonesCodeProfiles = JonesCodeProviderDiscovery.discover().antigravity
     @ObservationIgnored var providerEnablementRevisions: [ProviderInstanceID: UInt64] = [:]
     @ObservationIgnored var providerConfigRevisions: [ProviderInstanceID: UInt64] = [:]
     @ObservationIgnored var providerConfigFingerprints: [ProviderInstanceID: Data] = [:]
@@ -932,7 +933,8 @@ extension SettingsStore {
         enablement.reserveCapacity(metadata.count)
         for provider in UsageProvider.allCases {
             let instanceID = provider.instanceID
-            let defaultEnabled = metadata[provider]?.defaultEnabled ?? false
+            let defaultEnabled = metadata[provider]?.defaultEnabled == true
+                || (provider == .antigravity && !self.antigravityJonesCodeProfiles.isEmpty)
             let providerConfig = config.providerConfig(for: instanceID) ?? ProviderConfig(id: instanceID)
             let isEnabled = providerConfig.enabled ?? defaultEnabled
             if let previous = self.providerEnablement[instanceID], previous != isEnabled {

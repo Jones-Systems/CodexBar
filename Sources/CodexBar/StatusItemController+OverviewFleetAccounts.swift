@@ -91,7 +91,7 @@ extension StatusItemController {
         model: UsageMenuCardView.Model,
         now: Date = Date()) -> MenuCardCompactAccountRowView.Model
     {
-        // Provider-specific by design: Codex and Claude resolve cached selected-account labels before redaction.
+        // Resolve the selected provider account label before redaction.
         let label: String = switch provider {
         case .codex:
             self.selectedCodexAccountDisplayLabel() ?? model.email
@@ -99,8 +99,8 @@ extension StatusItemController {
             self.store.selectedClaudeNativeProfileDisplayLabel()
                 ?? self.store.claudeNativeProfileAccountsForDisplay().first(where: \.isActive)?.displayLabel
                 ?? model.email
-        default:
-            model.providerName
+        case .antigravity:
+            self.settings.selectedAntigravityJonesCodeProfile?.displayName ?? model.providerName
         }
         return JonesCompactAccountPresentation.overviewSummaryRow(
             .init(

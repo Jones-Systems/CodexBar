@@ -13,8 +13,15 @@ public enum ClaudeFleetProfileDiscovery {
         public let alias: String
         public let home: String
         public let configDirectory: String?
-        public let nativeCLI: String
+        public let nativeCLI: String?
         public let store: String
+        public var displayName: String?
+        public var secureStorageConfigDirectory: String?
+        public var legacyAlias: String?
+
+        public var isJonesCodeProfile: Bool {
+            self.displayName != nil
+        }
     }
 
     public enum Result: Equatable, Sendable {
@@ -25,6 +32,15 @@ public enum ClaudeFleetProfileDiscovery {
         public var profiles: [Profile] {
             guard case let .available(profiles) = self else { return [] }
             return profiles
+        }
+
+        public func profile(for alias: String) -> Profile? {
+            self.profiles.first { $0.alias == alias }
+                ?? self.profiles.first { $0.legacyAlias == alias }
+        }
+
+        public var defaultJonesCodeAlias: String? {
+            self.profiles.first(where: \.isJonesCodeProfile)?.alias
         }
     }
 
@@ -38,10 +54,52 @@ public enum ClaudeFleetProfileDiscovery {
         #if DEBUG
         if let override = self.discoveryOverride { return override }
         #endif
-        guard !TestProcessSafety.isRunningUnderTests(),
-              ProcessInfo.processInfo.environment["CODEXBAR_TEST_CODEX_FILE_ISOLATION"] != "1"
-        else { return .unavailable("Fleet discovery is disabled in tests") }
-        return self.discover(actualHome: FileManager.default.homeDirectoryForCurrentUser, load: self.readBinding)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let jonesCode = JonesCodeProviderDiscovery.discover(home: home)
+        let fleet: Result = if TestProcessSafety.isRunningUnderTests() ||
+            ProcessInfo.processInfo.environment["CODEXBAR_TEST_CODEX_FILE_ISOLATION"] == "1"
+        {
+            .unavailable("Fleet discovery is disabled in tests")
+        } else {
+            self.discover(actualHome: home, load: self.readBinding)
+        }
+        return self.resolve(jonesCode: jonesCode, fleet: fleet, actualHome: home)
+    }
+
+    public static func resolve(
+        jonesCode: JonesCodeProviderDiscovery.Profiles, fleet: Result, actualHome: URL) -> Result
+    {
+        guard jonesCode.hasClaudeConfiguration else { return fleet }
+        let home = actualHome.standardizedFileURL.path
+        return .available(jonesCode.claude.map { instance in
+            let legacyAlias = self.legacyAlias(for: instance, home: home)
+            let enrolled = legacyAlias.flatMap { fleet.profile(for: $0) }
+            return Profile(
+                alias: instance.instanceId,
+                home: home,
+                configDirectory: instance.configDirectoryPath,
+                nativeCLI: instance.binaryPath ?? enrolled?.nativeCLI,
+                store: enrolled?.store ?? "jones-code",
+                displayName: instance.displayName,
+                secureStorageConfigDirectory: instance.secureStorageConfigDirectoryPath,
+                legacyAlias: legacyAlias)
+        })
+    }
+
+    private static func legacyAlias(for instance: JonesCodeProviderDiscovery.ClaudeProfile, home: String) -> String? {
+        // The native default and explicitly scoped Keychain services are distinct.
+        guard instance.secureStorageConfigDirectoryPath == nil else { return nil }
+        switch instance.instanceId {
+        case "claudeAgent" where instance.configDirectoryPath == nil:
+            return "default"
+        case "claudeAgent_jace_claude":
+            guard let path = instance.configDirectoryPath, path.hasPrefix("/"),
+                  URL(fileURLWithPath: path).standardizedFileURL.path == home + "/.claude-t3/jace"
+            else { return nil }
+            return "jace"
+        default:
+            return nil
+        }
     }
 
     public static func discover(actualHome: URL, load: (URL, Int) throws -> Data?) -> Result {

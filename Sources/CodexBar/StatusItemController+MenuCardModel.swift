@@ -117,7 +117,9 @@ extension StatusItemController {
             accountDisplayLabel: accountDisplayLabelOverride
                 ?? (target == .codex && surface == .liveCard ? self.selectedCodexAccountDisplayLabel() : nil)
                 ?? (target == .claude && surface == .liveCard
-                    ? self.store.selectedClaudeNativeProfileDisplayLabel() : nil),
+                    ? self.store.selectedClaudeNativeProfileDisplayLabel() : nil)
+                ?? (target == .antigravity && surface == .liveCard
+                    ? self.settings.selectedAntigravityJonesCodeProfile?.displayName : nil),
             planOverride: planOverride,
             isRefreshing: isRefreshingOverride ?? self.store.shouldShowRefreshingMenuCardIndicator(for: target),
             // Provider-level errors can belong to a different account, so

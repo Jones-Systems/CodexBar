@@ -93,7 +93,9 @@ extension SettingsStore {
     }
 
     var codexProfileHomePaths: [String] {
-        self.combinedCodexProfileHomePaths(fleetPaths: self.codexFleetProfileHomePaths)
+        Self.normalizedCodexProfileHomePaths(
+            self.combinedCodexProfileHomePaths(fleetPaths: self.codexFleetProfileHomePaths)
+                + JonesCodeProviderDiscovery.discover().codexByHome.keys.sorted())
     }
 
     private func combinedCodexProfileHomePaths(fleetPaths: [String]) -> [String] {
@@ -266,13 +268,15 @@ extension SettingsStore {
         let activeSource = activeSourceOverride ?? self.codexPersistedActiveSource
         let cacheInterval = Self.codexAccountReconciliationSnapshotCacheInterval
         let fleetPaths = self.codexFleetProfileHomePaths
-        let profileHomePaths = self.combinedCodexProfileHomePaths(fleetPaths: fleetPaths)
+        let jonesProfiles = JonesCodeProviderDiscovery.discover().codexByHome
+        let profileHomePaths = self.combinedCodexProfileHomePaths(fleetPaths: fleetPaths) + jonesProfiles.keys.sorted()
         let now = Date()
         if cacheInterval > 0,
            let cached = self.cachedCodexAccountReconciliationSnapshot,
            cached.activeSource == activeSource,
-           cached.snapshot.profileHomePaths == profileHomePaths,
+           cached.snapshot.profileHomePaths == Self.normalizedCodexProfileHomePaths(profileHomePaths),
            cached.snapshot.fleetProfileHomePaths == fleetPaths,
+           cached.snapshot.jonesCodeProfiles == jonesProfiles,
            now.timeIntervalSince(cached.loadedAt) < cacheInterval
         {
             return cached.snapshot
@@ -410,6 +414,7 @@ extension SettingsStore {
 
     private func codexAccountReconciler(activeSource: CodexActiveSource) -> DefaultCodexAccountReconciler {
         let baseEnvironment = self.codexReconciliationEnvironment()
+        let jonesProfiles = JonesCodeProviderDiscovery.discover().codexByHome
         let fleetPaths = self.codexFleetProfileHomePaths
         let profileHomePaths = self.combinedCodexProfileHomePaths(fleetPaths: fleetPaths)
         #if DEBUG
@@ -425,6 +430,7 @@ extension SettingsStore {
                 baseEnvironment: baseEnvironment,
                 profileHomePaths: profileHomePaths,
                 fleetProfileHomePaths: fleetPaths,
+                jonesCodeProfiles: jonesProfiles,
                 managedEnvironmentBuilder: { environment, account in
                     CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
                 })
@@ -457,6 +463,7 @@ extension SettingsStore {
             baseEnvironment: baseEnvironment,
             profileHomePaths: profileHomePaths,
             fleetProfileHomePaths: fleetPaths,
+            jonesCodeProfiles: jonesProfiles,
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })
@@ -466,6 +473,7 @@ extension SettingsStore {
             baseEnvironment: baseEnvironment,
             profileHomePaths: profileHomePaths,
             fleetProfileHomePaths: fleetPaths,
+            jonesCodeProfiles: jonesProfiles,
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })

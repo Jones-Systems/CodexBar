@@ -150,7 +150,7 @@ public struct CodexBarConfig: Codable, Sendable {
     {
         ProviderConfig(
             id: provider.instanceID,
-            enabled: metadata[provider]?.defaultEnabled)
+            enabled: provider == .antigravity ? nil : metadata[provider]?.defaultEnabled)
     }
 }
 

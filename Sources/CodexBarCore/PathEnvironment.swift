@@ -58,6 +58,14 @@ public enum BinaryLocator {
         return self.find("agy", in: directories.filter { $0.hasPrefix("/") }, fileManager: fileManager)
     }
 
+    static func resolveNamedExecutable(
+        _ name: String, environment: [String: String], loginPATH: [String]?) -> String?
+    {
+        guard !name.isEmpty, !name.contains("/") else { return nil }
+        let paths = environment["PATH", default: ""].split(separator: ":").map(String.init) + (loginPATH ?? [])
+        return self.find(name, in: paths.filter { $0.hasPrefix("/") }, fileManager: .default)
+    }
+
     public static func resolveClaudeBinary(
         env: [String: String] = ProcessInfo.processInfo.environment,
         loginPATH: [String]? = LoginShellPathCache.shared.current,

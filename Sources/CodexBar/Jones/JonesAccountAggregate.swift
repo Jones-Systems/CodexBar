@@ -194,9 +194,6 @@ struct JonesAccountAggregate: Equatable {
         "accountAggregate|\(self.selectedCount)|\(self.reportingCount)|\(self.summedRemainingPercent)"
     }
 
-    static let codexAliases = ["malcolm", "jace", "umich", "steven", "wallace"]
-    static let claudeAliases = ["default", "jace"]
-
     static func codex(
         projection: CodexVisibleAccountProjection?,
         accounts: [ProviderAccountUsageSnapshot],
@@ -205,19 +202,20 @@ struct JonesAccountAggregate: Equatable {
         calendar: Calendar = .current) -> Self?
     {
         guard let projection else { return nil }
-        let enrolled = Dictionary(grouping: projection.fleetProfileHomePaths, by: {
-            URL(fileURLWithPath: $0).lastPathComponent
-        })
-        guard Self.codexAliases.contains(where: { enrolled[$0] != nil }) else { return nil }
-        let contributions = Self.codexAliases.compactMap { alias -> Contribution? in
-            guard let paths = enrolled[alias], paths.count == 1,
-                  let path = CodexHomeScope.normalizedHomePath(paths[0]) else { return nil }
-            let visible = projection.visibleAccounts.filter {
-                guard case let .profileHome(home) = $0.selectionSource else { return false }
-                return CodexHomeScope.normalizedHomePath(home) == path
+        let visible = projection.menuAccounts
+        var missingEnrolledHomes = projection.enrolledMenuPaths
+        for account in visible {
+            let path: String? = if case let .profileHome(home) = account.selectionSource {
+                home
+            } else {
+                account.jonesCodeProfile?.homePath
             }
-            guard visible.count == 1, let account = visible.first,
-                  let workspace = Self.normalized(account.workspaceAccountID),
+            if let home = CodexHomeScope.normalizedHomePath(path) { missingEnrolledHomes.remove(home) }
+        }
+        let selectedCount = visible.count + missingEnrolledHomes.count
+        guard selectedCount > 0 else { return nil }
+        let contributions = visible.compactMap { account -> Contribution? in
+            guard let workspace = Self.normalized(account.workspaceAccountID),
                   let email = Self.normalized(account.email) else { return nil }
             // Provider-specific by design: enrolled Codex slots bind profile homes to verified workspace/email seats.
             let rows = accounts.filter {
@@ -232,7 +230,7 @@ struct JonesAccountAggregate: Equatable {
                 calendar: calendar)
         }
         return Self.make(
-            selectedCount: Self.codexAliases.count,
+            selectedCount: selectedCount,
             contributions: contributions,
             now: now,
             workDays: workDays,
@@ -247,20 +245,21 @@ struct JonesAccountAggregate: Equatable {
         workDays: Int? = nil,
         calendar: Calendar = .current) -> Self?
     {
-        guard self.claudeAliases.contains(where: enrolledAliases.contains), !accounts.isEmpty else { return nil }
+        let enrolled = Set(enrolledAliases)
+        guard !enrolled.isEmpty, !accounts.isEmpty else { return nil }
         // Provider-specific by design: reconcile Claude's fallback identity with any selected verified account ID.
         var accountIDsByFallback: [[String]: Set<String>] = [:]
         for row in accounts where row.provider == .claude && row.id.source == "claude-native-profile" &&
-            Self.claudeAliases.contains(row.id.opaqueID) && enrolledAliases.contains(row.id.opaqueID)
+            enrolled.contains(row.id.opaqueID)
         {
             guard let identity = row.snapshot?.identity(for: .claude),
                   let accountID = Self.normalized(identity.accountID),
                   let fallback = Self.claudeFallback(identity) else { continue }
             accountIDsByFallback[fallback, default: []].insert(accountID)
         }
-        let contributions = Self.claudeAliases.compactMap { alias -> Contribution? in
-            guard enrolledAliases.count(where: { $0 == alias }) == 1,
-                  !refreshingAliases.contains(alias) else { return nil }
+        var seenAliases: Set<String> = []
+        let contributions = enrolledAliases.compactMap { alias -> Contribution? in
+            guard seenAliases.insert(alias).inserted, !refreshingAliases.contains(alias) else { return nil }
             // Provider-specific by design: Claude native profiles use provider identity, never profile labels.
             let rows = accounts.filter {
                 $0.provider == .claude && $0.id == ProviderAccountIdentity(
@@ -282,7 +281,7 @@ struct JonesAccountAggregate: Equatable {
             return Self.contribution(row, identity: key, now: now, workDays: workDays, calendar: calendar)
         }
         return Self.make(
-            selectedCount: Self.claudeAliases.count,
+            selectedCount: enrolled.count,
             contributions: contributions,
             now: now,
             workDays: workDays,

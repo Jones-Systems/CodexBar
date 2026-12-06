@@ -180,37 +180,46 @@ extension [CodexVisibleAccount] {
 }
 
 extension CodexVisibleAccountProjection {
-    private var enrolledMenuPathsByAlias: [String: [String]] {
-        let enrolledPaths = self.fleetProfileHomePaths.compactMap { CodexHomeScope.normalizedHomePath($0) }
-        return Dictionary(grouping: enrolledPaths, by: {
-            URL(fileURLWithPath: $0).lastPathComponent
+    var enrolledMenuPaths: Set<String> {
+        let enrolledPaths = Set(self.fleetProfileHomePaths.compactMap { CodexHomeScope.normalizedHomePath($0) })
+        let byAlias = Dictionary(grouping: enrolledPaths, by: { URL(fileURLWithPath: $0).lastPathComponent })
+        return Set(byAlias.values.compactMap { paths in
+            guard paths.count == 1, let path = paths.first,
+                  URL(fileURLWithPath: path).lastPathComponent != "default" else { return nil }
+            return path
         })
     }
 
     var hasNamedFleetRoster: Bool {
-        let enrolledByAlias = self.enrolledMenuPathsByAlias
-        return JonesAccountAggregate.codexAliases.contains(where: { enrolledByAlias[$0] != nil })
+        !self.enrolledMenuPaths.isEmpty
     }
 
     var menuAccounts: [CodexVisibleAccount] {
-        let enrolledByAlias = self.enrolledMenuPathsByAlias
-        guard self.hasNamedFleetRoster else {
-            return self.visibleAccounts
-                .filter { $0.selectionSource != .liveSystem && $0.fleetProfileAlias != "default" }
+        let enrolled = self.enrolledMenuPaths
+        let fleet = Set(self.fleetProfileHomePaths.compactMap { CodexHomeScope.normalizedHomePath($0) })
+        let configured = Set(self.configuredProfileHomePaths).subtracting(fleet)
+        let byHome = Dictionary(grouping: self.visibleAccounts) { account -> String? in
+            guard case let .profileHome(path) = account.selectionSource else { return nil }
+            return CodexHomeScope.normalizedHomePath(path)
         }
-        // Enrollment binds presentation slots to homes; usage and authentication health do not determine visibility.
-        return JonesAccountAggregate.codexAliases.compactMap { alias in
-            guard let paths = enrolledByAlias[alias], paths.count == 1 else { return nil }
-            let matches = self.visibleAccounts.filter { account in
-                guard case let .profileHome(path) = account.selectionSource else { return false }
-                return CodexHomeScope.normalizedHomePath(path) == paths[0]
-            }
-            return matches.count == 1 ? matches.first : nil
+        return self.visibleAccounts.filter { account in
+            if account.jonesCodeDisplayName != nil { return true }
+            guard account.selectionSource != .liveSystem, account.fleetProfileAlias != "default" else { return false }
+            guard case let .profileHome(path) = account.selectionSource,
+                  let normalized = CodexHomeScope.normalizedHomePath(path) else { return enrolled.isEmpty }
+            guard byHome[normalized]?.count == 1 else { return false }
+            if fleet.contains(normalized) { return enrolled.contains(normalized) }
+            return enrolled.isEmpty || configured.contains(normalized)
         }
     }
 
     var systemAccountMenuAccounts: [CodexVisibleAccount] {
-        self.hasNamedFleetRoster ? self.menuAccounts : self.visibleAccounts
+        guard self.hasNamedFleetRoster else { return self.visibleAccounts }
+        return self.menuAccounts.filter { account in
+            guard case let .profileHome(path) = account.selectionSource,
+                  let home = CodexHomeScope.normalizedHomePath(path) else { return false }
+            return self.enrolledMenuPaths.contains(home)
+        }
     }
 
     var systemAccountMenuLiveAccount: CodexVisibleAccount? {

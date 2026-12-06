@@ -130,6 +130,7 @@ public struct CodexAccountReconciliationSnapshot: Equatable, Sendable {
     public let profileHomeAccounts: [ObservedSystemCodexAccount]
     public let profileHomePaths: [String]
     public let fleetProfileHomePaths: [String]
+    public let jonesCodeProfiles: [String: JonesCodeProviderDiscovery.CodexProfile]
     public let matchingStoredAccountForLiveSystemAccount: ManagedCodexAccount?
     public let activeSource: CodexActiveSource
     public let hasUnreadableAddedAccountStore: Bool
@@ -143,6 +144,7 @@ public struct CodexAccountReconciliationSnapshot: Equatable, Sendable {
         profileHomeAccounts: [ObservedSystemCodexAccount] = [],
         profileHomePaths: [String]? = nil,
         fleetProfileHomePaths: [String] = [],
+        jonesCodeProfiles: [String: JonesCodeProviderDiscovery.CodexProfile] = [:],
         matchingStoredAccountForLiveSystemAccount: ManagedCodexAccount?,
         activeSource: CodexActiveSource,
         hasUnreadableAddedAccountStore: Bool,
@@ -154,8 +156,9 @@ public struct CodexAccountReconciliationSnapshot: Equatable, Sendable {
         self.liveSystemAccount = liveSystemAccount
         self.profileHomeAccounts = Self.uniqueProfileHomeAccounts(profileHomeAccounts)
         self.profileHomePaths = Self.uniqueNormalizedPaths(
-            profileHomePaths ?? profileHomeAccounts.map(\.codexHomePath))
+            (profileHomePaths ?? profileHomeAccounts.map(\.codexHomePath)) + jonesCodeProfiles.keys.sorted())
         self.fleetProfileHomePaths = Self.uniqueNormalizedPaths(fleetProfileHomePaths)
+        self.jonesCodeProfiles = jonesCodeProfiles
         self.matchingStoredAccountForLiveSystemAccount = matchingStoredAccountForLiveSystemAccount
         self.activeSource = activeSource
         self.hasUnreadableAddedAccountStore = hasUnreadableAddedAccountStore
@@ -170,6 +173,7 @@ public struct CodexAccountReconciliationSnapshot: Equatable, Sendable {
             && lhs.profileHomeAccounts == rhs.profileHomeAccounts
             && lhs.profileHomePaths == rhs.profileHomePaths
             && lhs.fleetProfileHomePaths == rhs.fleetProfileHomePaths
+            && lhs.jonesCodeProfiles == rhs.jonesCodeProfiles
             && lhs.matchingStoredAccountForLiveSystemAccount.map(AccountIdentity.init)
             == rhs.matchingStoredAccountForLiveSystemAccount.map(AccountIdentity.init)
             && lhs.activeSource == rhs.activeSource
@@ -252,6 +256,7 @@ public struct DefaultCodexAccountReconciler: Sendable {
     public let baseEnvironment: [String: String]
     public let profileHomePaths: [String]
     public let fleetProfileHomePaths: [String]
+    public let jonesCodeProfiles: [String: JonesCodeProviderDiscovery.CodexProfile]
     public let managedEnvironmentBuilder: @Sendable ([String: String], ManagedCodexAccount) -> [String: String]
 
     public init(
@@ -263,6 +268,7 @@ public struct DefaultCodexAccountReconciler: Sendable {
         baseEnvironment: [String: String],
         profileHomePaths: [String] = [],
         fleetProfileHomePaths: [String] = [],
+        jonesCodeProfiles: [String: JonesCodeProviderDiscovery.CodexProfile] = [:],
         managedEnvironmentBuilder: @escaping @Sendable ([String: String], ManagedCodexAccount)
             -> [String: String] = { baseEnvironment, account in
                 CodexHomeScope.scopedEnvironment(base: baseEnvironment, codexHome: account.managedHomePath)
@@ -272,8 +278,9 @@ public struct DefaultCodexAccountReconciler: Sendable {
         self.systemObserver = systemObserver
         self.activeSource = activeSource
         self.baseEnvironment = baseEnvironment
-        self.profileHomePaths = Self.uniqueNormalizedPaths(profileHomePaths)
+        self.profileHomePaths = Self.uniqueNormalizedPaths(profileHomePaths + jonesCodeProfiles.keys.sorted())
         self.fleetProfileHomePaths = Self.uniqueNormalizedPaths(fleetProfileHomePaths)
+        self.jonesCodeProfiles = jonesCodeProfiles
         self.managedEnvironmentBuilder = managedEnvironmentBuilder
     }
 
@@ -334,6 +341,7 @@ public struct DefaultCodexAccountReconciler: Sendable {
                     excludingManagedAccounts: accounts.accounts),
                 profileHomePaths: self.profileHomePaths,
                 fleetProfileHomePaths: self.fleetProfileHomePaths,
+                jonesCodeProfiles: self.jonesCodeProfiles,
                 matchingStoredAccountForLiveSystemAccount: matchingStoredAccountForLiveSystemAccount,
                 activeSource: self.activeSource,
                 hasUnreadableAddedAccountStore: false,
@@ -347,6 +355,7 @@ public struct DefaultCodexAccountReconciler: Sendable {
                 profileHomeAccounts: profileHomeAccounts,
                 profileHomePaths: self.profileHomePaths,
                 fleetProfileHomePaths: self.fleetProfileHomePaths,
+                jonesCodeProfiles: self.jonesCodeProfiles,
                 matchingStoredAccountForLiveSystemAccount: nil,
                 activeSource: self.activeSource,
                 hasUnreadableAddedAccountStore: true)

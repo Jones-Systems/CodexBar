@@ -5,6 +5,7 @@ import Testing
 
 @MainActor
 struct JonesAccountAggregateTests {
+    private static let codexAliases = ["malcolm", "jace", "umich", "steven", "wallace"]
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func visible(
@@ -26,7 +27,7 @@ struct JonesAccountAggregateTests {
 
     private func projection(
         _ accounts: [CodexVisibleAccount],
-        aliases: [String] = JonesAccountAggregate.codexAliases) -> CodexVisibleAccountProjection
+        aliases: [String] = JonesAccountAggregateTests.codexAliases) -> CodexVisibleAccountProjection
     {
         CodexVisibleAccountProjection(
             visibleAccounts: accounts,
@@ -81,7 +82,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `selected Codex sample sums displayed headroom over fixed denominator`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let projection = self.projection(aliases.map { self.visible($0) })
         let rows = zip(aliases, [98.0, 59, 97, 24, 79]).map { self.row($0, remaining: $1) }
         let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
@@ -95,7 +96,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [true, false])
     func `missing or failed retained Umesh snapshot remains an unknown selected slot`(retainedError: Bool) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let projection = self.projection(aliases.map { self.visible($0) })
         var rows = zip(aliases, [98.0, 59, 97, 24, 79]).map { self.row($0, remaining: $1) }
         if retainedError {
@@ -114,17 +115,15 @@ struct JonesAccountAggregateTests {
     }
 
     @Test
-    func `extra enrollment and default duplicate cannot inflate selected capacity`() throws {
-        let aliases = JonesAccountAggregate.codexAliases + ["extra", "default"]
+    func `custom enrollment expands capacity while the recovery default stays out`() throws {
+        let aliases = Self.codexAliases + ["extra", "default"]
         let accounts = aliases.map { self.visible($0) }
         let rows = aliases.map { self.row($0, remaining: 100) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(accounts, aliases: aliases), accounts: rows))
-        #expect(total.selectedCount == 5)
-        #expect(total.reportingCount == 5)
-        #expect(total.summedRemainingPercent == 500)
-        #expect(JonesAccountAggregate.codex(
-            projection: self.projection(accounts, aliases: ["extra", "default"]), accounts: rows) == nil)
+        #expect(total.selectedCount == 6)
+        #expect(total.reportingCount == 6)
+        #expect(total.summedRemainingPercent == 600)
     }
 
     @Test
@@ -152,7 +151,7 @@ struct JonesAccountAggregateTests {
         #expect(total.normalizedPercent == nil)
         #expect(total.normalizedLabel == "Unavailable")
         #expect(!total.detailLabel.contains("0%"))
-        #expect(JonesAccountAggregate.codex(projection: self.projection(accounts, aliases: []), accounts: []) == nil)
+        #expect(JonesAccountAggregate.codex(projection: self.projection([], aliases: []), accounts: []) == nil)
     }
 
     @Test
@@ -215,18 +214,18 @@ struct JonesAccountAggregateTests {
     }
 
     @Test
-    func `Claude uses account identity before email fallback with fixed two account denominator`() throws {
+    func `Claude uses account identity before email fallback across dynamic profiles`() throws {
         let rows = [
             self.row("default", remaining: 90, provider: .claude, email: "same@example.test", accountID: "one"),
             self.row("jace", remaining: 60, provider: .claude, email: "same@example.test", accountID: "two"),
-            self.row("extra", remaining: 100, provider: .claude, accountID: "extra"),
+            self.row("claudeAgent_work_claude", remaining: 100, provider: .claude, accountID: "extra"),
         ]
         let total = try #require(JonesAccountAggregate.claude(
-            enrolledAliases: ["default", "jace", "extra"], accounts: rows))
-        #expect(total.maximumPercent == 200)
-        #expect(total.summedRemainingPercent == 150)
-        #expect(total.normalizedPercent == 75)
-        #expect(total.reportingCount == 2)
+            enrolledAliases: ["default", "jace", "claudeAgent_work_claude"], accounts: rows))
+        #expect(total.maximumPercent == 300)
+        #expect(total.summedRemainingPercent == 250)
+        #expect(total.normalizedPercent == 250.0 / 3)
+        #expect(total.reportingCount == 3)
         let loading = try #require(JonesAccountAggregate.claude(
             enrolledAliases: ["default", "jace"], accounts: rows, refreshingAliases: ["jace"]))
         #expect(loading.reportingCount == 1)
@@ -268,7 +267,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `complete Codex weekly targets sum to 400 of 500 without changing actual totals`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = zip(aliases, [98.0, 59, 97, 24, 79]).map {
             self.row(
                 $0,
@@ -308,7 +307,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `mixed limiting windows sum their targets instead of averaging reset times`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let weekly = RateWindow(
             usedPercent: 10,
             windowMinutes: 10080,
@@ -331,7 +330,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration"])
     func `invalid limiting timing hides pacing without changing actual coverage`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var rows = aliases.map {
             self.row($0, resetsAt: Self.now.addingTimeInterval(9000))
         }
@@ -351,7 +350,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: ["missing", "failed", "duplicate"])
     func `partial or duplicate selected identities cannot produce a target`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var visible = aliases.map { self.visible($0) }
         var rows = aliases.map { self.row($0, resetsAt: Self.now.addingTimeInterval(9000)) }
         if kind == "missing" {
@@ -371,7 +370,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [false, true])
     func `weekly window controls pacing even when session has an earlier or equal reset`(equalReset: Bool) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let reset = Self.now.addingTimeInterval(9000)
         let weekly = RateWindow(
             usedPercent: 50,
@@ -395,7 +394,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `workday schedule matches UsagePace and time never changes the height fingerprint`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let reset = Self.now.addingTimeInterval(4 * 86400)
         let rows = aliases.map { self.row($0, windowMinutes: 10080, resetsAt: reset) }
         let projection = self.projection(aliases.map { self.visible($0) })
@@ -416,7 +415,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [(340, 20), (285, -35), (320, 0)])
     func `balance uses raw capacity points and strict sign tones`(remaining: Int, balance: Int) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.enumerated().map { index, alias in
             self.row(
                 alias,
@@ -475,7 +474,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [20.0, 80.0])
     func `pooled forecast distinguishes before first reset from ignored refills`(remaining: Double) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.map { self.row($0, remaining: remaining, resetsAt: Self.now.addingTimeInterval(9000)) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
@@ -491,7 +490,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: ["zero-activity", "all-zero", "too-early", "missing-timing", "partial"])
     func `forecast handles unavailable and boundary states`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var rows = aliases.map {
             self.row(
                 $0,
@@ -515,7 +514,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `exhausted accounts still contribute demand to pooled rate`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.enumerated().map { index, alias in
             self.row(alias, remaining: index == 0 ? 0 : 80, resetsAt: Self.now.addingTimeInterval(9000))
         }
@@ -534,7 +533,7 @@ struct JonesAccountAggregateTests {
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         let now = try #require(ISO8601DateFormatter().date(from: "2026-10-16T12:00:00Z"))
         let reset = now.addingTimeInterval(4.5 * 86400)
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.map { self.row($0, remaining: 30, windowMinutes: 10080, resetsAt: reset) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }),

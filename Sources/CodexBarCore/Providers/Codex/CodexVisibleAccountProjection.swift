@@ -10,6 +10,11 @@ public struct CodexVisibleAccount: Equatable, Identifiable, Sendable {
     public let email: String
     // Presentation metadata from enrolled profile homes; never an authentication or account identity.
     public let fleetProfileAlias: String?
+    public let jonesCodeProfile: JonesCodeProviderDiscovery.CodexProfile?
+    public var jonesCodeDisplayName: String? {
+        self.jonesCodeProfile?.displayName
+    }
+
     public let workspaceLabel: String?
     public private(set) var displayDiscriminator: String?
     public let workspaceAccountID: String?
@@ -36,11 +41,13 @@ public struct CodexVisibleAccount: Equatable, Identifiable, Sendable {
         canReauthenticate: Bool,
         canRemove: Bool,
         systemPromotionTarget: JonesCodexSystemPromotionTarget? = nil,
-        fleetProfileAlias: String? = nil)
+        fleetProfileAlias: String? = nil,
+        jonesCodeProfile: JonesCodeProviderDiscovery.CodexProfile? = nil)
     {
         self.id = id
         self.email = email
         self.fleetProfileAlias = fleetProfileAlias
+        self.jonesCodeProfile = jonesCodeProfile
         self.workspaceLabel = Self.normalizeWorkspaceLabel(workspaceLabel)
         self.workspaceAccountID = workspaceAccountID
         self.authFingerprint = CodexAuthFingerprint.normalize(authFingerprint)
@@ -54,11 +61,15 @@ public struct CodexVisibleAccount: Equatable, Identifiable, Sendable {
     }
 
     public var displayName: String {
+        if let jonesCodeDisplayName { return jonesCodeDisplayName }
         guard let label = self.disambiguatedWorkspaceLabel ?? self.workspaceLabel else { return self.email }
         return "\(self.email) — \(label)"
     }
 
     public var menuDisplayName: String {
+        if let jonesCodeDisplayName {
+            return self.displayDiscriminator.map { jonesCodeDisplayName + " · " + $0 } ?? jonesCodeDisplayName
+        }
         guard let menuWorkspaceLabel else { return self.email }
         return "\(self.email) — \(menuWorkspaceLabel)"
     }
@@ -115,7 +126,9 @@ public struct CodexVisibleAccount: Equatable, Identifiable, Sendable {
     }
 
     public var authenticationHealthLabel: String? {
-        guard !self.isLive, self.storedAccountID != nil, self.authFingerprint == nil else { return nil }
+        guard !self.isLive, self.authFingerprint == nil,
+              self.storedAccountID != nil || (self.jonesCodeProfile != nil && self.email.isEmpty)
+        else { return nil }
         return "Missing auth"
     }
 
@@ -133,19 +146,22 @@ public struct CodexVisibleAccountProjection: Equatable, Sendable {
     public let liveVisibleAccountID: String?
     public let hasUnreadableAddedAccountStore: Bool
     public let fleetProfileHomePaths: [String]
+    public let configuredProfileHomePaths: [String]
 
     public init(
         visibleAccounts: [CodexVisibleAccount],
         activeVisibleAccountID: String?,
         liveVisibleAccountID: String?,
         hasUnreadableAddedAccountStore: Bool,
-        fleetProfileHomePaths: [String] = [])
+        fleetProfileHomePaths: [String] = [],
+        configuredProfileHomePaths: [String] = [])
     {
         self.visibleAccounts = CodexVisibleAccount.disambiguating(visibleAccounts)
         self.activeVisibleAccountID = activeVisibleAccountID
         self.liveVisibleAccountID = liveVisibleAccountID
         self.hasUnreadableAddedAccountStore = hasUnreadableAddedAccountStore
         self.fleetProfileHomePaths = fleetProfileHomePaths
+        self.configuredProfileHomePaths = configuredProfileHomePaths
     }
 
     public var showsAccountSelection: Bool {
@@ -168,59 +184,7 @@ extension CodexVisibleAccountProjection {
         let resolvedActiveSource = CodexActiveSourceResolver.resolve(from: snapshot).resolvedSource
         var drafts = Self.storedAccountDrafts(from: snapshot)
 
-        if let liveSystemAccount = snapshot.liveSystemAccount {
-            let normalizedEmail = Self.normalizeVisibleEmail(liveSystemAccount.email)
-            let liveIdentity = snapshot.runtimeIdentity(for: liveSystemAccount)
-            if let exactStoredAccountID = snapshot.matchingStoredAccountForLiveSystemAccount?.id,
-               let exactIndex = drafts.firstIndex(where: { $0.storedAccountID == exactStoredAccountID })
-            {
-                let existingDraft = drafts[exactIndex]
-                let liveWorkspaceLabel = Self.normalizeWorkspaceLabel(liveSystemAccount.workspaceLabel)
-                drafts[exactIndex] = VisibleAccountDraft(
-                    email: existingDraft.email,
-                    workspaceLabel: liveWorkspaceLabel ?? existingDraft.workspaceLabel,
-                    workspaceAccountID: liveSystemAccount.workspaceAccountID ?? existingDraft.workspaceAccountID,
-                    authFingerprint: liveSystemAccount.authFingerprint ?? existingDraft.authFingerprint,
-                    storedAccountID: existingDraft.storedAccountID,
-                    selectionSource: .liveSystem,
-                    isLive: true,
-                    canReauthenticate: existingDraft.canReauthenticate,
-                    canRemove: existingDraft.canRemove,
-                    identity: liveIdentity)
-            } else if let existingIndex = drafts.firstIndex(where: { draft in
-                CodexIdentityMatcher.matches(
-                    draft.identity,
-                    lhsEmail: draft.email,
-                    liveIdentity,
-                    rhsEmail: normalizedEmail)
-            }) {
-                let existingDraft = drafts[existingIndex]
-                let liveWorkspaceLabel = Self.normalizeWorkspaceLabel(liveSystemAccount.workspaceLabel)
-                drafts[existingIndex] = VisibleAccountDraft(
-                    email: existingDraft.email,
-                    workspaceLabel: liveWorkspaceLabel ?? existingDraft.workspaceLabel,
-                    workspaceAccountID: liveSystemAccount.workspaceAccountID ?? existingDraft.workspaceAccountID,
-                    authFingerprint: liveSystemAccount.authFingerprint ?? existingDraft.authFingerprint,
-                    storedAccountID: existingDraft.storedAccountID,
-                    selectionSource: .liveSystem,
-                    isLive: true,
-                    canReauthenticate: existingDraft.canReauthenticate,
-                    canRemove: existingDraft.canRemove,
-                    identity: liveIdentity)
-            } else {
-                drafts.append(VisibleAccountDraft(
-                    email: normalizedEmail,
-                    workspaceLabel: Self.normalizeWorkspaceLabel(liveSystemAccount.workspaceLabel),
-                    workspaceAccountID: liveSystemAccount.workspaceAccountID,
-                    authFingerprint: liveSystemAccount.authFingerprint,
-                    storedAccountID: nil,
-                    selectionSource: .liveSystem,
-                    isLive: true,
-                    canReauthenticate: true,
-                    canRemove: false,
-                    identity: liveIdentity))
-            }
-        }
+        Self.reconcileLiveSystemDraft(in: &drafts, snapshot: snapshot)
 
         let livePath = snapshot.liveSystemAccount.flatMap { CodexHomeScope.normalizedHomePath($0.codexHomePath) }
         let managedPaths = Set(snapshot.storedAccounts.compactMap {
@@ -230,6 +194,14 @@ extension CodexVisibleAccountProjection {
             let profilePath = CodexHomeScope.normalizedHomePath(profileAccount.codexHomePath)
             guard let profilePath else { continue }
             let isFleetProfile = snapshot.fleetProfileHomePaths.contains(profilePath)
+            if snapshot.jonesCodeProfiles[profilePath] != nil,
+               drafts.contains(where: { draft in
+                   draft.selectionSource == resolvedActiveSource
+                       && Self.homePath(for: draft.selectionSource, snapshot: snapshot) == profilePath
+               })
+            {
+                continue
+            }
             guard isFleetProfile || (profilePath != livePath && !managedPaths.contains(profilePath)) else {
                 continue
             }
@@ -272,6 +244,20 @@ extension CodexVisibleAccountProjection {
                     fleetHomePaths: snapshot.fleetProfileHomePaths).map { .fleetProfile($0) }))
         }
 
+        let representedHomes = Set(drafts.compactMap { Self.homePath(for: $0.selectionSource, snapshot: snapshot) })
+        for path in snapshot.jonesCodeProfiles.keys.sorted() where !representedHomes.contains(path) {
+            drafts.append(VisibleAccountDraft(
+                email: "",
+                workspaceLabel: nil,
+                workspaceAccountID: nil,
+                authFingerprint: nil,
+                storedAccountID: nil,
+                selectionSource: .profileHome(path: path),
+                isLive: false,
+                canReauthenticate: false,
+                canRemove: false,
+                identity: .unresolved))
+        }
         let groupedByEmail = Dictionary(grouping: drafts.indices, by: { drafts[$0].email })
         let visibleAccounts = drafts.map { draft in
             let id = Self.visibleAccountID(for: draft, emailGroupSize: groupedByEmail[draft.email]?.count ?? 0)
@@ -299,7 +285,10 @@ extension CodexVisibleAccountProjection {
                 systemPromotionTarget: draft.systemPromotionTarget,
                 fleetProfileAlias: Self.fleetProfileAlias(
                     for: draft.selectionSource,
-                    enrolledHomePaths: snapshot.fleetProfileHomePaths))
+                    enrolledHomePaths: snapshot.fleetProfileHomePaths),
+                jonesCodeProfile: Self.homePath(for: draft.selectionSource, snapshot: snapshot).flatMap {
+                    snapshot.jonesCodeProfiles[$0]
+                })
         }.sorted { lhs, rhs in
             if lhs.email != rhs.email {
                 return lhs.email < rhs.email
@@ -318,7 +307,49 @@ extension CodexVisibleAccountProjection {
             activeVisibleAccountID: visibleAccounts.first { $0.isActive }?.id,
             liveVisibleAccountID: visibleAccounts.first { $0.isLive }?.id,
             hasUnreadableAddedAccountStore: snapshot.hasUnreadableAddedAccountStore,
-            fleetProfileHomePaths: snapshot.fleetProfileHomePaths)
+            fleetProfileHomePaths: snapshot.fleetProfileHomePaths,
+            configuredProfileHomePaths: snapshot.profileHomePaths)
+    }
+
+    private static func reconcileLiveSystemDraft(
+        in drafts: inout [VisibleAccountDraft], snapshot: CodexAccountReconciliationSnapshot)
+    {
+        guard let liveAccount = snapshot.liveSystemAccount else { return }
+        let email = Self.normalizeVisibleEmail(liveAccount.email)
+        let identity = snapshot.runtimeIdentity(for: liveAccount)
+        let matchingStoredID = snapshot.matchingStoredAccountForLiveSystemAccount?.id
+        let index = matchingStoredID.flatMap { id in drafts.firstIndex { $0.storedAccountID == id } }
+            ?? drafts.firstIndex {
+                CodexIdentityMatcher.matches($0.identity, lhsEmail: $0.email, identity, rhsEmail: email)
+            }
+        let existing = index.map { drafts[$0] }
+        let liveDraft = VisibleAccountDraft(
+            email: existing?.email ?? email,
+            workspaceLabel: Self.normalizeWorkspaceLabel(liveAccount.workspaceLabel) ?? existing?.workspaceLabel,
+            workspaceAccountID: liveAccount.workspaceAccountID ?? existing?.workspaceAccountID,
+            authFingerprint: liveAccount.authFingerprint ?? existing?.authFingerprint,
+            storedAccountID: existing?.storedAccountID,
+            selectionSource: .liveSystem,
+            isLive: true,
+            canReauthenticate: existing?.canReauthenticate ?? true,
+            canRemove: existing?.canRemove ?? false,
+            identity: identity)
+        if let index {
+            drafts[index] = liveDraft
+        } else {
+            drafts.append(liveDraft)
+        }
+    }
+
+    private static func homePath(
+        for source: CodexActiveSource, snapshot: CodexAccountReconciliationSnapshot) -> String?
+    {
+        let path: String? = switch source {
+        case .liveSystem: snapshot.liveSystemAccount?.codexHomePath
+        case let .managedAccount(id): snapshot.storedAccounts.first { $0.id == id }?.managedHomePath
+        case let .profileHome(path): path
+        }
+        return path.flatMap { CodexHomeScope.normalizedHomePath($0) }
     }
 
     private static func fleetProfileAlias(for source: CodexActiveSource, enrolledHomePaths: [String]) -> String? {
@@ -367,7 +398,7 @@ extension CodexVisibleAccountProjection {
     }
 
     private static func visibleAccountID(for draft: VisibleAccountDraft, emailGroupSize: Int) -> String {
-        guard emailGroupSize > 1 else { return draft.email }
+        guard emailGroupSize > 1 || draft.email.isEmpty else { return draft.email }
 
         switch draft.selectionSource {
         case .liveSystem:
