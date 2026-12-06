@@ -16,6 +16,7 @@ public enum JonesCodeProviderDiscovery {
         public let displayName: String
         public let homePath: String
         public let binaryPath: String?
+        // Provider-specific by design: identifies Jones Code's built-in Codex instance ID.
         public var isDefaultInstance: Bool {
             self.instanceId == "codex"
         }
@@ -65,6 +66,7 @@ public enum JonesCodeProviderDiscovery {
             return result
         }
 
+        // Provider-specific by design: resolves the selected Jones Code Antigravity profile.
         public func antigravityProfile(selectedID: String?) -> AntigravityProfile? {
             self.antigravity.first { $0.instanceId == selectedID } ?? self.antigravity.first
         }
@@ -100,6 +102,7 @@ public enum JonesCodeProviderDiscovery {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let instances = root["providerInstances"] as? [String: Any] else { return Profiles() }
         var profiles = Profiles()
+        // Provider-specific by design: Jones Code discovery maps only Codex, Claude, and Antigravity.
         let builtInNames = ["codex": "Codex", "claudeAgent": "Claude", "antigravity": "Antigravity"]
         // Dictionaries do not carry a selection order. Prefer the built-in instance, then exact IDs.
         let ids = instances.keys.sorted {

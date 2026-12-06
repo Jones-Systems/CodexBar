@@ -36,6 +36,7 @@ extension SettingsStore {
         self.userDefaults.set(overrides, forKey: Self.accountDisplayLabelOverridesKey)
     }
 
+    // Provider-specific by design: Claude native profiles check current and legacy profile identity overrides.
     func claudeNativeProfileDisplayLabel(for profile: ClaudeFleetProfileDiscovery.Profile) -> String {
         let identity = JonesAccountDisplayLabel.claudeProfileIdentity(
             alias: profile.alias, home: profile.home, configDirectory: profile.configDirectory)

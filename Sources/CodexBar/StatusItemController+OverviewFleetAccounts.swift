@@ -91,7 +91,7 @@ extension StatusItemController {
         model: UsageMenuCardView.Model,
         now: Date = Date()) -> MenuCardCompactAccountRowView.Model
     {
-        // Resolve the selected provider account label before redaction.
+        // Provider-specific by design: Codex, Claude, and Antigravity resolve cached selected-account labels.
         let label: String = switch provider {
         case .codex:
             self.selectedCodexAccountDisplayLabel() ?? model.email

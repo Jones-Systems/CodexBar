@@ -148,6 +148,7 @@ public struct CodexBarConfig: Codable, Sendable {
         _ provider: UsageProvider,
         metadata: [UsageProvider: ProviderMetadata]) -> ProviderConfig
     {
+        // Provider-specific by design: Antigravity leaves enabled nil so Jones Code discovery can auto-enable it.
         ProviderConfig(
             id: provider.instanceID,
             enabled: provider == .antigravity ? nil : metadata[provider]?.defaultEnabled)

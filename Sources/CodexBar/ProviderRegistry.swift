@@ -189,13 +189,13 @@ struct ProviderRegistry {
                 env = CodexHomeScope.scopedEnvironment(base: env, codexHome: profileHomePath)
             }
         }
+        // Provider-specific by design: Codex, Claude, and Antigravity scope usage environments to Jones Code profiles.
         if provider == .codex,
            let home = CodexHomeScope.normalizedHomePath(CodexHomeScope.ambientHomeURL(env: env).path),
            let profile = JonesCodeProviderDiscovery.discover().codexByHome[home]
         {
             env = profile.cliEnvironment(base: env)
         }
-        // Provider-specific by design: an enrolled Claude profile scopes only its usage environment.
         if provider == .claude {
             env = settings.claudeNativeProfileEnvironment(
                 base: env, hasTokenAccount: account != nil, aliasOverride: claudeNativeProfileAliasOverride)

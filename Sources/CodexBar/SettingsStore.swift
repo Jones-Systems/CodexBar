@@ -933,6 +933,7 @@ extension SettingsStore {
         enablement.reserveCapacity(metadata.count)
         for provider in UsageProvider.allCases {
             let instanceID = provider.instanceID
+            // Provider-specific by design: Antigravity defaults visible when Jones Code has an enabled instance.
             let defaultEnabled = metadata[provider]?.defaultEnabled == true
                 || (provider == .antigravity && !self.antigravityJonesCodeProfiles.isEmpty)
             let providerConfig = config.providerConfig(for: instanceID) ?? ProviderConfig(id: instanceID)
