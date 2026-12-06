@@ -45,12 +45,11 @@ struct JonesAccountAggregateTests {
         accountID: String? = nil,
         organization: String? = nil,
         tertiaryRemaining: Double? = nil,
-        windowMinutes: Int? = nil,
+        windowMinutes: Int? = 300,
         resetsAt: Date? = nil,
         secondary: RateWindow? = nil) -> ProviderAccountUsageSnapshot
     {
-        let resolvedWindowMinutes = windowMinutes ?? (provider == .claude ? 10080 : 300)
-        return ProviderAccountUsageSnapshot(
+        ProviderAccountUsageSnapshot(
             id: ProviderAccountIdentity(
                 source: provider == .codex ? "codex-account" : "claude-native-profile",
                 opaqueID: alias),
@@ -60,7 +59,7 @@ struct JonesAccountAggregateTests {
             snapshot: remaining.map {
                 let window = RateWindow(
                     usedPercent: 100 - $0,
-                    windowMinutes: resolvedWindowMinutes,
+                    windowMinutes: windowMinutes,
                     resetsAt: resetsAt,
                     resetDescription: nil)
                 return UsageSnapshot(
@@ -492,6 +491,7 @@ struct JonesAccountAggregateTests {
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000001",
+                windowMinutes: 10080,
                 resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.72)),
             self.row(
                 "jace",
@@ -499,6 +499,7 @@ struct JonesAccountAggregateTests {
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000002",
+                windowMinutes: 10080,
                 resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.60)),
         ]
         let total = try #require(JonesAccountAggregate.claude(
