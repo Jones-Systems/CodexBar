@@ -381,14 +381,6 @@ public enum CodexLaunchPreflight {
             bytes == [0xCA, 0xFE, 0xBA, 0xBF]
     }
 
-    static func resolveNamedExecutable(
-        _ name: String, environment: [String: String], loginPATH: [String]?) -> String?
-    {
-        guard !name.isEmpty, !name.contains("/") else { return nil }
-        let paths = environment["PATH", default: ""].split(separator: ":").map(String.init) + (loginPATH ?? [])
-        return self.find(name, in: paths.filter { $0.hasPrefix("/") }, fileManager: .default)
-    }
-
     private static func spctlAssessment(path: String, timeout: TimeInterval = 5.0) -> GatekeeperAssessment? {
         let spctlPath = "/usr/sbin/spctl"
         guard FileManager.default.isExecutableFile(atPath: spctlPath) else { return nil }
@@ -1099,5 +1091,15 @@ public final class LoginShellPathCache: @unchecked Sendable {
 
         callbacks.forEach { $0(result) }
         return result
+    }
+}
+
+extension BinaryLocator {
+    static func resolveNamedExecutable(
+        _ name: String, environment: [String: String], loginPATH: [String]?) -> String?
+    {
+        guard !name.isEmpty, !name.contains("/") else { return nil }
+        let paths = environment["PATH", default: ""].split(separator: ":").map(String.init) + (loginPATH ?? [])
+        return self.find(name, in: paths.filter { $0.hasPrefix("/") }, fileManager: .default)
     }
 }

@@ -16,8 +16,8 @@ public enum JonesCodeProviderDiscovery {
         public let displayName: String
         public let homePath: String
         public let binaryPath: String?
-        // Provider-specific by design: identifies Jones Code's built-in Codex instance ID.
         public var isDefaultInstance: Bool {
+            // Provider-specific by design: identifies Jones Code's built-in Codex instance ID.
             self.instanceId == "codex"
         }
 
@@ -66,8 +66,8 @@ public enum JonesCodeProviderDiscovery {
             return result
         }
 
-        // Provider-specific by design: resolves the selected Jones Code Antigravity profile.
         public func antigravityProfile(selectedID: String?) -> AntigravityProfile? {
+            // Provider-specific by design: resolves the selected Jones Code Antigravity profile.
             self.antigravity.first { $0.instanceId == selectedID } ?? self.antigravity.first
         }
     }
