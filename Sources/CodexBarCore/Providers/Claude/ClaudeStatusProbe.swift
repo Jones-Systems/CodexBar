@@ -261,23 +261,43 @@ extension ClaudeStatusProbe {
         let opusPct = self.extractPercent(labelSubstrings: opusLabels, context: labelContext)
 
         // Fallback: order-based percent scraping when labels are present but the surrounding layout moved.
-        // Only apply the fallback when the corresponding label exists in the rendered panel; enterprise accounts
-        // may omit the weekly panel entirely, and we should treat that as "unavailable" rather than guessing.
+        // Only apply the fallback when the corresponding label exists in the rendered panel; enterprise or
+        // weekly-only accounts may omit either panel, and we should treat an absent panel as unavailable
+        // rather than guessing or stealing the weekly percentage as a session limit.
+        let hasSessionLabel = labelContext.normalizedLines.contains { $0.contains("currentsession") }
         let weeklyModels = Set(labelContext.lines.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
         let hasAllModelsWeeklyLabel = weeklyModels.contains(where: self.isAllModelsWeeklyModel)
         let opusModels = Set(opusLabels.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
         let hasOpusLabel = !weeklyModels.isDisjoint(with: opusModels)
+        let scopedWeeklyUsages = self.extractScopedWeeklyUsages(context: labelContext)
 
-        if sessionPct == nil {
+        if sessionPct == nil,
+           hasSessionLabel
+           || (weeklyPct == nil && opusPct == nil && scopedWeeklyUsages.isEmpty
+               && !hasAllModelsWeeklyLabel && !hasOpusLabel)
+        {
             let ordered = self.allPercents(usagePanelText)
-            if sessionPct == nil, ordered.indices.contains(0) {
+            if ordered.indices.contains(0) {
                 sessionPct = ordered[0]
             }
         }
 
         let identity = Self.parseIdentity(usageText: clean, statusText: statusClean)
 
-        guard let sessionPct else {
+        let sessionReset = hasSessionLabel
+            ? self.extractReset(labelSubstring: "Current session", context: labelContext)
+            : nil
+        let weeklyReset = hasAllModelsWeeklyLabel
+            ? self.extractReset(labelSubstring: "Current week (all models)", context: labelContext)
+            : nil
+        let opusReset = hasOpusLabel
+            ? self.extractReset(labelSubstrings: opusLabels, context: labelContext)
+            : nil
+        let extraRateWindows = self.extraRateWindows(
+            fromScopedWeeklyUsages: scopedWeeklyUsages,
+            fallbackResetDescription: weeklyReset)
+
+        guard sessionPct != nil || weeklyPct != nil || opusPct != nil || !extraRateWindows.isEmpty else {
             Self.dumpIfNeeded(
                 enabled: shouldDump,
                 reason: "missing session label",
@@ -291,18 +311,6 @@ extension ClaudeStatusProbe {
             }
             throw ClaudeStatusProbeError.parseFailed("Missing Current session.")
         }
-
-        let sessionReset = self.extractReset(labelSubstring: "Current session", context: labelContext)
-        let weeklyReset = hasAllModelsWeeklyLabel
-            ? self.extractReset(labelSubstring: "Current week (all models)", context: labelContext)
-            : nil
-        let opusReset = hasOpusLabel
-            ? self.extractReset(labelSubstrings: opusLabels, context: labelContext)
-            : nil
-        let scopedWeeklyUsages = self.extractScopedWeeklyUsages(context: labelContext)
-        let extraRateWindows = self.extraRateWindows(
-            fromScopedWeeklyUsages: scopedWeeklyUsages,
-            fallbackResetDescription: weeklyReset)
 
         return ClaudeStatusSnapshot(
             sessionPercentLeft: sessionPct,
@@ -1494,6 +1502,7 @@ extension ClaudeStatusProbe {
         let stopWhenNormalized: (@Sendable (String) -> Bool)? = subcommand == "/usage"
             ? { @Sendable normalizedScan in
                 Self.usageCaptureHasSessionValue(normalizedScan)
+                    || Self.usageCaptureHasWeeklyValue(normalizedScan)
                     || Self.usageCaptureHasSubscriptionNotice(normalizedScan)
             }
             : nil
@@ -1525,6 +1534,12 @@ extension ClaudeStatusProbe {
 
     private static func usageCaptureHasSessionValue(_ normalizedText: String) -> Bool {
         guard let labelRange = normalizedText.range(of: "currentsession") else { return false }
+        let tail = normalizedText[labelRange.upperBound...]
+        return tail.range(of: #"[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression) != nil
+    }
+
+    private static func usageCaptureHasWeeklyValue(_ normalizedText: String) -> Bool {
+        guard let labelRange = normalizedText.range(of: "currentweek") else { return false }
         let tail = normalizedText[labelRange.upperBound...]
         return tail.range(of: #"[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression) != nil
     }

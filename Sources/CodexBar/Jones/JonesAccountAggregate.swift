@@ -145,18 +145,32 @@ struct JonesAccountAggregate: Equatable {
         self.selectedCount * 100
     }
 
+    var reportingMaximumPercent: Int {
+        self.reportingCount * 100
+    }
+
     var isPartial: Bool {
         self.reportingCount < self.selectedCount
     }
 
     var normalizedPercent: Double? {
-        self.reportingCount > 0 ? Double(self.summedRemainingPercent) / Double(self.selectedCount) : nil
+        self.reportingCount > 0 ? Double(self.summedRemainingPercent) / Double(self.reportingCount) : nil
+    }
+
+    var knownRemainingBarFraction: Double? {
+        guard self.reportingCount > 0, self.maximumPercent > 0 else { return nil }
+        return min(1, max(0, Double(self.summedRemainingPercent) / Double(self.maximumPercent)))
+    }
+
+    var unknownBarFraction: Double {
+        guard self.selectedCount > 0 else { return 0 }
+        return min(1, max(0, Double(max(0, self.selectedCount - self.reportingCount)) / Double(self.selectedCount)))
     }
 
     var normalizedLabel: String {
         guard let normalizedPercent else { return L("Unavailable") }
         let value = normalizedPercent.formatted(.number.precision(.fractionLength(0...1)))
-        return "\(self.isPartial ? "≥" : "")\(value)%"
+        return "\(value)%\(self.isPartial ? "*" : "")"
     }
 
     var countLabel: String {
@@ -167,7 +181,8 @@ struct JonesAccountAggregate: Equatable {
 
     var remainingLabel: String? {
         guard self.reportingCount > 0 else { return nil }
-        return "\(self.isPartial ? "≥" : "")\(self.summedRemainingPercent)% / \(self.maximumPercent)%"
+        let denominator = self.isPartial ? self.reportingMaximumPercent : self.maximumPercent
+        return "\(self.summedRemainingPercent)% / \(denominator)%"
     }
 
     var detailLabel: String {
@@ -180,7 +195,7 @@ struct JonesAccountAggregate: Equatable {
         }
         let value = normalizedPercent.formatted(.number.precision(.fractionLength(0...1)))
         let remaining = self.isPartial
-            ? String(format: L("At least %@ percent remaining"), value)
+            ? String(format: L("%@ percent remaining across reporting accounts"), value)
             : String(format: L("%@ percent remaining"), value)
         return "\(L("Total remaining")), \(remaining), \(self.detailLabel), \(self.paceAccessibilityText)"
     }

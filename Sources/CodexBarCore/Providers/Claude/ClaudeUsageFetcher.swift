@@ -1309,10 +1309,6 @@ extension ClaudeUsageFetcher {
         from snap: ClaudeStatusSnapshot,
         now: Date = .init()) throws -> ClaudeUsageSnapshot
     {
-        guard let sessionPctLeft = snap.sessionPercentLeft else {
-            throw ClaudeUsageError.parseFailed("missing session data")
-        }
-
         func makeWindow(pctLeft: Int?, reset: String?, windowMinutes: Int) -> RateWindow? {
             guard let left = pctLeft else { return nil }
             let used = max(0, min(100, 100 - Double(left)))
@@ -1327,10 +1323,10 @@ extension ClaudeUsageFetcher {
                 resetDescription: resetClean)
         }
 
-        let primary = makeWindow(
-            pctLeft: sessionPctLeft,
+        let livePrimary = makeWindow(
+            pctLeft: snap.sessionPercentLeft,
             reset: snap.primaryResetDescription,
-            windowMinutes: Self.sessionWindowMinutes)!
+            windowMinutes: Self.sessionWindowMinutes)
         let weekly = makeWindow(
             pctLeft: snap.weeklyPercentLeft,
             reset: snap.secondaryResetDescription,
@@ -1339,6 +1335,17 @@ extension ClaudeUsageFetcher {
             pctLeft: snap.opusPercentLeft,
             reset: snap.opusResetDescription,
             windowMinutes: Self.weeklyWindowMinutes)
+
+        guard livePrimary != nil || weekly != nil || opus != nil || !snap.extraRateWindows.isEmpty else {
+            throw ClaudeUsageError.parseFailed("missing session data")
+        }
+
+        let primary = livePrimary ?? RateWindow(
+            usedPercent: 0,
+            windowMinutes: Self.sessionWindowMinutes,
+            resetsAt: nil,
+            resetDescription: nil,
+            isSyntheticPlaceholder: true)
 
         return ClaudeUsageSnapshot(
             primary: primary,

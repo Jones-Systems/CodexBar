@@ -225,6 +225,18 @@ public enum AccountMenuLayoutPlanner {
         if let secondary = snapshot.secondary, !secondary.isSyntheticPlaceholder {
             return [secondary]
         }
+        if account.provider == .claude {
+            // Claude accounts are weekly-only for multi-account headroom and totals; never fall back
+            // to a 5-hour session window when Weekly is absent.
+            if let primary = snapshot.primary,
+               !primary.isSyntheticPlaceholder,
+               let minutes = primary.windowMinutes,
+               minutes >= 7 * 24 * 60
+            {
+                return [primary]
+            }
+            return []
+        }
         if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
             return [primary]
         }
