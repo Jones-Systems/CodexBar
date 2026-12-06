@@ -7,7 +7,8 @@ extension SettingsStore {
     func accountDisplayLabel(
         provider: UsageProvider,
         profileIdentity: String,
-        verifiedAlias: String? = nil) -> String
+        verifiedAlias: String? = nil,
+        discoveredName: String? = nil) -> String
     {
         JonesAccountDisplayLabel.resolve(
             provider: provider,
