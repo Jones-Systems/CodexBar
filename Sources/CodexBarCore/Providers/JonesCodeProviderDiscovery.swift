@@ -38,6 +38,18 @@ public enum JonesCodeProviderDiscovery {
         public var isDefaultInstance: Bool {
             self.instanceId == "claudeAgent"
         }
+
+        func nativeCLI(enrolledCLI: String?) -> String? {
+            if let binaryPath, !Self.isFleetWrapper(binaryPath) { return binaryPath }
+            if let enrolledCLI, !Self.isFleetWrapper(enrolledCLI) { return enrolledCLI }
+            // An unset CLI override lets the source planner resolve the native executable.
+            return nil
+        }
+
+        static func isFleetWrapper(_ path: String) -> Bool {
+            URL(fileURLWithPath: path).lastPathComponent.hasPrefix("claude-fleet-")
+                || path.contains("/auth-fleet/bin/claude-fleet-")
+        }
     }
 
     public struct AntigravityProfile: Equatable, Sendable {
@@ -52,8 +64,19 @@ public enum JonesCodeProviderDiscovery {
         public fileprivate(set) var codex: [CodexProfile] = []
         public fileprivate(set) var claude: [ClaudeProfile] = []
         public fileprivate(set) var antigravity: [AntigravityProfile] = []
-        /// An explicit disabled or denied Claude row must not be restored by fleet fallback.
+        // A disabled or denied row still establishes Jones Code as the roster authority.
+        public fileprivate(set) var hasCodexConfiguration = false
         public fileprivate(set) var hasClaudeConfiguration = false
+        public fileprivate(set) var hasAntigravityConfiguration = false
+
+        public var codexHomePaths: [String] {
+            var seen: Set<String> = []
+            return self.codex.compactMap { profile in
+                guard let path = CodexHomeScope.normalizedHomePath(profile.homePath), seen.insert(path).inserted
+                else { return nil }
+                return path
+            }
+        }
 
         public var codexByHome: [String: CodexProfile] {
             var result: [String: CodexProfile] = [:]
@@ -101,19 +124,30 @@ public enum JonesCodeProviderDiscovery {
     public static func parse(data: Data, settingsURL: URL, home: URL) -> Profiles {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let instances = root["providerInstances"] as? [String: Any] else { return Profiles() }
+        return self.parse(
+            instances: instances,
+            ids: Self.orderedInstanceIDs(in: data),
+            settingsURL: settingsURL,
+            home: home)
+    }
+
+    private static func parse(
+        instances: [String: Any], ids: [String], settingsURL: URL, home: URL) -> Profiles
+    {
         var profiles = Profiles()
         // Provider-specific by design: Jones Code discovery maps only Codex, Claude, and Antigravity.
         let builtInNames = ["codex": "Codex", "claudeAgent": "Claude", "antigravity": "Antigravity"]
-        // Dictionaries do not carry a selection order. Prefer the built-in instance, then exact IDs.
-        let ids = instances.keys.sorted {
-            let lhsBuiltIn = builtInNames[$0] != nil
-            let rhsBuiltIn = builtInNames[$1] != nil
-            return lhsBuiltIn == rhsBuiltIn ? $0 < $1 : lhsBuiltIn
+        let isBuiltIn: (String) -> Bool = { id in
+            (instances[id] as? [String: Any])?["driver"] as? String == id
         }
-        for id in ids {
+        for id in ids.filter(isBuiltIn) + ids.filter({ !isBuiltIn($0) }) {
             guard let row = instances[id] as? [String: Any],
                   let driver = row["driver"] as? String, let providerName = builtInNames[driver] else { continue }
-            if driver == "claudeAgent" { profiles.hasClaudeConfiguration = true }
+            switch driver {
+            case "codex": profiles.hasCodexConfiguration = true
+            case "claudeAgent": profiles.hasClaudeConfiguration = true
+            default: profiles.hasAntigravityConfiguration = true
+            }
             let config = row["config"] as? [String: Any] ?? [:]
             guard self.isEnabled(row: row, config: config, defaultEnabled: driver != "antigravity") else { continue }
             let name = self.nonempty(row["displayName"]) ?? (id == driver ? providerName : self.humanized(id))
@@ -124,11 +158,15 @@ public enum JonesCodeProviderDiscovery {
                     ?? self.path(config["homePath"], home: home)
                     ?? self.environmentPath("CODEX_HOME", row: row, home: home)
                     ?? home.appendingPathComponent(".codex").path
-                profiles.codex.append(.init(instanceId: id, displayName: name, homePath: homePath, binaryPath: binary))
+                profiles.codex.append(.init(
+                    instanceId: id,
+                    displayName: self.displayName(name, removing: providerName),
+                    homePath: homePath,
+                    binaryPath: binary))
             case "claudeAgent":
                 profiles.claude.append(.init(
                     instanceId: id,
-                    displayName: name,
+                    displayName: self.displayName(name, removing: providerName),
                     configDirectoryPath: self.path(config["homePath"], home: home)
                         ?? self.environmentPath("CLAUDE_CONFIG_DIR", row: row, home: home),
                     secureStorageConfigDirectoryPath: self.environmentPath(
@@ -147,6 +185,66 @@ public enum JonesCodeProviderDiscovery {
             }
         }
         return profiles
+    }
+
+    private static func displayName(_ name: String, removing providerName: String) -> String {
+        let wordCharacters = #"\p{L}\p{M}\p{N}"#
+        let separators = #"[\s\p{P}]*"#
+        let word = NSRegularExpression.escapedPattern(for: providerName)
+        let wholeWord = "(?<![\(wordCharacters)])\(word)(?![\(wordCharacters)])"
+        let pattern = "\(separators)(?:\(wholeWord)\(separators))+"
+        let trimmed = name.replacingOccurrences(of: pattern, with: " ", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? name : trimmed
+    }
+
+    /// Foundation validates and decodes the values. This pass only recovers object member order.
+    private static func orderedInstanceIDs(in data: Data) -> [String] {
+        let bytes = Array(data)
+        let decoder = JSONDecoder()
+        var index = 0
+        var depth = 0
+        var instancesDepth: Int?
+        var ids: [String] = []
+        var seen: Set<String> = []
+
+        func skipWhitespace() {
+            while index < bytes.count, [9, 10, 13, 32].contains(bytes[index]) {
+                index += 1
+            }
+        }
+
+        while index < bytes.count {
+            let byte = bytes[index]
+            index += 1
+            switch byte {
+            case 123, 91: depth += 1 // { or [
+            case 125, 93: // } or ]
+                if depth == instancesDepth { return ids }
+                depth -= 1
+            case 34: // Quoted key or string value
+                let start = index - 1
+                while index < bytes.count, bytes[index] != 34 {
+                    index += bytes[index] == 92 ? 2 : 1
+                }
+                guard index < bytes.count else { return [] }
+                index += 1
+                let end = index
+                guard depth == 1 || depth == instancesDepth else { continue }
+                skipWhitespace()
+                guard index < bytes.count, bytes[index] == 58,
+                      let key = try? decoder.decode(String.self, from: Data(bytes[start..<end])) else { continue }
+                if depth == instancesDepth {
+                    if seen.insert(key).inserted { ids.append(key) }
+                } else if key == "providerInstances" {
+                    index += 1
+                    skipWhitespace()
+                    if index < bytes.count, bytes[index] == 123 { instancesDepth = depth + 1 }
+                }
+            default: break
+            }
+        }
+        return ids
     }
 
     private static func isEnabled(row: [String: Any], config: [String: Any], defaultEnabled: Bool) -> Bool {

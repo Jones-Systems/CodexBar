@@ -59,7 +59,7 @@ enum CodexAccountPresentationOrdering {
         activeVisibleAccountID: String?)
         -> [CodexVisibleAccount]
     {
-        guard accounts.count > 1 else { return accounts }
+        guard accounts.count > 1, !accounts.contains(where: { $0.jonesCodeProfile != nil }) else { return accounts }
         let snapshotByID = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.id, $0) })
         let rankedAccounts = accounts.enumerated().map { index, account in
             RankedAccount(
@@ -200,6 +200,7 @@ extension CodexVisibleAccountProjection {
     }
 
     var menuAccounts: [CodexVisibleAccount] {
+        if self.hasJonesCodeConfiguration { return self.visibleAccounts }
         let orderedEnrolled = self.orderedEnrolledMenuPaths
         if orderedEnrolled.isEmpty {
             return self.visibleAccounts.filter { account in
@@ -228,6 +229,9 @@ extension CodexVisibleAccountProjection {
     }
 
     var systemAccountMenuAccounts: [CodexVisibleAccount] {
+        if self.hasJonesCodeConfiguration {
+            return self.visibleAccounts.filter { $0.isLive || $0.systemPromotionTarget != nil }
+        }
         guard self.hasNamedFleetRoster else { return self.visibleAccounts }
         return self.menuAccounts.filter { account in
             guard case let .profileHome(path) = account.selectionSource,
@@ -248,7 +252,8 @@ extension CodexVisibleAccountProjection {
     }
 
     var omitsSummary: Bool {
-        self.menuAccounts.count < self.visibleAccounts.count && self.menuActiveAccount == nil
+        (self.hasJonesCodeConfiguration || self.menuAccounts.count < self.visibleAccounts.count)
+            && self.menuActiveAccount == nil
     }
 
     var menuActiveAccount: CodexVisibleAccount? {

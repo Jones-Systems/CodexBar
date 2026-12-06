@@ -75,9 +75,6 @@ struct ProvidersPane: View {
                 if let state = self.codexAccountsSectionState(for: self.provider) {
                     CodexAccountsSectionView(
                         state: state,
-                        moveAccount: { account, offset in
-                            self.settings.moveCodexAccount(account, by: offset, in: state.visibleAccounts)
-                        },
                         cancelAuthentication: { self.cancelCodexAuthentication() },
                         setActiveVisibleAccount: { visibleAccountID in
                             Task { @MainActor in
@@ -147,11 +144,6 @@ struct ProvidersPane: View {
             displayName(provider).localizedCaseInsensitiveContains(trimmedQuery)
                 || provider.rawValue.localizedCaseInsensitiveContains(trimmedQuery)
         }
-    }
-
-    func moveProviders(fromOffsets: IndexSet, toOffset: Int) {
-        guard !self.settings.providersSortedAlphabetically else { return }
-        self.settings.moveProvider(fromOffsets: fromOffsets, toOffset: toOffset)
     }
 
     private func triggerRefresh(for provider: UsageProvider) {
@@ -242,7 +234,7 @@ struct ProvidersPane: View {
         }
 
         return CodexAccountsSectionState(
-            visibleAccounts: self.settings.orderedCodexAccounts(projection.visibleAccounts),
+            visibleAccounts: projection.visibleAccounts,
             activeVisibleAccountID: projection.activeVisibleAccountID,
             liveVisibleAccountID: projection.liveVisibleAccountID,
             hasUnreadableManagedAccountStore: projection.hasUnreadableAddedAccountStore,
@@ -251,7 +243,9 @@ struct ProvidersPane: View {
             isRemovingManagedAccount: self.managedCodexAccountCoordinator.isRemovingManagedAccount,
             isAuthenticatingLiveAccount: self.codexAccountPromotionCoordinator.isLiveAuthenticationRequested,
             isPromotingSystemAccount: self.codexAccountPromotionCoordinator.isPromotingSystemAccount,
-            notice: self.codexAccountsNotice ?? degradedNotice)
+            notice: self.codexAccountsNotice ?? degradedNotice,
+            displayLabels: self.settings.codexAccountDisplayLabels(
+                for: projection.visibleAccounts.filter { $0.jonesCodeProfile != nil }))
     }
 
     func selectCodexVisibleAccount(id: String) async {
@@ -263,12 +257,12 @@ struct ProvidersPane: View {
     func requestCodexSystemVisibleAccount(id: String) async {
         self.codexAccountsNotice = nil
         guard let account = self.settings.codexVisibleAccountProjection.visibleAccounts.first(where: { $0.id == id }),
-              let managedAccountID = account.storedAccountID
+              let target = account.systemPromotionTarget, !account.isLive
         else {
             return
         }
 
-        let result = await self.codexAccountPromotionCoordinator.promote(managedAccountID: managedAccountID)
+        let result = await self.codexAccountPromotionCoordinator.promote(target: target)
         if case let .failure(error) = result {
             self.codexAccountsNotice = CodexAccountsSectionNotice(text: error.message, tone: .warning)
         }

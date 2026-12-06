@@ -73,7 +73,7 @@ struct UsageStoreDisabledProviderCleanupTests {
 
         let refreshTask = Task { await store.refreshProvider(.claude) }
         await gate.waitUntilStarted()
-        settings.setProviderOrder(Array(settings.orderedProviders().reversed()))
+        settings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
         await gate.resume()
         await refreshTask.value
 

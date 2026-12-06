@@ -293,13 +293,14 @@ struct JonesCompactAccountPresentationTests {
         count: Int = 5,
         activeIndex: Int = 0,
         provider: UsageProvider = .codex,
+        source: String = "codex-account",
         usedPercent: Double? = nil,
         error: String? = nil,
         hasSnapshot: Bool = true) -> [ProviderAccountUsageSnapshot]
     {
         (0..<count).map { index in
             ProviderAccountUsageSnapshot(
-                id: ProviderAccountIdentity(source: "codex-account", opaqueID: "synthetic-\(index)"),
+                id: ProviderAccountIdentity(source: source, opaqueID: "synthetic-\(index)"),
                 provider: provider,
                 displayLabel: "account\(index)@example.com",
                 isActive: index == activeIndex,
@@ -522,11 +523,26 @@ struct JonesCompactAccountPresentationTests {
         let plan = AccountMenuLayoutPlanner.plan(
             accounts: accounts,
             healthyTailExpanded: true,
-            policy: JonesCompactAccountPresentation.overviewPolicy(for: .codex))
+            policy: JonesCompactAccountPresentation.overviewPolicy(includeActiveAccount: false))
         #expect(self.accountIDs(in: plan) == accounts.map(\.id))
         #expect(plan.rows[2] == .card(accounts[2].id))
-        #expect(JonesCompactAccountPresentation.overviewPolicy(for: .claude) ==
-            .init(compactLayoutMinimumAccountCount: 1))
+    }
+
+    @Test
+    func `Claude menu expands the active profile in place and overview keeps every profile in order`() {
+        let accounts = self.accounts(count: 4, activeIndex: 2, provider: .claude, source: "claude-native-profile")
+        let menu = JonesCompactAccountPresentation.plan(for: .claude, accounts: accounts)
+        #expect(self.accountIDs(in: menu) == accounts.map(\.id))
+        #expect(menu.rows[2] == .card(accounts[2].id))
+        let collapsed = JonesCompactAccountPresentation.plan(
+            for: .claude, accounts: accounts, collapsedAccountIDs: [accounts[2].id])
+        #expect(self.accountIDs(in: collapsed) == accounts.map(\.id))
+        #expect(self.activeCompactIDs(in: collapsed) == [accounts[2].id])
+        let overview = AccountMenuLayoutPlanner.plan(
+            accounts: accounts,
+            policy: JonesCompactAccountPresentation.overviewPolicy(includeActiveAccount: true))
+        #expect(self.accountIDs(in: overview) == accounts.map(\.id))
+        #expect(self.activeCompactIDs(in: overview) == [accounts[2].id])
     }
 
     @Test

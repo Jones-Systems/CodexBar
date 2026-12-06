@@ -6,9 +6,11 @@ import Testing
 @MainActor
 struct JonesCodeProviderIntegrationTests {
     @Test
-    func `sixth Codex profile is labeled scoped and deduplicated without fleet promotion`() throws {
+    func `Jones Code roster excludes unrelated fleet homes and deduplicates a shared home`() throws {
         let profiles = Self.parse("""
         {"providerInstances":{
+            "umich":{"driver":"codex","enabled":false,"config":{"homePath":"/fixture/fleet/umich"}},
+            "wallace":{"driver":"codex","enabled":false,"config":{"homePath":"/fixture/fleet/wallace"}},
             "codex_work":{"driver":"codex","displayName":"Team Codex",
                 "config":{"homePath":"/fixture/accounts/work/.","binaryPath":"/fixture/bin/team-codex"}},
             "codex_z":{"driver":"codex","config":{"homePath":"/fixture/accounts/work"}}
@@ -29,19 +31,27 @@ struct JonesCodeProviderIntegrationTests {
                 profileHomeAccounts: observed,
                 profileHomePaths: fleet + ["/fixture/accounts/work"],
                 fleetProfileHomePaths: fleet,
-                jonesCodeProfiles: profiles.codexByHome,
+                jonesCode: profiles,
                 matchingStoredAccountForLiveSystemAccount: nil,
                 activeSource: .profileHome(path: "/fixture/accounts/work"),
                 hasUnreadableAddedAccountStore: false)
             let projection = CodexVisibleAccountProjection.make(from: snapshot)
-            let work = try #require(projection.menuAccounts.first { $0.menuDisplayName == "Team Codex" })
-            #expect(projection.menuAccounts.count == 6)
+            let work = try #require(projection.menuAccounts.first { $0.menuDisplayName == "Team" })
+            #expect(projection.menuAccounts == [work])
+            #expect(projection.visibleAccounts == [work])
+            #expect(projection.fleetProfileHomePaths.isEmpty)
+            #expect(projection.systemAccountMenuAccounts.isEmpty)
             #expect(projection.menuActiveAccount?.id == work.id)
             #expect(work.systemPromotionTarget == nil)
-            #expect(JonesAccountAggregate.codex(projection: projection, accounts: [])?.selectedCount == 6)
+            #expect(JonesAccountAggregate.codex(projection: projection, accounts: [])?.selectedCount == 1)
 
             let settings = Self.makeSettings()
-            #expect(settings.codexAccountDisplayLabel(for: work) == "Team Codex")
+            #expect(settings.codexAccountDisplayLabel(for: work) == "Team")
+            settings.setAccountDisplayLabel(
+                "Personal Codex",
+                provider: .codex,
+                profileIdentity: JonesAccountDisplayLabel.codexProfileIdentity(for: work))
+            #expect(settings.codexAccountDisplayLabel(for: work) == "Personal Codex")
             let environment = ProviderRegistry.makeEnvironment(
                 base: [:],
                 provider: .codex,
@@ -51,6 +61,102 @@ struct JonesCodeProviderIntegrationTests {
             #expect(environment["CODEX_HOME"] == "/fixture/accounts/work")
             #expect(environment["CODEX_CLI_PATH"] == "/fixture/bin/team-codex")
         }
+    }
+
+    @Test
+    func `Codex presentation keeps file order and counts duplicate verified seats once`() throws {
+        let profiles = Self.parse("""
+        {"providerInstances":{
+            "steven":{"driver":"codex","displayName":"Steven Codex","config":{"homePath":"~/steven"}},
+            "jace":{"driver":"codex","displayName":"Jace Codex","config":{"homePath":"~/jace"}},
+            "malcolm":{"driver":"codex","displayName":"Malcolm Codex","config":{"homePath":"~/malcolm"}},
+            "codex":{"driver":"codex","displayName":"Default Codex"}
+        }}
+        """)
+        let observed = profiles.codexHomePaths.map { path in
+            let name = path.hasSuffix("/.codex") ? "malcolm" : URL(fileURLWithPath: path).lastPathComponent
+            return ObservedSystemCodexAccount(
+                email: name + "@example.test",
+                workspaceAccountID: name,
+                authFingerprint: String(repeating: "a", count: 64),
+                codexHomePath: path,
+                observedAt: Date())
+        }
+        let active = CodexActiveSource.profileHome(path: "/fixture/home/malcolm")
+        let snapshot = CodexAccountReconciliationSnapshot(
+            storedAccounts: [],
+            activeStoredAccount: nil,
+            liveSystemAccount: observed.first,
+            profileHomeAccounts: Array(observed.dropFirst().reversed()),
+            fleetProfileHomePaths: ["/fixture/home/malcolm", "/fixture/home/disabled"],
+            jonesCode: profiles,
+            matchingStoredAccountForLiveSystemAccount: nil,
+            activeSource: active,
+            hasUnreadableAddedAccountStore: false)
+        let projection = CodexVisibleAccountProjection.make(from: snapshot)
+        let expected = ["Default", "Steven", "Jace", "Malcolm"]
+        #expect(projection.visibleAccounts.map(\.displayName) == expected)
+        #expect(projection.menuAccounts.map(\.displayName) == expected)
+        #expect(projection.systemAccountMenuAccounts.map(\.displayName) == ["Default", "Malcolm"])
+        let selected = try #require(projection.menuActiveAccount)
+        #expect(selected.selectionSource == active)
+        #expect(selected.systemPromotionTarget != nil)
+
+        let display = CodexAccountMenuDisplay(
+            accounts: projection.menuAccounts,
+            snapshots: projection.menuAccounts.map {
+                CodexAccountUsageSnapshot(
+                    account: $0,
+                    snapshot: UsageSnapshot(
+                        primary: RateWindow(usedPercent: 20, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                        secondary: nil,
+                        updatedAt: Date()),
+                    error: nil,
+                    sourceLabel: "fixture")
+            },
+            activeVisibleAccountID: selected.id,
+            layout: .stacked)
+        let rows = StatusItemController.projectedCodexAccounts(display: display)
+        let aggregate = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
+        #expect(aggregate.selectedCount == 3)
+        #expect(aggregate.reportingCount == 3)
+        #expect(!aggregate.isPartial)
+        #expect(aggregate.summedRemainingPercent == 240)
+
+        let settings = Self.makeSettings()
+        settings.updateProviderConfig(provider: .codex) { $0.codexAccountOrder = ["profile:/fixture/home/malcolm"] }
+        let store = UsageStore(
+            fetcher: UsageFetcher(),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing)
+        #expect(store.limitedCodexVisibleAccounts(
+            projection.menuAccounts, activeVisibleAccountID: selected.id).map(\.displayName) == expected)
+    }
+
+    @Test
+    func `an entirely disabled Codex roster stays empty even with fleet and live accounts`() {
+        let profiles = Self.parse(#"{"providerInstances":{"umich":{"driver":"codex","enabled":false}}}"#)
+        let fleetHome = "/fixture/home/fleet/umich"
+        let observed = ObservedSystemCodexAccount(
+            email: "disabled@example.test", codexHomePath: fleetHome, observedAt: Date())
+        let snapshot = CodexAccountReconciliationSnapshot(
+            storedAccounts: [],
+            activeStoredAccount: nil,
+            liveSystemAccount: observed,
+            profileHomeAccounts: [observed],
+            fleetProfileHomePaths: [fleetHome],
+            jonesCode: profiles,
+            matchingStoredAccountForLiveSystemAccount: nil,
+            activeSource: .liveSystem,
+            hasUnreadableAddedAccountStore: false)
+        let projection = CodexVisibleAccountProjection.make(from: snapshot)
+        #expect(projection.hasJonesCodeConfiguration)
+        #expect(projection.visibleAccounts.isEmpty)
+        #expect(projection.menuAccounts.isEmpty)
+        #expect(projection.systemAccountMenuAccounts.isEmpty)
+        #expect(projection.omitsSummary)
+        #expect(JonesAccountAggregate.codex(projection: projection, accounts: []) == nil)
     }
 
     @Test
@@ -87,7 +193,7 @@ struct JonesCodeProviderIntegrationTests {
             #expect(named["CLAUDE_CONFIG_DIR"] == "/fixture/home/.claude-t3/jace")
             let items = ClaudeNativeProfileMenuSelection.items(
                 selectedAlias: "jace", discovery: discovery, label: settings.claudeNativeProfileDisplayLabel)
-            #expect(items.prefix(3).map(\.title) == ["Main Claude", "Jace Claude", "Work Claude"])
+            #expect(items.prefix(3).map(\.title) == ["Main", "Jace", "Work"])
             #expect(items.prefix(3).map(\.isChecked) == [false, true, false])
             #expect(items[2].action == .selectClaudeNativeProfile(alias: "claudeAgent_work_claude"))
 
@@ -99,7 +205,7 @@ struct JonesCodeProviderIntegrationTests {
             #expect(ClaudeConfigPaths.keychainService(environment: work) !=
                 ClaudeConfigPaths.keychainService(environment: named))
             let profile = try #require(discovery.profile(for: "claudeAgent_work_claude"))
-            #expect(settings.claudeNativeProfileDisplayLabel(for: profile) == "Work Claude")
+            #expect(settings.claudeNativeProfileDisplayLabel(for: profile) == "Work")
         }
     }
 
@@ -112,6 +218,34 @@ struct JonesCodeProviderIntegrationTests {
         let environment = ClaudeNativeProfileSelection.environment(
             base: ["PATH": "/usr/bin"], alias: "claudeAgent", discovery: discovery)
         #expect(ClaudeCLIResolver.resolvedBinaryPath(environment: environment, loginPATH: []) == "/usr/bin/true")
+    }
+
+    @Test
+    func `Claude fallback skips a wrapper symlink on PATH`() throws {
+        let profiles = Self.parse("""
+        {"providerInstances":{"claudeAgent":{"driver":"claudeAgent","config":{"binaryPath":"claude-fleet-default"}}}}
+        """)
+        let discovery = ClaudeFleetProfileDiscovery.resolve(jonesCode: profiles, fleet: .missing, actualHome: Self.home)
+        let root = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let shim = root.appendingPathComponent("shim", isDirectory: true)
+        let native = root.appendingPathComponent("native", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for directory in [shim, native] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let wrapper = shim.appendingPathComponent("claude-fleet-default")
+        let executable = native.appendingPathComponent("claude")
+        for file in [wrapper, executable] {
+            try Data("fixture".utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+        }
+        try FileManager.default.createSymbolicLink(
+            at: shim.appendingPathComponent("claude"),
+            withDestinationURL: wrapper)
+        let environment = ClaudeNativeProfileSelection.environment(
+            base: ["PATH": shim.path + ":" + native.path], alias: "claudeAgent", discovery: discovery)
+        #expect(environment["CLAUDE_CLI_PATH"] == nil)
+        #expect(ClaudeCLIResolver.resolvedBinaryPath(environment: environment, loginPATH: []) == executable.path)
     }
 
     @Test

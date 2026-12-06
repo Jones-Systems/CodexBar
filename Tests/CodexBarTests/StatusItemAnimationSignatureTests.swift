@@ -374,7 +374,6 @@ struct StatusItemAnimationSignatureTests {
         settings.mergeIcons = true
         settings.menuBarShowsBrandIconWithPercent = false
         settings[providerConfig: .claude, field: .apiKey] = "synthetic-test-token"
-        settings.setProviderOrder([.claude, .codex])
 
         let registry = ProviderRegistry.shared
         if let codexMeta = registry.metadata[.codex] {
@@ -404,8 +403,8 @@ struct StatusItemAnimationSignatureTests {
 
         controller.applyIcon(phase: nil)
 
-        #expect(store.enabledProviders().prefix(2) == [.claude, .codex])
-        #expect(controller.lastAppliedMergedIconRenderSignature?.contains("provider=claude") == true)
+        #expect(store.enabledProviders().prefix(2) == [.codex, .claude])
+        #expect(controller.lastAppliedMergedIconRenderSignature?.contains("provider=codex") == true)
     }
 
     @Test
@@ -621,10 +620,9 @@ struct StatusItemAnimationSignatureTests {
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
-        settings.selectedMenuProvider = .codex
+        settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = true
         settings.menuBarShowsBrandIconWithPercent = false
-        settings.setProviderOrder([.claude, .codex])
 
         let registry = ProviderRegistry.shared
         if let codexMeta = registry.metadata[.codex] {
@@ -649,20 +647,20 @@ struct StatusItemAnimationSignatureTests {
             primary: RateWindow(usedPercent: 50, windowMinutes: nil, resetsAt: nil, resetDescription: nil),
             secondary: nil,
             updatedAt: Date())
-        store._setSnapshotForTesting(snapshot, provider: .codex)
-        #expect(store.snapshot(for: .claude) == nil)
+        store._setSnapshotForTesting(snapshot, provider: .claude)
+        #expect(store.snapshot(for: .codex) == nil)
 
-        #expect(store.enabledFirstPartyProvidersForDisplay() == [.claude, .codex])
+        #expect(store.enabledFirstPartyProvidersForDisplay() == [.codex, .claude])
         let expectedProviders: [UsageProvider] = [
-            .claude,
             .codex,
+            .claude,
         ]
         #expect(settings.resolvedMergedOverviewProviders(
             activeProviders: store.enabledFirstPartyProvidersForDisplay()) == expectedProviders)
 
         controller.applyIcon(phase: nil)
 
-        #expect(controller.lastAppliedMergedIconRenderSignature?.contains("provider=claude") == true)
+        #expect(controller.lastAppliedMergedIconRenderSignature?.contains("provider=codex") == true)
     }
 
     @Test

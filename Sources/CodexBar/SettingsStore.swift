@@ -238,7 +238,7 @@ final class SettingsStore {
     var providerDetailSettingsRevision: Int = 0
     var backgroundWorkSettingsRevision: Int = 0
     var costUsageSettingsRevision: UInt64 = 0
-    var providerOrder: [ProviderInstanceID] = []
+    let providerOrder = UsageProvider.allCases.map(\.instanceID)
     var providerEnablement: [ProviderInstanceID: Bool] = [:]
     var antigravityJonesCodeProfiles = JonesCodeProviderDiscovery.discover().antigravity
     @ObservationIgnored var providerEnablementRevisions: [ProviderInstanceID: UInt64] = [:]
@@ -562,8 +562,6 @@ extension SettingsStore {
             forKey: "mergedOverviewSelectedProviders") as? [String] ?? []
         let selectedMenuProviderRaw = userDefaults.string(forKey: "selectedMenuProvider")
         let providerDetectionCompleted = userDefaults.object(forKey: "providerDetectionCompleted") as? Bool ?? false
-        let providersSortedAlphabetically = userDefaults.object(
-            forKey: "providersSortedAlphabetically") as? Bool ?? false
         let appLanguageRaw = userDefaults.string(forKey: "appLanguage")
         let agentSessionsEnabled = userDefaults.object(forKey: "agentSessionsEnabled") as? Bool ?? false
         let agentSessionLabelStyleRaw = userDefaults.string(forKey: "agentSessionLabelStyle")
@@ -652,7 +650,6 @@ extension SettingsStore {
             mergedOverviewSelectedProvidersRaw: mergedOverviewSelectedProvidersRaw,
             selectedMenuProviderRaw: selectedMenuProviderRaw,
             providerDetectionCompleted: providerDetectionCompleted,
-            providersSortedAlphabetically: providersSortedAlphabetically,
             appLanguageRaw: appLanguageRaw,
             terminalAppRaw: userDefaults.string(forKey: "terminalApp"),
             agentSessionsEnabled: agentSessionsEnabled,
@@ -926,8 +923,6 @@ extension SettingsStore {
     }
 
     func updateProviderState(config: CodexBarConfig) {
-        let rawOrder = config.providers.map(\.id.rawValue)
-        self.providerOrder = Self.effectiveProviderOrder(raw: rawOrder)
         let metadata = ProviderDescriptorRegistry.metadata
         var enablement: [ProviderInstanceID: Bool] = [:]
         enablement.reserveCapacity(metadata.count)
@@ -978,20 +973,11 @@ extension SettingsStore {
     }
 
     func orderedProviders() -> [ProviderInstanceID] {
-        if self.providerOrder.isEmpty {
-            self.updateProviderState(config: self.configSnapshot)
-        }
-        return self.providerOrder
+        self.providerOrder
     }
 
     func orderedFirstPartyProviders() -> [UsageProvider] {
         self.orderedProviders().compactMap(\.firstPartyProvider)
-    }
-
-    func moveProvider(fromOffsets: IndexSet, toOffset: Int) {
-        var order = self.orderedProviders()
-        order.move(fromOffsets: fromOffsets, toOffset: toOffset)
-        self.setProviderOrder(order)
     }
 
     func isProviderEnabled(provider: UsageProvider, metadata: ProviderMetadata) -> Bool {
@@ -1025,34 +1011,5 @@ extension SettingsStore {
 
     func rerunProviderDetection() {
         self.runInitialProviderDetectionIfNeeded(force: true)
-    }
-}
-
-extension SettingsStore {
-    private static func effectiveProviderOrder(raw: [String]) -> [ProviderInstanceID] {
-        var seen: Set<ProviderInstanceID> = []
-        var ordered: [ProviderInstanceID] = []
-
-        for rawValue in raw {
-            guard let instanceID = ProviderInstanceID(rawValue: rawValue),
-                  instanceID.firstPartyProvider != nil
-            else {
-                continue
-            }
-            guard !seen.contains(instanceID) else { continue }
-            seen.insert(instanceID)
-            ordered.append(instanceID)
-        }
-
-        if ordered.isEmpty {
-            ordered = UsageProvider.allCases.map(\.instanceID)
-            seen = Set(ordered)
-        }
-
-        for provider in UsageProvider.allCases where !seen.contains(provider.instanceID) {
-            ordered.append(provider.instanceID)
-        }
-
-        return ordered
     }
 }

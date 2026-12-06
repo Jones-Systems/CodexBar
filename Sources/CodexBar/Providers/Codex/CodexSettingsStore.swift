@@ -93,12 +93,14 @@ extension SettingsStore {
     }
 
     var codexProfileHomePaths: [String] {
-        Self.normalizedCodexProfileHomePaths(
-            self.combinedCodexProfileHomePaths(fleetPaths: self.codexFleetProfileHomePaths)
-                + JonesCodeProviderDiscovery.discover().codexByHome.keys.sorted())
+        self.effectiveCodexProfileHomePaths(
+            jonesCode: JonesCodeProviderDiscovery.discover(), fleetPaths: self.codexFleetProfileHomePaths)
     }
 
-    private func combinedCodexProfileHomePaths(fleetPaths: [String]) -> [String] {
+    private func effectiveCodexProfileHomePaths(
+        jonesCode: JonesCodeProviderDiscovery.Profiles, fleetPaths: [String]) -> [String]
+    {
+        if jonesCode.hasCodexConfiguration { return jonesCode.codexHomePaths }
         let explicitPaths = self.configSnapshot.providerConfig(for: .codex)?.codexProfileHomePaths ?? []
         return Self.normalizedCodexProfileHomePaths(explicitPaths + fleetPaths)
     }
@@ -267,22 +269,27 @@ extension SettingsStore {
     {
         let activeSource = activeSourceOverride ?? self.codexPersistedActiveSource
         let cacheInterval = Self.codexAccountReconciliationSnapshotCacheInterval
-        let fleetPaths = self.codexFleetProfileHomePaths
-        let jonesProfiles = JonesCodeProviderDiscovery.discover().codexByHome
-        let profileHomePaths = self.combinedCodexProfileHomePaths(fleetPaths: fleetPaths) + jonesProfiles.keys.sorted()
+        let jonesCode = JonesCodeProviderDiscovery.discover()
+        let enrolledPaths = self.codexFleetProfileHomePaths
+        let profileHomePaths = self.effectiveCodexProfileHomePaths(jonesCode: jonesCode, fleetPaths: enrolledPaths)
+        let fleetPaths = enrolledPaths.filter {
+            !jonesCode.hasCodexConfiguration || profileHomePaths.contains($0)
+        }
         let now = Date()
         if cacheInterval > 0,
            let cached = self.cachedCodexAccountReconciliationSnapshot,
            cached.activeSource == activeSource,
-           cached.snapshot.profileHomePaths == Self.normalizedCodexProfileHomePaths(profileHomePaths),
+           cached.snapshot.profileHomePaths == profileHomePaths,
            cached.snapshot.fleetProfileHomePaths == fleetPaths,
-           cached.snapshot.jonesCodeProfiles == jonesProfiles,
+           cached.snapshot.hasJonesCodeConfiguration == jonesCode.hasCodexConfiguration,
+           cached.snapshot.jonesCodeProfiles == jonesCode.codexByHome,
            now.timeIntervalSince(cached.loadedAt) < cacheInterval
         {
             return cached.snapshot
         }
 
-        let snapshot = self.codexAccountSnapshotLoader(activeSource: activeSource)()
+        let snapshot = self.codexAccountSnapshotLoader(
+            activeSource: activeSource, jonesCode: jonesCode, fleetPaths: fleetPaths)()
         let loadedAt = Date()
         if cacheInterval > 0 {
             self.cachedCodexAccountReconciliationSnapshot = CachedCodexAccountReconciliationSnapshot(
@@ -401,22 +408,28 @@ extension SettingsStore {
     }
 
     private func codexAccountSnapshotLoader(
-        activeSource: CodexActiveSource) -> @Sendable () -> CodexAccountReconciliationSnapshot
+        activeSource: CodexActiveSource,
+        jonesCode: JonesCodeProviderDiscovery.Profiles = JonesCodeProviderDiscovery.discover(),
+        fleetPaths: [String]? = nil)
+        -> @Sendable () -> CodexAccountReconciliationSnapshot
     {
         #if DEBUG
         if let loader = self._test_codexAccountSnapshotLoader {
             return { loader(activeSource) }
         }
         #endif
-        let reconciler = self.codexAccountReconciler(activeSource: activeSource)
+        let reconciler = self.codexAccountReconciler(
+            activeSource: activeSource, jonesCode: jonesCode, fleetPaths: fleetPaths ?? self.codexFleetProfileHomePaths)
         return { reconciler.loadSnapshot() }
     }
 
-    private func codexAccountReconciler(activeSource: CodexActiveSource) -> DefaultCodexAccountReconciler {
+    private func codexAccountReconciler(
+        activeSource: CodexActiveSource,
+        jonesCode: JonesCodeProviderDiscovery.Profiles,
+        fleetPaths: [String]) -> DefaultCodexAccountReconciler
+    {
         let baseEnvironment = self.codexReconciliationEnvironment()
-        let jonesProfiles = JonesCodeProviderDiscovery.discover().codexByHome
-        let fleetPaths = self.codexFleetProfileHomePaths
-        let profileHomePaths = self.combinedCodexProfileHomePaths(fleetPaths: fleetPaths)
+        let profileHomePaths = self.effectiveCodexProfileHomePaths(jonesCode: jonesCode, fleetPaths: fleetPaths)
         #if DEBUG
         let liveSystemAccountOverride = CodexManagedRemoteHomeTestingOverride.liveSystemAccount(for: self)
         let reconciliationEnvironmentOverride = CodexManagedRemoteHomeTestingOverride
@@ -430,7 +443,7 @@ extension SettingsStore {
                 baseEnvironment: baseEnvironment,
                 profileHomePaths: profileHomePaths,
                 fleetProfileHomePaths: fleetPaths,
-                jonesCodeProfiles: jonesProfiles,
+                jonesCode: jonesCode,
                 managedEnvironmentBuilder: { environment, account in
                     CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
                 })
@@ -463,7 +476,7 @@ extension SettingsStore {
             baseEnvironment: baseEnvironment,
             profileHomePaths: profileHomePaths,
             fleetProfileHomePaths: fleetPaths,
-            jonesCodeProfiles: jonesProfiles,
+            jonesCode: jonesCode,
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })
@@ -473,7 +486,7 @@ extension SettingsStore {
             baseEnvironment: baseEnvironment,
             profileHomePaths: profileHomePaths,
             fleetProfileHomePaths: fleetPaths,
-            jonesCodeProfiles: jonesProfiles,
+            jonesCode: jonesCode,
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })

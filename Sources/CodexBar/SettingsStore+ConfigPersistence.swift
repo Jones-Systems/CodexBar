@@ -128,27 +128,6 @@ extension SettingsStore {
         }
     }
 
-    func setProviderOrder(_ order: [ProviderInstanceID]) {
-        self.updateConfig(reason: "order", affectsBackgroundWork: false) { config in
-            let configsByID = Dictionary(uniqueKeysWithValues: config.providers.map { ($0.id, $0) })
-            var seen: Set<ProviderInstanceID> = []
-            var ordered: [ProviderConfig] = []
-            ordered.reserveCapacity(max(order.count, config.providers.count))
-
-            for provider in order {
-                guard !seen.contains(provider) else { continue }
-                seen.insert(provider)
-                ordered.append(configsByID[provider] ?? ProviderConfig(id: provider))
-            }
-
-            for provider in UsageProvider.allCases where !seen.contains(provider.instanceID) {
-                ordered.append(configsByID[provider.instanceID] ?? ProviderConfig(id: provider.instanceID))
-            }
-
-            config.providers = ordered
-        }
-    }
-
     func reloadConfig(
         reason: String,
         affectsBackgroundWork: Bool? = nil,

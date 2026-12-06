@@ -72,18 +72,24 @@ public enum ClaudeFleetProfileDiscovery {
         guard jonesCode.hasClaudeConfiguration else { return fleet }
         let home = actualHome.standardizedFileURL.path
         return .available(jonesCode.claude.map { instance in
-            let legacyAlias = self.legacyAlias(for: instance, home: home)
-            let enrolled = legacyAlias.flatMap { fleet.profile(for: $0) }
+            let enrolled = fleet.profiles.first { profile in
+                profile.home == home && self.matchesConfigDirectory(instance.configDirectoryPath, profile: profile)
+            }
             return Profile(
                 alias: instance.instanceId,
                 home: home,
                 configDirectory: instance.configDirectoryPath,
-                nativeCLI: instance.binaryPath ?? enrolled?.nativeCLI,
-                store: enrolled?.store ?? "jones-code",
+                nativeCLI: instance.nativeCLI(enrolledCLI: enrolled?.nativeCLI),
+                store: (instance.secureStorageConfigDirectoryPath == nil ? enrolled?.store : nil) ?? "jones-code",
                 displayName: instance.displayName,
                 secureStorageConfigDirectory: instance.secureStorageConfigDirectoryPath,
-                legacyAlias: legacyAlias)
+                legacyAlias: self.legacyAlias(for: instance, home: home))
         })
+    }
+
+    private static func matchesConfigDirectory(_ path: String?, profile: Profile) -> Bool {
+        guard let path else { return profile.configDirectory == nil }
+        return path.hasPrefix("/") && URL(fileURLWithPath: path).standardizedFileURL.path == profile.configDirectory
     }
 
     private static func legacyAlias(for instance: JonesCodeProviderDiscovery.ClaudeProfile, home: String) -> String? {

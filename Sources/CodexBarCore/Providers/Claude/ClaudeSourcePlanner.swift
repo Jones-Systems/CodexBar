@@ -152,7 +152,14 @@ public enum ClaudeCLIResolver {
             }
             var lookupEnvironment = environment
             lookupEnvironment.removeValue(forKey: "CLAUDE_CLI_PATH")
-            return BinaryLocator.resolveClaudeBinary(env: lookupEnvironment, loginPATH: loginPATH)
+            return BinaryLocator.resolveClaudeBinary(
+                env: lookupEnvironment,
+                loginPATH: loginPATH,
+                launchCandidateFilter: { path, _ in
+                    let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+                    return !JonesCodeProviderDiscovery.ClaudeProfile.isFleetWrapper(path)
+                        && !JonesCodeProviderDiscovery.ClaudeProfile.isFleetWrapper(resolved)
+                })
         }
 
         #if DEBUG

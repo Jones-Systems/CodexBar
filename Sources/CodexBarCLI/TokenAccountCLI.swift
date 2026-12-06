@@ -302,7 +302,7 @@ struct TokenAccountCLIContext {
             baseEnvironment: self.baseEnvironment,
             profileHomePaths: explicitPaths + fleetPaths,
             fleetProfileHomePaths: fleetPaths,
-            jonesCodeProfiles: JonesCodeProviderDiscovery.discover(environment: self.baseEnvironment).codexByHome,
+            jonesCode: JonesCodeProviderDiscovery.discover(environment: self.baseEnvironment),
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })

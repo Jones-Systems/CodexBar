@@ -12,13 +12,10 @@ struct SettingsSidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                SettingsSidebarSearchField(searchText: self.$searchText)
-                SettingsSidebarSortToggle(isOn: self.sortAlphabeticallyBinding)
-            }
-            .padding(.horizontal, 8)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
+            SettingsSidebarSearchField(searchText: self.$searchText)
+                .padding(.horizontal, 8)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
 
             List(selection: self.selectionBinding) {
                 self.appPanesSection
@@ -53,11 +50,6 @@ struct SettingsSidebarView: View {
                     store: self.store,
                     isEnabled: self.enabledBinding(for: provider))
                     .tag(SettingsPane.provider(provider.instanceID))
-                    .moveDisabled(!self.canReorderProviders)
-            }
-            .onMove { fromOffsets, toOffset in
-                guard self.canReorderProviders else { return }
-                self.settings.moveProvider(fromOffsets: fromOffsets, toOffset: toOffset)
             }
 
             if self.filteredProviders.isEmpty {
@@ -87,37 +79,17 @@ struct SettingsSidebarView: View {
             })
     }
 
-    private var sortAlphabeticallyBinding: Binding<Bool> {
-        Binding(
-            get: { self.settings.providersSortedAlphabetically },
-            set: { self.settings.providersSortedAlphabetically = $0 })
-    }
-
-    private var orderedProviders: [UsageProvider] {
-        guard self.settings.providersSortedAlphabetically else {
-            return self.settings.orderedProviders().compactMap(\.firstPartyProvider)
-        }
-        return CodexBarConfig.alphabeticalProviderOrder(enablement: { provider in
-            self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
-        })
-    }
-
     private var filteredProviders: [UsageProvider] {
         ProvidersPane.filteredProviders(
-            self.orderedProviders,
+            self.settings.orderedFirstPartyProviders(),
             query: self.searchText,
             displayName: { provider in self.store.metadata(for: provider).displayName })
     }
 
     private var enabledProviderCount: Int {
-        self.orderedProviders.count(where: { provider in
+        self.settings.orderedFirstPartyProviders().count(where: { provider in
             self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
         })
-    }
-
-    private var canReorderProviders: Bool {
-        !self.settings.providersSortedAlphabetically
-            && self.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func enabledBinding(for provider: UsageProvider) -> Binding<Bool> {
@@ -280,27 +252,5 @@ private struct SettingsSidebarSearchField: View {
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1))
-    }
-}
-
-private struct SettingsSidebarSortToggle: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Button {
-            self.isOn.toggle()
-        } label: {
-            Image(systemName: "arrow.up.arrow.down")
-                .font(.callout)
-                .foregroundStyle(self.isOn ? Color.accentColor : Color.secondary)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(self.isOn
-            ? L("Sorted alphabetically (enabled first) — click to use your custom order")
-            : L("Sort providers alphabetically (enabled first)"))
-        .accessibilityLabel(L("Sort providers alphabetically"))
-        .accessibilityAddTraits(self.isOn ? .isSelected : [])
     }
 }

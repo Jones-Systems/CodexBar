@@ -218,7 +218,7 @@ struct JonesAccountAggregate: Equatable {
     {
         guard let projection else { return nil }
         let visible = projection.menuAccounts
-        var missingEnrolledHomes = projection.enrolledMenuPaths
+        var missingEnrolledHomes = projection.hasJonesCodeConfiguration ? [] : projection.enrolledMenuPaths
         for account in visible {
             let path: String? = if case let .profileHome(home) = account.selectionSource {
                 home
@@ -227,11 +227,17 @@ struct JonesAccountAggregate: Equatable {
             }
             if let home = CodexHomeScope.normalizedHomePath(path) { missingEnrolledHomes.remove(home) }
         }
-        let selectedCount = visible.count + missingEnrolledHomes.count
-        guard selectedCount > 0, projection.hasNamedFleetRoster || selectedCount >= 2 else { return nil }
+        var selectedCount = missingEnrolledHomes.count
+        var selectedSeats: Set<[String]> = []
         let contributions = visible.compactMap { account -> Contribution? in
             guard let workspace = Self.normalized(account.workspaceAccountID),
-                  let email = Self.normalized(account.email) else { return nil }
+                  let email = Self.normalized(account.email)
+            else {
+                selectedCount += 1
+                return nil
+            }
+            let seat = [workspace, email]
+            if !projection.hasJonesCodeConfiguration || selectedSeats.insert(seat).inserted { selectedCount += 1 }
             // Provider-specific by design: enrolled Codex slots bind profile homes to verified workspace/email seats.
             let rows = accounts.filter {
                 $0.provider == .codex && $0.id == ProviderAccountIdentity(source: "codex-account", opaqueID: account.id)
@@ -239,11 +245,13 @@ struct JonesAccountAggregate: Equatable {
             guard rows.count == 1, let row = rows.first else { return nil }
             return Self.contribution(
                 row,
-                identity: [workspace, email],
+                identity: seat,
                 now: now,
                 workDays: workDays,
                 calendar: calendar)
         }
+        guard selectedCount > 0, projection.hasJonesCodeConfiguration || projection.hasNamedFleetRoster
+            || selectedCount >= 2 else { return nil }
         return Self.make(
             selectedCount: selectedCount,
             contributions: contributions,
