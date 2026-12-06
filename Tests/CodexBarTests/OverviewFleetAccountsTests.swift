@@ -747,7 +747,8 @@ extension OverviewFleetAccountsTests {
         missingQuota: Bool = false) throws
     {
         let home = try URL(fileURLWithPath: #require(controller.store.environmentBase["HOME"]))
-        let observed = JonesAccountAggregate.codexAliases.enumerated().map { index, alias in
+        let aliases = ["malcolm", "jace", "umich", "steven", "wallace"]
+        let observed = aliases.enumerated().map { index, alias in
             ObservedSystemCodexAccount(
                 email: "\(alias)@example.test",
                 workspaceAccountID: "workspace-\(index)",
@@ -786,7 +787,7 @@ extension OverviewFleetAccountsTests {
                 activeStoredAccount: source == .managedAccount(id: managed.id) ? managed : nil,
                 liveSystemAccount: live,
                 profileHomeAccounts: observed + extras,
-                fleetProfileHomePaths: (observed + Array(extras.prefix(2))).map(\.codexHomePath),
+                fleetProfileHomePaths: (observed + Array(extras.prefix(1))).map(\.codexHomePath),
                 matchingStoredAccountForLiveSystemAccount: nil,
                 activeSource: source,
                 hasUnreadableAddedAccountStore: false)
@@ -850,8 +851,9 @@ extension OverviewFleetAccountsTests {
             let raw = try #require(controller.settings.codexVisibleAccountProjectionForMenuDisplay)
             #expect(raw.visibleAccounts.count == 10)
             #expect(raw.visibleAccounts.first { $0.id == raw.activeVisibleAccountID }?.selectionSource == activeSource)
+            let aliases = ["malcolm", "jace", "umich", "steven", "wallace"]
             let expected = raw.visibleAccounts.filter {
-                JonesAccountAggregate.codexAliases.contains($0.fleetProfileAlias ?? "")
+                aliases.contains($0.fleetProfileAlias ?? "")
             }
             #expect(expected.count == 5)
             let ordered = reversed ? Array(raw.visibleAccounts.reversed()) : raw.visibleAccounts

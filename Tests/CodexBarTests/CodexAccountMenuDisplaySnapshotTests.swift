@@ -70,7 +70,7 @@ struct CodexAccountMenuDisplaySnapshotTests {
     func `fleet menu admits only unique enrolled roster homes without requiring account identity`(
         reversed: Bool) throws
     {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = ["malcolm", "jace", "umich", "steven", "wallace"]
         let named = aliases.map {
             self.rosterAccount($0, source: .profileHome(path: "/fixture/fleet/\($0)"), alias: $0)
         }
