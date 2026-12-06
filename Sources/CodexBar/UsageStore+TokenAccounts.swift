@@ -443,14 +443,19 @@ extension UsageStore {
                 isActive: account.isActive,
                 isLive: account.isLive,
                 canReauthenticate: account.canReauthenticate,
-                canRemove: account.canRemove)
+                canRemove: account.canRemove,
+                systemPromotionTarget: account.systemPromotionTarget,
+                fleetProfileAlias: account.fleetProfileAlias,
+                jonesCodeProfile: account.jonesCodeProfile)
         }
         return CodexVisibleAccountProjection(
             visibleAccounts: visibleAccounts,
             activeVisibleAccountID: projection.activeVisibleAccountID,
             liveVisibleAccountID: projection.liveVisibleAccountID,
             hasUnreadableAddedAccountStore: projection.hasUnreadableAddedAccountStore,
-            fleetProfileHomePaths: projection.fleetProfileHomePaths)
+            fleetProfileHomePaths: projection.fleetProfileHomePaths,
+            configuredProfileHomePaths: projection.configuredProfileHomePaths,
+            hasJonesCodeConfiguration: projection.hasJonesCodeConfiguration)
     }
 
     static func currentCodexVisibleAccount(
@@ -704,10 +709,10 @@ extension UsageStore {
         snapshots: [CodexAccountUsageSnapshot] = [],
         activeVisibleAccountID: String?) -> [CodexVisibleAccount]
     {
-        let accounts = self.settings.codexAccountOrder.isEmpty
-            ? CodexAccountPresentationOrdering.orderedAccounts(
-                accounts, snapshots: snapshots, activeVisibleAccountID: activeVisibleAccountID)
-            : self.settings.orderedCodexAccounts(accounts)
+        // Provider-specific by design: the Jones Code Codex roster bypasses quota ranking and row limits.
+        if accounts.contains(where: { $0.jonesCodeProfile != nil }) { return accounts }
+        let accounts = CodexAccountPresentationOrdering.orderedAccounts(
+            accounts, snapshots: snapshots, activeVisibleAccountID: activeVisibleAccountID)
         guard let limit = Self.accountMenuDisplayLimit(for: .codex) else { return accounts }
         if accounts.count <= limit {
             return accounts

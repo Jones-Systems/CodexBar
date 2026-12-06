@@ -88,9 +88,10 @@ struct StatusItemControllerSplitLifecycleTests {
 
         let initialBackgroundRevision = controllerSettings.backgroundWorkSettingsRevision
         let reorderedProviders = Array(sourceSettings.orderedProviders().reversed())
-        sourceSettings.setProviderOrder(reorderedProviders)
+        sourceSettings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
 
-        #expect(controllerSettings.orderedProviders() == reorderedProviders)
+        #expect(controllerSettings.configSnapshot.providers.map(\.id) == reorderedProviders)
+        #expect(controllerSettings.orderedProviders() == [.codex, .claude, .antigravity])
         #expect(controllerSettings.backgroundWorkSettingsRevision == initialBackgroundRevision)
 
         sourceSettings.codexUsageDataSource = .cli

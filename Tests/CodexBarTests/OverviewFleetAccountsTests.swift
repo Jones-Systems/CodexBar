@@ -837,9 +837,8 @@ extension OverviewFleetAccountsTests {
         }
     }
 
-    @Test(arguments: [false, true], [false, true])
+    @Test(arguments: [false, true])
     func `named Codex fleet excludes unrelated accounts in stacked segmented and overview presentation`(
-        reversed: Bool,
         managedActive: Bool) throws
     {
         try self.withFixture(providers: [.codex, .claude]) { controller in
@@ -856,10 +855,6 @@ extension OverviewFleetAccountsTests {
                 aliases.contains($0.fleetProfileAlias ?? "")
             }
             #expect(expected.count == 5)
-            let ordered = reversed ? Array(raw.visibleAccounts.reversed()) : raw.visibleAccounts
-            controller.settings.updateProviderConfig(provider: .codex, affectsBackgroundWork: false) {
-                $0.codexAccountOrder = ordered.map(CodexAccountOrder.key)
-            }
             controller.settings.cachedCodexAccountMenuProjection = CachedCodexAccountMenuProjection(
                 activeSource: activeSource, loadedAt: Date(), projection: raw)
             for layout in [MultiAccountMenuLayout.stacked, .segmented] {

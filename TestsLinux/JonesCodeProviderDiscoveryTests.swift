@@ -23,15 +23,15 @@ struct JonesCodeProviderDiscoveryTests {
             "other":{"driver":"Codex","enabled":true}
         }}
         """).codex
-        #expect(profiles.map(\.instanceId) == ["codex", "codex_Work", "codex_spare", "codex_work"])
+        #expect(profiles.map(\.instanceId) == ["codex", "codex_Work", "codex_work", "codex_spare"])
         #expect(profiles.map(\.homePath) == [
-            "/fixture/home/shadow", "/fixture/home/work", "/fixture/home/.codex", "/fixture/home/other",
+            "/fixture/home/shadow", "/fixture/home/work", "/fixture/home/other", "/fixture/home/.codex",
         ])
         let main = try #require(profiles.first)
         #expect(main.isDefaultInstance)
-        #expect(main.displayName == "Main Codex")
+        #expect(main.displayName == "Main")
         #expect(main.binaryPath == "/fixture/home/bin/codex")
-        #expect(profiles[2].displayName == "Codex Spare")
+        #expect(profiles[3].displayName == "Spare")
     }
 
     @Test
@@ -67,7 +67,120 @@ struct JonesCodeProviderDiscoveryTests {
         #expect(work.configDirectoryPath == "/fixture/home/.claude")
         #expect(work.secureStorageConfigDirectoryPath == "/fixture/home/secure")
         #expect(work.binaryPath == "/fixture/home/bin/claude")
-        #expect(work.displayName == "Work Claude")
+        #expect(work.displayName == "Work")
+    }
+
+    @Test(arguments: [false, true])
+    func `root instance order follows file order and pins each enabled built-in`(reversed: Bool) {
+        let rows = [
+            #"""
+            "st\u0065ven":{"driver":"codex","config":{"nested":[{"jace":"\"codex\": {}"},true,15]}}
+            """#,
+            #"""
+            "ja\"ce":{"driver":"codex","displayName":"Jace"}
+            """#,
+            #"""
+            "claudeAgent_z":{"driver":"claudeAgent"},"antigravity_z":{"driver":"antigravity","enabled":true}
+            """#,
+            #"""
+            "codex":{"driver":"codex"},"claudeAgent":{"driver":"claudeAgent"},
+            "antigravity":{"driver":"antigravity","enabled":true}
+            """#,
+            #"""
+            "malcolm":{"driver":"codex"},"claudeAgent_a":{"driver":"claudeAgent"},
+            "antigravity_a":{"driver":"antigravity","enabled":true}
+            """#,
+        ]
+        let members = reversed ? Array(rows.reversed()) : rows
+        let profiles = self.parse("""
+        {"nested":{"providerInstances":{"wrong":{"driver":"codex"}}},
+            "providerInst\\u0061nces":{\(members.joined(separator: ","))},"other":[{"name":"providerInstances"}]}
+        """)
+        #expect(profiles.codex.map(\.instanceId) == (reversed
+                ? ["codex", "malcolm", "ja\"ce", "steven"] : ["codex", "steven", "ja\"ce", "malcolm"]))
+        #expect(profiles.claude.map(\.instanceId) == (reversed
+                ? ["claudeAgent", "claudeAgent_a", "claudeAgent_z"] : [
+                    "claudeAgent",
+                    "claudeAgent_z",
+                    "claudeAgent_a",
+                ]))
+        #expect(profiles.antigravity.map(\.instanceId) == (reversed
+                ? ["antigravity", "antigravity_a", "antigravity_z"] : [
+                    "antigravity",
+                    "antigravity_z",
+                    "antigravity_a",
+                ]))
+    }
+
+    @Test
+    func `disabled rows still establish configuration for each driver`() {
+        let profiles = self.parse("""
+        {"providerInstances":{
+            "codex":{"driver":"codex","enabled":false},
+            "claudeAgent":{"driver":"claudeAgent","usageAccess":"denied"},
+            "antigravity":{"driver":"antigravity","config":{"enabled":false}}
+        }}
+        """)
+        #expect(profiles.hasCodexConfiguration && profiles.hasClaudeConfiguration && profiles
+            .hasAntigravityConfiguration)
+        #expect(profiles.codex.isEmpty && profiles.claude.isEmpty && profiles.antigravity.isEmpty)
+    }
+
+    @Test
+    func `display names remove provider words while preserving names and casing`() {
+        let profiles = self.parse("""
+        {"providerInstances":{
+            "codex":{"driver":"codex","displayName":" Codex "},
+            "malcolm":{"driver":"codex","displayName":"Malcolm Codex"},
+            "steven":{"driver":"codex","displayName":"Steven-cOdEx"},
+            "jace":{"driver":"codex","displayName":"Jace / (Codex)"},
+            "compound":{"driver":"codex","displayName":"Codexter"},
+            "claudeAgent":{"driver":"claudeAgent","displayName":"Claude"},
+            "claude_jace":{"driver":"claudeAgent","displayName":"Jace Claude"},
+            "antigravity":{"driver":"antigravity","enabled":true,"displayName":"Antigravity"},
+            "antigravity_work":{"driver":"antigravity","enabled":true,"displayName":"Antigravity Work"}
+        }}
+        """)
+        #expect(profiles.codex.map(\.displayName) == ["Codex", "Malcolm", "Steven", "Jace", "Codexter"])
+        #expect(profiles.claude.map(\.displayName) == ["Claude", "Jace"])
+        #expect(profiles.antigravity.map(\.displayName) == ["Antigravity", "Antigravity Work"])
+    }
+
+    @Test
+    func `Claude wrappers use matching native enrollment or scoped executable lookup`() {
+        let profiles = self.parse("""
+        {"providerInstances":{
+            "claudeAgent":{"driver":"claudeAgent","config":{"binaryPath":"~/bin/claude-fleet-default"}},
+            "renamed_jace":{"driver":"claudeAgent","config":{"homePath":"~/.claude-t3/jace",
+                "binaryPath":"~/.local/share/auth-fleet/bin/claude-fleet-jace"}},
+            "custom_path":{"driver":"claudeAgent","config":{"homePath":"~/.claude-t3/jace",
+                "binaryPath":"/opt/custom/bin/claude"}},
+            "new":{"driver":"claudeAgent","config":{"homePath":"~/new","binaryPath":"claude-fleet-new"},
+                "environment":{"CLAUDE_SECURESTORAGE_CONFIG_DIR":"~/secure"}}
+        }}
+        """)
+        let fleet = ClaudeFleetProfileDiscovery.parse(data: Data("""
+        {"schema":"host-tooling.auth-fleet-binding/v1","home":"/fixture/home","accounts":[
+            {"provider":"claude","alias":"default","store":"claude-keychain","native_cli":"/fixture/bin/claude"},
+            {"provider":"claude","alias":"jace","store":"claude-keychain","native_cli":"/fixture/bin/jace-claude",
+                "config_dir":"/fixture/home/.claude-t3/jace"}
+        ]}
+        """.utf8), actualHome: self.home)
+        let matched = ClaudeFleetProfileDiscovery.resolve(jonesCode: profiles, fleet: fleet, actualHome: self.home)
+        let missing = ClaudeFleetProfileDiscovery.resolve(jonesCode: profiles, fleet: .missing, actualHome: self.home)
+        let base = ["HOME": "/unexpected", "CLAUDE_CLI_PATH": "/unexpected/claude"]
+        let standard = ClaudeNativeProfileSelection.environment(base: base, alias: "claudeAgent", discovery: matched)
+        #expect(standard["CLAUDE_CLI_PATH"] == "/fixture/bin/claude")
+        #expect(standard["HOME"] == "/fixture/home")
+        #expect(standard["CLAUDE_CONFIG_DIR"] == nil)
+        #expect(matched.profile(for: "renamed_jace")?.nativeCLI == "/fixture/bin/jace-claude")
+        #expect(matched.profile(for: "custom_path")?.nativeCLI == "/opt/custom/bin/claude")
+        #expect(missing.profile(for: "claudeAgent")?.nativeCLI == nil)
+        #expect(missing.profile(for: "renamed_jace")?.nativeCLI == nil)
+        let new = ClaudeNativeProfileSelection.environment(base: base, alias: "new", discovery: matched)
+        #expect(new["CLAUDE_CLI_PATH"] == nil)
+        #expect(new["CLAUDE_CONFIG_DIR"] == "/fixture/home/new")
+        #expect(new["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == "/fixture/home/secure")
     }
 
     @Test

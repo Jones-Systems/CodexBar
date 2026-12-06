@@ -226,7 +226,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     var animationPattern: LoadingPattern = .knightRider
     var animationStartedAt: Date?
     private var lastConfigRevision: Int
-    private var lastProviderOrder: [ProviderInstanceID]
     private var lastMergeIcons: Bool
     private var lastSwitcherShowsIcons: Bool
     private var lastObservedUsageBarsShowUsed: Bool
@@ -386,7 +385,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
                     usageStore: store,
                     managedAccountCoordinator: managedCodexAccountCoordinator)
         self.lastConfigRevision = settings.configRevision
-        self.lastProviderOrder = settings.providerOrder
         self.lastMergeIcons = settings.mergeIcons
         self.lastSwitcherShowsIcons = settings.switcherShowsIcons
         self.lastObservedUsageBarsShowUsed = settings.usageBarsShowUsed
@@ -634,11 +632,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             self.lastConfigRevision = revision
             shouldRefresh = true
         }
-        let order = self.settings.providerOrder
-        if order != self.lastProviderOrder {
-            self.lastProviderOrder = order
-            shouldRefresh = true
-        }
         let mergeIcons = self.settings.mergeIcons
         if mergeIcons != self.lastMergeIcons {
             self.lastMergeIcons = mergeIcons
@@ -666,11 +659,10 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         #endif
         self.synchronizeAgentSessionsForSettingsChange()
         let configChanged = self.settings.configRevision != self.lastConfigRevision
-        let orderChanged = self.settings.providerOrder != self.lastProviderOrder
         let localizationChanged = self.menuLocalizationSignature() != self.lastMenuLocalizationSignature
         let shouldRefreshOpenMenus = self.shouldRefreshOpenMenusForProviderSwitcher()
         self.invalidateMenus()
-        if orderChanged || configChanged {
+        if configChanged {
             self.rebuildProviderStatusItems()
         }
         self.updateVisibility()

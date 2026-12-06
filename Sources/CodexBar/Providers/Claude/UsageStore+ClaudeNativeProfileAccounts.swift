@@ -19,8 +19,10 @@ extension UsageStore {
               self.settings.providerConfigRevision(for: .claude) == state.configRevision,
               self.settings.effectiveSelectedTokenAccount(for: .claude) == nil
         else { return [] }
-        return self.claudeNativeProfileAccountSnapshots.map { account in
-            guard let profile = state.profiles.first(where: { $0.alias == account.id.opaqueID }) else { return account }
+        return state.profiles.compactMap { profile in
+            guard let account = self.claudeNativeProfileAccountSnapshots.first(where: {
+                $0.id.opaqueID == profile.alias
+            }) else { return nil }
             return self.nativeProfileAccount(
                 profile: profile,
                 selectedAlias: state.selectedAlias,

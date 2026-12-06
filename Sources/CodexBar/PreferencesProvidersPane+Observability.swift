@@ -3,7 +3,7 @@ import CodexBarCore
 extension ProvidersPane {
     func observabilityAccountInputs() -> [HubAccountObservation] {
         guard let projection = self.settings.codexVisibleAccountProjectionForMenuDisplay else { return [] }
-        return self.settings.orderedCodexAccounts(projection.visibleAccounts).map { account in
+        return projection.visibleAccounts.map { account in
             HubAccountObservation(
                 environmentID: "local",
                 environmentLabel: L("This Mac"),

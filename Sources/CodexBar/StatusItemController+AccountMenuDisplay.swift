@@ -112,7 +112,7 @@ extension StatusItemController {
                 visibleAccounts,
                 snapshots: self.store.codexAccountSnapshots,
                 activeVisibleAccountID: activeVisibleAccountID)
-            : self.settings.orderedCodexAccounts(visibleAccounts)
+            : visibleAccounts
         let snapshots = showAll ? self.codexAccountSnapshots(matching: accounts) : []
         return CodexAccountMenuDisplay(
             accounts: accounts,
@@ -162,6 +162,9 @@ extension StatusItemController {
     {
         guard provider == .codex else { return display }
         guard display == nil else { return display }
+        guard self.settings.codexVisibleAccountProjectionForMenuDisplay?.hasJonesCodeConfiguration != true else {
+            return nil
+        }
         guard self.openMenus[ObjectIdentifier(menu)] != nil else { return display }
         guard menu.items.contains(where: { $0.view is CodexAccountSwitcherView }) else { return display }
         guard let previous = self.lastCodexAccountMenuDisplay, previous.showSwitcher else { return display }

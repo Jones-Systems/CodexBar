@@ -26,8 +26,8 @@ struct SettingsStoreCoverageTests {
 
         let configRevisionBeforeOrder = settings.configRevision
         let backgroundRevisionBeforeOrder = settings.backgroundWorkSettingsRevision
-        settings.moveProvider(fromOffsets: IndexSet(integer: 0), toOffset: 2)
-        #expect(settings.orderedProviders() != ordered)
+        settings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
+        #expect(settings.orderedProviders() == ordered)
         #expect(settings.configRevision == configRevisionBeforeOrder + 1)
         #expect(settings.backgroundWorkSettingsRevision == backgroundRevisionBeforeOrder)
 

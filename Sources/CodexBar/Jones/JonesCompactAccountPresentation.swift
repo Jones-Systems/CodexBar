@@ -162,8 +162,9 @@ enum JonesCompactAccountPresentation {
         healthyTailExpanded: Bool = false) -> AccountMenuLayoutPlanner.Plan
     {
         // Provider-specific by design: native fleet rows use toggles at every count and never fold away accounts.
-        // Codex keeps the Settings menu order and starts fully collapsed; the active account is marked, not moved.
-        let keepsAllAccountsVisible = provider == .codex || (provider == .claude && !accounts.isEmpty &&
+        // Keep roster order. Codex starts collapsed, and Claude expands its active profile in place.
+        let isCodex = provider == .codex
+        let keepsAllAccountsVisible = isCodex || (provider == .claude && !accounts.isEmpty &&
             accounts.allSatisfy { $0.id.source == "claude-native-profile" })
         return AccountMenuLayoutPlanner.plan(
             accounts: accounts,
@@ -175,8 +176,8 @@ enum JonesCompactAccountPresentation {
                 ? .init(
                     compactLayoutMinimumAccountCount: 1,
                     minimumCollapsedHealthyRowCount: 1,
-                    preservesAccountOrder: provider == .codex,
-                    expandsActiveAccount: provider != .codex)
+                    preservesAccountOrder: true,
+                    expandsActiveAccount: !isCodex)
                 : .init())
     }
 
@@ -244,8 +245,10 @@ enum JonesCompactAccountPresentation {
         return changed
     }
 
-    static func overviewPolicy(for provider: UsageProvider) -> AccountMenuLayoutPlanner.Policy {
-        // Provider-specific by design: Overview Codex rows keep the Settings menu order below the active summary row.
-        .init(compactLayoutMinimumAccountCount: 1, preservesAccountOrder: provider == .codex)
+    static func overviewPolicy(includeActiveAccount: Bool) -> AccountMenuLayoutPlanner.Policy {
+        .init(
+            compactLayoutMinimumAccountCount: 1,
+            preservesAccountOrder: true,
+            expandsActiveAccount: !includeActiveAccount)
     }
 }

@@ -15,8 +15,10 @@ struct JonesCodexFleetPromotionAdmission {
     /// Called after the shared writer is acquired and again after asynchronous preparation.
     func validate(_ target: JonesCodexFleetPromotionTarget) throws -> [URL] {
         try Task.checkCancellation()
+        let jonesCode = JonesCodeProviderDiscovery.discover()
         guard let paths = self.loadFleetHomePaths(),
-              paths.count(where: { $0 == target.canonicalHomePath }) == 1
+              paths.count(where: { $0 == target.canonicalHomePath }) == 1,
+              !jonesCode.hasCodexConfiguration || jonesCode.codexByHome[target.canonicalHomePath] != nil
         else { throw CodexAccountPromotionError.fleetTargetUnavailable }
         let homes = paths.map { URL(fileURLWithPath: $0, isDirectory: true) }
         let source = URL(fileURLWithPath: target.canonicalHomePath, isDirectory: true)
