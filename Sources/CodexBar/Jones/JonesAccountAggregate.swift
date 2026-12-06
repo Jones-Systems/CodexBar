@@ -333,6 +333,14 @@ struct JonesAccountAggregate: Equatable {
         workDays: Int?,
         calendar: Calendar) -> Contribution?
     {
+        if row.provider == .claude {
+            // Claude totals are weekly-only; do not count accounts that only report a 5-hour session.
+            let hasWeeklySecondary = row.snapshot?.secondary.map { !$0.isSyntheticPlaceholder } ?? false
+            let hasWeeklyPrimary = row.snapshot?.primary.map {
+                !$0.isSyntheticPlaceholder && ($0.windowMinutes ?? 0) >= 7 * 24 * 60
+            } ?? false
+            guard hasWeeklySecondary || hasWeeklyPrimary else { return nil }
+        }
         guard row.error == nil, let remaining = AccountMenuLayoutPlanner.headroomPercent(for: row),
               remaining.isFinite else { return nil }
         typealias TimedWindow = (reset: Date, pace: UsagePace, wallRate: Double?, tooEarly: Bool)

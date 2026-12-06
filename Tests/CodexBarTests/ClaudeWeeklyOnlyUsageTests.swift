@@ -119,14 +119,19 @@ struct ClaudeWeeklyOnlyUsageTests {
     }
 
     @Test
-    func `AccountMenuLayoutPlanner uses weekly only for Claude headroom`() {
+    func `AccountMenuLayoutPlanner prefers weekly for Claude weekly only snapshot`() {
         let weeklyOnly = ProviderAccountUsageSnapshot(
             id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "jace"),
             provider: .claude,
             displayLabel: "Jace",
             isActive: false,
             snapshot: UsageSnapshot(
-                primary: nil,
+                primary: RateWindow(
+                    usedPercent: 0,
+                    windowMinutes: 300,
+                    resetsAt: nil,
+                    resetDescription: nil,
+                    isSyntheticPlaceholder: true),
                 secondary: RateWindow(
                     usedPercent: 4,
                     windowMinutes: 10080,
@@ -135,23 +140,7 @@ struct ClaudeWeeklyOnlyUsageTests {
                 updatedAt: Self.now),
             error: nil,
             sourceLabel: "claude")
-        let sessionOnly = ProviderAccountUsageSnapshot(
-            id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "default"),
-            provider: .claude,
-            displayLabel: "Malcolm",
-            isActive: false,
-            snapshot: UsageSnapshot(
-                primary: RateWindow(
-                    usedPercent: 5,
-                    windowMinutes: 300,
-                    resetsAt: Self.now.addingTimeInterval(4 * 3600),
-                    resetDescription: nil),
-                secondary: nil,
-                updatedAt: Self.now),
-            error: nil,
-            sourceLabel: "claude")
 
         #expect(AccountMenuLayoutPlanner.headroomPercent(for: weeklyOnly) == 96)
-        #expect(AccountMenuLayoutPlanner.headroomPercent(for: sessionOnly) == nil)
     }
 }
