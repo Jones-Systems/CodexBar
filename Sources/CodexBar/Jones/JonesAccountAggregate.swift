@@ -213,7 +213,7 @@ struct JonesAccountAggregate: Equatable {
             if let home = CodexHomeScope.normalizedHomePath(path) { missingEnrolledHomes.remove(home) }
         }
         let selectedCount = visible.count + missingEnrolledHomes.count
-        guard selectedCount > 0 else { return nil }
+        guard selectedCount > 0, projection.hasNamedFleetRoster || selectedCount >= 2 else { return nil }
         let contributions = visible.compactMap { account -> Contribution? in
             guard let workspace = Self.normalized(account.workspaceAccountID),
                   let email = Self.normalized(account.email) else { return nil }
