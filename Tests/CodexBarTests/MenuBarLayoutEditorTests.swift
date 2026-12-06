@@ -16,7 +16,7 @@ struct MenuBarLayoutEditorTests {
         settings.setMenuBarLayout(global, for: .codex)
         settings.setMenuBarLayout(MenuBarLayout(lines: [[.percent(window: .weekly)]]), for: .claude)
 
-        #expect(MenuBarLayoutEditorScope.all.providersWithOverrides(settings: settings) == [.claude, .codex])
+        #expect(MenuBarLayoutEditorScope.all.providersWithOverrides(settings: settings) == [.codex, .claude])
         #expect(MenuBarLayoutEditorScope.provider(.claude).providersWithOverrides(settings: settings).isEmpty)
         #expect(MenuBarLayoutEditorScope.all.previewLabel == L("menu_bar_layout_default_preview"))
         #expect(MenuBarLayoutEditorScope.provider(.claude).previewLabel == L("menu_bar_layout_live_preview"))
