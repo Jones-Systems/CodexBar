@@ -145,7 +145,7 @@ struct ClaudeNativeProfileAccountsTests {
                 }
                 await store.refreshClaudeNativeProfileAccountsAfterMain()
                 let rows = store.claudeNativeProfileAccountsForDisplay()
-                #expect(rows.map(\.displayLabel) == ["Main Claude", "Jace Claude", "Work Claude"])
+                #expect(rows.map(\.displayLabel) == ["Main", "Jace", "Work"])
                 #expect(rows.map(\.isActive) == [true, false, false])
                 #expect(rows.allSatisfy { $0.snapshot != nil })
             }
