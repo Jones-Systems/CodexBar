@@ -1782,12 +1782,12 @@ struct ProviderArchitectureGatekeeperTests {
             reason: "This exact shared construct dispatches a provider-owned capability at the generic integration boundary."),
         AllowedProviderConstruct(
             path: "Sources/CodexBar/SettingsStore+AccountDisplayLabels.swift",
-            line: 58,
-            anchor: "provider: .codex,",
-            expectedProviderIDs: ["codex"],
-            expectedReferenceCount: 1,
-            expectedReferenceFingerprint: ["codex@0"],
-            reason: "Codex visible accounts resolve label overrides with their stable selection-source identity and verified fleet alias."),
+            line: 48,
+            anchor: "provider: .claude,",
+            expectedProviderIDs: ["claude", "codex"],
+            expectedReferenceCount: 4,
+            expectedReferenceFingerprint: ["claude@0", "claude@4", "claude@5", "codex@10"],
+            reason: "Claude native profiles and Codex visible accounts resolve label overrides with provider-specific profile identities and discovered names."),
         AllowedProviderConstruct(
             path: "Sources/CodexBar/SettingsStore+MenuPreferences.swift",
             line: 241,
