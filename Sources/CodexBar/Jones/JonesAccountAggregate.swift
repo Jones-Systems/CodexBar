@@ -333,8 +333,8 @@ struct JonesAccountAggregate: Equatable {
         workDays: Int?,
         calendar: Calendar) -> Contribution?
     {
+        // Provider-specific by design: Claude totals are weekly-only and exclude 5-hour session-only rows.
         if row.provider == .claude {
-            // Claude totals are weekly-only; do not count accounts that only report a 5-hour session.
             let hasWeeklySecondary = row.snapshot?.secondary.map { !$0.isSyntheticPlaceholder } ?? false
             let hasWeeklyPrimary = row.snapshot?.primary.map {
                 !$0.isSyntheticPlaceholder && ($0.windowMinutes ?? 0) >= 7 * 24 * 60
