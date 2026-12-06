@@ -11,10 +11,11 @@ struct ClaudeNativeProfileAccountsState {
 
 extension UsageStore {
     func claudeNativeProfileAccountsForDisplay() -> [ProviderAccountUsageSnapshot] {
+        let resolvedAlias = self.claudeNativeProfileFetchEnvironment()[ClaudeNativeProfileSelection.selectionKey]
+            ?? self.settings.claudeNativeProfileAlias
         guard let state = self.claudeNativeProfileAccountsState,
               self.isEnabled(.claude),
-              self.claudeNativeProfileFetchEnvironment()[ClaudeNativeProfileSelection.identityKey]
-              == state.selectedIdentity,
+              resolvedAlias == state.selectedAlias,
               self.settings.providerConfigRevision(for: .claude) == state.configRevision,
               self.settings.effectiveSelectedTokenAccount(for: .claude) == nil
         else { return [] }
