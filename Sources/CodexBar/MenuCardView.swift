@@ -1178,7 +1178,7 @@ extension UsageMenuCardView.Model {
                 input: input,
                 projection: codexProjection,
                 percentStyle: percentStyle))
-        } else if let primary = snapshot.primary {
+        } else if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
             metrics.append(Self.primaryMetric(
                 input: input,
                 primary: primary,

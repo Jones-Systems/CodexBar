@@ -145,18 +145,32 @@ struct JonesAccountAggregate: Equatable {
         self.selectedCount * 100
     }
 
+    var reportingMaximumPercent: Int {
+        self.reportingCount * 100
+    }
+
     var isPartial: Bool {
         self.reportingCount < self.selectedCount
     }
 
     var normalizedPercent: Double? {
-        self.reportingCount > 0 ? Double(self.summedRemainingPercent) / Double(self.selectedCount) : nil
+        self.reportingCount > 0 ? Double(self.summedRemainingPercent) / Double(self.reportingCount) : nil
+    }
+
+    var knownRemainingBarFraction: Double? {
+        guard self.reportingCount > 0, self.maximumPercent > 0 else { return nil }
+        return min(1, max(0, Double(self.summedRemainingPercent) / Double(self.maximumPercent)))
+    }
+
+    var unknownBarFraction: Double {
+        guard self.selectedCount > 0 else { return 0 }
+        return min(1, max(0, Double(max(0, self.selectedCount - self.reportingCount)) / Double(self.selectedCount)))
     }
 
     var normalizedLabel: String {
         guard let normalizedPercent else { return L("Unavailable") }
         let value = normalizedPercent.formatted(.number.precision(.fractionLength(0...1)))
-        return "\(self.isPartial ? "≥" : "")\(value)%"
+        return "\(value)%\(self.isPartial ? "*" : "")"
     }
 
     var countLabel: String {
@@ -167,7 +181,8 @@ struct JonesAccountAggregate: Equatable {
 
     var remainingLabel: String? {
         guard self.reportingCount > 0 else { return nil }
-        return "\(self.isPartial ? "≥" : "")\(self.summedRemainingPercent)% / \(self.maximumPercent)%"
+        let denominator = self.isPartial ? self.reportingMaximumPercent : self.maximumPercent
+        return "\(self.summedRemainingPercent)% / \(denominator)%"
     }
 
     var detailLabel: String {
@@ -180,7 +195,7 @@ struct JonesAccountAggregate: Equatable {
         }
         let value = normalizedPercent.formatted(.number.precision(.fractionLength(0...1)))
         let remaining = self.isPartial
-            ? String(format: L("At least %@ percent remaining"), value)
+            ? String(format: L("%@ percent remaining across reporting accounts"), value)
             : String(format: L("%@ percent remaining"), value)
         return "\(L("Total remaining")), \(remaining), \(self.detailLabel), \(self.paceAccessibilityText)"
     }
@@ -317,6 +332,14 @@ struct JonesAccountAggregate: Equatable {
         workDays: Int?,
         calendar: Calendar) -> Contribution?
     {
+        // Provider-specific by design: Claude totals are weekly-only and exclude 5-hour session-only rows.
+        if row.provider == .claude {
+            let hasWeeklySecondary = row.snapshot?.secondary.map { !$0.isSyntheticPlaceholder } ?? false
+            let hasWeeklyPrimary = row.snapshot?.primary.map {
+                !$0.isSyntheticPlaceholder && ($0.windowMinutes ?? 0) >= 7 * 24 * 60
+            } ?? false
+            guard hasWeeklySecondary || hasWeeklyPrimary else { return nil }
+        }
         guard row.error == nil, let remaining = AccountMenuLayoutPlanner.headroomPercent(for: row),
               remaining.isFinite else { return nil }
         typealias TimedWindow = (reset: Date, pace: UsagePace, wallRate: Double?, tooEarly: Bool)

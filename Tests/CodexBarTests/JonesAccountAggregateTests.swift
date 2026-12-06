@@ -58,13 +58,14 @@ struct JonesAccountAggregateTests {
             displayLabel: "Display label only",
             isActive: false,
             snapshot: remaining.map {
-                UsageSnapshot(
-                    primary: RateWindow(
-                        usedPercent: 100 - $0,
-                        windowMinutes: windowMinutes,
-                        resetsAt: resetsAt,
-                        resetDescription: nil),
-                    secondary: secondary,
+                let window = RateWindow(
+                    usedPercent: 100 - $0,
+                    windowMinutes: windowMinutes,
+                    resetsAt: resetsAt,
+                    resetDescription: nil)
+                return UsageSnapshot(
+                    primary: provider == .claude && secondary == nil ? nil : window,
+                    secondary: secondary ?? (provider == .claude ? window : nil),
                     tertiary: tertiaryRemaining.map {
                         RateWindow(usedPercent: 100 - $0, windowMinutes: nil, resetsAt: nil, resetDescription: nil)
                     },
@@ -107,11 +108,14 @@ struct JonesAccountAggregateTests {
         let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
         #expect(total.summedRemainingPercent == 260)
         #expect(total.maximumPercent == 500)
-        #expect(total.normalizedPercent == 52)
+        #expect(total.reportingMaximumPercent == 400)
+        #expect(total.normalizedPercent == 65)
+        #expect(total.knownRemainingBarFraction == 0.52)
+        #expect(total.unknownBarFraction == 0.2)
         #expect(total.reportingCount == 4)
-        #expect(total.normalizedLabel == "≥52%")
-        #expect(total.detailLabel.contains("≥260% / 500%"))
-        #expect(total.accessibilityText.contains("At least"))
+        #expect(total.normalizedLabel == "65%*")
+        #expect(total.detailLabel.contains("260% / 400%"))
+        #expect(total.accessibilityText.contains("across reporting accounts"))
     }
 
     @Test
@@ -163,7 +167,9 @@ struct JonesAccountAggregateTests {
         let headroom = try #require(AccountMenuLayoutPlanner.headroomPercent(for: row))
         #expect(total.summedRemainingPercent == Int(headroom.rounded()))
         #expect(total.summedRemainingPercent == 99)
-        #expect(total.normalizedPercent == 19.8)
+        #expect(total.normalizedPercent == 99)
+        #expect(total.knownRemainingBarFraction == 0.198)
+        #expect(total.unknownBarFraction == 0.8)
     }
 
     @Test
@@ -209,8 +215,45 @@ struct JonesAccountAggregateTests {
             now: Self.now))
         #expect(total.reportingCount == 1)
         #expect(total.summedRemainingPercent == 69)
-        #expect(total.normalizedPercent == 34.5)
-        #expect(total.remainingLabel == "≥69% / 200%")
+        #expect(total.normalizedPercent == 69)
+        #expect(total.normalizedLabel == "69%*")
+        #expect(total.knownRemainingBarFraction == 0.345)
+        #expect(total.unknownBarFraction == 0.5)
+        #expect(total.remainingLabel == "69% / 100%")
+    }
+
+    @Test
+    func `Claude total remaining ignores five hour session only account without weekly limit`() throws {
+        let sessionOnly = ProviderAccountUsageSnapshot(
+            id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "jace"),
+            provider: .claude,
+            displayLabel: "Jace",
+            isActive: false,
+            snapshot: UsageSnapshot(
+                primary: RateWindow(
+                    usedPercent: 5,
+                    windowMinutes: 300,
+                    resetsAt: Self.now.addingTimeInterval(3 * 3600),
+                    resetDescription: nil),
+                secondary: nil,
+                updatedAt: Self.now,
+                identity: ProviderIdentitySnapshot(
+                    providerID: .claude,
+                    accountEmail: nil,
+                    accountOrganization: nil,
+                    loginMethod: nil,
+                    accountID: "jace-id")),
+            error: nil,
+            sourceLabel: "claude")
+        let total = try #require(JonesAccountAggregate.claude(
+            enrolledAliases: ["default", "jace"],
+            accounts: [sessionOnly],
+            now: Self.now))
+        #expect(total.reportingCount == 0)
+        #expect(total.normalizedPercent == nil)
+        #expect(total.normalizedLabel == "Unavailable")
+        #expect(total.knownRemainingBarFraction == nil)
+        #expect(total.unknownBarFraction == 1)
     }
 
     @Test
@@ -229,7 +272,10 @@ struct JonesAccountAggregateTests {
         let loading = try #require(JonesAccountAggregate.claude(
             enrolledAliases: ["default", "jace"], accounts: rows, refreshingAliases: ["jace"]))
         #expect(loading.reportingCount == 1)
-        #expect(loading.normalizedPercent == 45)
+        #expect(loading.normalizedPercent == 90)
+        #expect(loading.normalizedLabel == "90%*")
+        #expect(loading.knownRemainingBarFraction == 0.45)
+        #expect(loading.unknownBarFraction == 0.5)
         #expect(loading.heightFingerprint != total.heightFingerprint)
     }
 
@@ -364,7 +410,8 @@ struct JonesAccountAggregateTests {
             projection: self.projection(visible), accounts: rows, now: Self.now))
         #expect(total.reportingCount == 4)
         #expect(total.maximumPercent == 500)
-        #expect(total.normalizedLabel.hasPrefix("≥"))
+        #expect(total.normalizedLabel.hasSuffix("*"))
+        #expect(total.unknownBarFraction == 0.2)
         #expect(total.paceTargetPercent == nil)
     }
 
@@ -443,14 +490,16 @@ struct JonesAccountAggregateTests {
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000001",
-                resetsAt: Self.now.addingTimeInterval(18000 * 0.72)),
+                windowMinutes: 10080,
+                resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.72)),
             self.row(
                 "jace",
                 remaining: 90,
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000002",
-                resetsAt: Self.now.addingTimeInterval(18000 * 0.60)),
+                windowMinutes: 10080,
+                resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.60)),
         ]
         let total = try #require(JonesAccountAggregate.claude(
             enrolledAliases: ["default", "jace"], accounts: rows, now: Self.now))

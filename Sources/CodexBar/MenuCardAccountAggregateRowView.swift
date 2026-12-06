@@ -13,15 +13,29 @@ struct MenuCardAccountAggregateRowView: View {
                 Text(L("Total remaining"))
                     .font(.subheadline.weight(.medium))
                 Spacer(minLength: 12)
-                if let percent = self.model.normalizedPercent {
+                if let knownFraction = self.model.knownRemainingBarFraction {
                     Capsule()
                         .fill(MenuHighlightStyle.progressTrack(self.isHighlighted))
                         .frame(width: MenuCardCompactAccountRowView.miniBarWidth, height: 4)
                         .overlay(alignment: .leading) {
                             Capsule()
                                 .fill(self.isHighlighted ? MenuHighlightStyle.selectionText : self.progressColor)
-                                .frame(width: MenuCardCompactAccountRowView.miniBarWidth * percent / 100)
+                                .frame(width: MenuCardCompactAccountRowView.miniBarWidth * knownFraction)
                         }
+                        .overlay(alignment: .trailing) {
+                            if self.model.unknownBarFraction > 0 {
+                                Rectangle()
+                                    .fill(self.unknownSegmentColor)
+                                    .frame(width: MenuCardCompactAccountRowView.miniBarWidth
+                                        * self.model.unknownBarFraction)
+                                    .overlay(alignment: .leading) {
+                                        Rectangle()
+                                            .fill(self.unknownDividerColor)
+                                            .frame(width: 1)
+                                    }
+                            }
+                        }
+                        .clipShape(Capsule())
                         .overlay(alignment: .leading) {
                             if let target = self.model.paceMarkerPercent {
                                 RoundedRectangle(cornerRadius: 1)
@@ -78,6 +92,18 @@ struct MenuCardAccountAggregateRowView: View {
         .accessibilityValue(self.isExpanded ? L("Expanded") : L("Collapsed"))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(self.isExpanded ? L("Hide pace details") : L("Show pace details"))
+    }
+
+    private var unknownSegmentColor: Color {
+        self.isHighlighted
+            ? MenuHighlightStyle.selectionText.opacity(0.45)
+            : Color(nsColor: .secondaryLabelColor).opacity(0.45)
+    }
+
+    private var unknownDividerColor: Color {
+        self.isHighlighted
+            ? MenuHighlightStyle.selectionText.opacity(0.7)
+            : Color(nsColor: .separatorColor).opacity(0.7)
     }
 
     private func toneColor(_ tone: JonesAccountAggregate.Tone) -> Color {

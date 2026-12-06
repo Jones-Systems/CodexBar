@@ -194,7 +194,7 @@ public enum ClaudeProviderDescriptor {
                 menuBarWindowResolver: self.menuBarWindow,
                 planUtilizationSeriesResolver: { snapshot in
                     var series: Set<ProviderPlanUtilizationSeries> = []
-                    if snapshot.primary != nil {
+                    if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
                         series.insert(.session)
                     }
                     if snapshot.secondary != nil {
@@ -754,7 +754,12 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
             accountEmail: usage.accountEmail,
             accountOrganization: usage.accountOrganization,
             loginMethod: usage.loginMethod)
-        let primary = usage.primaryWindowKind == .spendLimit ? nil : usage.primary
+        let isDuplicateWeeklyFallback = usage.secondary != nil
+            && usage.primary.windowMinutes == 7 * 24 * 60
+            && usage.primary == usage.secondary
+        let primary: RateWindow? = (usage.primaryWindowKind == .spendLimit || isDuplicateWeeklyFallback)
+            ? nil
+            : usage.primary
         return UsageSnapshot(
             primary: primary,
             secondary: usage.secondary,

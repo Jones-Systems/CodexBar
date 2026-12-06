@@ -71,7 +71,10 @@ enum MenuBarMetricWindowResolver {
         {
             return exhausted
         }
-        return snapshot.primary ?? snapshot.secondary
+        if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
+            return primary
+        }
+        return snapshot.secondary
     }
 
     private static func providerMetric(_ preference: MenuBarMetricPreference) -> ProviderMenuBarMetric {
@@ -98,7 +101,9 @@ enum MenuBarMetricWindowResolver {
         tertiary: RateWindow?)
         -> RateWindow?
     {
-        let windows = [primary, secondary, tertiary].compactMap(\.self)
+        let windows = [primary, secondary, tertiary]
+            .compactMap(\.self)
+            .filter { !$0.isSyntheticPlaceholder }
         guard !windows.isEmpty else { return nil }
         return windows.max(by: { $0.usedPercent < $1.usedPercent })
     }
@@ -111,7 +116,7 @@ enum MenuBarMetricWindowResolver {
     {
         [primary, secondary, tertiary]
             .compactMap(\.self)
-            .first { $0.usedPercent >= 100 }
+            .first { !$0.isSyntheticPlaceholder && $0.usedPercent >= 100 }
     }
 
     /// The Claude spend-limit window when the account only exposes an enterprise/extra-usage spend limit
