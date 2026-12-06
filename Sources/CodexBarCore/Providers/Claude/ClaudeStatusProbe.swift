@@ -264,7 +264,9 @@ extension ClaudeStatusProbe {
         // Only apply the fallback when the corresponding label exists in the rendered panel; enterprise or
         // weekly-only accounts may omit either panel, and we should treat an absent panel as unavailable
         // rather than guessing or stealing the weekly percentage as a session limit.
-        let hasSessionLabel = labelContext.normalizedLines.contains { $0.contains("currentsession") }
+        let hasSessionLabel = labelContext.normalizedLines.contains {
+            $0.contains("currentsession") || $0.contains("session")
+        }
         let weeklyModels = Set(labelContext.lines.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
         let hasAllModelsWeeklyLabel = weeklyModels.contains(where: self.isAllModelsWeeklyModel)
         let opusModels = Set(opusLabels.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
