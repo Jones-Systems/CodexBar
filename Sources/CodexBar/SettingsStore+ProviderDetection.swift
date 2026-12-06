@@ -46,9 +46,10 @@ extension SettingsStore {
             withBundleIdentifier: "com.anthropic.claudefordesktop") != nil
         let logger = CodexBarLog.logger(LogCategories.providerDetection)
 
+        let jonesProfiles = JonesCodeProviderDiscovery.discover()
         let enabledProviders = ProviderDetectionPolicy.enabledProviders(signals: .init(
-            codexCLIInstalled: codexCLIInstalled,
-            claudeCLIInstalled: claudeCLIInstalled,
+            codexCLIInstalled: codexCLIInstalled || !jonesProfiles.codex.isEmpty,
+            claudeCLIInstalled: claudeCLIInstalled || !jonesProfiles.claude.isEmpty,
             claudeDesktopInstalled: claudeDesktopInstalled))
 
         logger.info(

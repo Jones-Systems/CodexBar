@@ -11,9 +11,11 @@ struct ClaudeNativeProfileAccountsState {
 
 extension UsageStore {
     func claudeNativeProfileAccountsForDisplay() -> [ProviderAccountUsageSnapshot] {
+        let resolvedAlias = self.claudeNativeProfileFetchEnvironment()[ClaudeNativeProfileSelection.selectionKey]
+            ?? self.settings.claudeNativeProfileAlias
         guard let state = self.claudeNativeProfileAccountsState,
               self.isEnabled(.claude),
-              self.settings.claudeNativeProfileAlias == state.selectedAlias,
+              resolvedAlias == state.selectedAlias,
               self.settings.providerConfigRevision(for: .claude) == state.configRevision,
               self.settings.effectiveSelectedTokenAccount(for: .claude) == nil
         else { return [] }
@@ -29,25 +31,13 @@ extension UsageStore {
     }
 
     func selectedClaudeNativeProfileDisplayLabel() -> String? {
-        guard let alias = self.settings.claudeNativeProfileAlias,
-              self.settings.effectiveSelectedTokenAccount(for: .claude) == nil,
-              ClaudeNativeProfileSelection.applies(
-                  alias: alias,
-                  source: self.settings.claudeUsageDataSource,
-                  hasTokenAccount: false,
-                  hasManualCookie: self.settings.claudeCookieSource == .manual && !self.settings.claudeCookieHeader
-                      .isEmpty,
-                  environment: self.environmentBase),
-              self.settings.claudeUsageDataSource != .auto || self.settings.claudeAdminAPIKey.isEmpty,
-              let identity = (self.providerRuntimes[.claude] as? ClaudeProviderRuntime)?.lastNativeProfileIdentity
+        let environment = self.claudeNativeProfileFetchEnvironment()
+        guard let alias = environment[ClaudeNativeProfileSelection.selectionKey],
+              let identity = environment[ClaudeNativeProfileSelection.identityKey],
+              identity == (self.providerRuntimes[.claude] as? ClaudeProviderRuntime)?.lastNativeProfileIdentity,
+              let profile = self.nativeProfileAccountsDiscovery().profile(for: alias)
         else { return nil }
-        let fields = identity.components(separatedBy: "\n")
-        guard fields.count == 5, fields[0] == alias else { return nil }
-        return self.settings.accountDisplayLabel(
-            provider: .claude,
-            profileIdentity: JonesAccountDisplayLabel.claudeProfileIdentity(
-                alias: alias, home: fields[1], configDirectory: fields[2] == "<unset>" ? nil : fields[2]),
-            verifiedAlias: alias)
+        return self.settings.claudeNativeProfileDisplayLabel(for: profile)
     }
 
     func clearClaudeNativeProfileAccountState() {
@@ -193,8 +183,7 @@ extension UsageStore {
               let state = self.claudeNativeProfileAccountsState,
               self.isEnabled(.claude),
               self.isCurrentProviderRefreshGeneration(.claude, generation: generation),
-              self.settings.providerConfigRevision(for: .claude) == state.configRevision,
-              self.settings.claudeNativeProfileAlias == state.selectedAlias
+              self.settings.providerConfigRevision(for: .claude) == state.configRevision
         else { return false }
         let current = self.claudeNativeProfileFetchEnvironment()
         let discovered = ClaudeNativeProfileSelection.environment(
@@ -240,11 +229,7 @@ extension UsageStore {
         ProviderAccountUsageSnapshot(
             id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: profile.alias),
             provider: .claude,
-            displayLabel: self.settings.accountDisplayLabel(
-                provider: .claude,
-                profileIdentity: JonesAccountDisplayLabel.claudeProfileIdentity(
-                    alias: profile.alias, home: profile.home, configDirectory: profile.configDirectory),
-                verifiedAlias: profile.alias),
+            displayLabel: self.settings.claudeNativeProfileDisplayLabel(for: profile),
             accountEmail: snapshot?.accountEmail(for: .claude),
             isActive: profile.alias == selectedAlias,
             canActivate: false,

@@ -155,10 +155,20 @@ struct TokenAccountCLIContext {
             config: providerConfig,
             selectedAccount: account)
         // Provider-specific by design: managed Codex accounts select a distinct filesystem home, not a credential.
-        if provider == .codex,
-           let codexHomePath = self.codexHomePath(for: codexActiveSourceOverride)
-        {
-            env = CodexHomeScope.scopedEnvironment(base: env, codexHome: codexHomePath)
+        if provider == .codex {
+            env = CodexHomeScope.scopedEnvironment(
+                base: env, codexHome: self.codexHomePath(for: codexActiveSourceOverride))
+            if let home = CodexHomeScope.normalizedHomePath(CodexHomeScope.ambientHomeURL(env: env).path),
+               let profile = JonesCodeProviderDiscovery.discover(environment: self.baseEnvironment).codexByHome[home]
+            {
+                env = profile.cliEnvironment(base: env)
+            }
+        }
+        if provider == .antigravity {
+            let profiles = JonesCodeProviderDiscovery.discover(environment: self.baseEnvironment)
+            env = AntigravityProviderDescriptor.environment(
+                base: env,
+                profile: profiles.antigravityProfile(selectedID: providerConfig?.antigravityJonesCodeInstanceID))
         }
         return env
     }
@@ -248,7 +258,7 @@ struct TokenAccountCLIContext {
         let existing = snapshot.identity(for: .codex)
         let identity = ProviderIdentitySnapshot(
             providerID: .codex,
-            accountEmail: account.email,
+            accountEmail: account.email.isEmpty ? existing?.accountEmail : account.email,
             accountOrganization: account.workspaceLabel ?? existing?.accountOrganization,
             loginMethod: existing?.loginMethod)
         return snapshot.withIdentity(identity)
@@ -292,6 +302,7 @@ struct TokenAccountCLIContext {
             baseEnvironment: self.baseEnvironment,
             profileHomePaths: explicitPaths + fleetPaths,
             fleetProfileHomePaths: fleetPaths,
+            jonesCodeProfiles: JonesCodeProviderDiscovery.discover(environment: self.baseEnvironment).codexByHome,
             managedEnvironmentBuilder: { environment, account in
                 CodexHomeScope.scopedEnvironment(base: environment, codexHome: account.managedHomePath)
             })

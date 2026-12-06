@@ -70,7 +70,7 @@ struct CodexAccountMenuDisplaySnapshotTests {
     func `fleet menu admits only unique enrolled roster homes without requiring account identity`(
         reversed: Bool) throws
     {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = ["malcolm", "jace", "umich", "steven", "wallace"]
         let named = aliases.map {
             self.rosterAccount($0, source: .profileHome(path: "/fixture/fleet/\($0)"), alias: $0)
         }
@@ -84,6 +84,7 @@ struct CodexAccountMenuDisplaySnapshotTests {
             self.rosterAccount("spoof", source: .profileHome(path: "/fixture/unregistered/jace"), alias: "jace"),
         ]
         let accounts = named + excluded
+        let visibleIDs = Set(aliases + ["extra"])
         let paths = aliases.map { "/fixture/fleet/\($0)/." } + ["/fixture/fleet/extra", "/fixture/fleet/default"]
         for active in excluded {
             let projection = CodexVisibleAccountProjection(
@@ -92,10 +93,10 @@ struct CodexAccountMenuDisplaySnapshotTests {
                 liveVisibleAccountID: "live",
                 hasUnreadableAddedAccountStore: true,
                 fleetProfileHomePaths: reversed ? Array(paths.reversed()) : paths)
-            #expect(Set(projection.menuAccounts.map(\.id)) == Set(aliases))
-            #expect(projection.menuAccounts.count == 5)
-            #expect(projection.menuActiveAccount == nil)
-            #expect(projection.omitsSummary)
+            #expect(Set(projection.menuAccounts.map(\.id)) == visibleIDs)
+            let expectedActiveID = visibleIDs.contains(active.id) ? active.id : nil
+            #expect(projection.menuActiveAccount?.id == expectedActiveID)
+            #expect(projection.omitsSummary == (expectedActiveID == nil))
             #expect(projection.visibleAccounts.count == accounts.count)
             #expect(projection.activeVisibleAccountID == active.id)
             #expect(projection.source(forVisibleAccountID: active.id) == active.selectionSource)

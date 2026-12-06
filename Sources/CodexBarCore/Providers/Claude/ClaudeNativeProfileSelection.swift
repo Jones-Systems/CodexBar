@@ -4,6 +4,7 @@ import Foundation
 public enum ClaudeNativeProfileSelection {
     public static let selectionKey = "CODEXBAR_CLAUDE_NATIVE_PROFILE"
     public static let unavailableKey = "CODEXBAR_CLAUDE_NATIVE_PROFILE_UNAVAILABLE"
+    static let jonesCodeProfileKey = "CODEXBAR_CLAUDE_JONES_CODE_PROFILE"
     public static let identityKey = "CODEXBAR_CLAUDE_NATIVE_PROFILE_IDENTITY"
 
     public static func applies(
@@ -39,20 +40,24 @@ public enum ClaudeNativeProfileSelection {
         ]
         var environment = base.filter { allowed.contains($0.key) }
         environment[self.selectionKey] = alias
-        guard let profile = discovery.profiles.first(where: { $0.alias == alias }) else {
+        guard let profile = discovery.profile(for: alias) else {
             environment[self.unavailableKey] = "1"
             environment[self.identityKey] = "unavailable:" + alias
             return environment
         }
+        environment[self.selectionKey] = profile.alias
+        if profile.isJonesCodeProfile { environment[self.jonesCodeProfileKey] = "1" }
         environment["HOME"] = profile.home
         environment[ClaudeConfigPaths.configDirectoryEnvironmentKey] = profile.configDirectory
+        environment[ClaudeConfigPaths.secureStorageDirectoryEnvironmentKey] = profile.secureStorageConfigDirectory
         environment["CLAUDE_CLI_PATH"] = profile.nativeCLI
         environment[self.identityKey] = [
             profile.alias,
             profile.home,
             profile.configDirectory ?? "<unset>",
-            profile.nativeCLI,
+            profile.nativeCLI ?? "<resolve>",
             profile.store,
+            profile.secureStorageConfigDirectory ?? "<unset>",
         ].joined(separator: "\n")
         return environment
     }

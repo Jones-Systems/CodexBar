@@ -103,7 +103,12 @@ extension UsageStore {
     }
 
     func prepareRefreshState(for provider: UsageProvider? = nil) {
-        // Provider-specific by design: Codex active-source correction reconciles managed profile filesystem state.
+        // Provider-specific by design: Antigravity and Codex reconcile discovered profile state before refresh.
+        if provider == nil || provider == .antigravity {
+            self.settings.refreshAntigravityJonesCodeProfiles()
+            (self.providerRuntimes[.antigravity] as? AntigravityProviderRuntime)?.reconcileProfile(
+                settings: self.settings, store: self)
+        }
         guard provider == nil || provider == .codex else { return }
         _ = self.settings.persistResolvedCodexActiveSourceCorrectionIfNeeded()
     }

@@ -1093,3 +1093,13 @@ public final class LoginShellPathCache: @unchecked Sendable {
         return result
     }
 }
+
+extension BinaryLocator {
+    static func resolveNamedExecutable(
+        _ name: String, environment: [String: String], loginPATH: [String]?) -> String?
+    {
+        guard !name.isEmpty, !name.contains("/") else { return nil }
+        let paths = environment["PATH", default: ""].split(separator: ":").map(String.init) + (loginPATH ?? [])
+        return self.find(name, in: paths.filter { $0.hasPrefix("/") }, fileManager: .default)
+    }
+}

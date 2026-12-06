@@ -21,9 +21,8 @@ struct ClaudeNativeProfileFetchStrategy: ProviderFetchStrategy {
         let accountID = isSelected ? ClaudeAccountProfile.accountUuid(environment: context.env)?.lowercased() : nil
         do {
             if self.kind == .cli {
-                guard let binary = context.env["CLAUDE_CLI_PATH"],
-                      FileManager.default.isExecutableFile(atPath: binary),
-                      ClaudeAccountProfile.accountUuid(environment: context.env) != nil
+                guard ClaudeCLIResolver.resolvedBinaryPath(environment: context.env) != nil,
+                      context.env[ClaudeNativeProfileSelection.jonesCodeProfileKey] == "1" || accountID != nil
                 else { throw ClaudeNativeProfileSelectionError.unavailable }
                 guard await self.base.isAvailable(context) else {
                     throw ClaudeNativeProfileSelectionError.backgroundRefreshUnavailable
