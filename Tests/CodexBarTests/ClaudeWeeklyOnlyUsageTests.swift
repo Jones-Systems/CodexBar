@@ -24,7 +24,7 @@ struct ClaudeWeeklyOnlyUsageTests {
         #expect(parsed.sessionPercentLeft == nil)
         #expect(parsed.weeklyPercentLeft == 96)
         #expect(parsed.primaryResetDescription == nil)
-        #expect(parsed.secondaryResetDescription == "Fri 6:59pm (America/New_York)")
+        #expect(parsed.secondaryResetDescription == "Resets Fri 6:59pm (America/New_York)")
         #expect(parsed.extraRateWindows.count == 1)
         #expect(parsed.extraRateWindows.first?.title == "Fable only")
     }
