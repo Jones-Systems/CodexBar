@@ -147,12 +147,12 @@ extension StatusItemController {
     }
 
     func codexAccountSnapshots(matching accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot] {
-        accounts.compactMap { account in
-            self.store.codexAccountSnapshots.first { snapshot in
-                snapshot.id == account.id &&
-                    UsageStore.codexPriorSnapshotAccountMatches(snapshot.account, account: account)
-            }
+        guard let projection = self.settings.codexVisibleAccountProjectionForMenuDisplay else {
+            return []
         }
+        return projection.menuSnapshots(
+            matching: accounts,
+            in: self.store.codexAccountSnapshots)
     }
 
     func stableCodexAccountMenuDisplay(

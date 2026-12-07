@@ -29,9 +29,6 @@ final class ProviderSwitcherView: NSView {
     private var quotaIndicators: [ObjectIdentifier: QuotaIndicator] = [:]
     private var hoverTrackingArea: NSTrackingArea?
     private var segmentWidths: [CGFloat] = []
-    private let selectedBackground = NSColor.controlAccentColor.cgColor
-    private let unselectedBackground = NSColor.clear.cgColor
-    private let selectedTextColor = NSColor.white
     private let unselectedTextColor = NSColor.secondaryLabelColor
     private let stackedIcons: Bool
     private let rowCount: Int
@@ -41,9 +38,9 @@ final class ProviderSwitcherView: NSView {
     private var hoveredButtonTag: Int?
     private var pressedButtonTag: Int?
     private var selectedSegmentIndex: Int?
-    private static let quotaIndicatorHeight: CGFloat = 2
-    private static let quotaIndicatorBottomInset: CGFloat = 2
-    private static let quotaIndicatorHorizontalInset: CGFloat = 8
+    private static let quotaIndicatorHeight: CGFloat = 4
+    private static let quotaIndicatorBottomInset: CGFloat = 3
+    private static let quotaIndicatorHorizontalInset: CGFloat = 7
 
     init(
         providers: [UsageProvider],
@@ -115,6 +112,7 @@ final class ProviderSwitcherView: NSView {
                     image: segment.image,
                     target: self,
                     action: #selector(self.handleSelection(_:)))
+                stacked.contentPadding.bottom = Self.quotaIndicatorBottomInset + Self.quotaIndicatorHeight + 2
                 stacked.setAllowsTwoLineTitle(self.rowCount >= 3)
                 if self.rowCount >= 4 {
                     stacked.setTitleFontSize(NSFont.smallSystemFontSize - 3)
@@ -564,8 +562,8 @@ final class ProviderSwitcherView: NSView {
     }
 
     private static func switcherButtonHeight(stackedIcons: Bool, rowCount: Int) -> CGFloat {
-        guard stackedIcons else { return 30 }
-        return rowCount >= 3 ? 39 : 36
+        guard stackedIcons else { return 32 }
+        return rowCount >= 3 ? 52 : 42
     }
 
     private static func switcherOuterPadding(
@@ -692,20 +690,36 @@ final class ProviderSwitcherView: NSView {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
 
-        for button in self.buttons {
-            let isSelected = button.state == .on
-            let isHovered = self.hoveredButtonTag == button.tag
-            button.contentTintColor = isSelected ? self.selectedTextColor : self.unselectedTextColor
-            button.layer?.backgroundColor = if isSelected {
-                self.selectedBackground
-            } else if isHovered {
-                self.hoverPlateColor()
-            } else {
-                self.unselectedBackground
+        let isLightMode = self.isLightMode()
+        self.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let gray: CGFloat = isLightMode ? 216 / 255 : 58 / 255
+            let blue: CGFloat = isLightMode ? 222 / 255 : 63 / 255
+            let selectedBackground = NSColor(srgbRed: gray, green: gray, blue: blue, alpha: 1).cgColor
+            let selectedRim = (isLightMode ? NSColor.black : .white)
+                .withAlphaComponent(isLightMode ? 0.12 : 0.15).cgColor
+            let selectedTextColor = isLightMode ? NSColor.labelColor : .white
+            for button in self.buttons {
+                let isSelected = button.state == .on
+                let isHovered = self.hoveredButtonTag == button.tag
+                button.contentTintColor = isSelected ? selectedTextColor : self.unselectedTextColor
+                button.layer?.backgroundColor = if isSelected {
+                    selectedBackground
+                } else if isHovered {
+                    self.hoverPlateColor()
+                } else {
+                    NSColor.clear.cgColor
+                }
+                button.layer?.borderWidth = isSelected ? 1 : 0
+                button.layer?.borderColor = isSelected ? selectedRim : nil
+                if let indicator = self.quotaIndicators[ObjectIdentifier(button)] {
+                    Self.updateQuotaIndicatorTrackStyle(
+                        indicator.track,
+                        isSelected: isSelected,
+                        isLightMode: isLightMode)
+                }
+                (button as? StackedToggleButton)?.setContentTintColor(button.contentTintColor)
+                (button as? InlineIconToggleButton)?.setContentTintColor(button.contentTintColor)
             }
-            self.updateQuotaIndicatorVisibility(for: button)
-            (button as? StackedToggleButton)?.setContentTintColor(button.contentTintColor)
-            (button as? InlineIconToggleButton)?.setContentTintColor(button.contentTintColor)
         }
     }
 
@@ -1075,14 +1089,16 @@ extension ProviderSwitcherView {
 #endif
 
 extension ProviderSwitcherView {
-    private func addQuotaIndicator(to view: NSView, selection: ProviderSwitcherSelection, remainingPercent: Double?) {
+    private func addQuotaIndicator(to view: NSButton, selection: ProviderSwitcherSelection, remainingPercent: Double?) {
         guard let remainingPercent else { return }
 
         let track = NSView()
         track.wantsLayer = true
-        track.layer?.backgroundColor = NSColor.tertiaryLabelColor.withAlphaComponent(0.22).cgColor
         track.layer?.cornerRadius = Self.quotaIndicatorHeight / 2
         track.layer?.masksToBounds = true
+        self.effectiveAppearance.performAsCurrentDrawingAppearance {
+            Self.updateQuotaIndicatorTrackStyle(track, isSelected: view.state == .on, isLightMode: self.isLightMode())
+        }
         track.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(track)
 
@@ -1122,6 +1138,22 @@ extension ProviderSwitcherView {
             fillWidthConstraint: fillWidthConstraint,
             fillRatio: ratio)
         self.updateQuotaIndicatorVisibility(for: view)
+    }
+
+    private static func updateQuotaIndicatorTrackStyle(_ track: NSView, isSelected: Bool, isLightMode: Bool) {
+        let background = if isSelected {
+            NSColor.black.withAlphaComponent(isLightMode ? 0.22 : 0.52)
+        } else if isLightMode {
+            NSColor.black.withAlphaComponent(0.14)
+        } else {
+            NSColor.white.withAlphaComponent(0.18)
+        }
+        track.layer?.backgroundColor = background.cgColor
+        // The rim draws over the fill, so keep it to one pixel at 2× scale.
+        track.layer?.borderWidth = isSelected ? 0.5 : 0
+        track.layer?.borderColor = isSelected
+            ? (isLightMode ? NSColor.black : .white).withAlphaComponent(0.12).cgColor
+            : nil
     }
 
     private func updateQuotaIndicatorVisibility(for view: NSView) {
