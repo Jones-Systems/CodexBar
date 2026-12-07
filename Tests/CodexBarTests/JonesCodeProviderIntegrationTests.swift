@@ -63,8 +63,8 @@ struct JonesCodeProviderIntegrationTests {
         }
     }
 
-    @Test
-    func `Codex presentation keeps file order and counts duplicate verified seats once`() throws {
+    @Test(arguments: [false, true])
+    func `Codex presentation hides a matched Default and keeps named order and quota`(jaceActive: Bool) throws {
         let profiles = Self.parse("""
         {"providerInstances":{
             "steven":{"driver":"codex","displayName":"Steven Codex","config":{"homePath":"~/steven"}},
@@ -82,46 +82,68 @@ struct JonesCodeProviderIntegrationTests {
                 codexHomePath: path,
                 observedAt: Date())
         }
-        let active = CodexActiveSource.profileHome(path: "/fixture/home/malcolm")
+        let active: CodexActiveSource = jaceActive ? .profileHome(path: "/fixture/home/jace") : .liveSystem
         let snapshot = CodexAccountReconciliationSnapshot(
             storedAccounts: [],
             activeStoredAccount: nil,
             liveSystemAccount: observed.first,
             profileHomeAccounts: Array(observed.dropFirst().reversed()),
-            fleetProfileHomePaths: ["/fixture/home/malcolm", "/fixture/home/disabled"],
+            fleetProfileHomePaths: ["/fixture/home/malcolm", "/fixture/home/jace", "/fixture/home/disabled"],
             jonesCode: profiles,
             matchingStoredAccountForLiveSystemAccount: nil,
             activeSource: active,
             hasUnreadableAddedAccountStore: false)
         let projection = CodexVisibleAccountProjection.make(from: snapshot)
-        let expected = ["Default", "Steven", "Jace", "Malcolm"]
-        #expect(projection.visibleAccounts.map(\.displayName) == expected)
+        let expected = ["Steven", "Jace", "Malcolm"]
+        #expect(projection.visibleAccounts.map(\.displayName) == ["Default"] + expected)
         #expect(projection.menuAccounts.map(\.displayName) == expected)
-        #expect(projection.systemAccountMenuAccounts.map(\.displayName) == ["Default", "Malcolm"])
+        #expect(projection.systemAccountMenuAccounts.map(\.displayName) == ["Jace", "Malcolm"])
+        #expect(projection.systemAccountMenuAccounts.allSatisfy { $0.systemPromotionTarget != nil })
+        #expect(projection.systemAccountMenuLiveAccount?.displayName == "Malcolm")
         let selected = try #require(projection.menuActiveAccount)
-        #expect(selected.selectionSource == active)
+        let selectedName = jaceActive ? "Jace" : "Malcolm"
+        #expect(selected.displayName == selectedName)
         #expect(selected.systemPromotionTarget != nil)
+        let live = try #require(projection.visibleAccounts.first { $0.id == projection.liveVisibleAccountID })
+        #expect(live.selectionSource == .liveSystem)
+        #expect((projection.activeVisibleAccountID == live.id) == !jaceActive)
 
+        let snapshotBySource = projection.visibleAccounts.map {
+            CodexAccountUsageSnapshot(
+                account: $0,
+                snapshot: UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: $0.displayName == "Malcolm" ? 40 : 20,
+                        windowMinutes: 300,
+                        resetsAt: nil,
+                        resetDescription: nil),
+                    secondary: nil,
+                    updatedAt: Date()),
+                error: nil,
+                sourceLabel: $0.displayName)
+        }
+        let cachedSnapshots = snapshotBySource.filter { $0.account.displayName != "Malcolm" }
         let display = CodexAccountMenuDisplay(
             accounts: projection.menuAccounts,
-            snapshots: projection.menuAccounts.map {
-                CodexAccountUsageSnapshot(
-                    account: $0,
-                    snapshot: UsageSnapshot(
-                        primary: RateWindow(usedPercent: 20, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
-                        secondary: nil,
-                        updatedAt: Date()),
-                    error: nil,
-                    sourceLabel: "fixture")
-            },
+            snapshots: projection.menuSnapshots(matching: projection.menuAccounts, in: cachedSnapshots),
             activeVisibleAccountID: selected.id,
             layout: .stacked)
         let rows = StatusItemController.projectedCodexAccounts(display: display)
+        #expect(rows.map(\.displayLabel) == expected)
+        #expect(rows.filter(\.isActive).map(\.displayLabel) == [selectedName])
+        #expect(rows.last?.snapshot?.primary?.remainingPercent == 80)
         let aggregate = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
         #expect(aggregate.selectedCount == 3)
         #expect(aggregate.reportingCount == 3)
         #expect(!aggregate.isPartial)
         #expect(aggregate.summedRemainingPercent == 240)
+        let preferred = projection.menuSnapshots(matching: projection.menuAccounts, in: snapshotBySource)
+        #expect(preferred.last?.sourceLabel == "Malcolm")
+        #expect(preferred.last?.snapshot?.primary?.remainingPercent == 60)
+        let failedLive = CodexAccountUsageSnapshot(
+            account: live, snapshot: cachedSnapshots.first?.snapshot, error: "401 Unauthorized", sourceLabel: "Default")
+        let afterLiveError = projection.menuSnapshots(matching: projection.menuAccounts, in: [failedLive])
+        #expect(afterLiveError.isEmpty)
 
         let settings = Self.makeSettings()
         settings.updateProviderConfig(provider: .codex) { $0.codexAccountOrder = ["profile:/fixture/home/malcolm"] }
@@ -132,6 +154,50 @@ struct JonesCodeProviderIntegrationTests {
             startupBehavior: .testing)
         #expect(store.limitedCodexVisibleAccounts(
             projection.menuAccounts, activeVisibleAccountID: selected.id).map(\.displayName) == expected)
+    }
+
+    @Test(arguments: ["unrecognized", "ambiguous", "unresolved", "no promotion target"])
+    func `Default stays in the system menu unless its unique match can be promoted`(scenario: String) {
+        let profiles = Self.parse("""
+        {"providerInstances":{
+            "malcolm":{"driver":"codex","displayName":"Malcolm Codex","config":{"homePath":"~/malcolm"}},
+            "jace":{"driver":"codex","displayName":"Jace Codex","config":{"homePath":"~/jace"}},
+            "codex":{"driver":"codex","displayName":"Default Codex"}
+        }}
+        """)
+        let liveEmail = switch scenario {
+        case "unrecognized": "unrecognized@example.test"
+        case "unresolved": ""
+        default: " MALCOLM@example.test "
+        }
+        let live = Self.observedCodexAccount(
+            home: ".codex", email: liveEmail, workspace: scenario == "unresolved" ? nil : " SHARED ")
+        let malcolm = Self.observedCodexAccount(home: "malcolm", email: "malcolm@example.test", workspace: "shared")
+        let jace = Self.observedCodexAccount(
+            home: "jace", email: scenario == "ambiguous" ? malcolm.email : "jace@example.test", workspace: "shared")
+        let projection = CodexVisibleAccountProjection.make(from: CodexAccountReconciliationSnapshot(
+            storedAccounts: [],
+            activeStoredAccount: nil,
+            liveSystemAccount: live,
+            profileHomeAccounts: [malcolm, jace],
+            fleetProfileHomePaths: scenario == "no promotion target" ? [jace.codexHomePath] : [
+                malcolm.codexHomePath, jace.codexHomePath,
+            ],
+            jonesCode: profiles,
+            matchingStoredAccountForLiveSystemAccount: nil,
+            activeSource: .liveSystem,
+            hasUnreadableAddedAccountStore: false))
+
+        if scenario == "no promotion target" {
+            #expect(projection.menuAccounts.map(\.displayName) == ["Malcolm", "Jace"])
+            #expect(projection.menuActiveAccount?.displayName == "Malcolm")
+            #expect(projection.systemAccountMenuAccounts.map(\.displayName) == ["Default", "Jace"])
+        } else {
+            #expect(projection.menuAccounts.map(\.displayName) == ["Default", "Malcolm", "Jace"])
+            #expect(projection.menuActiveAccount?.displayName == "Default")
+            #expect(projection.systemAccountMenuAccounts.map(\.displayName) == ["Default", "Malcolm", "Jace"])
+        }
+        #expect(projection.systemAccountMenuLiveAccount?.displayName == "Default")
     }
 
     @Test
@@ -299,6 +365,17 @@ struct JonesCodeProviderIntegrationTests {
     }
 
     private static let home = URL(fileURLWithPath: "/fixture/home", isDirectory: true)
+
+    private static func observedCodexAccount(home: String, email: String, workspace: String?)
+        -> ObservedSystemCodexAccount
+    {
+        ObservedSystemCodexAccount(
+            email: email,
+            workspaceAccountID: workspace,
+            authFingerprint: String(repeating: "a", count: 64),
+            codexHomePath: self.home.appendingPathComponent(home).path,
+            observedAt: Date())
+    }
 
     private static func parse(_ json: String) -> JonesCodeProviderDiscovery.Profiles {
         JonesCodeProviderDiscovery.parse(

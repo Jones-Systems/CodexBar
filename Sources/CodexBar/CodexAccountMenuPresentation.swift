@@ -199,8 +199,24 @@ extension CodexVisibleAccountProjection {
         !self.enrolledMenuPaths.isEmpty
     }
 
+    private var jonesCodeLiveAccountMatch: (live: CodexVisibleAccount, named: CodexVisibleAccount)? {
+        guard self.hasJonesCodeConfiguration,
+              let live = self.visibleAccounts.first(where: {
+                  $0.id == self.liveVisibleAccountID && $0.selectionSource == .liveSystem
+              }) else { return nil }
+        let matches = self.visibleAccounts.filter { candidate in
+            candidate.id != live.id && candidate.selectionSource != .liveSystem
+                && UsageStore.codexPriorSnapshotAccountMatches(live, account: candidate)
+        }
+        guard matches.count == 1, let named = matches.first else { return nil }
+        return (live, named)
+    }
+
     var menuAccounts: [CodexVisibleAccount] {
-        if self.hasJonesCodeConfiguration { return self.visibleAccounts }
+        if self.hasJonesCodeConfiguration {
+            guard let match = self.jonesCodeLiveAccountMatch else { return self.visibleAccounts }
+            return self.visibleAccounts.filter { $0.id != match.live.id }
+        }
         let orderedEnrolled = self.orderedEnrolledMenuPaths
         if orderedEnrolled.isEmpty {
             return self.visibleAccounts.filter { account in
@@ -230,13 +246,43 @@ extension CodexVisibleAccountProjection {
 
     var systemAccountMenuAccounts: [CodexVisibleAccount] {
         if self.hasJonesCodeConfiguration {
-            return self.visibleAccounts.filter { $0.isLive || $0.systemPromotionTarget != nil }
+            let match = self.jonesCodeLiveAccountMatch
+            let hiddenLiveID = match?.named.systemPromotionTarget != nil ? match?.live.id : nil
+            return self.visibleAccounts.filter {
+                $0.id != hiddenLiveID && ($0.isLive || $0.systemPromotionTarget != nil)
+            }
         }
         guard self.hasNamedFleetRoster else { return self.visibleAccounts }
         return self.menuAccounts.filter { account in
             guard case let .profileHome(path) = account.selectionSource,
                   let home = CodexHomeScope.normalizedHomePath(path) else { return false }
             return self.enrolledMenuPaths.contains(home)
+        }
+    }
+
+    func menuSnapshots(
+        matching accounts: [CodexVisibleAccount],
+        in snapshots: [CodexAccountUsageSnapshot]) -> [CodexAccountUsageSnapshot]
+    {
+        let liveMatch = self.jonesCodeLiveAccountMatch
+        return accounts.compactMap { account in
+            if let exact = snapshots.first(where: {
+                $0.id == account.id && UsageStore.codexPriorSnapshotAccountMatches($0.account, account: account)
+            }) {
+                return exact
+            }
+            guard let liveMatch, account.id == liveMatch.named.id,
+                  let live = snapshots.first(where: {
+                      $0.id == liveMatch.live.id
+                          && UsageStore.codexPriorSnapshotAccountMatches($0.account, account: liveMatch.live)
+                  }), live.error == nil, let usage = live.snapshot else { return nil }
+            // Rows and totals consume usage under the account ID displayed in the menu.
+            return CodexAccountUsageSnapshot(
+                account: account,
+                snapshot: usage,
+                error: nil,
+                sourceLabel: live.sourceLabel,
+                credits: live.credits)
         }
     }
 
