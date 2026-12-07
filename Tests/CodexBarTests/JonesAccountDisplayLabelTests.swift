@@ -22,6 +22,8 @@ struct JonesAccountDisplayLabelTests {
         #expect(JonesAccountDisplayLabel.resolve(
             provider: .claude, profileIdentity: "native:default", verifiedAlias: "default") == "default")
         #expect(JonesAccountDisplayLabel.resolve(
+            provider: .claude, profileIdentity: "native:umich", verifiedAlias: "umich") == "UMICH")
+        #expect(JonesAccountDisplayLabel.resolve(
             provider: .claude,
             profileIdentity: "native:default",
             verifiedAlias: "default",

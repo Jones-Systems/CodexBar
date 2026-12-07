@@ -137,12 +137,16 @@ struct JonesCodeProviderDiscoveryTests {
             "compound":{"driver":"codex","displayName":"Codexter"},
             "claudeAgent":{"driver":"claudeAgent","displayName":"Claude"},
             "claude_jace":{"driver":"claudeAgent","displayName":"Jace Claude"},
+            "claudeAgent_umich_claude":{"driver":"claudeAgent","displayName":"Umich Claude",
+                "config":{"homePath":"~/.claude-t3/umich"}},
             "antigravity":{"driver":"antigravity","enabled":true,"displayName":"Antigravity"},
             "antigravity_work":{"driver":"antigravity","enabled":true,"displayName":"Antigravity Work"}
         }}
         """)
         #expect(profiles.codex.map(\.displayName) == ["Codex", "Malcolm", "Steven", "Jace", "Codexter"])
-        #expect(profiles.claude.map(\.displayName) == ["Claude", "Jace"])
+        #expect(profiles.claude.map(\.displayName) == ["Claude", "Jace", "Umich"])
+        #expect(profiles.claude.last?.instanceId == "claudeAgent_umich_claude")
+        #expect(profiles.claude.last?.configDirectoryPath == "/fixture/home/.claude-t3/umich")
         #expect(profiles.antigravity.map(\.displayName) == ["Antigravity", "Antigravity Work"])
     }
 

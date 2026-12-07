@@ -136,7 +136,7 @@ public enum ClaudeFleetProfileDiscovery {
                 return .unavailable("Fleet account provider is invalid")
             }
             guard provider == "claude" else { continue }
-            guard let alias = account["alias"] as? String, ["default", "jace"].contains(alias),
+            guard let alias = account["alias"] as? String, ["default", "jace", "umich"].contains(alias),
                   aliases.insert(alias).inserted,
                   let store = account["store"] as? String, ["claude-file", "claude-keychain"].contains(store),
                   let nativeCLI = account["native_cli"] as? String, self.isCanonicalAbsolutePath(nativeCLI)
@@ -148,7 +148,7 @@ public enum ClaudeFleetProfileDiscovery {
                 }
                 config = nil
             } else {
-                guard let path = account["config_dir"] as? String, path == home + "/.claude-t3/jace" else {
+                guard let path = account["config_dir"] as? String, path == home + "/.claude-t3/" + alias else {
                     return .unavailable("Named Claude config directory is invalid")
                 }
                 config = path
