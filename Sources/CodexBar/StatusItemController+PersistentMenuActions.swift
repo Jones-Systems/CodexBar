@@ -19,32 +19,9 @@ extension StatusItemController {
         }
     }
 
-    func isRefreshActionInFlight(for menu: NSMenu) -> Bool {
-        if self.store.hasForcedRefreshEnrichmentInFlight {
-            return true
-        }
-
-        // An all-providers manual refresh (⌘R / overview) legitimately busies every row.
-        if self.manualRefreshTasks[.global] != nil {
-            return true
-        }
-
-        if self.isMergedOverviewSelected(in: menu) {
-            // Overview stands for every provider, so it is busy while ANY manual refresh runs —
-            // including the post-fetch tail of a per-provider refresh, after `refreshingProviders`
-            // has cleared but its `.provider` task is still finishing status/token/credits work.
-            return self.store.isRefreshing
-                || !self.manualRefreshTasks.isEmpty
-                || !self.store.refreshingProviders.isEmpty
-        }
-        if let provider = self.menuProvider(for: menu) {
-            // A manual refresh of a different provider must not grey out this provider's row: only
-            // reflect the global refresh, this provider's own manual refresh, and its store refresh.
-            return self.store.isRefreshing
-                || self.manualRefreshTasks[.provider(provider.instanceID)] != nil
-                || self.store.refreshingProviders.contains(provider.instanceID)
-        }
-        return self.store.isRefreshing
+    func isRefreshActionInFlight(for _: NSMenu) -> Bool {
+        self.store.hasForcedRefreshEnrichmentInFlight
+            || self.store.isRefreshing
             || !self.manualRefreshTasks.isEmpty
             || !self.store.refreshingProviders.isEmpty
     }

@@ -531,7 +531,7 @@ struct StatusMenuSwitcherRefreshTests {
     }
 
     @Test
-    func `a provider manual refresh only greys its own tab`() {
+    func `a provider manual refresh disables refresh on every tab`() {
         let settings = Self.makeSettings()
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
@@ -560,11 +560,9 @@ struct StatusMenuSwitcherRefreshTests {
         controller.menuWillOpen(menu)
         defer { controller.menuDidClose(menu) }
 
-        // A manual refresh of Claude must leave the Codex tab's Refresh row enabled.
         controller.manualRefreshTasks[.provider(.claude)] = Task {}
-        #expect(!controller.isRefreshActionInFlight(for: menu))
+        #expect(controller.isRefreshActionInFlight(for: menu))
 
-        // Switching to the Claude tab reflects Claude's own in-flight refresh.
         settings.selectedMenuProvider = .claude
         #expect(controller.isRefreshActionInFlight(for: menu))
 
