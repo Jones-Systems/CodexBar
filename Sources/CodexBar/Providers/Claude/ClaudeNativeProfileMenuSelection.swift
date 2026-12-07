@@ -14,14 +14,15 @@ enum ClaudeNativeProfileMenuSelection {
         label: (ClaudeFleetProfileDiscovery.Profile) -> String) -> [MenuDescriptor.SubmenuItem]
     {
         let profiles = discovery.profiles
+        let resolvedAlias = selectedAlias.flatMap { discovery.profile(for: $0)?.alias }
         let labels = profiles.map(label)
         var items = zip(profiles, labels).map { profile, title in
             MenuDescriptor.SubmenuItem(
                 title: labels.count(where: { $0 == title }) > 1 ? "\(title) (\(profile.alias))" : title,
                 action: .selectClaudeNativeProfile(alias: profile.alias),
-                isChecked: profile.alias == selectedAlias)
+                isChecked: profile.alias == resolvedAlias)
         }
-        if let selectedAlias, !profiles.contains(where: { $0.alias == selectedAlias }) {
+        if selectedAlias != nil, resolvedAlias == nil {
             items.append(.init(
                 title: "Unavailable saved profile", action: nil, isEnabled: false, isChecked: true))
         }
@@ -35,10 +36,11 @@ enum ClaudeNativeProfileMenuSelection {
 
     @discardableResult
     static func select(alias: String, store: UsageStore) -> Outcome {
-        guard ClaudeNativeProfileSelection.isSelected(environment: store.claudeNativeProfileFetchEnvironment()),
+        let environment = store.claudeNativeProfileFetchEnvironment()
+        guard let currentAlias = environment[ClaudeNativeProfileSelection.selectionKey],
               ClaudeFleetProfileDiscovery.discover().profiles.contains(where: { $0.alias == alias })
         else { return .stale }
-        guard store.settings.claudeNativeProfileAlias != alias else { return .unchanged }
+        guard currentAlias != alias else { return .unchanged }
         store.settings.claudeNativeProfileAlias = alias
         return .changed
     }

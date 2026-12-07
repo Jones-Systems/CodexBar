@@ -14,15 +14,25 @@ extension SettingsStore {
     func claudeNativeProfileEnvironment(
         base: [String: String], hasTokenAccount: Bool, aliasOverride: String? = nil) -> [String: String]
     {
-        guard ClaudeNativeProfileSelection.applies(
-            alias: self.claudeNativeProfileAlias,
-            source: self.claudeUsageDataSource,
-            hasTokenAccount: hasTokenAccount,
-            hasManualCookie: self.claudeCookieSource == .manual && !self.claudeCookieHeader.isEmpty,
-            environment: base), let alias = aliasOverride ?? self.claudeNativeProfileAlias
+        let discovery = ClaudeFleetProfileDiscovery.discover()
+        let savedAlias = self.claudeNativeProfileAlias
+        let hasManualCookie = self.claudeCookieSource == .manual && !self.claudeCookieHeader.isEmpty
+        if savedAlias == nil,
+           hasManualCookie || !self.claudeAdminAPIKey.isEmpty ||
+           base[ClaudeOAuthCredentialsStore.environmentTokenKey]?.isEmpty == false
+        {
+            return base
+        }
+        guard let alias = savedAlias ?? discovery.defaultJonesCodeAlias,
+              ClaudeNativeProfileSelection.applies(
+                  alias: alias,
+                  source: self.claudeUsageDataSource,
+                  hasTokenAccount: hasTokenAccount,
+                  hasManualCookie: hasManualCookie,
+                  environment: base)
         else { return base }
         return ClaudeNativeProfileSelection.environment(
-            base: base, alias: alias, discovery: ClaudeFleetProfileDiscovery.discover())
+            base: base, alias: aliasOverride ?? alias, discovery: discovery)
     }
 
     var claudeUsageDataSource: ClaudeUsageDataSource {

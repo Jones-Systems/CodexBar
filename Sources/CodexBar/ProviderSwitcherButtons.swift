@@ -278,6 +278,7 @@ final class StackedToggleButton: NSButton {
             lessThanOrEqualTo: self.bottomAnchor,
             constant: -self.contentPadding.bottom)
         let centerY = self.stack.centerYAnchor.constraint(equalTo: self.centerYAnchor)
+        centerY.priority = NSLayoutConstraint.Priority(rawValue: NSLayoutConstraint.Priority.defaultHigh.rawValue - 1)
         self.paddingConstraints = [top, leading, trailing, bottom, centerY]
 
         NSLayoutConstraint.activate(self.paddingConstraints + self.iconSizeConstraints)

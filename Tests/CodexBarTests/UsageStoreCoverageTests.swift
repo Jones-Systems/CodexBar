@@ -627,7 +627,7 @@ extension UsageStoreCoverageTests {
         settings.randomBlinkEnabled = true
         settings.codexSparkUsageVisible.toggle()
         settings.debugLoadingPattern = .pulse
-        settings.setProviderOrder(Array(settings.orderedProviders().reversed()))
+        settings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
         try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(didChange.get() == false)
 
@@ -697,7 +697,7 @@ extension UsageStoreCoverageTests {
         settings.randomBlinkEnabled = true
         settings.codexSparkUsageVisible.toggle()
         settings.debugLoadingPattern = .pulse
-        settings.setProviderOrder(Array(settings.orderedProviders().reversed()))
+        settings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
         try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(refreshedProviders.isEmpty)
 

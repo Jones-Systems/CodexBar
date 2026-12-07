@@ -475,50 +475,60 @@ struct StatusMenuCodexSwitcherPresentationTests {
         let fileURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
-        let accountID = UUID()
-        let oldAccount = CodexVisibleAccount(
-            id: "reauth@example.com",
-            email: "reauth@example.com",
-            workspaceAccountID: "acct-reauth",
-            authFingerprint: "old-auth-fingerprint",
-            storedAccountID: accountID,
-            selectionSource: .managedAccount(id: accountID),
-            isActive: false,
-            isLive: false,
-            canReauthenticate: true,
-            canRemove: true)
-        let newAccount = CodexVisibleAccount(
-            id: "reauth@example.com",
-            email: "reauth@example.com",
-            workspaceAccountID: "acct-reauth",
-            authFingerprint: "new-auth-fingerprint",
-            storedAccountID: accountID,
-            selectionSource: .managedAccount(id: accountID),
-            isActive: true,
-            isLive: false,
-            canReauthenticate: true,
-            canRemove: true)
+        func account(home: String = "/synthetic/team", fingerprint: String?) -> CodexVisibleAccount {
+            CodexVisibleAccount(
+                id: "reauth@example.com",
+                email: "reauth@example.com",
+                workspaceAccountID: "acct-reauth",
+                authFingerprint: fingerprint,
+                storedAccountID: nil,
+                selectionSource: .profileHome(path: home),
+                isActive: false,
+                isLive: false,
+                canReauthenticate: false,
+                canRemove: false)
+        }
+
+        let oldAccount = account(fingerprint: "old-auth-fingerprint")
+        let noFingerprint = account(fingerprint: nil)
+        let error = failed ? "401 Unauthorized" : nil
         let store = FileCodexAccountUsageSnapshotStore(fileURL: fileURL)
-        store.store([
-            CodexAccountUsageSnapshot(
-                account: oldAccount,
-                snapshot: self.snapshot(email: oldAccount.email, percent: 71),
-                error: failed ? "401 Unauthorized" : nil,
-                sourceLabel: "test"),
-        ])
+        func persist(_ account: CodexVisibleAccount) {
+            store.store([
+                CodexAccountUsageSnapshot(
+                    account: account,
+                    snapshot: self.snapshot(email: account.email, percent: 71),
+                    error: error,
+                    sourceLabel: "test"),
+            ])
+        }
 
-        #expect(store.load(for: [oldAccount]).first?.error == (failed ? "401 Unauthorized" : nil))
-        let hydrated = store.load(for: [newAccount])
+        persist(oldAccount)
+        let matching = store.load(for: [account(fingerprint: " OLD-AUTH-FINGERPRINT ")])
+        #expect(matching.first?.snapshot?.primary?.usedPercent == 71)
+        #expect(matching.first?.error == error)
 
-        #expect(hydrated.map(\.id) == (failed ? [] : [newAccount.id]))
-        #expect(hydrated.first?.snapshot?.primary?.usedPercent == (failed ? nil : 71))
+        for current in [
+            account(fingerprint: "new-auth-fingerprint"),
+            account(home: "/synthetic/sibling", fingerprint: "old-auth-fingerprint"),
+            noFingerprint,
+        ] {
+            let hydrated = store.load(for: [current])
+            #expect(hydrated.map(\.id) == (failed ? [] : [current.id]))
+            #expect(hydrated.first?.snapshot?.primary?.usedPercent == (failed ? nil : 71))
+        }
+
+        persist(noFingerprint)
+        let withoutFingerprint = store.load(for: [noFingerprint])
+        #expect(withoutFingerprint.first?.snapshot?.primary?.usedPercent == 71)
+        #expect(withoutFingerprint.first?.error == error)
     }
 
-    @Test
-    func `codex snapshot hydration drops ambiguous legacy records for one alias only`() {
+    @Test(arguments: [false, true])
+    func `codex snapshot hydration drops ambiguous rows and retains unique ids`(duplicateOnDisk: Bool) {
         let fileURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: fileURL) }
-        let accounts = ["malcolm", "jace"].map { alias in
+        let accounts = ["team", "work"].map { alias in
             CodexVisibleAccount(
                 id: "profile:/synthetic/\(alias)",
                 email: "shared-seat@example.test",
@@ -531,15 +541,17 @@ struct StatusMenuCodexSwitcherPresentationTests {
                 canRemove: false)
         }
         let store = FileCodexAccountUsageSnapshotStore(fileURL: fileURL)
-        store.store(zip([accounts[0], accounts[0], accounts[1]], [88.0, 25, 40]).map { account, percent in
+        let readAccounts = duplicateOnDisk ? accounts : [accounts[0]] + accounts
+        let writtenAccounts = duplicateOnDisk ? [accounts[0]] + accounts : accounts
+        store.store(writtenAccounts.map { account in
             CodexAccountUsageSnapshot(
                 account: account,
-                snapshot: self.snapshot(email: account.email, percent: percent),
+                snapshot: self.snapshot(email: account.email, percent: account.id == accounts[1].id ? 40 : 88),
                 error: nil,
                 sourceLabel: "legacy-cache")
         })
 
-        let hydrated = store.load(for: accounts)
+        let hydrated = store.load(for: readAccounts)
         #expect(hydrated.map(\.id) == [accounts[1].id])
         #expect(hydrated.first?.snapshot?.primary?.usedPercent == 40)
     }

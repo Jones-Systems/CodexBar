@@ -123,6 +123,36 @@ enum ClaudeNativeProfileAccountsFixture {
 @MainActor
 struct ClaudeNativeProfileAccountsTests {
     @Test
+    func `automatic Jones Code Claude refresh includes every discovered profile`() async throws {
+        try await ClaudeNativeProfileAccountsFixture.run { settings, store, root in
+            let settingsURL = root.appendingPathComponent("settings.json")
+            let json = """
+            {"providerInstances":{
+                "claudeAgent":{"driver":"claudeAgent","displayName":"Main Claude"},
+                "claudeAgent_jace_claude":{"driver":"claudeAgent","displayName":"Jace Claude",
+                    "config":{"homePath":"~/.claude-t3/jace"}},
+                "claudeAgent_work_claude":{"driver":"claudeAgent","displayName":"Work Claude",
+                    "config":{"homePath":"~/work"}}
+            }}
+            """
+            let profiles = JonesCodeProviderDiscovery.parse(data: Data(json.utf8), settingsURL: settingsURL, home: root)
+            let discovery = ClaudeFleetProfileDiscovery.resolve(jonesCode: profiles, fleet: .missing, actualHome: root)
+            settings.claudeNativeProfileAlias = nil
+            await ClaudeFleetProfileDiscovery.$discoveryOverride.withValue(discovery) {
+                store.snapshots[.claude] = ClaudeNativeProfileAccountsFixture.snapshot()
+                store._test_claudeNativeProfileFetchOutcomeOverride = { _ in
+                    ClaudeNativeProfileAccountsFixture.outcome()
+                }
+                await store.refreshClaudeNativeProfileAccountsAfterMain()
+                let rows = store.claudeNativeProfileAccountsForDisplay()
+                #expect(rows.map(\.displayLabel) == ["Main", "Jace", "Work"])
+                #expect(rows.map(\.isActive) == [true, false, false])
+                #expect(rows.allSatisfy { $0.snapshot != nil })
+            }
+        }
+    }
+
+    @Test
     func `selected OAuth UUID survives account projection without email or organization`() async throws {
         try await ClaudeNativeProfileAccountsFixture.run { _, store, root in
             let config = root.appendingPathComponent(".claude-t3/jace/.claude.json")

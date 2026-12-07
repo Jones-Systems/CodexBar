@@ -1,13 +1,38 @@
 import Foundation
 
 public enum AntigravityProviderDescriptor {
+    private static let ambientCredentialKeys: Set<String> = [
+        "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+        "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "GOOGLE_CLOUD_QUOTA_PROJECT",
+        "GOOGLE_GENAI_USE_VERTEXAI", "GCLOUD_PROJECT", "CLOUDSDK_CORE_PROJECT",
+        "AGY_ACP_CCPA_PROJECT", "AGY_ACP_ENABLE_OAUTH",
+    ]
+
+    public static func environment(
+        base: [String: String],
+        profile: JonesCodeProviderDiscovery.AntigravityProfile?,
+        isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)) -> [String: String]
+    {
+        guard let profile else { return base }
+        var environment = base.filter { !self.ambientCredentialKeys.contains($0.key) }
+        environment["GEMINI_HOME"] = profile.geminiHomePath
+        environment["AGY_ACP_FORCE_FILE_STORAGE"] = "1"
+        if profile.authMethod == "oauth-personal", environment["SSH_CONNECTION"]?.isEmpty != false {
+            environment["SSH_CONNECTION"] = "127.0.0.1 0 127.0.0.1 0"
+        }
+        if let binary = profile.binaryPath, binary.hasPrefix("/"), isExecutable(binary) {
+            environment["ANTIGRAVITY_CLI_PATH"] = binary
+        }
+        return environment
+    }
+
     public static let descriptor = ProviderDescriptor(
         id: .antigravity,
         metadata: ProviderMetadata(
             id: .antigravity,
             displayName: "Antigravity",
-            sessionLabel: "Most used five-hour limit",
-            weeklyLabel: "Most used weekly limit",
+            sessionLabel: "Session",
+            weeklyLabel: "Weekly",
             opusLabel: nil,
             supportsOpus: false,
             supportsCredits: false,
@@ -26,7 +51,6 @@ public enum AntigravityProviderDescriptor {
         tokenCost: ProviderTokenCostConfig(
             supportsTokenCost: false,
             noDataMessage: { "Antigravity does not report costs through this source." }),
-        presentation: ProviderUsagePresentation(extraRateWindowSelector: { $0.extraRateWindows ?? [] }),
         fetchPlan: ProviderFetchPlan(
             sourceModes: [.auto, .cli],
             pipeline: ProviderFetchPipeline(resolveStrategies: { _ in [AntigravityQuotaStrategy()] })),
@@ -40,6 +64,13 @@ public enum AntigravityProviderDescriptor {
                 config.source = .auto
             }
         })
+}
+
+extension ProviderConfig {
+    public var antigravityJonesCodeInstanceID: String? {
+        get { self.extensionValue(forKey: "antigravityJonesCodeInstanceID") }
+        set { self.setExtensionValue(newValue, forKey: "antigravityJonesCodeInstanceID") }
+    }
 }
 
 private struct AntigravityQuotaStrategy: ProviderFetchStrategy {

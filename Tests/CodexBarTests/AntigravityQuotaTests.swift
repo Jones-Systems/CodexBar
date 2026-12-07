@@ -15,7 +15,8 @@ struct AntigravityQuotaTests {
                 {"id":"credits","name":"Credits","window":"rolling","remaining_amount":30}
             ]},
             {"name":"Other models","buckets":[
-                {"id":"other-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.5},
+                {"id":"other-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.5,
+                 "reset_time":"2030-01-01T00:00:00.456Z"},
                 {"id":"disabled","name":"Disabled","window":"weekly","remaining_fraction":0.1,"disabled":true},
                 {"id":"expired","name":"Expired","window":"weekly","remaining_fraction":0,
                  "reset_time":"2025-01-01T00:00:00Z"}
@@ -28,8 +29,8 @@ struct AntigravityQuotaTests {
         #expect(snapshot.identity == nil)
         #expect(snapshot.primary?.usedPercent == 100)
         #expect(snapshot.secondary?.usedPercent == 50)
-        #expect(snapshot.extraRateWindows?.map(\.id) == ["gemini-weekly", "gemini-5h", "other-weekly"])
-        #expect(snapshot.extraRateWindows?.first?.window.resetsAt?.timeIntervalSince1970 == 1_893_456_000.456)
+        #expect(snapshot.secondary?.resetsAt?.timeIntervalSince1970 == 1_893_456_000.456)
+        #expect(snapshot.extraRateWindows == nil)
     }
 
     @Test
@@ -56,5 +57,24 @@ struct AntigravityQuotaTests {
         #expect(config.providerConfig(for: .antigravity)?.source == .auto)
         #expect(config.providerConfig(for: .antigravity)?.enabled == true)
         #expect(!AntigravityProviderDescriptor.descriptor.fetchPlan.sourceModes.contains(.oauth))
+    }
+
+    @Test
+    func `uses standard session and weekly labels without duplicating bucket rows`() throws {
+        let descriptor = AntigravityProviderDescriptor.descriptor
+        #expect(descriptor.metadata.sessionLabel == "Session")
+        #expect(descriptor.metadata.weeklyLabel == "Weekly")
+
+        let output = """
+        {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
+            {"name":"Gemini Models","buckets":[
+                {"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.91},
+                {"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.97}
+            ]}
+        ]}}}
+        """
+        let snapshot = try AntigravityQuota.parse(output)
+        #expect(snapshot.extraRateWindows == nil)
+        #expect(descriptor.presentation.extraRateWindows(snapshot: snapshot).isEmpty)
     }
 }

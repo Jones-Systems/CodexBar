@@ -12,7 +12,8 @@ struct JonesCodexFleetPromotionMenuTests {
     func `named fleet System Account menu keeps friendly roster labels and live identity checkmark`() throws {
         let fixture = try CodexAccountPromotionTestContainer(suiteName: "JonesFleet-named-system-menu")
         defer { fixture.tearDown() }
-        let profiles = try JonesAccountAggregate.codexAliases.map { alias in
+        let aliases = ["malcolm", "jace", "umich", "steven", "wallace"]
+        let profiles = try aliases.map { alias in
             try fixture.createFleetProfile(alias: alias, email: "\(alias)@example.com", accountID: "acct-\(alias)")
         }
         let managed = try fixture.createManagedAccount(

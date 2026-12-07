@@ -194,7 +194,7 @@ public enum ClaudeProviderDescriptor {
                 menuBarWindowResolver: self.menuBarWindow,
                 planUtilizationSeriesResolver: { snapshot in
                     var series: Set<ProviderPlanUtilizationSeries> = []
-                    if snapshot.primary != nil {
+                    if let primary = snapshot.primary, !primary.isSyntheticPlaceholder {
                         series.insert(.session)
                     }
                     if snapshot.secondary != nil {
@@ -754,7 +754,12 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
             accountEmail: usage.accountEmail,
             accountOrganization: usage.accountOrganization,
             loginMethod: usage.loginMethod)
-        let primary = usage.primaryWindowKind == .spendLimit ? nil : usage.primary
+        let isDuplicateWeeklyFallback = usage.secondary != nil
+            && usage.primary.windowMinutes == 7 * 24 * 60
+            && usage.primary == usage.secondary
+        let primary: RateWindow? = (usage.primaryWindowKind == .spendLimit || isDuplicateWeeklyFallback)
+            ? nil
+            : usage.primary
         return UsageSnapshot(
             primary: primary,
             secondary: usage.secondary,
@@ -1067,7 +1072,9 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
             if Task.isCancelled || ClaudeOAuthFetchError.isCancellation(error) {
                 throw error
             }
-            if let backgroundAvailabilityMarker {
+            if let backgroundAvailabilityMarker,
+               !Self.isTransientBackgroundFailure(error)
+            {
                 ClaudeCLIBackgroundAvailability.revoke(backgroundAvailabilityMarker)
             }
             throw error
@@ -1098,6 +1105,19 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
             environment: context.env,
             useWebExtras: self.useWebExtras,
             includePrepaidBalance: self.includePrepaidBalance && context.includeOptionalUsage)
+    }
+
+    private static func isTransientBackgroundFailure(_ error: Error) -> Bool {
+        if case ClaudeStatusProbeError.timedOut = error {
+            return true
+        }
+        if ClaudeUsageFetcher.isCLIRateLimitError(error) {
+            return true
+        }
+        if case let ClaudeStatusProbeError.parseFailed(message) = error {
+            return message.lowercased().contains("still loading usage")
+        }
+        return false
     }
 
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {
@@ -1153,7 +1173,11 @@ enum ClaudeCLIBackgroundAvailability {
 
     static func isEstablished(binary: String, environment: [String: String]) -> Bool {
         guard let marker = self.captureMarker(binary: binary, environment: environment) else { return false }
-        return self.store.contains(marker)
+        return self.isEstablished(marker)
+    }
+
+    static func isEstablished(_ marker: Marker) -> Bool {
+        self.store.contains(marker)
     }
 
     static func allowsOpaqueChildExecution(binary: String, environment: [String: String]) -> Bool {

@@ -182,51 +182,6 @@ struct SettingsStoreTests {
     }
 
     @Test
-    func `providers sorted alphabetically defaults off and persists`() throws {
-        let suite = "SettingsStoreTests-providers-sorted-alpha"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
-        defaultsA.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
-        let storeA = SettingsStore(
-            userDefaults: defaultsA,
-            configStore: configStore)
-
-        #expect(storeA.providersSortedAlphabetically == false)
-        storeA.providersSortedAlphabetically = true
-
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
-        let storeB = SettingsStore(
-            userDefaults: defaultsB,
-            configStore: configStore)
-
-        #expect(storeB.providersSortedAlphabetically == true)
-    }
-
-    @Test
-    func `alphabetical provider order puts enabled first then sorts by name`() {
-        let metadata = ProviderDescriptorRegistry.metadata
-        let enabled: Set<UsageProvider> = [.claude]
-        let ordered = CodexBarConfig.alphabeticalProviderOrder(
-            enablement: { enabled.contains($0) })
-
-        #expect(Set(ordered) == Set(UsageProvider.allCases))
-
-        let displayName: (UsageProvider) -> String = { metadata[$0]?.displayName ?? $0.rawValue }
-        let enabledPart = ordered.filter { enabled.contains($0) }
-        let disabledPart = ordered.filter { !enabled.contains($0) }
-        // Enabled providers occupy the top of the list, ahead of every disabled provider.
-        #expect(Array(ordered.prefix(enabled.count)) == enabledPart)
-        #expect(ordered == enabledPart + disabledPart)
-        let isSortedByName: ([UsageProvider]) -> Bool = { group in
-            group == group.sorted {
-                displayName($0).localizedCaseInsensitiveCompare(displayName($1)) == .orderedAscending
-            }
-        }
-        #expect(isSortedByName(enabledPart))
-        #expect(isSortedByName(disabledPart))
-    }
-
-    @Test
     func `provider changelog links setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-provider-changelog-links"
         let defaultsA = try #require(UserDefaults(suiteName: suite))
@@ -837,7 +792,7 @@ struct SettingsStoreTests {
         }
         defer { NotificationCenter.default.removeObserver(token) }
 
-        store.setProviderOrder(Array(store.orderedProviders().reversed()))
+        store.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
         store.codexUsageDataSource = .cli
 
         #expect(impacts.get() == [false, true])
@@ -860,7 +815,7 @@ struct SettingsStoreTests {
 
         #expect(store.configRevision == initialConfigRevision + 1)
         #expect(store.backgroundWorkSettingsRevision == initialBackgroundRevision)
-        #expect(store.orderedProviders() == reordered.providers.map(\.id))
+        #expect(store.orderedProviders() == [.codex, .claude, .antigravity])
 
         var changed = store.configSnapshot
         let codexIndex = try #require(changed.providers.firstIndex(where: { $0.id == .codex }))
@@ -1255,36 +1210,23 @@ struct SettingsStoreTests {
     }
 
     @Test
-    func `provider order persists and appends new providers`() throws {
-        let suite = "SettingsStoreTests-providerOrder-persist"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
-        defaultsA.removePersistentDomain(forName: suite)
+    func `legacy provider order and alphabetical sort are ignored by app presentation`() throws {
+        let suite = "SettingsStoreTests-providerOrder-legacy"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(true, forKey: "providersSortedAlphabetically")
         let configStore = testConfigStore(suiteName: suite)
-
-        // Partial list to mimic "older version" missing providers.
         let config = CodexBarConfig(providers: [
+            ProviderConfig(id: .antigravity),
+            ProviderConfig(id: .claude),
             ProviderConfig(id: .codex),
         ])
         try configStore.save(config)
 
-        let storeA = SettingsStore(
-            userDefaults: defaultsA,
-            configStore: configStore)
+        let store = SettingsStore(userDefaults: defaults, configStore: configStore)
 
-        let legacyOrder: [UsageProvider] = [.codex]
-        let appendedProviders = UsageProvider.allCases.filter { !legacyOrder.contains($0) }
-        #expect(storeA.orderedProviders() == (legacyOrder + appendedProviders).map(\.instanceID))
-
-        // Move one provider; ensure it's persisted across instances.
-        let claudeIndex = try #require(storeA.orderedProviders().firstIndex(of: .claude))
-        storeA.moveProvider(fromOffsets: IndexSet(integer: claudeIndex), toOffset: 0)
-
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
-        let storeB = SettingsStore(
-            userDefaults: defaultsB,
-            configStore: configStore)
-
-        #expect(storeB.orderedProviders().first == .claude)
+        #expect(store.orderedFirstPartyProviders() == [.codex, .claude, .antigravity])
+        #expect(store.configSnapshot.providers.map(\.id) == config.providers.map(\.id))
     }
 
     @Test

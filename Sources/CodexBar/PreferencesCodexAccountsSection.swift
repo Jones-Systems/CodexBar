@@ -32,6 +32,7 @@ struct CodexAccountsSectionState: Equatable {
     let isAuthenticatingLiveAccount: Bool
     let isPromotingSystemAccount: Bool
     let notice: CodexAccountsSectionNotice?
+    var displayLabels: [String: String] = [:]
 
     var showsActivePicker: Bool {
         self.visibleAccounts.count > 1 || (self.activeVisibleAccountID == nil && !self.visibleAccounts.isEmpty)
@@ -55,7 +56,11 @@ struct CodexAccountsSectionState: Equatable {
     }
 
     var systemDisplayName: String {
-        self.systemVisibleAccount?.displayName ?? L("No system account")
+        self.systemVisibleAccount.map(self.displayName(for:)) ?? L("No system account")
+    }
+
+    func displayName(for account: CodexVisibleAccount) -> String {
+        self.displayLabels[account.id] ?? account.displayName
     }
 
     var canAddAccount: Bool {
@@ -88,7 +93,7 @@ struct CodexAccountsSectionState: Equatable {
     func canPromoteToSystem(_ account: CodexVisibleAccount) -> Bool {
         guard self.isSystemSelectionDisabled == false else { return false }
         guard account.id != self.liveVisibleAccountID else { return false }
-        return account.storedAccountID != nil
+        return account.systemPromotionTarget != nil
     }
 
     func canReauthenticate(_ account: CodexVisibleAccount) -> Bool {
@@ -129,7 +134,6 @@ struct CodexAccountsSectionState: Equatable {
 @MainActor
 struct CodexAccountsSectionView: View {
     let state: CodexAccountsSectionState
-    var moveAccount: (CodexVisibleAccount, Int) -> Void = { _, _ in }
     var cancelAuthentication: () -> Void = {}
     let setActiveVisibleAccount: (String) -> Void
     let reauthenticateAccount: (CodexVisibleAccount) -> Void
@@ -151,7 +155,7 @@ struct CodexAccountsSectionView: View {
                                 Text("—").tag("")
                             }
                             ForEach(self.state.visibleAccounts) { account in
-                                Text(account.displayName).tag(account.id)
+                                Text(self.state.displayName(for: account)).tag(account.id)
                             }
                         }
                         .labelsHidden()
@@ -179,7 +183,7 @@ struct CodexAccountsSectionView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(width: ProviderSettingsMetrics.pickerLabelWidth, alignment: .leading)
 
-                        Text(account.displayName)
+                        Text(self.state.displayName(for: account))
                             .font(.subheadline)
 
                         Spacer(minLength: 0)
@@ -198,24 +202,15 @@ struct CodexAccountsSectionView: View {
                     ForEach(self.state.visibleAccounts) { account in
                         CodexAccountsSectionRowView(
                             account: account,
+                            displayName: self.state.displayName(for: account),
                             showsSystemBadge: self.state.showsLiveBadge(for: account),
                             reauthenticateTitle: self.state.reauthenticateTitle(for: account),
                             canReauthenticate: self.state.canReauthenticate(account),
                             canRemove: self.state.canRemove(account),
-                            canMoveUp: account.id != self.state.visibleAccounts.first?.id,
-                            canMoveDown: account.id != self.state.visibleAccounts.last?.id,
-                            onMoveUp: { self.moveAccount(account, -1) },
-                            onMoveDown: { self.moveAccount(account, 1) },
                             onReauthenticate: { self.reauthenticateAccount(account) },
                             onRemove: { self.removeAccount(account) })
                     }
                 }
-            }
-
-            if self.state.visibleAccounts.count > 1 {
-                Text(L("Use the arrows to set menu order. Active account selection stays unchanged."))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
 
             if let notice = self.state.notice {
@@ -267,8 +262,9 @@ struct CodexAccountsSectionView: View {
             if let selection {
                 Picker("", selection: selection) {
                     ForEach(self.state.visibleAccounts) { account in
-                        Text(account.displayName)
+                        Text(self.state.displayName(for: account))
                             .tag(account.id)
+                            .disabled(!account.isLive && !self.state.canPromoteToSystem(account))
                     }
                 }
                 .labelsHidden()
@@ -278,7 +274,7 @@ struct CodexAccountsSectionView: View {
             } else if self.state.showsSystemPicker {
                 Menu {
                     ForEach(self.state.visibleAccounts) { account in
-                        Button(account.displayName) {
+                        Button(self.state.displayName(for: account)) {
                             self.requestSystemVisibleAccount(account.id)
                         }
                         .disabled(self.state.canPromoteToSystem(account) == false)
@@ -306,14 +302,11 @@ struct CodexAccountsSectionView: View {
 
 private struct CodexAccountsSectionRowView: View {
     let account: CodexVisibleAccount
+    let displayName: String
     let showsSystemBadge: Bool
     let reauthenticateTitle: String
     let canReauthenticate: Bool
     let canRemove: Bool
-    let canMoveUp: Bool
-    let canMoveDown: Bool
-    let onMoveUp: () -> Void
-    let onMoveDown: () -> Void
     let onReauthenticate: () -> Void
     let onRemove: () -> Void
 
@@ -321,7 +314,7 @@ private struct CodexAccountsSectionRowView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(self.account.displayName)
+                    Text(self.displayName)
                         .font(.subheadline.weight(.semibold))
                     if self.showsSystemBadge {
                         Text(L("(System)"))
@@ -337,20 +330,6 @@ private struct CodexAccountsSectionRowView: View {
             }
 
             Spacer(minLength: 8)
-
-            Button(action: self.onMoveUp) {
-                Image(systemName: "arrow.up")
-            }
-            .help(L("Move account up"))
-            .accessibilityLabel(L("Move account up"))
-            .disabled(!self.canMoveUp)
-
-            Button(action: self.onMoveDown) {
-                Image(systemName: "arrow.down")
-            }
-            .help(L("Move account down"))
-            .accessibilityLabel(L("Move account down"))
-            .disabled(!self.canMoveDown)
 
             if self.account.canReauthenticate {
                 Button(self.reauthenticateTitle) {

@@ -5,6 +5,7 @@ import Testing
 
 @MainActor
 struct JonesAccountAggregateTests {
+    private static let codexAliases = ["malcolm", "jace", "umich", "steven", "wallace"]
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func visible(
@@ -26,7 +27,7 @@ struct JonesAccountAggregateTests {
 
     private func projection(
         _ accounts: [CodexVisibleAccount],
-        aliases: [String] = JonesAccountAggregate.codexAliases) -> CodexVisibleAccountProjection
+        aliases: [String] = JonesAccountAggregateTests.codexAliases) -> CodexVisibleAccountProjection
     {
         CodexVisibleAccountProjection(
             visibleAccounts: accounts,
@@ -34,6 +35,15 @@ struct JonesAccountAggregateTests {
             liveVisibleAccountID: nil,
             hasUnreadableAddedAccountStore: false,
             fleetProfileHomePaths: aliases.map { "/synthetic/\($0)" })
+    }
+
+    private func jonesCodeProjection(_ accounts: [CodexVisibleAccount]) -> CodexVisibleAccountProjection {
+        CodexVisibleAccountProjection(
+            visibleAccounts: accounts,
+            activeVisibleAccountID: accounts.first?.id,
+            liveVisibleAccountID: nil,
+            hasUnreadableAddedAccountStore: false,
+            hasJonesCodeConfiguration: true)
     }
 
     private func row(
@@ -58,13 +68,14 @@ struct JonesAccountAggregateTests {
             displayLabel: "Display label only",
             isActive: false,
             snapshot: remaining.map {
-                UsageSnapshot(
-                    primary: RateWindow(
-                        usedPercent: 100 - $0,
-                        windowMinutes: windowMinutes,
-                        resetsAt: resetsAt,
-                        resetDescription: nil),
-                    secondary: secondary,
+                let window = RateWindow(
+                    usedPercent: 100 - $0,
+                    windowMinutes: windowMinutes,
+                    resetsAt: resetsAt,
+                    resetDescription: nil)
+                return UsageSnapshot(
+                    primary: provider == .claude && secondary == nil ? nil : window,
+                    secondary: secondary ?? (provider == .claude ? window : nil),
                     tertiary: tertiaryRemaining.map {
                         RateWindow(usedPercent: 100 - $0, windowMinutes: nil, resetsAt: nil, resetDescription: nil)
                     },
@@ -82,7 +93,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `selected Codex sample sums displayed headroom over fixed denominator`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let projection = self.projection(aliases.map { self.visible($0) })
         let rows = zip(aliases, [98.0, 59, 97, 24, 79]).map { self.row($0, remaining: $1) }
         let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
@@ -96,7 +107,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [true, false])
     func `missing or failed retained Umesh snapshot remains an unknown selected slot`(retainedError: Bool) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let projection = self.projection(aliases.map { self.visible($0) })
         var rows = zip(aliases, [98.0, 59, 97, 24, 79]).map { self.row($0, remaining: $1) }
         if retainedError {
@@ -107,25 +118,26 @@ struct JonesAccountAggregateTests {
         let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows))
         #expect(total.summedRemainingPercent == 260)
         #expect(total.maximumPercent == 500)
-        #expect(total.normalizedPercent == 52)
+        #expect(total.reportingMaximumPercent == 400)
+        #expect(total.normalizedPercent == 65)
+        #expect(total.knownRemainingBarFraction == 0.52)
+        #expect(total.unknownBarFraction == 0.2)
         #expect(total.reportingCount == 4)
-        #expect(total.normalizedLabel == "≥52%")
-        #expect(total.detailLabel.contains("≥260% / 500%"))
-        #expect(total.accessibilityText.contains("At least"))
+        #expect(total.normalizedLabel == "65%*")
+        #expect(total.detailLabel.contains("260% / 400%"))
+        #expect(total.accessibilityText.contains("across reporting accounts"))
     }
 
     @Test
-    func `extra enrollment and default duplicate cannot inflate selected capacity`() throws {
-        let aliases = JonesAccountAggregate.codexAliases + ["extra", "default"]
+    func `custom enrollment expands capacity while the recovery default stays out`() throws {
+        let aliases = Self.codexAliases + ["extra", "default"]
         let accounts = aliases.map { self.visible($0) }
         let rows = aliases.map { self.row($0, remaining: 100) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(accounts, aliases: aliases), accounts: rows))
-        #expect(total.selectedCount == 5)
-        #expect(total.reportingCount == 5)
-        #expect(total.summedRemainingPercent == 500)
-        #expect(JonesAccountAggregate.codex(
-            projection: self.projection(accounts, aliases: ["extra", "default"]), accounts: rows) == nil)
+        #expect(total.selectedCount == 6)
+        #expect(total.reportingCount == 6)
+        #expect(total.summedRemainingPercent == 600)
     }
 
     @Test
@@ -143,29 +155,6 @@ struct JonesAccountAggregateTests {
         #expect(total.maximumPercent == 500)
     }
 
-    @Test(arguments: [true, false])
-    func `duplicate Codex aliases use the latest observation for their shared seat`(firstAliasIsOlder: Bool) throws {
-        let accounts = [
-            self.visible("malcolm", email: " SAME@example.test ", workspace: " SHARED "),
-            self.visible("jace", email: "same@example.test", workspace: "shared"),
-            self.visible("umich", email: "other@example.test", workspace: "shared"),
-        ]
-        let older = accounts[firstAliasIsOlder ? 0 : 1].id
-        let newer = accounts[firstAliasIsOlder ? 1 : 0].id
-        let rows = [
-            self.row(older, remaining: 0, resetsAt: Self.now, updatedAt: Self.now.addingTimeInterval(-30)),
-            self.row(newer, remaining: 80, resetsAt: Self.now.addingTimeInterval(17900)),
-            self.row("umich", remaining: 40),
-        ]
-
-        let total = try #require(JonesAccountAggregate.codex(
-            projection: self.projection(accounts), accounts: rows, now: Self.now))
-        #expect(total.reportingCount == 2)
-        #expect(total.summedRemainingPercent == 120)
-        #expect(total.maximumPercent == 500)
-        #expect(total.exhaustion == .unknown(.partialRoster))
-    }
-
     @Test
     func `missing identity enrollment row and loading never become confirmed zero`() throws {
         let accounts = [self.visible("malcolm", workspace: nil), self.visible("jace")]
@@ -176,38 +165,146 @@ struct JonesAccountAggregateTests {
         #expect(total.normalizedPercent == nil)
         #expect(total.normalizedLabel == "Unavailable")
         #expect(!total.detailLabel.contains("0%"))
-        #expect(JonesAccountAggregate.codex(projection: self.projection(accounts, aliases: []), accounts: []) == nil)
+        #expect(JonesAccountAggregate.codex(projection: self.projection([], aliases: []), accounts: []) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func `Jones Code aliases use the newest usable reading for a shared Codex seat`(newerFailed: Bool) throws {
+        let accounts = [
+            self.visible("primary", email: " SAME@example.test ", workspace: " SHARED "),
+            self.visible("alternate", email: "same@example.test", workspace: "shared"),
+            self.visible("other", email: "other@example.test", workspace: "shared"),
+        ]
+        let rows = [
+            self.row("primary", remaining: 10, updatedAt: Self.now.addingTimeInterval(-30)),
+            self.row("alternate", remaining: 80, error: newerFailed ? "Unavailable" : nil),
+            self.row("other", remaining: 40),
+        ]
+        let total = try #require(JonesAccountAggregate.codex(
+            projection: self.jonesCodeProjection(accounts), accounts: rows, now: Self.now))
+        #expect(total.selectedCount == 2)
+        #expect(total.reportingCount == 2)
+        #expect(total.summedRemainingPercent == (newerFailed ? 50 : 120))
     }
 
     @Test
-    func `rounding and tertiary constraint match compact account rows`() throws {
+    func `rounding and weekly preference match compact account rows`() throws {
         let account = self.visible("malcolm")
         let row = self.row("malcolm", remaining: 98.9, tertiaryRemaining: 24.6)
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection([account]), accounts: [row]))
         let headroom = try #require(AccountMenuLayoutPlanner.headroomPercent(for: row))
         #expect(total.summedRemainingPercent == Int(headroom.rounded()))
-        #expect(total.summedRemainingPercent == 25)
-        #expect(total.normalizedPercent == 5)
+        #expect(total.summedRemainingPercent == 99)
+        #expect(total.normalizedPercent == 99)
+        #expect(total.knownRemainingBarFraction == 0.198)
+        #expect(total.unknownBarFraction == 0.8)
     }
 
     @Test
-    func `Claude uses account identity before email fallback with fixed two account denominator`() throws {
+    func `Claude total remaining uses weekly headroom instead of fable or five hour session`() throws {
+        let jace = ProviderAccountUsageSnapshot(
+            id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "jace"),
+            provider: .claude,
+            displayLabel: "Jace",
+            isActive: false,
+            snapshot: UsageSnapshot(
+                primary: RateWindow(
+                    usedPercent: 1,
+                    windowMinutes: 300,
+                    resetsAt: Self.now.addingTimeInterval(3 * 3600),
+                    resetDescription: nil),
+                secondary: RateWindow(
+                    usedPercent: 31,
+                    windowMinutes: 10080,
+                    resetsAt: Self.now.addingTimeInterval(2 * 86400),
+                    resetDescription: nil),
+                extraRateWindows: [
+                    NamedRateWindow(
+                        id: "claude-weekly-scoped-fable",
+                        title: "Fable only",
+                        window: RateWindow(
+                            usedPercent: 50,
+                            windowMinutes: 10080,
+                            resetsAt: Self.now.addingTimeInterval(2 * 86400),
+                            resetDescription: nil)),
+                ],
+                updatedAt: Self.now,
+                identity: ProviderIdentitySnapshot(
+                    providerID: .claude,
+                    accountEmail: nil,
+                    accountOrganization: nil,
+                    loginMethod: nil,
+                    accountID: "jace-id")),
+            error: nil,
+            sourceLabel: "claude")
+        let total = try #require(JonesAccountAggregate.claude(
+            enrolledAliases: ["default", "jace"],
+            accounts: [jace],
+            now: Self.now))
+        #expect(total.reportingCount == 1)
+        #expect(total.summedRemainingPercent == 69)
+        #expect(total.normalizedPercent == 69)
+        #expect(total.normalizedLabel == "69%*")
+        #expect(total.knownRemainingBarFraction == 0.345)
+        #expect(total.unknownBarFraction == 0.5)
+        #expect(total.remainingLabel == "69% / 100%")
+    }
+
+    @Test
+    func `Claude total remaining ignores five hour session only account without weekly limit`() throws {
+        let sessionOnly = ProviderAccountUsageSnapshot(
+            id: ProviderAccountIdentity(source: "claude-native-profile", opaqueID: "jace"),
+            provider: .claude,
+            displayLabel: "Jace",
+            isActive: false,
+            snapshot: UsageSnapshot(
+                primary: RateWindow(
+                    usedPercent: 5,
+                    windowMinutes: 300,
+                    resetsAt: Self.now.addingTimeInterval(3 * 3600),
+                    resetDescription: nil),
+                secondary: nil,
+                updatedAt: Self.now,
+                identity: ProviderIdentitySnapshot(
+                    providerID: .claude,
+                    accountEmail: nil,
+                    accountOrganization: nil,
+                    loginMethod: nil,
+                    accountID: "jace-id")),
+            error: nil,
+            sourceLabel: "claude")
+        let total = try #require(JonesAccountAggregate.claude(
+            enrolledAliases: ["default", "jace"],
+            accounts: [sessionOnly],
+            now: Self.now))
+        #expect(total.reportingCount == 0)
+        #expect(total.normalizedPercent == nil)
+        #expect(total.normalizedLabel == "Unavailable")
+        #expect(total.knownRemainingBarFraction == nil)
+        #expect(total.unknownBarFraction == 1)
+    }
+
+    @Test
+    func `Claude uses account identity before email fallback across dynamic profiles`() throws {
         let rows = [
             self.row("default", remaining: 90, provider: .claude, email: "same@example.test", accountID: "one"),
             self.row("jace", remaining: 60, provider: .claude, email: "same@example.test", accountID: "two"),
-            self.row("extra", remaining: 100, provider: .claude, accountID: "extra"),
+            self.row("claudeAgent_work_claude", remaining: 100, provider: .claude, accountID: "extra"),
         ]
         let total = try #require(JonesAccountAggregate.claude(
-            enrolledAliases: ["default", "jace", "extra"], accounts: rows))
-        #expect(total.maximumPercent == 200)
-        #expect(total.summedRemainingPercent == 150)
-        #expect(total.normalizedPercent == 75)
-        #expect(total.reportingCount == 2)
+            enrolledAliases: ["default", "jace", "claudeAgent_work_claude"], accounts: rows))
+        #expect(total.maximumPercent == 300)
+        #expect(total.summedRemainingPercent == 250)
+        #expect(total.normalizedPercent == 250.0 / 3)
+        #expect(total.reportingCount == 3)
         let loading = try #require(JonesAccountAggregate.claude(
             enrolledAliases: ["default", "jace"], accounts: rows, refreshingAliases: ["jace"]))
         #expect(loading.reportingCount == 1)
-        #expect(loading.normalizedPercent == 45)
+        #expect(loading.normalizedPercent == 90)
+        #expect(loading.normalizedLabel == "90%*")
+        #expect(loading.knownRemainingBarFraction == 0.45)
+        #expect(loading.unknownBarFraction == 0.5)
         #expect(loading.heightFingerprint != total.heightFingerprint)
     }
 
@@ -245,7 +342,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `complete Codex weekly targets sum to 400 of 500 without changing actual totals`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = zip(aliases, [98.0, 59, 97, 24, 79]).map {
             self.row(
                 $0,
@@ -285,7 +382,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `mixed limiting windows sum their targets instead of averaging reset times`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let weekly = RateWindow(
             usedPercent: 10,
             windowMinutes: 10080,
@@ -297,94 +394,23 @@ struct JonesAccountAggregateTests {
                 remaining: 50,
                 windowMinutes: index == 0 ? 300 : 10080,
                 resetsAt: Self.now.addingTimeInterval(index == 0 ? 9000 : 10080 * 60 * 0.8),
-                secondary: weekly)
+                secondary: index == 0 ? nil : weekly)
         }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
         #expect(total.paceTargetPercent == 370)
         #expect(total.paceMarkerPercent == 74)
-        #expect(total.summedRemainingPercent == 250)
+        #expect(total.summedRemainingPercent == 410)
     }
 
-    @Test(arguments: [false, true])
-    func `a cached zero needs a still binding window at the reset boundary`(weeklyAlsoExhausted: Bool) throws {
-        let aliases = JonesAccountAggregate.codexAliases
-        let sessionReset = Self.now.addingTimeInterval(9000)
-        let weeklyReset = Self.now.addingTimeInterval(4 * 86400)
-        let overlappingWeekly = RateWindow(
-            usedPercent: weeklyAlsoExhausted ? 100 : 20,
-            windowMinutes: 10080,
-            resetsAt: weeklyReset,
-            resetDescription: nil)
-        let rows = aliases.enumerated().map { index, alias in
-            self.row(
-                alias,
-                remaining: 0,
-                windowMinutes: index == 0 ? 300 : 10080,
-                resetsAt: index == 0 ? sessionReset : weeklyReset,
-                secondary: index == 0 ? overlappingWeekly : nil)
-        }
-        let projection = self.projection(aliases.map { self.visible($0) })
-
-        let before = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: Self.now))
-        #expect(before.exhaustion == .exhaustedNow)
-        #expect(before.firstReset == (weeklyAlsoExhausted ? weeklyReset : sessionReset))
-
-        let atReset = try #require(JonesAccountAggregate.codex(
-            projection: projection,
-            accounts: rows,
-            now: sessionReset))
-        #expect(atReset.reportingCount == 5)
-        #expect(atReset.summedRemainingPercent == 0)
-        #expect((atReset.paceTargetPercent != nil) == weeklyAlsoExhausted)
-        #expect(atReset.firstReset == (weeklyAlsoExhausted ? weeklyReset : nil))
-        #expect(atReset.exhaustion == (weeklyAlsoExhausted ? .exhaustedNow : .unknown(.missingTiming)))
-    }
-
-    @Test
-    func `overlapping windows use the first reset that can lift a limiting quota`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
-        let firstReset = Self.now.addingTimeInterval(9000)
-        let rows = aliases.enumerated().map { index, alias in
-            self.row(
-                alias,
-                remaining: index == 1 ? 40 : 50,
-                resetsAt: Self.now.addingTimeInterval(7200 + Double(min(index, 2)) * 1800),
-                secondary: RateWindow(
-                    usedPercent: index == 0 ? 50 : 40,
-                    windowMinutes: 10080,
-                    resetsAt: Self.now.addingTimeInterval(4 * 86400),
-                    resetDescription: nil))
-        }
-        let projection = self.projection(aliases.map { self.visible($0) })
-
-        let total = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: Self.now))
-        #expect(total.summedRemainingPercent == 240)
-        #expect(total.paceTargetPercent == 287)
-        #expect(total.firstReset == firstReset)
-        guard case let .runsOut(date, beforeFirstReset) = total.exhaustion else {
-            Issue.record("Expected pooled forecast")
-            return
-        }
-        #expect(abs(date.timeIntervalSince(Self.now) - 8666.480914) < 0.001)
-        #expect(beforeFirstReset)
-
-        let expired = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: firstReset))
-        #expect(expired.summedRemainingPercent == 240)
-        #expect(expired.paceTargetPercent == nil)
-        #expect(expired.firstReset == nil)
-        #expect(expired.exhaustion == .unknown(.missingTiming))
-    }
-
-    @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration", "credit"])
+    @Test(arguments: ["missing-reset", "past-reset", "future-reset", "missing-duration", "zero-duration"])
     func `invalid limiting timing hides pacing without changing actual coverage`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var rows = aliases.map {
             self.row($0, resetsAt: Self.now.addingTimeInterval(9000))
         }
         rows[0] = self.row(
             aliases[0],
-            tertiaryRemaining: kind == "credit" ? 20 : nil,
             windowMinutes: kind == "missing-duration" ? nil : kind == "zero-duration" ? 0 : 300,
             resetsAt: kind == "missing-reset" ? nil : Self.now.addingTimeInterval(
                 kind == "past-reset" ? -1 : kind == "future-reset" ? 18001 : 9000))
@@ -399,7 +425,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: ["missing", "failed", "duplicate"])
     func `partial or duplicate selected identities cannot produce a target`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var visible = aliases.map { self.visible($0) }
         var rows = aliases.map { self.row($0, resetsAt: Self.now.addingTimeInterval(9000)) }
         if kind == "missing" {
@@ -413,13 +439,14 @@ struct JonesAccountAggregateTests {
             projection: self.projection(visible), accounts: rows, now: Self.now))
         #expect(total.reportingCount == 4)
         #expect(total.maximumPercent == 500)
-        #expect(total.normalizedLabel.hasPrefix("≥"))
+        #expect(total.normalizedLabel.hasSuffix("*"))
+        #expect(total.unknownBarFraction == 0.2)
         #expect(total.paceTargetPercent == nil)
     }
 
     @Test(arguments: [false, true])
-    func `tied limits use the latest valid reset and planner order for equal resets`(equalReset: Bool) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+    func `weekly window controls pacing even when session has an earlier or equal reset`(equalReset: Bool) throws {
+        let aliases = Self.codexAliases
         let reset = Self.now.addingTimeInterval(9000)
         let weekly = RateWindow(
             usedPercent: 50,
@@ -431,7 +458,10 @@ struct JonesAccountAggregateTests {
         }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
-        #expect(total.paceTargetPercent == (equalReset ? 250 : 400))
+        let expectedPace = try #require(UsagePace.weekly(
+            window: weekly, now: Self.now, defaultWindowMinutes: 10080))
+        let expectedTarget = Int((100 - expectedPace.expectedUsedPercent).rounded()) * aliases.count
+        #expect(total.paceTargetPercent == expectedTarget)
         let missingSession = aliases.map { self.row($0, secondary: weekly) }
         let fallback = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: missingSession, now: Self.now))
@@ -440,7 +470,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `workday schedule matches UsagePace and time never changes the height fingerprint`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let reset = Self.now.addingTimeInterval(4 * 86400)
         let rows = aliases.map { self.row($0, windowMinutes: 10080, resetsAt: reset) }
         let projection = self.projection(aliases.map { self.visible($0) })
@@ -461,7 +491,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [(340, 20), (285, -35), (320, 0)])
     func `balance uses raw capacity points and strict sign tones`(remaining: Int, balance: Int) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.enumerated().map { index, alias in
             self.row(
                 alias,
@@ -489,14 +519,16 @@ struct JonesAccountAggregateTests {
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000001",
-                resetsAt: Self.now.addingTimeInterval(18000 * 0.72)),
+                windowMinutes: 10080,
+                resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.72)),
             self.row(
                 "jace",
                 remaining: 90,
                 provider: .claude,
                 email: "secret@example.test",
                 accountID: "00000000-0000-0000-0000-000000000002",
-                resetsAt: Self.now.addingTimeInterval(18000 * 0.60)),
+                windowMinutes: 10080,
+                resetsAt: Self.now.addingTimeInterval(10080 * 60 * 0.60)),
         ]
         let total = try #require(JonesAccountAggregate.claude(
             enrolledAliases: ["default", "jace"], accounts: rows, now: Self.now))
@@ -520,7 +552,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: [20.0, 80.0])
     func `pooled forecast distinguishes before first reset from ignored refills`(remaining: Double) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.map { self.row($0, remaining: remaining, resetsAt: Self.now.addingTimeInterval(9000)) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }), accounts: rows, now: Self.now))
@@ -536,7 +568,7 @@ struct JonesAccountAggregateTests {
 
     @Test(arguments: ["zero-activity", "all-zero", "too-early", "missing-timing", "partial"])
     func `forecast handles unavailable and boundary states`(kind: String) throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         var rows = aliases.map {
             self.row(
                 $0,
@@ -560,7 +592,7 @@ struct JonesAccountAggregateTests {
 
     @Test
     func `exhausted accounts still contribute demand to pooled rate`() throws {
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.enumerated().map { index, alias in
             self.row(alias, remaining: index == 0 ? 0 : 80, resetsAt: Self.now.addingTimeInterval(9000))
         }
@@ -573,13 +605,46 @@ struct JonesAccountAggregateTests {
         #expect(abs(date.timeIntervalSince(Self.now) - 320 / (180.0 / 9000)) < 0.001)
     }
 
+    @Test(arguments: ["weekly-reset", "session-reset", "weekly-still-active"])
+    func `cached zero depends on the weekly-first window at the reset boundary`(scenario: String) throws {
+        let projection = self.jonesCodeProjection([self.visible("team"), self.visible("work")])
+        let reset = Self.now.addingTimeInterval(9000)
+        let laterReset = reset.addingTimeInterval(3600)
+        let weekly = RateWindow(
+            usedPercent: 100,
+            windowMinutes: 10080,
+            resetsAt: scenario == "weekly-reset" ? reset : laterReset,
+            resetDescription: nil)
+        let rows = [
+            self.row(
+                "team",
+                remaining: 0,
+                resetsAt: scenario == "weekly-reset" ? laterReset : reset,
+                secondary: scenario == "session-reset" ? nil : weekly),
+            self.row("work", remaining: 0, resetsAt: laterReset),
+        ]
+        let before = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: rows, now: reset.addingTimeInterval(-1)))
+        #expect(before.exhaustion == .exhaustedNow)
+        let atReset = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: reset))
+        #expect(atReset.reportingCount == 2)
+        #expect(atReset.summedRemainingPercent == 0)
+        if scenario == "weekly-still-active" {
+            #expect(atReset.exhaustion == .exhaustedNow)
+            #expect(atReset.firstReset == laterReset)
+        } else {
+            #expect(atReset.exhaustion == .unknown(.missingTiming))
+            #expect(atReset.firstReset == nil)
+        }
+    }
+
     @Test
     func `workday forecast skips weekend and mixed windows use wall clock`() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         let now = try #require(ISO8601DateFormatter().date(from: "2026-10-16T12:00:00Z"))
         let reset = now.addingTimeInterval(4.5 * 86400)
-        let aliases = JonesAccountAggregate.codexAliases
+        let aliases = Self.codexAliases
         let rows = aliases.map { self.row($0, remaining: 30, windowMinutes: 10080, resetsAt: reset) }
         let total = try #require(JonesAccountAggregate.codex(
             projection: self.projection(aliases.map { self.visible($0) }),
@@ -609,46 +674,31 @@ struct JonesAccountAggregateTests {
     }
 
     @Test
-    func `weekend early-use guard follows the pooled clock without changing weekly targets`() throws {
+    func `the mixed forecast uses wall clock for early usage and keeps weekly workday targets`() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         let now = try #require(ISO8601DateFormatter().date(from: "2026-10-18T12:00:00Z"))
+        let projection = self.jonesCodeProjection([self.visible("team"), self.visible("work")])
         let sessionReset = now.addingTimeInterval(9000)
         let weeklyReset = now.addingTimeInterval(5.5 * 86400)
-        let aliases = JonesAccountAggregate.codexAliases
-        let projection = self.projection(aliases.map { self.visible($0) })
-        let weeklyRows = aliases.map {
-            self.row(
-                $0,
-                remaining: 90,
-                resetsAt: sessionReset,
-                secondary: RateWindow(
-                    usedPercent: 60, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil),
-                updatedAt: now)
-        }
-        let weekly = try #require(JonesAccountAggregate.codex(
+        let weekly = RateWindow(usedPercent: 60, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil)
+        let weeklyRows = [
+            self.row("team", remaining: 20, resetsAt: sessionReset, secondary: weekly),
+            self.row("work", remaining: 90, resetsAt: sessionReset, secondary: weekly),
+        ]
+        let allWeekly = try #require(JonesAccountAggregate.codex(
             projection: projection, accounts: weeklyRows, now: now, workDays: 5, calendar: calendar))
-        #expect(weekly.paceTargetPercent == 500)
-        #expect(weekly.exhaustion == .unknown(.tooEarly))
+        #expect(allWeekly.paceTargetPercent == 200)
+        #expect(allWeekly.exhaustion == .unknown(.tooEarly))
 
-        var mixedRows = weeklyRows
-        mixedRows[0] = self.row(
-            aliases[0],
-            remaining: 20,
-            resetsAt: sessionReset,
-            secondary: RateWindow(usedPercent: 10, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil),
-            updatedAt: now)
+        let mixedRows = [self.row("team", remaining: 20, resetsAt: sessionReset), weeklyRows[1]]
         let mixed = try #require(JonesAccountAggregate.codex(
             projection: projection, accounts: mixedRows, now: now, workDays: 5, calendar: calendar))
-        #expect(mixed.summedRemainingPercent == 180)
-        #expect(mixed.paceTargetPercent == 450)
+        #expect(mixed.summedRemainingPercent == 60)
+        #expect(mixed.paceTargetPercent == 150)
         #expect(mixed.firstReset == sessionReset)
-        guard case let .runsOut(date, beforeFirstReset) = mixed.exhaustion else {
-            Issue.record("Expected mixed-clock forecast")
-            return
-        }
-        #expect(abs(date.timeIntervalSince(now) - 16758.620690) < 0.001)
-        #expect(!beforeFirstReset)
+        let rate = 80 / 9000.0 + 60 / (1.5 * 86400)
+        #expect(mixed.exhaustion == .runsOut(at: now.addingTimeInterval(60 / rate), beforeFirstReset: true))
     }
 
     @Test

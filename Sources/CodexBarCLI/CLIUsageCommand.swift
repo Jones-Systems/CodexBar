@@ -283,8 +283,13 @@ extension CodexBarCLI {
         // Provider-specific by design: Codex can enumerate reconciled live, managed, and profile-home accounts.
         if provider == .codex, command.includeAllCodexAccounts {
             var output = UsageCommandOutput()
-            let accounts = tokenContext.visibleCodexAccounts().visibleAccounts
-            let selections: [CodexVisibleAccount?] = accounts.isEmpty ? [nil] : accounts.map { Optional($0) }
+            let projection = tokenContext.visibleCodexAccounts()
+            let accounts = projection.visibleAccounts
+            let selections: [CodexVisibleAccount?] = if accounts.isEmpty, !projection.hasJonesCodeConfiguration {
+                [nil]
+            } else {
+                accounts.map(Optional.some)
+            }
             for visibleAccount in selections {
                 let result = await Self.fetchUsageOutput(
                     provider: provider,

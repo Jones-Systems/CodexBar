@@ -243,54 +243,52 @@ extension CodexAccountScopedRefreshTests {
     }
 
     @Test
-    func `withheld fleet alias refresh cannot retain a sibling alias row`() async throws {
-        let settings = self.makeSettingsStore(suite: "CodexAccountScopedRefreshTests-duplicate-alias")
-        settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.multiAccountMenuLayout = .stacked
+    func `withheld Jones Code refresh cannot retain a sibling profile row`() async throws {
         let root = CodexCredentialFixtures.root
-        let firstHome = root.appendingPathComponent("malcolm", isDirectory: true)
-        let secondHome = root.appendingPathComponent("jace", isDirectory: true)
+        let firstHome = root.appendingPathComponent("team", isDirectory: true)
+        let secondHome = root.appendingPathComponent("work", isDirectory: true)
         let email = "shared-seat@example.test"
         for home in [firstHome, secondHome] {
             try Self.writeCodexAuthFile(homeURL: home, email: email, plan: "Pro", accountId: "shared-workspace")
         }
-        settings._test_codexFleetProfileDiscovery = .available([firstHome.path, secondHome.path])
-        settings.codexActiveSource = .profileHome(path: firstHome.path)
-        let accounts = settings.codexVisibleAccountProjection.visibleAccounts
-        let first = try #require(accounts.first { $0.selectionSource == .profileHome(path: firstHome.path) })
-        let second = try #require(accounts.first { $0.selectionSource == .profileHome(path: secondHome.path) })
-        #expect(first.id != second.id)
-        #expect(first.workspaceAccountID == second.workspaceAccountID)
+        let config = Data("""
+        {"providerInstances":{
+            "team":{"driver":"codex","config":{"homePath":"~/team"}},
+            "work":{"driver":"codex","config":{"homePath":"~/work"}}
+        }}
+        """.utf8)
+        let profiles = JonesCodeProviderDiscovery.parse(
+            data: config, settingsURL: root.appendingPathComponent("settings.json"), home: root)
+        try await JonesCodeProviderDiscovery.$discoveryOverride.withValue(profiles) {
+            let settings = self.makeSettingsStore(suite: "CodexAccountScopedRefreshTests-duplicate-alias")
+            settings.refreshFrequency = .manual
+            settings.codexCookieSource = .off
+            settings.multiAccountMenuLayout = .stacked
+            settings.codexActiveSource = .profileHome(path: firstHome.path)
+            let store = self.makeUsageStore(settings: settings)
+            let accounts = settings.codexVisibleAccountProjection.visibleAccounts
+            let first = try #require(accounts.first { $0.selectionSource == .profileHome(path: firstHome.path) })
+            let second = try #require(accounts.first { $0.selectionSource == .profileHome(path: secondHome.path) })
+            #expect(first.id != second.id)
+            #expect(first.workspaceAccountID == second.workspaceAccountID)
 
-        let snapshotStore = FileCodexAccountUsageSnapshotStore(fileURL: root.appendingPathComponent("snapshots.json"))
-        snapshotStore.store([
-            CodexAccountUsageSnapshot(
+            store.codexAccountSnapshots = [CodexAccountUsageSnapshot(
                 account: first,
                 snapshot: self.codexSnapshot(email: email, usedPercent: 88),
                 error: nil,
-                sourceLabel: "old"),
-        ])
-        let store = UsageStore(
-            fetcher: UsageFetcher(environment: [:]),
-            browserDetection: BrowserDetection(cacheTTL: 0),
-            settings: settings,
-            codexAccountUsageSnapshotStore: snapshotStore,
-            startupBehavior: .testing)
-        let fresh = self.codexSnapshot(email: email, usedPercent: 25)
-        let mismatched = self.codexSnapshot(email: "wrong-seat@example.test", usedPercent: 70)
-        let firstPath = firstHome.path
-        self.installContextualCodexProvider(on: store) { context in
-            context.env["CODEX_HOME"] == firstPath ? fresh : mismatched
+                sourceLabel: "old")]
+            let fresh = self.codexSnapshot(email: email, usedPercent: 25)
+            let mismatched = self.codexSnapshot(email: "wrong-seat@example.test", usedPercent: 70)
+            let firstPath = firstHome.path
+            self.installContextualCodexProvider(on: store) { context in
+                context.env["CODEX_HOME"] == firstPath ? fresh : mismatched
+            }
+
+            await store.refreshCodexVisibleAccountsForMenu()
+
+            #expect(store.codexAccountSnapshots.map(\.id) == [first.id])
+            #expect(store.codexAccountSnapshots.first?.snapshot?.primary?.usedPercent == 25)
         }
-
-        await store.refreshCodexVisibleAccountsForMenu()
-
-        #expect(store.codexAccountSnapshots.map(\.id) == [first.id])
-        #expect(store.codexAccountSnapshots.first?.snapshot?.primary?.usedPercent == 25)
-        let restored = snapshotStore.load(for: accounts)
-        #expect(restored.map(\.id) == [first.id])
-        #expect(restored.first?.snapshot?.primary?.usedPercent == 25)
     }
 
     @Test

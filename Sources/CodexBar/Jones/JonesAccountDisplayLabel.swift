@@ -7,13 +7,15 @@ enum JonesAccountDisplayLabel {
         provider: UsageProvider,
         profileIdentity: String,
         verifiedAlias: String? = nil,
+        discoveredName: String? = nil,
         override: String? = nil) -> String
     {
         if let override = self.nonempty(override) { return override }
+        if let discoveredName = self.nonempty(discoveredName) { return discoveredName }
         if let alias = self.nonempty(verifiedAlias) {
             if alias == "default" { return alias }
-            // Provider-specific by design: the Codex fleet's UMICH alias keeps its institutional spelling.
-            if provider == .codex, alias.lowercased() == "umich" { return "UMICH" }
+            // Provider-specific by design: the Codex and Claude fleets use the institutional spelling UMICH.
+            if provider == .codex || provider == .claude, alias.lowercased() == "umich" { return "UMICH" }
             return alias.prefix(1).uppercased() + alias.dropFirst()
         }
         let key = self.overrideKey(provider: provider, profileIdentity: profileIdentity)

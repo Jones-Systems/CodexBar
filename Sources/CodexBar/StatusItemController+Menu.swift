@@ -751,6 +751,14 @@ extension StatusItemController {
             return false
         }
 
+        // Provider-specific by design: the ambient Codex card is outside an authoritative roster with no selection.
+        if context.currentProvider == .codex,
+           let projection = self.settings.codexVisibleAccountProjectionForMenuDisplay,
+           projection.hasJonesCodeConfiguration, projection.activeVisibleAccountID == nil
+        {
+            self.addFleetAccountMenuCards(fleetProjection.additionalAccounts, to: menu, context: context)
+            return false
+        }
         guard let model = self.menuCardModel(for: context.selectedProvider) else { return false }
         let renderedModel = self.menuCardRefreshMonitor.model(for: model.provider, fallback: model)
         if context.openAIContext.hasOpenAIWebMenuItems {

@@ -11,10 +11,12 @@ extension StatusItemController {
         let accounts: [ProviderAccountUsageSnapshot]
         let cardModel: (ProviderAccountUsageSnapshot) -> UsageMenuCardView.Model?
         var aggregate: JonesAccountAggregate?
+        var includesActiveAccount = false
     }
 
     func overviewFleetSource(for provider: UsageProvider) -> OverviewFleetSource? {
         let now = Date()
+        // Provider-specific by design: Codex and Claude expose distinct local account rosters and quota totals.
         switch provider {
         case .codex:
             guard let display = self.codexAccountMenuDisplay(for: provider) else {
@@ -36,13 +38,17 @@ extension StatusItemController {
                     projection: self.settings.codexVisibleAccountProjectionForMenuDisplay,
                     accounts: accounts,
                     now: now,
-                    workDays: self.settings.weeklyProgressWorkDays))
+                    workDays: self.settings.weeklyProgressWorkDays),
+                includesActiveAccount: self.settings.codexVisibleAccountProjectionForMenuDisplay?
+                    .hasJonesCodeConfiguration == true)
         case .claude:
             let accounts = self.store.claudeNativeProfileAccountsForDisplay()
             return OverviewFleetSource(
                 accounts: accounts,
                 cardModel: { [weak self] in self?.claudeNativeProfileCardModel(for: $0) },
-                aggregate: self.claudeNativeProfileAggregate(accounts: accounts, now: now))
+                aggregate: self.claudeNativeProfileAggregate(accounts: accounts, now: now),
+                includesActiveAccount: self.store.claudeNativeProfileAccountsState?
+                    .profiles.contains(where: \.isJonesCodeProfile) == true)
         default:
             return nil
         }
@@ -56,7 +62,8 @@ extension StatusItemController {
         for provider: UsageProvider,
         now: Date = Date()) -> [OverviewFleetAccountRow]
     {
-        let accounts = self.overviewFleetAccounts(for: provider)
+        guard let source = self.overviewFleetSource(for: provider) else { return [] }
+        let accounts = source.accounts
         let details = Self.compactAccountRowDetails(
             accounts: accounts,
             resetStyle: self.settings.resetTimeDisplayStyle,
@@ -64,7 +71,7 @@ extension StatusItemController {
         let plan = AccountMenuLayoutPlanner.plan(
             accounts: accounts,
             healthyTailExpanded: true,
-            policy: JonesCompactAccountPresentation.overviewPolicy(for: provider))
+            policy: JonesCompactAccountPresentation.overviewPolicy(includeActiveAccount: source.includesActiveAccount))
         return plan.rows.compactMap { row in
             guard case let .compact(compact) = row else { return nil }
             var model = MenuCardCompactAccountRowView.Model(
@@ -91,7 +98,7 @@ extension StatusItemController {
         model: UsageMenuCardView.Model,
         now: Date = Date()) -> MenuCardCompactAccountRowView.Model
     {
-        // Provider-specific by design: Codex and Claude resolve cached selected-account labels before redaction.
+        // Provider-specific by design: Codex, Claude, and Antigravity resolve cached selected-account labels.
         let label: String = switch provider {
         case .codex:
             self.selectedCodexAccountDisplayLabel() ?? model.email
@@ -99,8 +106,8 @@ extension StatusItemController {
             self.store.selectedClaudeNativeProfileDisplayLabel()
                 ?? self.store.claudeNativeProfileAccountsForDisplay().first(where: \.isActive)?.displayLabel
                 ?? model.email
-        default:
-            model.providerName
+        case .antigravity:
+            self.settings.selectedAntigravityJonesCodeProfile?.displayName ?? model.providerName
         }
         return JonesCompactAccountPresentation.overviewSummaryRow(
             .init(

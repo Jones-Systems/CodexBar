@@ -141,12 +141,25 @@ public enum ClaudeCLIResolver {
         // Enrollment binds executable authority for both usage and delegated OAuth refresh.
         // Recheck on every resolution so a removed binary cannot fall through to ambient discovery.
         if ClaudeNativeProfileSelection.isSelected(environment: environment) {
-            guard !ClaudeNativeProfileSelection.isUnavailable(environment: environment),
-                  let enrolledBinary = environment["CLAUDE_CLI_PATH"],
-                  enrolledBinary.hasPrefix("/"),
-                  FileManager.default.isExecutableFile(atPath: enrolledBinary)
-            else { return nil }
-            return enrolledBinary
+            guard !ClaudeNativeProfileSelection.isUnavailable(environment: environment) else { return nil }
+            let configured = environment["CLAUDE_CLI_PATH"]
+            if let configured, configured.hasPrefix("/") {
+                return FileManager.default.isExecutableFile(atPath: configured) ? configured : nil
+            }
+            guard environment[ClaudeNativeProfileSelection.jonesCodeProfileKey] == "1" else { return nil }
+            if let configured, configured != "claude" {
+                return BinaryLocator.resolveNamedExecutable(configured, environment: environment, loginPATH: loginPATH)
+            }
+            var lookupEnvironment = environment
+            lookupEnvironment.removeValue(forKey: "CLAUDE_CLI_PATH")
+            return BinaryLocator.resolveClaudeBinary(
+                env: lookupEnvironment,
+                loginPATH: loginPATH,
+                launchCandidateFilter: { path, _ in
+                    let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+                    return !JonesCodeProviderDiscovery.ClaudeProfile.isFleetWrapper(path)
+                        && !JonesCodeProviderDiscovery.ClaudeProfile.isFleetWrapper(resolved)
+                })
         }
 
         #if DEBUG

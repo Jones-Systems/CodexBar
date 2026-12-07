@@ -20,7 +20,8 @@ struct RetiredProductConfigLinuxTests {
         let config = try JSONDecoder().decode(CodexBarConfig.self, from: data).normalized()
 
         #expect(config.providers.map(\.id) == [.codex, .claude, .antigravity])
-        #expect(config.providerConfig(for: .antigravity)?.enabled == false)
+        #expect(config.providerConfig(for: .antigravity)?.enabled == nil)
+        #expect(!config.enabledProviders().contains(.antigravity))
         #expect(config.providerConfig(for: .codex)?.cookieHeader == "codex-fixture-cookie")
         #expect(config.providerConfig(for: .codex)?.apiKey == nil)
         #expect(config.providerConfig(for: .claude)?.apiKey == "claude-fixture-key")

@@ -64,6 +64,7 @@ public enum BinaryLocator {
         commandV: (String, String?, TimeInterval, FileManager) -> String? = ShellCommandLocator.commandV,
         aliasResolver: (String, String?, TimeInterval, FileManager, String) -> String? = ShellCommandLocator
             .resolveAlias,
+        launchCandidateFilter: (String, FileManager) -> Bool = { _, _ in true },
         fileManager: FileManager = .default,
         home: String = NSHomeDirectory()) -> String?
     {
@@ -76,6 +77,7 @@ public enum BinaryLocator {
             commandV: commandV,
             aliasResolver: aliasResolver,
             wellKnownPaths: self.claudeWellKnownPaths(home: home),
+            launchCandidateFilter: launchCandidateFilter,
             fileManager: fileManager,
             home: home)
     }
@@ -1091,5 +1093,15 @@ public final class LoginShellPathCache: @unchecked Sendable {
 
         callbacks.forEach { $0(result) }
         return result
+    }
+}
+
+extension BinaryLocator {
+    static func resolveNamedExecutable(
+        _ name: String, environment: [String: String], loginPATH: [String]?) -> String?
+    {
+        guard !name.isEmpty, !name.contains("/") else { return nil }
+        let paths = environment["PATH", default: ""].split(separator: ":").map(String.init) + (loginPATH ?? [])
+        return self.find(name, in: paths.filter { $0.hasPrefix("/") }, fileManager: .default)
     }
 }

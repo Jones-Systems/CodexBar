@@ -21,11 +21,12 @@ struct ClaudeNativeProfileFetchStrategy: ProviderFetchStrategy {
         let accountID = isSelected ? ClaudeAccountProfile.accountUuid(environment: context.env)?.lowercased() : nil
         do {
             if self.kind == .cli {
-                guard let binary = context.env["CLAUDE_CLI_PATH"],
-                      FileManager.default.isExecutableFile(atPath: binary),
-                      ClaudeAccountProfile.accountUuid(environment: context.env) != nil,
-                      await self.base.isAvailable(context)
+                guard ClaudeCLIResolver.resolvedBinaryPath(environment: context.env) != nil,
+                      context.env[ClaudeNativeProfileSelection.jonesCodeProfileKey] == "1" || accountID != nil
                 else { throw ClaudeNativeProfileSelectionError.unavailable }
+                guard await self.base.isAvailable(context) else {
+                    throw ClaudeNativeProfileSelectionError.backgroundRefreshUnavailable
+                }
             }
             let result = try await self.base.fetch(context)
             guard isSelected else { return result }
@@ -62,6 +63,8 @@ struct ClaudeNativeProfileFetchStrategy: ProviderFetchStrategy {
                 claudeOAuthKeychainCredentialMismatch: result.claudeOAuthKeychainCredentialMismatch,
                 claudeOAuthKeychainCredentialAbsent: result.claudeOAuthKeychainCredentialAbsent,
                 claudeOAuthKeychainCredentialUnavailable: result.claudeOAuthKeychainCredentialUnavailable)
+        } catch let error as ClaudeNativeProfileSelectionError {
+            throw error
         } catch {
             if Task.isCancelled || ClaudeOAuthFetchError.isCancellation(error) { throw error }
             throw ClaudeNativeProfileSelectionError.usageUnavailable(error)
@@ -72,6 +75,9 @@ struct ClaudeNativeProfileFetchStrategy: ProviderFetchStrategy {
         guard !ClaudeNativeProfileSelection.isUnavailable(environment: context.env) else { return false }
         if case let ClaudeNativeProfileSelectionError.usageUnavailable(underlying) = error {
             return self.base.shouldFallback(on: underlying, context: context)
+        }
+        if error is ClaudeNativeProfileSelectionError {
+            return self.base.shouldFallback(on: error, context: context)
         }
         return false
     }

@@ -15,10 +15,6 @@ extension ProvidersPane {
         self.providerSidebarSubtitle(provider)
     }
 
-    func _test_moveProviders(fromOffsets: IndexSet, toOffset: Int) {
-        self.moveProviders(fromOffsets: fromOffsets, toOffset: toOffset)
-    }
-
     func _test_settingsPickers(for provider: UsageProvider) -> [ProviderSettingsPickerDescriptor] {
         guard let impl = ProviderCatalog.implementation(for: provider) else { return [] }
         var statusTextByID: [String: String] = [:]
