@@ -52,8 +52,20 @@ struct ClaudeFleetProfileDiscoveryTests {
     }
 
     @Test
+    func `projects the Umich profile in fleet order`() throws {
+        let data = try Self.binding(accounts: [Self.account("default"), Self.account("umich"), Self.account("jace")])
+        let result = ClaudeFleetProfileDiscovery.parse(data: data, actualHome: Self.home)
+
+        #expect(result.profiles.map(\.alias) == ["default", "umich", "jace"])
+        let umich = try #require(result.profile(for: "umich"))
+        #expect(umich.configDirectory == Self.home.path + "/.claude-t3/umich")
+        #expect(umich.store == "claude-file")
+        #expect(!umich.isJonesCodeProfile)
+    }
+
+    @Test
     func `rejects noncanonical alias mismatched home and duplicate aliases`() throws {
-        for aliases in [["malcolm"], ["../jace"], ["jace", "jace"]] {
+        for aliases in [["malcolm"], ["../jace"], ["jace", "jace"], ["UMICH"], ["umich", "umich"]] {
             let data = try Self.binding(accounts: aliases.map { Self.account($0) })
             #expect(self.unavailable(ClaudeFleetProfileDiscovery.parse(data: data, actualHome: Self.home)))
         }
@@ -73,6 +85,9 @@ struct ClaudeFleetProfileDiscoveryTests {
             ("jace", "native_cli", "claude"),
             ("jace", "native_cli", "/bin/../claude"),
             ("jace", "store", "codex-file"),
+            ("umich", "config_dir", Self.home.path + "/.claude-t3/jace"),
+            ("umich", "path", Self.home.path + "/.claude-t3/jace/.credentials.json"),
+            ("umich", "metadata_path", Self.home.path + "/.claude-t3/jace/.claude.json"),
         ]
         for (alias, key, value) in mutations {
             var account = Self.account(alias)
