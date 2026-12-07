@@ -254,7 +254,7 @@ struct JonesAccountAggregate: Equatable {
             || selectedCount >= 2 else { return nil }
         return Self.make(
             selectedCount: selectedCount,
-            contributions: contributions,
+            contributions: contributions.sorted { $0.observedAt > $1.observedAt },
             now: now,
             workDays: workDays,
             calendar: calendar)
@@ -318,13 +318,16 @@ struct JonesAccountAggregate: Equatable {
 
     private struct Contribution {
         let identity: [String]
+        let observedAt: Date
         let remainingPercent: Int
         let targetRemainingPercent: Int?
         let controllingReset: Date?
         let ratePerSecond: Double?
         let wallClockRate: Double?
         let usesWorkdayClock: Bool
-        let tooEarly: Bool
+        let tooEarlyOnWorkdayClock: Bool
+        let tooEarlyOnWallClock: Bool
+        let onlyExpiredLimits: Bool
     }
 
     private static func normalized(_ value: String?) -> String? {
@@ -348,10 +351,12 @@ struct JonesAccountAggregate: Equatable {
             } ?? false
             guard hasWeeklySecondary || hasWeeklyPrimary else { return nil }
         }
-        guard row.error == nil, let remaining = AccountMenuLayoutPlanner.headroomPercent(for: row),
+        guard row.error == nil, let snapshot = row.snapshot,
+              let remaining = AccountMenuLayoutPlanner.headroomPercent(for: row),
               remaining.isFinite else { return nil }
-        typealias TimedWindow = (reset: Date, pace: UsagePace, wallRate: Double?, tooEarly: Bool)
-        let timedWindows = AccountMenuLayoutPlanner.limitingWindows(for: row).compactMap { window -> TimedWindow? in
+        let limitingWindows = AccountMenuLayoutPlanner.limitingWindows(for: row)
+        typealias TimedWindow = (reset: Date, pace: UsagePace, wallRate: Double?, wallExpectedUsed: Double)
+        let timedWindows = limitingWindows.compactMap { window -> TimedWindow? in
             guard let minutes = window.windowMinutes, minutes > 0,
                   let reset = window.resetsAt,
                   let pace = UsagePace.weekly(
@@ -361,9 +366,10 @@ struct JonesAccountAggregate: Equatable {
                       workDays: workDays,
                       calendar: calendar),
                   pace.expectedUsedPercent.isFinite, pace.actualUsedPercent.isFinite else { return nil }
-            let elapsed = Double(minutes) * 60 - reset.timeIntervalSince(now)
+            let duration = Double(minutes) * 60
+            let elapsed = duration - reset.timeIntervalSince(now)
             let wallRate = elapsed > 0 ? pace.actualUsedPercent / elapsed : pace.actualUsedPercent == 0 ? 0 : nil
-            return (reset, pace, wallRate, pace.actualUsedPercent > 0 && pace.expectedUsedPercent < 3)
+            return (reset, pace, wallRate, elapsed / duration * 100)
         }
         // The latest valid reset controls a tied limit longest; equal resets retain planner order.
         let controlling = timedWindows.reduce(nil as TimedWindow?) { selected, candidate in
@@ -372,6 +378,7 @@ struct JonesAccountAggregate: Equatable {
         }
         return Contribution(
             identity: identity,
+            observedAt: snapshot.updatedAt,
             remainingPercent: Int(min(100, max(0, remaining)).rounded()),
             targetRemainingPercent: controlling.map {
                 Int(min(100, max(0, 100 - $0.pace.expectedUsedPercent)).rounded())
@@ -380,7 +387,10 @@ struct JonesAccountAggregate: Equatable {
             ratePerSecond: controlling?.pace.consumptionRatePerSecond,
             wallClockRate: controlling?.wallRate,
             usesWorkdayClock: controlling?.pace.usesWorkdayClock ?? false,
-            tooEarly: controlling?.tooEarly ?? false)
+            tooEarlyOnWorkdayClock: controlling.map { $0.pace.actualUsedPercent > 0 && $0.pace.expectedUsedPercent < 3 }
+                ?? false,
+            tooEarlyOnWallClock: controlling.map { $0.pace.actualUsedPercent > 0 && $0.wallExpectedUsed < 3 } ?? false,
+            onlyExpiredLimits: limitingWindows.allSatisfy { $0.resetsAt.map { $0 <= now } ?? false })
     }
 
     private static func make(
@@ -396,17 +406,17 @@ struct JonesAccountAggregate: Equatable {
         let completeTiming = unique.count == selectedCount && targets.count == selectedCount
         let remaining = unique.reduce(0) { $0 + $1.remainingPercent }
         let firstReset = completeTiming ? unique.compactMap(\.controllingReset).min() : nil
+        let workdayClock = unique.allSatisfy(\.usesWorkdayClock)
         let exhaustion: Exhaustion
         if unique.count != selectedCount {
             exhaustion = .unknown(.partialRoster)
         } else if remaining == 0 {
-            exhaustion = .exhaustedNow
+            exhaustion = unique.contains(where: \.onlyExpiredLimits) ? .unknown(.missingTiming) : .exhaustedNow
         } else if !completeTiming {
             exhaustion = .unknown(.missingTiming)
-        } else if unique.contains(where: \.tooEarly) {
+        } else if unique.contains(where: { workdayClock ? $0.tooEarlyOnWorkdayClock : $0.tooEarlyOnWallClock }) {
             exhaustion = .unknown(.tooEarly)
         } else {
-            let workdayClock = unique.allSatisfy(\.usesWorkdayClock)
             let rates = unique.compactMap { workdayClock ? $0.ratePerSecond : $0.wallClockRate }
             let rate = rates.reduce(0, +)
             if rates.count != selectedCount || !rate.isFinite {

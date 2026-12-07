@@ -37,6 +37,15 @@ struct JonesAccountAggregateTests {
             fleetProfileHomePaths: aliases.map { "/synthetic/\($0)" })
     }
 
+    private func jonesCodeProjection(_ accounts: [CodexVisibleAccount]) -> CodexVisibleAccountProjection {
+        CodexVisibleAccountProjection(
+            visibleAccounts: accounts,
+            activeVisibleAccountID: accounts.first?.id,
+            liveVisibleAccountID: nil,
+            hasUnreadableAddedAccountStore: false,
+            hasJonesCodeConfiguration: true)
+    }
+
     private func row(
         _ alias: String,
         remaining: Double? = 50,
@@ -48,7 +57,8 @@ struct JonesAccountAggregateTests {
         tertiaryRemaining: Double? = nil,
         windowMinutes: Int? = 300,
         resetsAt: Date? = nil,
-        secondary: RateWindow? = nil) -> ProviderAccountUsageSnapshot
+        secondary: RateWindow? = nil,
+        updatedAt: Date = Self.now) -> ProviderAccountUsageSnapshot
     {
         ProviderAccountUsageSnapshot(
             id: ProviderAccountIdentity(
@@ -69,7 +79,7 @@ struct JonesAccountAggregateTests {
                     tertiary: tertiaryRemaining.map {
                         RateWindow(usedPercent: 100 - $0, windowMinutes: nil, resetsAt: nil, resetDescription: nil)
                     },
-                    updatedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                    updatedAt: updatedAt,
                     identity: ProviderIdentitySnapshot(
                         providerID: provider.instanceID,
                         accountEmail: email,
@@ -156,6 +166,25 @@ struct JonesAccountAggregateTests {
         #expect(total.normalizedLabel == "Unavailable")
         #expect(!total.detailLabel.contains("0%"))
         #expect(JonesAccountAggregate.codex(projection: self.projection([], aliases: []), accounts: []) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func `Jones Code aliases use the newest usable reading for a shared Codex seat`(newerFailed: Bool) throws {
+        let accounts = [
+            self.visible("primary", email: " SAME@example.test ", workspace: " SHARED "),
+            self.visible("alternate", email: "same@example.test", workspace: "shared"),
+            self.visible("other", email: "other@example.test", workspace: "shared"),
+        ]
+        let rows = [
+            self.row("primary", remaining: 10, updatedAt: Self.now.addingTimeInterval(-30)),
+            self.row("alternate", remaining: 80, error: newerFailed ? "Unavailable" : nil),
+            self.row("other", remaining: 40),
+        ]
+        let total = try #require(JonesAccountAggregate.codex(
+            projection: self.jonesCodeProjection(accounts), accounts: rows, now: Self.now))
+        #expect(total.selectedCount == 2)
+        #expect(total.reportingCount == 2)
+        #expect(total.summedRemainingPercent == (newerFailed ? 50 : 120))
     }
 
     @Test
@@ -576,6 +605,39 @@ struct JonesAccountAggregateTests {
         #expect(abs(date.timeIntervalSince(Self.now) - 320 / (180.0 / 9000)) < 0.001)
     }
 
+    @Test(arguments: ["weekly-reset", "session-reset", "weekly-still-active"])
+    func `cached zero depends on the weekly-first window at the reset boundary`(scenario: String) throws {
+        let projection = self.jonesCodeProjection([self.visible("team"), self.visible("work")])
+        let reset = Self.now.addingTimeInterval(9000)
+        let laterReset = reset.addingTimeInterval(3600)
+        let weekly = RateWindow(
+            usedPercent: 100,
+            windowMinutes: 10080,
+            resetsAt: scenario == "weekly-reset" ? reset : laterReset,
+            resetDescription: nil)
+        let rows = [
+            self.row(
+                "team",
+                remaining: 0,
+                resetsAt: scenario == "weekly-reset" ? laterReset : reset,
+                secondary: scenario == "session-reset" ? nil : weekly),
+            self.row("work", remaining: 0, resetsAt: laterReset),
+        ]
+        let before = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: rows, now: reset.addingTimeInterval(-1)))
+        #expect(before.exhaustion == .exhaustedNow)
+        let atReset = try #require(JonesAccountAggregate.codex(projection: projection, accounts: rows, now: reset))
+        #expect(atReset.reportingCount == 2)
+        #expect(atReset.summedRemainingPercent == 0)
+        if scenario == "weekly-still-active" {
+            #expect(atReset.exhaustion == .exhaustedNow)
+            #expect(atReset.firstReset == laterReset)
+        } else {
+            #expect(atReset.exhaustion == .unknown(.missingTiming))
+            #expect(atReset.firstReset == nil)
+        }
+    }
+
     @Test
     func `workday forecast skips weekend and mixed windows use wall clock`() throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -609,6 +671,34 @@ struct JonesAccountAggregateTests {
         }
         let rate = 70 / 9000.0 + 4 * 70 / (2.5 * 86400)
         #expect(abs(mixedDate.timeIntervalSince(now) - 150 / rate) < 0.001)
+    }
+
+    @Test
+    func `the mixed forecast uses wall clock for early usage and keeps weekly workday targets`() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-10-18T12:00:00Z"))
+        let projection = self.jonesCodeProjection([self.visible("team"), self.visible("work")])
+        let sessionReset = now.addingTimeInterval(9000)
+        let weeklyReset = now.addingTimeInterval(5.5 * 86400)
+        let weekly = RateWindow(usedPercent: 60, windowMinutes: 10080, resetsAt: weeklyReset, resetDescription: nil)
+        let weeklyRows = [
+            self.row("team", remaining: 20, resetsAt: sessionReset, secondary: weekly),
+            self.row("work", remaining: 90, resetsAt: sessionReset, secondary: weekly),
+        ]
+        let allWeekly = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: weeklyRows, now: now, workDays: 5, calendar: calendar))
+        #expect(allWeekly.paceTargetPercent == 200)
+        #expect(allWeekly.exhaustion == .unknown(.tooEarly))
+
+        let mixedRows = [self.row("team", remaining: 20, resetsAt: sessionReset), weeklyRows[1]]
+        let mixed = try #require(JonesAccountAggregate.codex(
+            projection: projection, accounts: mixedRows, now: now, workDays: 5, calendar: calendar))
+        #expect(mixed.summedRemainingPercent == 60)
+        #expect(mixed.paceTargetPercent == 150)
+        #expect(mixed.firstReset == sessionReset)
+        let rate = 80 / 9000.0 + 60 / (1.5 * 86400)
+        #expect(mixed.exhaustion == .runsOut(at: now.addingTimeInterval(60 / rate), beforeFirstReset: true))
     }
 
     @Test

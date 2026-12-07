@@ -1155,13 +1155,13 @@ extension UsageStore {
         matching account: CodexVisibleAccount,
         in snapshots: [CodexAccountUsageSnapshot]) -> CodexAccountUsageSnapshot?
     {
-        if let exact = snapshots.first(where: { $0.id == account.id }),
-           self.codexPriorSnapshotAccountMatches(exact.account, account: account)
-        {
-            return exact
-        }
+        // Two profile homes can share quota while keeping their refresh state separate.
         let matches = snapshots.filter {
-            self.codexPriorSnapshotAccountMatches($0.account, account: account)
+            $0.account.selectionSource == account.selectionSource &&
+                self.codexPriorSnapshotAccountMatches($0.account, account: account)
+        }
+        if let exact = matches.first(where: { $0.id == account.id }) {
+            return exact
         }
         guard matches.count == 1 else { return nil }
         return matches[0]
