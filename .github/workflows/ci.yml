@@ -20,8 +20,8 @@ on:
         description: Selections per fresh SwiftPM process
         required: true
         type: choice
-        options: ['4', '12']
-        default: '4'
+        options: ['4', '12', '24']
+        default: '24'
       shard_count:
         description: Complete macOS shard count
         required: true
@@ -65,20 +65,32 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      macos-tests: ${{ steps.macos-tests.outputs.macos-tests }}
+      # An unchanged nightly (same SHA as an earlier successful nightly) selects no
+      # platform jobs; the aggregate still requires lint and records the skip.
+      macos-tests: ${{ steps.nightly.outputs.duplicate == 'true' && 'false' || steps.macos-tests.outputs.macos-tests }}
       macos-tests-deferred: ${{ steps.macos-tests.outputs.macos-tests-deferred }}
-      macos-tests-reason: ${{ steps.macos-tests.outputs.macos-tests-reason }}
+      macos-tests-reason: ${{ steps.nightly.outputs.duplicate == 'true' && steps.nightly.outputs.reason || steps.macos-tests.outputs.macos-tests-reason }}
       changed-path-count: ${{ steps.macos-tests.outputs.changed-path-count }}
-      linux-tests: ${{ steps.linux-tests.outputs.linux-tests }}
-      linux-tests-reason: ${{ steps.linux-tests.outputs.linux-tests-reason }}
-      linux-musl-build: ${{ steps.linux-musl-build.outputs.linux-musl-build }}
-      linux-musl-build-reason: ${{ steps.linux-musl-build.outputs.linux-musl-build-reason }}
+      linux-tests: ${{ steps.nightly.outputs.duplicate == 'true' && 'false' || steps.linux-tests.outputs.linux-tests }}
+      linux-tests-reason: ${{ steps.nightly.outputs.duplicate == 'true' && steps.nightly.outputs.reason || steps.linux-tests.outputs.linux-tests-reason }}
+      linux-musl-build: ${{ steps.nightly.outputs.duplicate == 'true' && 'false' || steps.linux-musl-build.outputs.linux-musl-build }}
+      linux-musl-build-reason: ${{ steps.nightly.outputs.duplicate == 'true' && steps.nightly.outputs.reason || steps.linux-musl-build.outputs.linux-musl-build-reason }}
       macos-matrix: ${{ steps.campaign.outputs.matrix }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
+
+      - name: Detect unchanged nightly source
+        id: nightly
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Scripts/ci_nightly_dedupe.py
 
       - name: Validate campaign controls
         id: campaign
@@ -141,6 +153,8 @@ jobs:
           LINUX_TESTS_REASON: ${{ steps.linux-tests.outputs.linux-tests-reason }}
           LINUX_MUSL_BUILD: ${{ steps.linux-musl-build.outputs.linux-musl-build }}
           LINUX_MUSL_BUILD_REASON: ${{ steps.linux-musl-build.outputs.linux-musl-build-reason }}
+          NIGHTLY_DUPLICATE: ${{ steps.nightly.outputs.duplicate || 'not-scheduled' }}
+          NIGHTLY_REASON: ${{ steps.nightly.outputs.reason }}
         run: |
           set -euo pipefail
           reason="${MACOS_TESTS_REASON:-<unset>}"
@@ -160,6 +174,7 @@ jobs:
             printf '| Linux musl build required | `%s` |\n' "${LINUX_MUSL_BUILD:-<unset>}"
             printf '| Linux musl reason | %s |\n' "$musl_reason"
             printf '| Changed path entries | `%s` |\n' "${CHANGED_PATH_COUNT:-<unset>}"
+            printf '| Unchanged nightly skips platform jobs | `%s` %s |\n' "$NIGHTLY_DUPLICATE" "${NIGHTLY_REASON//|/\\|}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   lint:
@@ -223,13 +238,13 @@ jobs:
       - name: Restore SwiftPM build cache
         id: swift-cache
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.cache_mode != 'cold' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build
             ~/Library/Caches/org.swift.swiftpm
-          # Save source builds after a revision changes; an exact dependency-only
-          # hit never refreshed them. SwiftPM still validates every restored build.
+          # Only main pushes and manual seed campaigns save (see the save step);
+          # pull requests restore main's latest build. SwiftPM still validates it.
           key: swiftpm-macos26-v3-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.cache-id }}-${{ env.CODEXBAR_TEST_PROFILE }}-${{ steps.swift-toolchain.outputs.profile-manifest-sha256 }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
           restore-keys: |
             swiftpm-macos26-v3-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.cache-id }}-${{ env.CODEXBAR_TEST_PROFILE }}-${{ steps.swift-toolchain.outputs.profile-manifest-sha256 }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
@@ -281,6 +296,17 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      - name: Save SwiftPM build cache (main pushes and manual seeds only)
+        # Pull-request caches are branch-scoped and evicted the shared 10 GB budget
+        # without serving later pull requests; main's entry serves them all.
+        if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
+
       - name: Report manual macOS producer step outcomes
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         continue-on-error: true
@@ -306,7 +332,7 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      # Ordinary CI remains group four / two shards. Only validated manual arms vary.
+      # Ordinary CI runs 24 selections per process / two shards. Only validated manual arms vary.
       matrix: ${{ fromJSON(needs.changes.outputs.macos-matrix) }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -393,7 +419,8 @@ jobs:
           git rev-parse HEAD > "$capture_root/source-commit.txt"
 
       - name: Swift Test
-        # Keep small batches to reduce SwiftPM process overhead without returning to one aggregate run.
+        # Batch selections to amortize ~3.6 s SwiftPM process startup without returning to one
+        # aggregate run; the per-group watchdog scales with the group size.
         timeout-minutes: 70
         env:
           CODEXBAR_TEST_EVIDENCE_DIR: ${{ steps.campaign-evidence.outputs.root }}
@@ -401,7 +428,7 @@ jobs:
           CODEXBAR_TEST_BUILD_MANIFEST_SHA256: ${{ needs.swift-build-macos.outputs.manifest-sha256 }}
         run: |
           CODEXBAR_TEST_GROUP_SIZE=${{ matrix.group-size }} \
-            CODEXBAR_TEST_SUITE_TIMEOUT=120 \
+            CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }} \
             CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0 \
             CODEXBAR_TEST_SHARD_INDEX=${{ matrix.shard-index }} \
             CODEXBAR_TEST_SHARD_COUNT=${{ matrix.shard-count }} \

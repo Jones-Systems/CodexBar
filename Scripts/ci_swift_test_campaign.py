@@ -47,6 +47,17 @@ LINUX_INPUT_SECONDS = 20
 LINUX_INPUT_MANIFEST = ".codexbar-input-timestamps.json"
 
 
+# Selections per fresh `swift test --skip-build` process. Each process costs ~3.6 s of
+# hosted macOS startup; four per process spent about half of shard time on startup.
+ORDINARY_GROUP_SIZE = "24"
+GROUP_SIZES = ("4", "12", ORDINARY_GROUP_SIZE)
+
+
+def group_timeout(group_size):
+    """Per-group watchdog seconds, scaled so larger groups never false-timeout."""
+    return max(120, 15 * int(group_size))
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -63,9 +74,9 @@ def digest(values):
 def resolve_plan(event, group_size="", shard_count="", expected_sha="", source_sha="", cache_mode="",
                  linux_cache_mode="off", linux_timestamp_mode="off"):
     if event != "workflow_dispatch":
-        group_size, shard_count, cache_mode = "4", "2", "ordinary"
+        group_size, shard_count, cache_mode = ORDINARY_GROUP_SIZE, "2", "ordinary"
     else:
-        require(group_size in ("4", "12"), "group_size must be 4 or 12")
+        require(group_size in GROUP_SIZES, "group_size must be one of " + ", ".join(GROUP_SIZES))
         require(shard_count in ("1", "2", "3"), "shard_count must be 1, 2 or 3")
         require(cache_mode in ("seed", "warm", "cold"), "cache_mode must be seed, warm or cold")
         require(linux_cache_mode in ("off", "seed", "warm"), "linux_cache_mode must be off, seed or warm")
@@ -77,7 +88,7 @@ def resolve_plan(event, group_size="", shard_count="", expected_sha="", source_s
         require(expected_sha == source_sha, "expected_sha differs from the checkout")
     return {"include": [
         {"shard-index": index, "shard-count": int(shard_count), "group-size": int(group_size),
-         "cache-mode": cache_mode, "campaign": event == "workflow_dispatch"}
+         "timeout-seconds": group_timeout(group_size), "cache-mode": cache_mode, "campaign": event == "workflow_dispatch"}
         for index in range(int(shard_count))
     ]}
 
@@ -125,7 +136,8 @@ def prepare(environment, checkout_sha):
     context = {
         "test_profile": selected_profile(environment), "test_profile_manifest_sha256": manifest_digest(),
         "schema": SCHEMA, "source_revision": checkout_sha, "group_size": int(environment["CAMPAIGN_GROUP_SIZE"]),
-        "shard_count": len(matrix), "shard_index": index, "timeout_seconds": 120,
+        "shard_count": len(matrix), "shard_index": index,
+        "timeout_seconds": group_timeout(environment["CAMPAIGN_GROUP_SIZE"]),
         "retry_non_timeout_failures": False, "cache_mode": mode,
         "cache_hit": environment.get("CAMPAIGN_CACHE_HIT", ""),
         "cache_key": environment["CAMPAIGN_CACHE_KEY"], "toolchain_id": environment["CAMPAIGN_TOOLCHAIN_ID"],
@@ -153,9 +165,10 @@ def validate_context(context):
             and re.fullmatch("[0-9a-f]{64}", context["test_profile_manifest_sha256"]),
             "invalid test profile identity")
     require(re.fullmatch("[0-9a-f]{40}", context["source_revision"]), "invalid source revision")
-    require(context["group_size"] in (4, 12) and context["shard_count"] in (1, 2, 3)
+    require(str(context["group_size"]) in GROUP_SIZES and context["shard_count"] in (1, 2, 3)
             and 0 <= context["shard_index"] < context["shard_count"], "invalid campaign partition")
-    require(context["timeout_seconds"] == 120 and context["retry_non_timeout_failures"] is False,
+    require(context["timeout_seconds"] == group_timeout(context["group_size"])
+            and context["retry_non_timeout_failures"] is False,
             "campaign timeout/retry contract changed")
     mode = context["cache_mode"]
     require(mode in ("seed", "warm", "cold"), "invalid cache treatment")
@@ -221,7 +234,8 @@ class Capture:
         require(args.command is None and not args.list_only and args.limit_groups is None,
                 "campaigns require complete suite execution")
         require((args.group_size, args.shard_index, args.shard_count, args.timeout, args.retry_non_timeout_failures)
-                == (self.context["group_size"], self.context["shard_index"], self.context["shard_count"], 120, False),
+                == (self.context["group_size"], self.context["shard_index"], self.context["shard_count"],
+                    self.context["timeout_seconds"], False),
                 "campaign invocation differs from its validated controls")
         require(args.swift_command == "swift" and not args.swift_command_arg,
                 "campaign requires the selected SwiftPM toolchain")
@@ -499,7 +513,7 @@ def verify(root):
     functions, cases, issues, limitations = [], [], [], []
     for item in attempts:
         require(item["attempt"] == "first" and item["exit_code"] == 0 and item["error"] is None
-                and item["timeout_seconds"] == 120, "first-pass failure/recovery cannot qualify clean parity")
+                and item["timeout_seconds"] == context["timeout_seconds"], "first-pass failure/recovery cannot qualify clean parity")
         matching = [launch for launch in launches.values() if launch["attempt_id"] == item["attempt_id"]]
         require(len(matching) == 1, "attempt lacks one fresh process receipt")
         directory = root / item["attempt_id"]
@@ -577,7 +591,7 @@ def linux_cache_source(environment, checkout_sha):
         "repository": environment.get("GITHUB_REPOSITORY", ""), "linux_cache_mode": mode,
         "linux_timestamp_mode": timestamps,
         "macos_cache_mode": environment.get("CAMPAIGN_CACHE_MODE", "") if manual else "ordinary",
-        "group_size": int(environment["CAMPAIGN_GROUP_SIZE"]) if manual else 4,
+        "group_size": int(environment["CAMPAIGN_GROUP_SIZE"]) if manual else int(ORDINARY_GROUP_SIZE),
         "shard_count": int(environment["CAMPAIGN_SHARD_COUNT"]) if manual else 2,
         "cache_path_manifest": [".build"], "enabled": False, "restore": False, "save": False,
         "requested_key": "", "lookup_matched_key": "", "restored_key": "", "producer_source": None,
