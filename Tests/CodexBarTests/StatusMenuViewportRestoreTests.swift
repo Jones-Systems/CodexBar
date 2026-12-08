@@ -333,10 +333,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         #expect(try controller.handleMenuTrackingShortcutEvent(self.keyEvent("r", keyCode: 15), menu: menu))
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         gate.resume()
         await task.value
 
@@ -373,10 +373,10 @@ extension StatusMenuViewportRestoreTests {
         controller._test_menuViewportRestoreScheduler = { _ in scheduledCount += 1 }
         controller._test_manualRefreshOperation = {}
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
 
         #expect(scheduledCount == 0)
@@ -406,10 +406,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         _ = self.attachScrollableViewport(to: menu)
 
         gate.resume()
@@ -422,7 +422,7 @@ extension StatusMenuViewportRestoreTests {
     }
 
     @Test
-    func `provider refresh restores only its originating open menu`() async throws {
+    func `refresh from a provider menu restores only its originating open menu`() async throws {
         let settings = self.makeSettings()
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -449,10 +449,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: claudeMenu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
 
         #expect(scheduled.count == 1)
@@ -486,10 +486,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         #expect(!controller.menuSession.pendingViewportRestores.isEmpty)
 
         controller.menuDidClose(menu)
@@ -524,10 +524,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -569,10 +569,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
 
         #expect(scheduled.isEmpty)
@@ -619,10 +619,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -668,10 +668,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -710,10 +710,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
 
         #expect(scheduledCount == 0)
@@ -741,10 +741,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -781,10 +781,10 @@ extension StatusMenuViewportRestoreTests {
             controller.menuSession.invalidate(allowsStaleContent: false, requiresRebuild: true)
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
 
         #expect(scheduledCount == 0)
@@ -812,10 +812,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -856,10 +856,10 @@ extension StatusMenuViewportRestoreTests {
         }
 
         #expect(refreshView.accessibilityPerformPress())
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         #expect(controller.highlightedMenuItems[ObjectIdentifier(menu)] == nil)
         #expect(!refreshItem.isEnabled)
 
@@ -894,10 +894,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
 
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: 120))
         gate.resume()
@@ -928,10 +928,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         let initialGeneration = try #require(controller.menuSession
             .menuInteractionGeneration(for: ObjectIdentifier(menu)))
 
@@ -967,10 +967,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -1002,10 +1002,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -1067,10 +1067,10 @@ extension StatusMenuViewportRestoreTests {
         controller.performPersistentRefreshAction(in: ObjectIdentifier(claudeMenu))
         controller.menuDidClose(claudeMenu)
         controller.menuWillOpen(codexMenu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         gate.resume()
         await task.value
 
@@ -1110,10 +1110,10 @@ extension StatusMenuViewportRestoreTests {
         let reopenedSession = try #require(menu.menuInteractionGeneration)
         #expect(reopenedSession != closedSession)
 
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         #expect(controller.menuSession.pendingViewportRestores.isEmpty)
 
         gate.resume()
@@ -1190,10 +1190,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: rootMenu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         let refreshInteraction = try #require(controller.menuSession.menuInteractionGeneration(for: rootID))
 
         let submenu = NSMenu()
@@ -1233,10 +1233,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: rootMenu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         await task.value
         #expect(scheduled.count == 1)
 
@@ -1276,10 +1276,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
 
         settings.selectedMenuProvider = .codex
         gate.resume()
@@ -1324,10 +1324,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
 
         gate.resume()
         await task.value
@@ -1386,10 +1386,10 @@ extension StatusMenuViewportRestoreTests {
         controller.selectOverviewProvider(.claude, menu: menu)
         #expect(controller.menuSession.menuInteractionGeneration(for: ObjectIdentifier(menu)) == actionGeneration + 2)
 
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         #expect(controller.menuSession.pendingViewportRestores.isEmpty)
 
         gate.resume()
@@ -1428,10 +1428,10 @@ extension StatusMenuViewportRestoreTests {
             controller.refreshOpenMenusAfterExplicitStoreAction()
         }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.claude)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         let initialGeneration = try #require(controller.menuSession
             .menuInteractionGeneration(for: ObjectIdentifier(menu)))
 
@@ -1466,10 +1466,10 @@ extension StatusMenuViewportRestoreTests {
         controller._test_menuViewportRestoreScheduler = { _ in scheduledCount += 1 }
         controller._test_manualRefreshOperation = { await gate.wait() }
         controller.refreshMenuProviderNow(in: menu)
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
+        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
             await Task.yield()
         }
-        let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
+        let task = try #require(controller.manualRefreshTasks[.global])
         #expect(!controller.menuSession.pendingViewportRestores.isEmpty)
 
         task.cancel()

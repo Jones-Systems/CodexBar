@@ -2,8 +2,7 @@ import AppKit
 import CodexBarCore
 
 extension StatusItemController {
-    /// Identifies which manual refresh a task belongs to, so per-provider refreshes stay independent
-    /// of each other and of the all-providers refresh.
+    /// Identifies a manual refresh task so the all-providers refresh can detect overlapping work.
     enum ManualRefreshScope: Hashable {
         case global
         case provider(ProviderInstanceID)
@@ -159,28 +158,15 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
         self.refreshMenuProviderNow(in: sender.menu)
     }
 
+    /// Refreshes all providers and preserves the originating menu's tracking context.
     func refreshMenuProviderNow(in menu: NSMenu?) {
         let originatingMenuID = menu.map(ObjectIdentifier.init)
         let originatingMenuInteractionGeneration = originatingMenuID.flatMap {
             self.menuSession.menuInteractionGeneration(for: $0)
         }
         self.startManualRefresh(
-            for: self.manualRefreshProvider(for: menu),
+            for: nil,
             originatingMenuID: originatingMenuID,
-            originatingMenuInteractionGeneration: originatingMenuInteractionGeneration)
-    }
-
-    private func refreshMenuProviderNow(
-        menuID: ObjectIdentifier,
-        originatingMenuInteractionGeneration: Int)
-    {
-        let menu = self.openMenus[menuID] ?? self.mergedMenu.flatMap {
-            ObjectIdentifier($0) == menuID ? $0 : nil
-        }
-        let provider = menu.flatMap { self.manualRefreshProvider(for: $0) } ?? self.menuProviders[menuID]
-        self.startManualRefresh(
-            for: provider,
-            originatingMenuID: menuID,
             originatingMenuInteractionGeneration: originatingMenuInteractionGeneration)
     }
 
@@ -253,16 +239,6 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
         self.updatePersistentRefreshItemsEnabled()
     }
 
-    private func manualRefreshProvider(for menu: NSMenu?) -> ProviderInstanceID? {
-        guard let menu else { return nil }
-        if self.shouldMergeIcons {
-            guard self.mergedMenu == nil || menu === self.mergedMenu else { return nil }
-            guard !self.isMergedOverviewSelected(in: menu) else { return nil }
-            return self.resolvedMenuProvider()?.instanceID
-        }
-        return self.menuProviders[ObjectIdentifier(menu)]
-    }
-
     private func frozenManualRefreshMenuCardModels() -> [UsageProvider: UsageMenuCardView.Model] {
         var providers = self.store.enabledProvidersForDisplay()
         if let lastMenuProvider,
@@ -297,8 +273,9 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
     {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.refreshMenuProviderNow(
-                menuID: menuID,
+            self.startManualRefresh(
+                for: nil,
+                originatingMenuID: menuID,
                 originatingMenuInteractionGeneration: menuInteractionGeneration)
         }
     }
