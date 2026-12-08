@@ -208,18 +208,19 @@ class CampaignPlanTests(unittest.TestCase):
         for event in ("pull_request", "push", "schedule"):
             plan = campaign.resolve_plan(event, "12", "3", "untrusted", SHA, "cold")
             self.assertEqual(plan["include"], [
-                {"shard-index": index, "shard-count": 2, "group-size": 4,
+                {"shard-index": index, "shard-count": 2, "group-size": 24, "timeout-seconds": 360,
                  "cache-mode": "ordinary", "campaign": False} for index in (0, 1)
             ])
 
     def test_every_manual_arm_and_invalid_input(self):
-        for group in ("4", "12"):
+        for group in campaign.GROUP_SIZES:
             for count in ("1", "2", "3"):
                 for mode in ("seed", "warm", "cold"):
                     with self.subTest(group=group, count=count, mode=mode):
                         arms = campaign.resolve_plan("workflow_dispatch", group, count, SHA, SHA, mode)["include"]
                         self.assertEqual([item["shard-index"] for item in arms], list(range(int(count))))
                         self.assertTrue(all(item["group-size"] == int(group) and item["campaign"] for item in arms))
+                        self.assertTrue(all(item["timeout-seconds"] == campaign.group_timeout(group) for item in arms))
         defaults = {"group_size": "4", "shard_count": "2", "expected_sha": SHA,
                     "source_sha": SHA, "cache_mode": "warm"}
         for field, value in (("group_size", "8"), ("shard_count", "4"), ("cache_mode", "unknown"),
@@ -232,7 +233,8 @@ class CampaignPlanTests(unittest.TestCase):
         job = workflow.split("  swift-test-macos:\n", 1)[1].split("  lint-build-test:\n", 1)[0]
         self.assertIn("timeout-minutes: 80", job)
         self.assertIn("timeout-minutes: 70", job)
-        self.assertIn("CODEXBAR_TEST_SUITE_TIMEOUT=120", job)
+        self.assertIn("CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }}", job)
+        self.assertEqual([campaign.group_timeout(size) for size in ("4", "12", "24")], [120, 180, 360])
         self.assertIn("CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0", job)
         producer = workflow.split("  swift-build-macos:\n", 1)[1].split("  swift-test-macos:\n", 1)[0]
         self.assertIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.cache_mode != 'cold' }}", producer)
@@ -574,7 +576,7 @@ def receipt_fixture(workspace, group_size=4, shard_count=1, shard_index=0):
                "TMPDIR": str(fixture), "CODEXBAR_TEST_PROFILE": "normal", "live_or_fixture_grant": False})
         record("process-drained", launch_id=index, pid=100 + index, birth=[index, 1])
         record("attempt", attempt="first", attempt_id=attempt_id, selections=group, filter_pattern=pattern,
-               exit_code=0, error=None, timeout_seconds=120, elapsed_seconds=1.5)
+               exit_code=0, error=None, timeout_seconds=campaign.group_timeout(group_size), elapsed_seconds=1.5)
     record("fixture-removed", path=str(fixture), identity=[1, 2])
     (root / "runner.jsonl").write_text("\n".join(map(campaign.encode, records)) + "\n")
     campaign.write_json(root / "completion.json", {"result": 0, "cleanup_proved": True, "native_support": True})
@@ -603,7 +605,7 @@ class CampaignReceiptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix=".test-campaign-", dir=ROOT) as temporary:
             workspace = Path(temporary)
             baseline = [campaign.verify(receipt_fixture(workspace))]
-            for group in (4, 12):
+            for group in (4, 12, 24):
                 for count in (1, 2, 3):
                     with self.subTest(group=group, count=count):
                         receipts = [campaign.verify(receipt_fixture(workspace, group, count, index))
@@ -797,7 +799,7 @@ class LinuxCacheTests(unittest.TestCase):
             ordinary = campaign.linux_cache_source({**env, "GITHUB_EVENT_NAME": "pull_request",
                                                    "LINUX_CACHE_MODE": "untrusted"}, SHA)
             self.assertEqual((ordinary["linux_cache_mode"], ordinary["group_size"], ordinary["shard_count"]),
-                             ("auto", 4, 2))
+                             ("auto", 24, 2))
 
     def test_identity_key_changes_only_with_its_bound_family_or_actual_source(self):
         with linux_cache_fixture() as (workspace, env, context):

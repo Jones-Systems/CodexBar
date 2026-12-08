@@ -7,8 +7,11 @@ leaves qualification incomplete. No check or compiler coverage becomes advisory.
 
 The producer runs the isolated `Scripts/test.sh --export-build <directory>` path:
 normal SwiftPM build, test discovery, and a complete `.build` archive. Only this
-job restores/saves the existing source/toolchain/profile-qualified build cache.
-SwiftPM validates cached inputs normally. There is one cache writer per run.
+job restores the existing source/toolchain/profile-qualified build cache, and it
+saves a new entry only on `main` pushes and manual `seed` campaigns. Pull requests
+restore `main`'s latest entry; their branch-scoped entries served no other pull
+request and evicted the shared cache budget. SwiftPM validates cached inputs
+normally. There is at most one cache writer per run.
 Swift formatting and locale checks run on the producer. The macOS Xcode selection
 uses `DEVELOPER_DIR` and does not change the runner's global selected Xcode.
 
@@ -77,7 +80,14 @@ test targets without plugin engine passes. Full-profile handoff still verifies
 its exact profile identity and uses only `--skip-build`. The daily 05:00
 America/New_York (EST/EDT) normal nightly uses the same producer and shard route
 with separate concurrency; scheduled triggering becomes effective on the default
-branch.
+branch. When an earlier scheduled run already succeeded for the exact same SHA,
+the `changes` job selects no platform jobs and records the reason; lint and the
+aggregate still run. A failed or unavailable lookup runs the nightly in full.
+
+Ordinary shards run 24 selections per fresh `swift test --skip-build` process
+with a 360-second per-group watchdog (`max(120, 15 × group size)`). Each process
+costs about 3.6 seconds of hosted startup; four selections per process spent
+about half of shard execution on startup. Manual campaigns may select 4, 12 or 24.
 
 The build and shard summaries/logs distinguish test-build, discovery, archive
 packaging/restore, and execution seconds. GitHub job-step timestamps supply
