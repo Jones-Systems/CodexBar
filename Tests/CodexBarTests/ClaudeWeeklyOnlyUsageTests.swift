@@ -8,9 +8,11 @@ struct ClaudeWeeklyOnlyUsageTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test
-    func `ClaudeStatusProbe parses weekly only usage without stealing weekly as session`() throws {
+    nonisolated func `ClaudeStatusProbe parses weekly only usage without stealing weekly as session`() async throws {
         let usageText = [
             "Settings:  Status   Config   Usage",
+            "Resume session",
+            "Session ID: abc123",
             "",
             "Current week (all models)",
             "██████████████████████████████████████████████░░░░  4% used",
@@ -19,6 +21,7 @@ struct ClaudeWeeklyOnlyUsageTests {
             "Current week (Fable only)",
             "█████████████████████████████████████████████████░  1% used",
             "Resets Fri 6:59pm (America/New_York)",
+            "Esc to close session",
         ].joined(separator: "\n")
         let parsed = try ClaudeStatusProbe.parse(text: usageText)
         #expect(parsed.sessionPercentLeft == nil)
@@ -27,6 +30,37 @@ struct ClaudeWeeklyOnlyUsageTests {
         #expect(parsed.secondaryResetDescription == "Resets Fri 6:59pm (America/New_York)")
         #expect(parsed.extraRateWindows.count == 1)
         #expect(parsed.extraRateWindows.first?.title == "Fable only")
+
+        let fetcher = ClaudeUsageFetcher(
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            environment: [:],
+            dataSource: .cli)
+        let fetchOverride: ClaudeStatusProbe.FetchOverride = { _, _, _ in parsed }
+        let snapshot = try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting("/usr/bin/true") {
+            try await ClaudeStatusProbe.withFetchOverrideForTesting(fetchOverride) {
+                try await fetcher.loadLatestUsage(model: "sonnet")
+            }
+        }
+
+        #expect(snapshot.primary.isSyntheticPlaceholder)
+        #expect(snapshot.primary.usedPercent == 0)
+        #expect(snapshot.primary.resetDescription == nil)
+        #expect(snapshot.secondary?.usedPercent == 4)
+        #expect(snapshot.secondary?.resetDescription == parsed.secondaryResetDescription)
+    }
+
+    @Test(arguments: ["Current session", "Curretsession", "Session"])
+    func `empty session heading does not borrow the inline weekly percentage`(heading: String) throws {
+        let parsed = try ClaudeStatusProbe.parse(text: """
+        \(heading)
+        Current week (all models) 69% used
+        Resets Dec 13 at 9am (America/New_York)
+        """)
+
+        #expect(parsed.sessionPercentLeft == nil)
+        #expect(parsed.primaryResetDescription == nil)
+        #expect(parsed.weeklyPercentLeft == 31)
+        #expect(parsed.secondaryResetDescription == "Resets Dec 13 at 9am (America/New_York)")
     }
 
     @Test

@@ -6,6 +6,20 @@ import Testing
 @Suite(.serialized)
 struct PlatformGatingTests {
     @Test
+    func `Claude usage parser keeps weekly data out of a partial session on portable builds`() throws {
+        let snapshot = try ClaudeStatusProbe.parse(text: """
+        Curretsession
+        Current week (all models) 69% used
+        resetsDec 8 at 9am (America/New_York)
+        """)
+
+        #expect(snapshot.sessionPercentLeft == nil)
+        #expect(snapshot.primaryResetDescription == nil)
+        #expect(snapshot.weeklyPercentLeft == 31)
+        #expect(snapshot.secondaryResetDescription == "resetsDec 8 at 9am (America/New_York)")
+    }
+
+    @Test
     func `shell probe requests a detached Linux session`() {
         #if os(Linux)
         #expect(ShellCommandLocator.test_shellSpawnFlags == 0x80)
