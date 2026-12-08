@@ -80,9 +80,12 @@ test targets without plugin engine passes. Full-profile handoff still verifies
 its exact profile identity and uses only `--skip-build`. The daily 05:00
 America/New_York (EST/EDT) normal nightly uses the same producer and shard route
 with separate concurrency; scheduled triggering becomes effective on the default
-branch. When an earlier scheduled run already succeeded for the exact same SHA,
-the `changes` job selects no platform jobs and records the reason; lint and the
-aggregate still run. A failed or unavailable lookup runs the nightly in full.
+branch. When an earlier run already succeeded for the exact same SHA with every
+platform covered (a scheduled run, or a `main` push whose macOS route and all
+three Linux jobs ran and passed), the `changes` job selects no platform jobs and
+records the reason; lint and the aggregate still run. A path-gated push that
+skipped a platform does not count, and a failed or unavailable lookup runs the
+nightly in full.
 
 Ordinary shards run 24 selections per fresh `swift test --skip-build` process
 with a 360-second per-group watchdog (`max(120, 15 × group size)`). Each process
