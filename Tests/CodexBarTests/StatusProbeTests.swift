@@ -221,22 +221,6 @@ struct StatusProbeTests {
     }
 
     @Test
-    func `parse claude status reset mappings does not promote weekly reset to session`() throws {
-        let sample = """
-        Current session
-        ██████████████████████████████████████████████████  17% used
-        Current week (all models)
-        ██████████████████████████████████████████████████   4% used
-        Resets Dec 24 at 3:59pm (Europe/Paris)
-        """
-        let snap = try ClaudeStatusProbe.parse(text: sample)
-        #expect(snap.sessionPercentLeft == 83)
-        #expect(snap.weeklyPercentLeft == 96)
-        #expect(snap.primaryResetDescription == nil)
-        #expect(snap.secondaryResetDescription == "Resets Dec 24 at 3:59pm (Europe/Paris)")
-    }
-
-    @Test
     func `parse claude status with plan and ansi noise`() throws {
         let sample = """
         Settings: Status   Config   Usage
@@ -316,6 +300,7 @@ struct StatusProbeTests {
         #expect(snap.sessionPercentLeft == 85)
         #expect(snap.weeklyPercentLeft == 97)
         #expect(snap.opusPercentLeft == 99)
+        #expect(snap.primaryResetDescription == "Resets 11:30pm (Asia/Calcutta)")
     }
 
     @Test
@@ -433,6 +418,7 @@ struct StatusProbeTests {
         #expect(snap.sessionPercentLeft == 94)
         #expect(snap.weeklyPercentLeft == 96)
         #expect(snap.opusPercentLeft == 99)
+        #expect(snap.primaryResetDescription == "Resets4:29am(Asia/Calcutta)")
         #expect(snap.secondaryResetDescription == "ResetsFeb12at1:29pm(Asia/Calcutta)")
         #expect(snap.opusResetDescription == "ResetsFeb12at1:29pm(Asia/Calcutta)")
     }
@@ -864,6 +850,93 @@ struct StatusProbeTests {
             print("Parsed probes => 5h \(five)% weekly \(week)% credits \(credits)")
             throw error
         }
+    }
+}
+
+extension StatusProbeTests {
+    @Test(arguments: ["Current session", "Curretsession", "Session"])
+    func `parse claude status reset mappings does not promote weekly reset to session`(heading: String) throws {
+        let sample = """
+        \(heading)
+        ██████████████████████████████████████████████████  17% used
+        Current week (all models)
+        ██████████████████████████████████████████████████   4% used
+        Resets Dec 24 at 3:59pm (Europe/Paris)
+        """
+        let snap = try ClaudeStatusProbe.parse(text: sample)
+        #expect(snap.sessionPercentLeft == 83)
+        #expect(snap.weeklyPercentLeft == 96)
+        #expect(snap.primaryResetDescription == nil)
+        #expect(snap.secondaryResetDescription == "Resets Dec 24 at 3:59pm (Europe/Paris)")
+    }
+
+    @Test(arguments: [
+        "Curent session\n15% used",
+        "Curret session\n15% used",
+        "Session\n15% used",
+        "│ Curretsession │\n15% used",
+        "Curretsession ████ 15% used",
+    ])
+    func `parse claude recovers the percentage and reset from a shortened session heading`(section: String) throws {
+        let snapshot = try ClaudeStatusProbe.parse(text: """
+        Settings: Status Config Usage
+        Loading usage data…
+        \(section)
+        Resets 11:30pm (Asia/Calcutta)
+        """)
+
+        #expect(snapshot.sessionPercentLeft == 85)
+        #expect(snapshot.primaryResetDescription == "Resets 11:30pm (Asia/Calcutta)")
+    }
+
+    @Test(arguments: ["Curretsession", "Session"])
+    func `parse claude weekly does not borrow the following session data`(heading: String) throws {
+        let snapshot = try ClaudeStatusProbe.parse(text: """
+        Current week (all models)
+        \(heading)
+        15% used
+        Resets 11:30pm (Asia/Calcutta)
+        """)
+
+        #expect(snapshot.sessionPercentLeft == 85)
+        #expect(snapshot.primaryResetDescription == "Resets 11:30pm (Asia/Calcutta)")
+        #expect(snapshot.weeklyPercentLeft == nil)
+        #expect(snapshot.secondaryResetDescription == nil)
+    }
+
+    @Test(arguments: [
+        "resets5am (America/New_York)",
+        "resetsDec 8 at 9am (America/New_York)",
+        "resets11:30pm (Asia/Calcutta)",
+        "Resets11:30pm",
+        "resetsin 4h",
+    ])
+    func `extracts and parses compact Claude resets`(reset: String) throws {
+        let snapshot = try ClaudeStatusProbe.parse(text: """
+        Current session
+        15% used
+        \(reset)
+        """)
+
+        let now = Date(timeIntervalSince1970: 1_797_120_000)
+        #expect(snapshot.primaryResetDescription == reset)
+        let occurrence = try #require(ClaudeStatusProbe.parseResetDate(
+            from: snapshot.primaryResetDescription,
+            now: now))
+        if reset == "resetsin 4h" {
+            #expect(occurrence == now.addingTimeInterval(4 * 3600))
+        }
+    }
+
+    @Test(arguments: ["resetting", "resettable", "Resettable", "resetsJanuarySettings", "resetsinside"])
+    func `does not extract prose as a Claude reset`(word: String) throws {
+        let snapshot = try ClaudeStatusProbe.parse(text: """
+        Current session
+        15% used
+        \(word)
+        """)
+
+        #expect(snapshot.primaryResetDescription == nil)
     }
 }
 

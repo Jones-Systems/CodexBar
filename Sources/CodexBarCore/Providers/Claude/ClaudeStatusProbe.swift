@@ -251,7 +251,7 @@ extension ClaudeStatusProbe {
         let usagePanelText = latestUsagePanel ?? clean
         let labelContext = LabelSearchContext(text: usagePanelText)
 
-        var sessionPct = self.extractPercent(labelSubstring: "Current session", context: labelContext)
+        let sessionPct = self.extractPercent(labelSubstring: "Current session", context: labelContext)
         let weeklyPct = self.extractPercent(labelSubstring: "Current week (all models)", context: labelContext)
         let opusLabels = [
             "Current week (Opus)",
@@ -260,29 +260,14 @@ extension ClaudeStatusProbe {
         ]
         let opusPct = self.extractPercent(labelSubstrings: opusLabels, context: labelContext)
 
-        // Fallback: order-based percent scraping when labels are present but the surrounding layout moved.
-        // Only apply the fallback when the corresponding label exists in the rendered panel; enterprise or
-        // weekly-only accounts may omit either panel, and we should treat an absent panel as unavailable
-        // rather than guessing or stealing the weekly percentage as a session limit.
         let hasSessionLabel = labelContext.normalizedLines.contains {
-            $0.contains("currentsession") || $0.contains("session")
+            self.isCurrentSessionLabel(normalizedLine: $0, allowFuzzy: true)
         }
         let weeklyModels = Set(labelContext.lines.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
         let hasAllModelsWeeklyLabel = weeklyModels.contains(where: self.isAllModelsWeeklyModel)
         let opusModels = Set(opusLabels.compactMap(self.weeklyModelName).map(self.normalizedForLabelSearch))
         let hasOpusLabel = !weeklyModels.isDisjoint(with: opusModels)
         let scopedWeeklyUsages = self.extractScopedWeeklyUsages(context: labelContext)
-
-        if sessionPct == nil,
-           hasSessionLabel
-           || (weeklyPct == nil && opusPct == nil && scopedWeeklyUsages.isEmpty
-               && !hasAllModelsWeeklyLabel && !hasOpusLabel)
-        {
-            let ordered = self.allPercents(usagePanelText)
-            if ordered.indices.contains(0) {
-                sessionPct = ordered[0]
-            }
-        }
 
         let identity = Self.parseIdentity(usageText: clean, statusText: statusClean)
 
@@ -432,12 +417,16 @@ extension ClaudeStatusProbe {
     }
 
     private static func usageOutputLooksRelevant(_ text: String) -> Bool {
-        let normalized = TextParsing.stripANSICodes(text).lowercased().filter { !$0.isWhitespace }
+        let clean = TextParsing.stripANSICodes(text)
+        let normalized = clean.lowercased().filter { !$0.isWhitespace }
         return normalized.contains("currentsession")
             || normalized.contains("currentweek")
             || normalized.contains("loadingusage")
             || normalized.contains("failedtoloadusagedata")
             || self.usageCaptureHasSubscriptionNotice(normalized)
+            || clean.components(separatedBy: .newlines).contains {
+                self.isCurrentSessionLabel(normalizedLine: self.normalizedForLabelSearch($0), allowFuzzy: true)
+            }
     }
 
     private static func validateUsageBeforeStatusProbe(_ text: String) throws {
@@ -742,7 +731,9 @@ extension ClaudeStatusProbe {
     private static func isUsageStillLoading(text: String) -> Bool {
         let normalized = TextParsing.stripANSICodes(text).lowercased().filter { !$0.isWhitespace }
         guard normalized.contains("loadingusage") else { return false }
-        return !self.usageCaptureHasSessionValue(normalized) && self.allPercents(text).isEmpty
+        return !self.usageCaptureHasSessionValue(normalized)
+            && self.allPercents(text).isEmpty
+            && self.extractPercent(labelSubstring: "Current session", context: LabelSearchContext(text: text)) == nil
     }
 
     /// Returns true when the text contains only a subscription notice with no session/weekly quota data.
@@ -767,7 +758,7 @@ extension ClaudeStatusProbe {
         text?.localizedCaseInsensitiveContains("subscription notice without session quota data") == true
     }
 
-    /// Collect remaining percentages in the order they appear; used as a backup when labels move/rename.
+    /// Collect quota percentages to distinguish an intermediate loading screen from a rendered usage panel.
     private static func allPercents(_ text: String) -> [Int] {
         let lines = text.components(separatedBy: .newlines)
         let normalized = text.lowercased().filter { !$0.isWhitespace }
@@ -854,6 +845,9 @@ extension ClaudeStatusProbe {
         allowFuzzy: Bool = false) -> Bool
     {
         guard let expectedModel = self.weeklyModelName(from: labelSubstring) else {
+            if normalizedLabel == "currentsession" {
+                return self.isCurrentSessionLabel(normalizedLine: normalizedLine, allowFuzzy: allowFuzzy)
+            }
             return normalizedLine.contains(normalizedLabel)
         }
         guard let actualModel = self.weeklyModelName(from: line) else { return false }
@@ -875,17 +869,28 @@ extension ClaudeStatusProbe {
         allowFuzzy: Bool = false) -> Bool
     {
         let normalizedLine = self.normalizedForLabelSearch(line)
-        guard normalizedLine.hasPrefix("current") else { return false }
-        guard let expectedModel = self.weeklyModelName(from: labelSubstring) else {
-            return !normalizedLine.contains(normalizedLabel)
+        guard normalizedLine.hasPrefix("current")
+            || self.isCurrentSessionLabel(normalizedLine: normalizedLine, allowFuzzy: true)
+        else { return false }
+        return !self.matchesLabel(
+            line: line,
+            normalizedLine: normalizedLine,
+            labelSubstring: labelSubstring,
+            normalizedLabel: normalizedLabel,
+            allowFuzzy: allowFuzzy)
+    }
+
+    private static func isCurrentSessionLabel(normalizedLine: String, allowFuzzy: Bool) -> Bool {
+        let label = "currentsession"
+        guard allowFuzzy else { return normalizedLine.contains(label) }
+        guard !normalizedLine.contains("week") else { return false }
+        if normalizedLine == "session" { return true }
+
+        // A percentage on the heading line starts with a digit after normalization.
+        let alphaPrefix = String(normalizedLine.prefix { $0.isLetter })
+        return [normalizedLine, alphaPrefix].contains {
+            abs($0.count - label.count) <= 2 && self.editDistance($0, label) <= 2
         }
-        guard let actualModel = self.weeklyModelName(from: line) else { return true }
-        let expectedNormalized = self.normalizedForLabelSearch(expectedModel)
-        let actualNormalized = self.normalizedForLabelSearch(actualModel)
-        if allowFuzzy, self.isAllModelsWeeklyModel(expectedNormalized) {
-            return !self.isAllModelsWeeklyModel(actualNormalized)
-        }
-        return actualNormalized != expectedNormalized
     }
 
     private static func weeklyModelName(from line: String) -> String? {
@@ -911,7 +916,7 @@ extension ClaudeStatusProbe {
         normalizedModel == "allmodels" || self.editDistance(normalizedModel, "allmodels") <= 2
     }
 
-    /// Levenshtein distance. Inputs here are short normalized model tokens, so the naive
+    /// Levenshtein distance. Inputs here are short normalized labels, so the naive
     /// single-row implementation is more than fast enough.
     private static func editDistance(_ lhs: String, _ rhs: String) -> Int {
         let a = Array(lhs.unicodeScalars)
@@ -947,9 +952,9 @@ extension ClaudeStatusProbe {
     }
 
     private static func resetFromLine(_ line: String) -> String? {
-        let range = line.range(of: #"(?i)\bresets?\b"#, options: .regularExpression)
-            ?? line.range(of: #"\b(?:Reset|Resets)(?=[A-Z0-9])"#, options: .regularExpression)
-        guard let range else { return nil }
+        let datePrefix = #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)\s*\d"#
+        let pattern = #"(?i)\bresets?(?=\b|\d|in\s*\d|"# + datePrefix + ")"
+        guard let range = line.range(of: pattern, options: .regularExpression) else { return nil }
         let raw = String(line[range.lowerBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
         return self.cleanResetLine(raw)
     }
@@ -1003,6 +1008,9 @@ extension ClaudeStatusProbe {
     {
         guard let normalized = self.normalizeResetInput(text) else { return nil }
         let (raw, timeZone) = normalized
+        if let value = self.extractFirst(pattern: #"^in\s*(\d+)\s*h$"#, text: raw), let hours = Int(value) {
+            return now.addingTimeInterval(Double(hours) * 3600)
+        }
 
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
