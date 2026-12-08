@@ -38,6 +38,11 @@ struct CostUsageJsonlShapeBenchmarkTests {
         #expect(baselineSummary.truncatedCount == currentSummary.truncatedCount)
         #expect(baselineSummary.endOffset == currentSummary.endOffset)
 
+        // The timing pass below only prints throughput; it asserts nothing. Keep it as an opt-in manual
+        // benchmark (optionally with CODEXBAR_COST_JSONL_SHAPE_DIVISOR=1 for the full-size shape) so the
+        // default suite runs only the shape and parity assertions above.
+        guard ProcessInfo.processInfo.environment["CODEXBAR_COST_JSONL_SHAPE_BENCHMARK"] == "1" else { return }
+
         _ = try self.summarizeScan(
             fileURL: fileURL,
             maxLineBytes: maxLineBytes,
