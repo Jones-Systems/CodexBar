@@ -96,6 +96,41 @@ job durations for macOS runner-minutes; measure the producer-to-final-worker
 critical path and queue intervals separately. A historical baseline at a different
 revision is not a controlled same-source cache or speedup measurement.
 
+## Incremental producer builds
+
+A fresh checkout gives every tracked file a new mtime, so a restored `.build`
+used to recompile nearly everything (1,332 of about 1,350 files, 591 s, on a
+cache hit). Before saving the `main` cache, the producer runs
+`Scripts/ci_macos_input_mtimes.py record` immediately after the successful
+build. It stores the SHA-256, size and nanosecond mtime of each tracked regular
+file and each resolved dependency source under `.build/checkouts` (excluding
+`.git`; an archiver that drops sub-second mtimes would otherwise make every
+dependency module look edited) in `.build/codexbar-input-mtimes.json`
+together with a binding: architecture, toolchain ID, `DEVELOPER_DIR`, SDK
+version/build, `swift --version`, `Package.swift`/`Package.resolved` and profile
+manifest digests, test profile, build command and workspace path.
+
+After a restore, `restore` replays a recorded mtime only for a file at the same
+path whose size and SHA-256 are unchanged and whose recorded time is not in the
+future. Edited, new, renamed and deleted files keep their checkout mtime and
+rebuild with their dependents through the Swift driver's normal incremental
+graph; generated files live in `.build` and stay SwiftPM's responsibility. Any
+binding drift or malformed record replays nothing, which is the previous
+full-rebuild behavior. The Swift driver separately rejects changed frontend
+arguments. The step summary reports applied, changed, new and refusal counts.
+
+Local qualification (Mac mini, Swift 6.4.2 `--build-system native`, fresh
+re-clone at the same path with `.build` restored from a tar archive, so every
+source has a new inode): cold build 1,430 compiles in 173 s; identical inputs
+1 compile (generated test discovery) in 10.5 s; a one-line behavior edit in
+`CodexBarCore` 2 compiles in 9 s with the new literal present in the rebuilt
+object and linked test bundle; toolchain, `Package.resolved` and profile drift
+each refused replay. Before dependency sources were included, the local archive's
+truncated sub-second mtimes rebuilt dependency modules (96 compiles, 26 s).
+Recording after any step that rewrites source mtimes would make the record
+disagree with the Swift driver's build record and cost a rebuild, never a stale
+result, so the step runs directly after the build.
+
 ## Manual producer cache diagnostics
 
 On a manual `seed`, `warm`, or `cold` run, the producer prints one JSON
