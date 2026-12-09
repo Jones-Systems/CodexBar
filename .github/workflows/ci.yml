@@ -351,7 +351,8 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      # Ordinary CI runs 24 selections per process / two shards. Only validated manual arms vary.
+      # Ordinary CI partitions 24-selection groups over two shards and runs three groups per
+      # process. Only validated manual arms vary (one group per process).
       matrix: ${{ fromJSON(needs.changes.outputs.macos-matrix) }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -438,8 +439,9 @@ jobs:
           git rev-parse HEAD > "$capture_root/source-commit.txt"
 
       - name: Swift Test
-        # Batch selections to amortize ~3.6 s SwiftPM process startup without returning to one
-        # aggregate run; the per-group watchdog scales with the group size.
+        # Batch selections to amortize ~4 s SwiftPM process startup without returning to one
+        # aggregate run. Consecutive same-shard groups can share a process; the shard
+        # partition is unchanged and the watchdog scales with the groups in each process.
         timeout-minutes: 70
         env:
           CODEXBAR_TEST_EVIDENCE_DIR: ${{ steps.campaign-evidence.outputs.root }}
@@ -447,6 +449,7 @@ jobs:
           CODEXBAR_TEST_BUILD_MANIFEST_SHA256: ${{ needs.swift-build-macos.outputs.manifest-sha256 }}
         run: |
           CODEXBAR_TEST_GROUP_SIZE=${{ matrix.group-size }} \
+            CODEXBAR_TEST_GROUPS_PER_PROCESS=${{ matrix.groups-per-process }} \
             CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }} \
             CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0 \
             CODEXBAR_TEST_SHARD_INDEX=${{ matrix.shard-index }} \

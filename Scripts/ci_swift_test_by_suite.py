@@ -133,7 +133,9 @@ class RunStats:
     discovered_selections: int = 0
     selected_selections: int = 0
     selected_groups: int = 0
+    selected_processes: int = 0
     group_size: int = 0
+    groups_per_process: int = 1
     shard_index: int | None = None
     shard_count: int | None = None
     build_seconds: float = 0
@@ -155,12 +157,14 @@ class RunStats:
         return [
             ("Shard", shard),
             ("Group size", str(self.group_size)),
+            ("Groups per process", str(self.groups_per_process)),
             ("Discovered test identities", str(self.discovered_tests)),
             ("Discovery manifest SHA256", self.discovery_manifest_sha256),
             ("Selected manifest SHA256", self.selected_manifest_sha256),
             ("Discovered selections", str(self.discovered_selections)),
             ("Selected selections", str(self.selected_selections)),
             ("Selected groups", str(self.selected_groups)),
+            ("Selected test processes", str(self.selected_processes)),
             ("First-pass successful groups", str(self.first_pass_successful_groups)),
             ("First-pass failed groups", str(self.first_pass_failed_groups)),
             ("Full-group retries", str(self.full_group_retries)),
@@ -179,6 +183,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--group-size", type=int, default=12)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument(
+        "--groups-per-process", type=int, default=1,
+        help="run this many consecutive selected groups in one process; the shard partition is unchanged",
+    )
     parser.add_argument("--limit-groups", type=int)
     parser.add_argument("--shard-index", type=int)
     parser.add_argument("--shard-count", type=int)
@@ -609,6 +617,7 @@ def _run_command(command: list[str], timeout: int | None = None, *, stdout=None,
                           pid=root.pid, birth=list(root.birth), session=root.session, command=command,
                           environment=_campaign.process_environment())
         next_diagnostic = started + 30
+        poll = 0.01
         while True:
             if _campaign is not None:
                 _campaign.check_budget()
@@ -625,7 +634,10 @@ def _run_command(command: list[str], timeout: int | None = None, *, stdout=None,
             if now >= next_diagnostic:
                 print(f"Swift test command pid={process.pid} elapsed={now - started:.1f}s owned={sorted(owned)}", file=sys.stderr, flush=True)
                 next_diagnostic = now + 30
-            wait = 0.5 if timeout is None else min(0.5, max(0, timeout - (now - started)))
+            # Back off from a short first poll: most commands exit well under the 0.5 s ceiling,
+            # and a fixed 0.5 s quantum made every short probe cost at least that long.
+            wait = min(poll, 0.5) if timeout is None else min(poll, 0.5, max(0, timeout - (now - started)))
+            poll = min(poll * 2, 0.5)
             time.sleep(wait)
     finally:
         # SwiftPM children can create their own groups; killing only the root group leaks them.
@@ -1016,11 +1028,15 @@ def run_suites() -> int:
         return run_command(args.command)
     stats = RunStats(
         group_size=args.group_size,
+        groups_per_process=args.groups_per_process,
         shard_index=args.shard_index,
         shard_count=args.shard_count,
     )
     if args.group_size < 1:
         print("--group-size must be positive", file=sys.stderr)
+        return 2
+    if args.groups_per_process < 1:
+        print("--groups-per-process must be positive", file=sys.stderr)
         return 2
 
     swift_command = [args.swift_command, *args.swift_command_arg]
@@ -1131,10 +1147,19 @@ def run_suites() -> int:
             suite_groups = suite_groups[: args.limit_groups]
         stats.selected_selections = sum(len(group) for group in suite_groups)
         stats.selected_groups = len(suite_groups)
+        # Consecutive groups of this shard share one process. Assignment still uses the
+        # group partition above, so every selection keeps its shard; only launches merge.
+        batches = [
+            (suite_groups[index : index + args.groups_per_process], [
+                suite for group in suite_groups[index : index + args.groups_per_process] for suite in group])
+            for index in range(0, len(suite_groups), args.groups_per_process)
+        ]
+        stats.selected_processes = len(batches)
         stats.selected_manifest_sha256 = manifest_digest(suite.name for group in suite_groups for suite in group)
         emit_evidence(
             "selection", groups=[[suite.name for suite in group] for group in suite_groups],
             sha256=stats.selected_manifest_sha256, shard_index=args.shard_index, shard_count=args.shard_count,
+            groups_per_process=args.groups_per_process,
         )
 
         shard_suffix = ""
@@ -1142,7 +1167,8 @@ def run_suites() -> int:
             shard_suffix = f" in shard {args.shard_index + 1}/{args.shard_count}"
         print(
             f"Discovered {len(suites)} test selections; running {stats.selected_selections} selections "
-            f"in {len(suite_groups)} groups{shard_suffix}",
+            f"in {len(suite_groups)} groups{shard_suffix}"
+            + (f" across {len(batches)} test processes" if args.groups_per_process > 1 else ""),
             file=sys.stderr,
             flush=True,
         )
@@ -1157,13 +1183,15 @@ def run_suites() -> int:
             return 0
 
         execution_started = time.monotonic()
-        for group_index, group in enumerate(suite_groups, start=1):
+        for group_index, (members, group) in enumerate(batches, start=1):
+            # The per-group watchdog scales with the groups sharing this process.
+            timeout = args.timeout * len(members)
             print(
-                f"::group::Swift test group {group_index}/{len(suite_groups)} "
+                f"::group::Swift test group {group_index}/{len(batches)} "
                 f"({len(group)} selections)",
                 flush=True,
             )
-            group_result = run_group(group, args.timeout, swift_command)
+            group_result = run_group(group, timeout, swift_command)
             print("::endgroup::", flush=True)
             if group_result == 0:
                 stats.first_pass_successful_groups += 1
@@ -1184,7 +1212,7 @@ def run_suites() -> int:
 
                 stats.full_group_retries += 1
                 print(f"Group {group_index} failed with exit code {group_result}; retrying group once", flush=True)
-                retry_result = run_group(group, args.timeout, swift_command, attempt="group-retry")
+                retry_result = run_group(group, timeout, swift_command, attempt="group-retry")
                 if retry_result == 0:
                     stats.recovered_groups += 1
                     continue

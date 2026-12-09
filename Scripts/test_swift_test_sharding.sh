@@ -152,15 +152,17 @@ if required_not_deferred not in job:
     raise SystemExit("swift-test-macos must skip only required tests explicitly deferred for drafts")
 sys.path.insert(0, str(pathlib.Path(sys.argv[1]).resolve().parents[2] / "Scripts"))
 from ci_swift_test_campaign import resolve_plan
-expected = [{"shard-index": index, "shard-count": 2, "group-size": 24, "timeout-seconds": 360,
+expected = [{"shard-index": index, "shard-count": 2, "group-size": 24, "groups-per-process": 3, "timeout-seconds": 360,
              "cache-mode": "ordinary", "campaign": False} for index in (0, 1)]
 for event in ("pull_request", "push"):
     if resolve_plan(event)["include"] != expected:
-        raise SystemExit("ordinary CI must retain group 24 (360 s watchdog) and exactly two shards")
+        raise SystemExit("ordinary CI must retain group 24 (360 s watchdog), three groups per process and exactly two shards")
 if "matrix: ${{ fromJSON(needs.changes.outputs.macos-matrix) }}" not in job:
     raise SystemExit("macOS must consume the validated campaign matrix")
 if "name: swift-test-macos (${{ matrix.shard-index }}, ${{ matrix.shard-count }})" not in job:
     raise SystemExit("ordinary macOS check names must remain stable")
+if "CODEXBAR_TEST_GROUPS_PER_PROCESS=${{ matrix.groups-per-process }}" not in job:
+    raise SystemExit("swift-test-macos must pass matrix.groups-per-process to Scripts/test.sh")
 if "CODEXBAR_TEST_SHARD_INDEX=${{ matrix.shard-index }}" not in job:
     raise SystemExit("swift-test-macos must pass matrix.shard-index to Scripts/test.sh")
 if "CODEXBAR_TEST_SHARD_COUNT=${{ matrix.shard-count }}" not in job:
@@ -219,6 +221,39 @@ run_harness --group-size 4 --timeout 10 --shard-index 1 --shard-count 2 > "${TEM
 grep -Fq '| Shard | `2/2` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Selected selections | `4` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Selected groups | `1` |' "${GITHUB_STEP_SUMMARY}"
+
+# Several groups per process keep the exact group partition and per-shard selections.
+reset_case batched-shard-0
+run_harness --group-size 2 --groups-per-process 2 --timeout 10 --shard-index 0 --shard-count 2 \
+  > "${TEMP_DIR}/batched-shard-0.log"
+grep -Fq '| Groups per process | `2` |' "${GITHUB_STEP_SUMMARY}"
+grep -Fq '| Selected selections | `6` |' "${GITHUB_STEP_SUMMARY}"
+grep -Fq '| Selected groups | `3` |' "${GITHUB_STEP_SUMMARY}"
+grep -Fq '| Selected test processes | `2` |' "${GITHUB_STEP_SUMMARY}"
+grep -Fq '| First-pass successful groups | `2` |' "${GITHUB_STEP_SUMMARY}"
+[[ "$(grep -c '^test --skip-build --no-parallel' "${FAKE_SWIFT_LOG}")" -eq 2 ]]
+for shard in 0 1; do
+  reset_case "batched-list-${shard}"
+  run_harness --group-size 2 --groups-per-process 2 --timeout 10 --shard-index "${shard}" --shard-count 2 \
+    --list-only > "${TEMP_DIR}/batched-list-${shard}.log" 2>/dev/null
+  reset_case "unbatched-list-${shard}"
+  run_harness --group-size 2 --timeout 10 --shard-index "${shard}" --shard-count 2 \
+    --list-only > "${TEMP_DIR}/unbatched-list-${shard}.log" 2>/dev/null
+  diff -u "${TEMP_DIR}/unbatched-list-${shard}.log" "${TEMP_DIR}/batched-list-${shard}.log"
+done
+# The watchdog scales with the groups sharing a process: 3 x 1 s outlasts the 2 s fake group.
+reset_case batched-timeout
+export FAKE_SWIFT_MODE=group_timeout
+run_harness --group-size 2 --groups-per-process 3 --limit-groups 3 --timeout 1 > "${TEMP_DIR}/batched-timeout.log"
+grep -Fq '| Timed out groups | `0` |' "${GITHUB_STEP_SUMMARY}"
+grep -Fq '| Selected test processes | `1` |' "${GITHUB_STEP_SUMMARY}"
+export FAKE_SWIFT_MODE=success
+set +e
+run_harness --group-size 2 --groups-per-process 0 --timeout 10 > "${TEMP_DIR}/batched-invalid.log" 2>&1
+batched_invalid_status=$?
+set -e
+[[ "${batched_invalid_status}" -eq 2 ]]
+grep -Fq -- "--groups-per-process must be positive" "${TEMP_DIR}/batched-invalid.log"
 
 reset_case shard-list-0
 run_harness --group-size 4 --timeout 10 --shard-index 0 --shard-count 2 --list-only \

@@ -963,7 +963,9 @@ class ExitTransitionTests(unittest.TestCase):
                 patch.object(runner.time, "monotonic", side_effect=lambda: clock[0]), \
                 patch.object(runner.time, "sleep", side_effect=sleep):
             self.assertEqual(runner.run_command(["synthetic-exit-transition"], timeout=2), result)
-        self.assertEqual(sleeps, [0.5, 0.5], "transition must use ordinary polling, without extra grace")
+        # Ordinary polling backs off from 10 ms to the 0.5 s ceiling; the exit adds no extra grace.
+        self.assertEqual(sleeps, [0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.5],
+                         "transition must use ordinary polling, without extra grace")
         kill.assert_not_called()
         process.wait.assert_called_once_with(timeout=1)
         self.assertEqual(process.returncode, result)
