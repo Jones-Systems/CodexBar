@@ -324,12 +324,20 @@ struct UsageStoreDisabledProviderCleanupTests {
         store.scheduleTokenRefreshForTesting()
         await claudeGate.resume()
 
-        for _ in 0..<200
-            where store.tokenSnapshot(for: .codex)?.sessionTokens != 190 || claudeLoads != 2
+        // Drain to quiescence instead of watching a fixed window: with no active sequence and no queued
+        // retry or forced pass, manual refresh mode has nothing left that could load Claude again, so the
+        // load-count assertions below are exhaustive rather than limited to an observation window.
+        for _ in 0..<500
+            where store.tokenSnapshot(for: .codex)?.sessionTokens != 190 || !Self.tokenRefreshIsQuiescent(store)
         {
-            try await Task.sleep(for: .milliseconds(10))
+            if let sequence = store.tokenRefreshSequenceTask {
+                await sequence.value
+            } else {
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
 
+        #expect(Self.tokenRefreshIsQuiescent(store))
         #expect(store.tokenSnapshot(for: .codex)?.sessionTokens == 190)
         #expect(codexLoads == 2)
         #expect(claudeLoads == 1)
@@ -595,6 +603,13 @@ struct UsageStoreDisabledProviderCleanupTests {
 
         #expect(store.snapshot(for: .claude) == nil)
         #expect(store.lastKnownResetSnapshots[.claude] == nil)
+    }
+
+    private static func tokenRefreshIsQuiescent(_ store: UsageStore) -> Bool {
+        store.tokenRefreshSequenceTask == nil
+            && store.tokenRefreshRetryProviders.isEmpty
+            && !store.pendingForcedTokenRefresh
+            && !store.hasForcedRefreshEnrichmentInFlight
     }
 
     private static func makeSettingsStore(suite: String) -> SettingsStore {
