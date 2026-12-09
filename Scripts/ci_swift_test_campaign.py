@@ -51,6 +51,10 @@ LINUX_INPUT_MANIFEST = ".codexbar-input-timestamps.json"
 # hosted macOS startup; four per process spent about half of shard time on startup.
 ORDINARY_GROUP_SIZE = "24"
 GROUP_SIZES = ("4", "12", ORDINARY_GROUP_SIZE)
+# Consecutive same-shard groups per ordinary process. The group partition (and so each
+# shard's selections) is unchanged; three groups per launch removes ~2/3 of the ~4 s
+# per-process startup. Manual campaign arms keep one group per process.
+ORDINARY_GROUPS_PER_PROCESS = 3
 
 
 def group_timeout(group_size):
@@ -75,6 +79,7 @@ def resolve_plan(event, group_size="", shard_count="", expected_sha="", source_s
                  linux_cache_mode="off", linux_timestamp_mode="off"):
     if event != "workflow_dispatch":
         group_size, shard_count, cache_mode = ORDINARY_GROUP_SIZE, "2", "ordinary"
+        groups_per_process = ORDINARY_GROUPS_PER_PROCESS
     else:
         require(group_size in GROUP_SIZES, "group_size must be one of " + ", ".join(GROUP_SIZES))
         require(shard_count in ("1", "2", "3"), "shard_count must be 1, 2 or 3")
@@ -86,8 +91,10 @@ def resolve_plan(event, group_size="", shard_count="", expected_sha="", source_s
                 "timestamp record requires Linux seed; replay requires Linux warm")
         require(re.fullmatch("[0-9a-f]{40}", expected_sha or ""), "expected_sha must be an exact lowercase commit")
         require(expected_sha == source_sha, "expected_sha differs from the checkout")
+        groups_per_process = 1
     return {"include": [
         {"shard-index": index, "shard-count": int(shard_count), "group-size": int(group_size),
+         "groups-per-process": groups_per_process,
          "timeout-seconds": group_timeout(group_size), "cache-mode": cache_mode, "campaign": event == "workflow_dispatch"}
         for index in range(int(shard_count))
     ]}
@@ -233,8 +240,9 @@ class Capture:
                 "native campaign capture requires macOS Actions")
         require(args.command is None and not args.list_only and args.limit_groups is None,
                 "campaigns require complete suite execution")
-        require((args.group_size, args.shard_index, args.shard_count, args.timeout, args.retry_non_timeout_failures)
-                == (self.context["group_size"], self.context["shard_index"], self.context["shard_count"],
+        require((args.group_size, args.groups_per_process, args.shard_index, args.shard_count, args.timeout,
+                 args.retry_non_timeout_failures)
+                == (self.context["group_size"], 1, self.context["shard_index"], self.context["shard_count"],
                     self.context["timeout_seconds"], False),
                 "campaign invocation differs from its validated controls")
         require(args.swift_command == "swift" and not args.swift_command_arg,

@@ -87,10 +87,21 @@ records the reason; lint and the aggregate still run. A path-gated push that
 skipped a platform does not count, and a failed or unavailable lookup runs the
 nightly in full.
 
-Ordinary shards run 24 selections per fresh `swift test --skip-build` process
-with a 360-second per-group watchdog (`max(120, 15 × group size)`). Each process
-costs about 3.6 seconds of hosted startup; four selections per process spent
-about half of shard execution on startup. Manual campaigns may select 4, 12 or 24.
+Ordinary CI partitions selections into groups of 24 and assigns the groups
+round-robin to the two shards. Each shard then runs three consecutive groups of
+its own (up to 72 selections) per fresh `swift test --skip-build` process, so the
+partition and each shard's selections are unchanged while launches drop from
+about 15 to 5 per shard. The watchdog stays 360 seconds per group
+(`max(120, 15 × group size)`), multiplied by the groups sharing the process. A
+timed-out process retries its selections one at a time, each with the per-group
+watchdog. Each process costs about 4 seconds of hosted startup (December 2026
+logs: wall time minus the reported Swift Testing run); four selections per process
+had spent about half of shard execution on startup. Manual campaigns may select
+4, 12 or 24 and always run one group per process.
+
+Short helper commands (toolchain/`xcrun` probes, `git` identity checks) are
+polled with a backoff that starts at 10 ms and doubles to the former fixed
+0.5-second interval, so each one no longer costs at least half a second.
 
 The build and shard summaries/logs distinguish test-build, discovery, archive
 packaging/restore, and execution seconds. GitHub job-step timestamps supply

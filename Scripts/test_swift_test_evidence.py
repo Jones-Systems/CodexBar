@@ -208,7 +208,7 @@ class CampaignPlanTests(unittest.TestCase):
         for event in ("pull_request", "push", "schedule"):
             plan = campaign.resolve_plan(event, "12", "3", "untrusted", SHA, "cold")
             self.assertEqual(plan["include"], [
-                {"shard-index": index, "shard-count": 2, "group-size": 24, "timeout-seconds": 360,
+                {"shard-index": index, "shard-count": 2, "group-size": 24, "groups-per-process": 3, "timeout-seconds": 360,
                  "cache-mode": "ordinary", "campaign": False} for index in (0, 1)
             ])
 
@@ -221,6 +221,7 @@ class CampaignPlanTests(unittest.TestCase):
                         self.assertEqual([item["shard-index"] for item in arms], list(range(int(count))))
                         self.assertTrue(all(item["group-size"] == int(group) and item["campaign"] for item in arms))
                         self.assertTrue(all(item["timeout-seconds"] == campaign.group_timeout(group) for item in arms))
+                        self.assertTrue(all(item["groups-per-process"] == 1 for item in arms))
         defaults = {"group_size": "4", "shard_count": "2", "expected_sha": SHA,
                     "source_sha": SHA, "cache_mode": "warm"}
         for field, value in (("group_size", "8"), ("shard_count", "4"), ("cache_mode", "unknown"),
@@ -419,6 +420,7 @@ class CampaignCaptureTests(unittest.TestCase):
             with patch.object(sys, "platform", "darwin"):
                 capture.validate_invocation(args)
                 for name, value in (("limit_groups", 1), ("list_only", True), ("timeout", 180),
+                                     ("groups_per_process", 3),
                                      ("retry_non_timeout_failures", True), ("command", ["true"]),
                                      ("swift_command", "other-swift")):
                     changed = copy.copy(args)
