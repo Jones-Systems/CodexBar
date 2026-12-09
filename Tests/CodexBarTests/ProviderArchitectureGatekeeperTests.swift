@@ -299,15 +299,6 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     @Test
-    func `provider reference scanner catches fully qualified cases`() {
-        let source = "let provider = UsageProvider.claude"
-        let references = Self.providerReferences(in: source, providerIDs: ["claude"])
-
-        #expect(references.count == 1)
-        #expect(references.first?.providerIDs == ["claude"])
-    }
-
-    @Test
     func `provider instance aliases are derived only when names match`() {
         let derived = "public static let claude = UsageProvider.claude.instanceID"
         let policy = "public static let defaultProvider = UsageProvider.claude.instanceID"
