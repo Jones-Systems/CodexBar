@@ -270,6 +270,17 @@ jobs:
             exit 1
           fi
 
+      - name: Replay content-verified input mtimes
+        # A fresh checkout makes every source look newer than the restored build.
+        # Byte-identical tracked files regain their recorded mtimes so the Swift
+        # driver compiles only edited files and their dependents; any binding drift
+        # (toolchain, SDK, package manifests, profile, path) replays nothing.
+        if: ${{ steps.swift-cache.outcome == 'success' }}
+        timeout-minutes: 2
+        env:
+          CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
+        run: python3 Scripts/ci_macos_input_mtimes.py restore
+
       - name: Check app locales and Swift formatting
         run: ./Scripts/lint.sh lint-macos
 
@@ -296,10 +307,18 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      - name: Record input mtimes for the saved cache
+        id: input-mtimes
+        if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}
+        timeout-minutes: 2
+        env:
+          CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
+        run: python3 Scripts/ci_macos_input_mtimes.py record
+
       - name: Save SwiftPM build cache (main pushes and manual seeds only)
         # Pull-request caches are branch-scoped and evicted the shared 10 GB budget
         # without serving later pull requests; main's entry serves them all.
-        if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}
+        if: ${{ success() && steps.input-mtimes.outcome == 'success' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
