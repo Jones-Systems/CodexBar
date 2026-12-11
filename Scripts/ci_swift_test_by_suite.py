@@ -893,7 +893,9 @@ def chunks(items: list[TestSelection], size: int) -> Iterable[list[TestSelection
         yield items[index : index + size]
 
 
-def shard_groups(groups: list[list[TestSelection]], shard_index: int | None, shard_count: int | None) -> list[list[TestSelection]]:
+def shard_groups(
+    groups: list[list[TestSelection]], shard_index: int | None, shard_count: int | None, weights=None,
+) -> list[list[TestSelection]]:
     if shard_index is None and shard_count is None:
         return groups
     if shard_index is None or shard_count is None:
@@ -902,7 +904,10 @@ def shard_groups(groups: list[list[TestSelection]], shard_index: int | None, sha
         raise ValueError("--shard-count must be positive")
     if shard_index < 0 or shard_index >= shard_count:
         raise ValueError("--shard-index must be in the range [0, --shard-count)")
-    return [group for index, group in enumerate(groups) if index % shard_count == shard_index]
+    # Recorded group costs pack the shards; without recordings the groups stay round-robin.
+    assignment = campaign.shard_assignment(
+        [[suite.name for suite in group] for group in groups], shard_count, weights)
+    return [group for index, group in enumerate(groups) if assignment[index] == shard_index]
 
 
 def prioritized_suites(suites: list[TestSelection]) -> list[TestSelection]:
@@ -1138,7 +1143,8 @@ def run_suites() -> int:
 
         suite_groups = list(chunks(suites, args.group_size))
         try:
-            suite_groups = shard_groups(suite_groups, args.shard_index, args.shard_count)
+            suite_groups = shard_groups(suite_groups, args.shard_index, args.shard_count,
+                                        campaign.load_shard_weights())
         except ValueError as error:
             print(str(error), file=sys.stderr)
             result = 2

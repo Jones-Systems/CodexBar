@@ -87,11 +87,19 @@ records the reason; lint and the aggregate still run. A path-gated push that
 skipped a platform does not count, and a failed or unavailable lookup runs the
 nightly in full.
 
-Ordinary CI partitions selections into groups of 24 and assigns the groups
-round-robin to the two shards. Each shard then runs three consecutive groups of
-its own (up to 72 selections) per fresh `swift test --skip-build` process, so the
-partition and each shard's selections are unchanged while launches drop from
-about 15 to 5 per shard. The watchdog stays 360 seconds per group
+Ordinary CI partitions selections into groups of 24 and packs the groups onto
+the two shards by recorded cost: longest group first onto the less-loaded shard,
+ties to the earlier group and lower shard. `Scripts/test_shard_weights.json`
+records median hosted `macos-26` wall milliseconds per selection plus a per-group
+startup share; a group costs the sum of its selections, and a selection without a
+recording costs the recorded mean, so a new group weighs its size. With no recorded
+selection at all the groups stay round-robin. Every shard keeps its groups in
+discovery order, and the campaign `verify` step reproduces the same partition.
+Recorded December 2026 medians predict 277.0 s / 276.4 s of shard execution
+instead of round-robin's 299.5 s / 254.0 s. Refresh the recording from passing
+`main` shard logs when suites move materially. Each shard then runs three
+consecutive groups of its own (up to 72 selections) per fresh
+`swift test --skip-build` process, so launches drop from about 15 to 5 per shard. The watchdog stays 360 seconds per group
 (`max(120, 15 × group size)`), multiplied by the groups sharing the process. A
 timed-out process retries its selections one at a time, each with the per-group
 watchdog. Each process costs about 4 seconds of hosted startup (December 2026
