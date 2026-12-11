@@ -1,0 +1,18 @@
+Claude Code v2.1.29
+22:47 |  | Opus 4.5 | default | ░░░░░░░░░░ 0%  ◯ /ide for Visual Studio Code
+
+Settings:  Status   Config   Usage  (tab to cycle)
+Loading usage data…
+Esc to cancel
+
+Curretsession
+███████▌15%used
+resetsin 4h
+
+Current week (all models)
+█▌                                                 3% used
+Resets Feb 12 at 1:30pm (Asia/Calcutta)
+
+Current week (Sonnet only)
+▌                                                  1% used
+Resets Feb 12 at 1:30pm (Asia/Calcutta)

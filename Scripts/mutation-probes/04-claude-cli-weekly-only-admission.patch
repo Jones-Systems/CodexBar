@@ -1,0 +1,17 @@
+Mutation-Probe: claude-cli-weekly-only-admission
+Category: provider-parsing
+Guard: A Claude `/usage` panel with weekly or scoped data but no session row still parses (#56).
+Mutation: the parse guard requires a session percentage again, rejecting weekly-only accounts.
+Killed-By: ProviderPayloadCorpusTests
+
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
+@@ -284,7 +284,7 @@
+             fromScopedWeeklyUsages: scopedWeeklyUsages,
+             fallbackResetDescription: weeklyReset)
+
+-        guard sessionPct != nil || weeklyPct != nil || opusPct != nil || !extraRateWindows.isEmpty else {
++        guard sessionPct != nil else {
+             Self.dumpIfNeeded(
+                 enabled: shouldDump,
+                 reason: "missing session label",

@@ -1,0 +1,16 @@
+Mutation-Probe: claude-cli-truncated-session-label
+Category: provider-parsing
+Guard: A redraw-truncated heading such as `Curretsession` is still the session label (#61).
+Mutation: the edit-distance tolerance `<= 2` becomes `== 0`, so only an exact heading matches.
+Killed-By: ProviderPayloadCorpusTests
+
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
+@@ -889,6 +889,6 @@
+         // A percentage on the heading line starts with a digit after normalization.
+         let alphaPrefix = String(normalizedLine.prefix { $0.isLetter })
+         return [normalizedLine, alphaPrefix].contains {
+-            abs($0.count - label.count) <= 2 && self.editDistance($0, label) <= 2
++            abs($0.count - label.count) <= 2 && self.editDistance($0, label) == 0
+         }
+     }

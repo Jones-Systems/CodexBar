@@ -1,0 +1,17 @@
+Mutation-Probe: claude-oauth-duplicate-weekly-primary
+Category: provider-parsing
+Guard: An OAuth weekly window promoted to primary is dropped when it duplicates the weekly lane (#56).
+Mutation: the duplicate comparison is inverted from `==` to `!=`.
+Killed-By: ProviderPayloadCorpusTests
+
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeProviderDescriptor.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeProviderDescriptor.swift
+@@ -756,7 +756,7 @@
+             loginMethod: usage.loginMethod)
+         let isDuplicateWeeklyFallback = usage.secondary != nil
+             && usage.primary.windowMinutes == 7 * 24 * 60
+-            && usage.primary == usage.secondary
++            && usage.primary != usage.secondary
+         let primary: RateWindow? = (usage.primaryWindowKind == .spendLimit || isDuplicateWeeklyFallback)
+             ? nil
+             : usage.primary

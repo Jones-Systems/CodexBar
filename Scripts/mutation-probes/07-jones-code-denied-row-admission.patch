@@ -1,0 +1,18 @@
+Mutation-Probe: jones-code-denied-row-admission
+Category: provider-parsing
+Guard: A Jones Code provider row with `usageAccess: "denied"` is hidden from the roster (#57).
+Mutation: the `denied` clause is removed from the enablement guard.
+Killed-By: ProviderPayloadCorpusTests
+
+--- a/Sources/CodexBarCore/Providers/JonesCodeProviderDiscovery.swift
++++ b/Sources/CodexBarCore/Providers/JonesCodeProviderDiscovery.swift
+@@ -250,7 +250,7 @@
+     private static func isEnabled(row: [String: Any], config: [String: Any], defaultEnabled: Bool) -> Bool {
+         let enabled = self.bool(row["enabled"])
+         let configEnabled = self.bool(config["enabled"])
+-        guard enabled != false, configEnabled != false, self.bool(row["usageAccess"]) != false,
+-              row["usageAccess"] as? String != "denied" else { return false }
++        guard enabled != false, configEnabled != false, self.bool(row["usageAccess"]) != false
++        else { return false }
+         return enabled ?? configEnabled ?? defaultEnabled
+     }

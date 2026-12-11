@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "CodexBarCore.CodexStatusProbeError",
+    "value": "parseFailed(\"data not available yet\")"
+  }
+}

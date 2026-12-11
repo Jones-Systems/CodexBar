@@ -1,0 +1,67 @@
+{
+  "theme": "system",
+  "providerInstances": {
+    "codex_alex": {
+      "driver": "codex",
+      "displayName": "Alex Codex",
+      "config": {
+        "homePath": "~/.codex-alex"
+      }
+    },
+    "claudeAgent_blair": {
+      "driver": "claudeAgent",
+      "displayName": "Blair Claude",
+      "config": {
+        "homePath": "~/.claude-blair",
+        "binaryPath": "~/.local/share/auth-fleet/bin/claude-fleet-blair"
+      },
+      "environment": [
+        {
+          "name": "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+          "value": "~/.claude-blair"
+        }
+      ]
+    },
+    "codex": {
+      "driver": "codex",
+      "displayName": "Codex"
+    },
+    "claudeAgent": {
+      "driver": "claudeAgent",
+      "config": {
+        "binaryPath": "~/.local/bin/claude"
+      }
+    },
+    "codex_casey": {
+      "driver": "codex",
+      "displayName": "Casey - Codex",
+      "usageAccess": "denied",
+      "config": {
+        "homePath": "~/.codex-casey"
+      }
+    },
+    "claudeAgent_drew": {
+      "driver": "claudeAgent",
+      "displayName": "Drew (Claude)",
+      "enabled": true,
+      "config": {
+        "enabled": false
+      }
+    },
+    "antigravity_ellis": {
+      "driver": "antigravity",
+      "displayName": "Ellis",
+      "enabled": true
+    },
+    "codex_finley": {
+      "driver": "codex",
+      "displayName": "Finley Codex",
+      "environment": {
+        "CODEX_HOME": {
+          "value": "op://Fixture/codex-home",
+          "sensitive": false
+        }
+      }
+    }
+  }
+}

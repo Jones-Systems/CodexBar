@@ -1,0 +1,16 @@
+Mutation-Probe: refresh-generation-invalidation
+Category: generation-guarded-publication
+Guard: Invalidating a provider's requests advances its current generation so in-flight work cannot publish.
+Mutation: the generation advance is removed, so the invalidated request still reads as current.
+Killed-By: ProviderRefreshCoordinatorTests
+
+--- a/Sources/CodexBar/ProviderRefreshCoordinator.swift
++++ b/Sources/CodexBar/ProviderRefreshCoordinator.swift
+@@ -47,7 +47,6 @@
+     /// registered until their tasks and waiters drain, but their generations can no longer publish.
+     func invalidateRequests(for key: Key) {
+         self.nextGeneration &+= 1
+-        self.latestGenerations[key] = self.nextGeneration
+         for state in self.states[key] ?? [] {
+             state.cancelTask()
+         }

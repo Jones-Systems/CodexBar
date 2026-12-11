@@ -1,0 +1,16 @@
+Mutation-Probe: refresh-admission-constrained-precedence
+Category: refresh-admission
+Guard: Low Power Mode or thermal pressure alone forces the constrained 30-minute refresh cadence.
+Mutation: `||` becomes `&&`, so one constraint signal no longer throttles refresh admission.
+Killed-By: AdaptiveRefreshPolicyCoreTests
+
+--- a/Sources/AdaptiveRefreshCore/AdaptiveRefreshPolicyCore.swift
++++ b/Sources/AdaptiveRefreshCore/AdaptiveRefreshPolicyCore.swift
+@@ -68,6 +68,6 @@
+     package init() {}
+
+     package func nextDelay(for input: Input) -> Decision {
+-        if input.lowPowerModeEnabled || input.thermalPressure == .constrained {
++        if input.lowPowerModeEnabled && input.thermalPressure == .constrained {
+             return Decision(delay: Self.constrainedDelay, reason: .constrained)
+         }

@@ -1,0 +1,12 @@
+{
+  "accountEmail": "fixture-user@example.com",
+  "accountOrganization": "Example Fixture Org",
+  "extraRateWindows": [],
+  "loginMethod": "Max",
+  "opusPercentLeft": 100,
+  "opusResetDescription": null,
+  "primaryResetDescription": "Resets 3:59pm (Europe/Helsinki)",
+  "secondaryResetDescription": "Resets Jan 2, 2026, 10:59pm (Europe/Helsinki)",
+  "sessionPercentLeft": 99,
+  "weeklyPercentLeft": 99
+}

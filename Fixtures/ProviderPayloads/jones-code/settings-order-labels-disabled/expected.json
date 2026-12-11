@@ -1,0 +1,61 @@
+{
+  "antigravity": [
+    {
+      "authMethod": "oauth-personal",
+      "binaryPath": null,
+      "displayName": "Ellis",
+      "geminiHomePath": "/fixture/home/.t3/userdata/providers/antigravity/f35e469799d5f932ba88e89897ec16cd4230db21a7f986f24b30f043c75fb38a",
+      "instanceId": "antigravity_ellis"
+    }
+  ],
+  "claude": [
+    {
+      "binaryPath": "/fixture/home/.local/bin/claude",
+      "configDirectoryPath": null,
+      "displayName": "Claude",
+      "instanceId": "claudeAgent",
+      "isDefaultInstance": true,
+      "nativeCLI": "/fixture/home/.local/bin/claude",
+      "secureStorageConfigDirectoryPath": null
+    },
+    {
+      "binaryPath": "/fixture/home/.local/share/auth-fleet/bin/claude-fleet-blair",
+      "configDirectoryPath": "/fixture/home/.claude-blair",
+      "displayName": "Blair",
+      "instanceId": "claudeAgent_blair",
+      "isDefaultInstance": false,
+      "nativeCLI": null,
+      "secureStorageConfigDirectoryPath": "/fixture/home/.claude-blair"
+    }
+  ],
+  "codex": [
+    {
+      "binaryPath": null,
+      "displayName": "Codex",
+      "homePath": "/fixture/home/.codex",
+      "instanceId": "codex",
+      "isDefaultInstance": true
+    },
+    {
+      "binaryPath": null,
+      "displayName": "Alex",
+      "homePath": "/fixture/home/.codex-alex",
+      "instanceId": "codex_alex",
+      "isDefaultInstance": false
+    },
+    {
+      "binaryPath": null,
+      "displayName": "Finley",
+      "homePath": "/fixture/home/.codex",
+      "instanceId": "codex_finley",
+      "isDefaultInstance": false
+    }
+  ],
+  "codexHomePaths": [
+    "/fixture/home/.codex",
+    "/fixture/home/.codex-alex"
+  ],
+  "hasAntigravityConfiguration": true,
+  "hasClaudeConfiguration": true,
+  "hasCodexConfiguration": true
+}

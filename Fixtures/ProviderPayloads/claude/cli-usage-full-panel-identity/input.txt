@@ -1,0 +1,19 @@
+Login method: [22mClaude Max Account[0m
+Account: fixture-user@example.com
+Org: Example Fixture Org
+
+Settings:  Status   Config   Usage  (tab to cycle)
+
+ Current session
+ ▌                                                  1% used
+ Resets 3:59pm (Europe/Helsinki)
+
+ Current week (all models)
+ ▌                                                  1% used
+ Resets Jan 2, 2026, 10:59pm (Europe/Helsinki)
+
+ Current week (Sonnet only)
+                                                    0% used
+
+ Extra usage
+ Extra usage not enabled • /extra-usage to enable

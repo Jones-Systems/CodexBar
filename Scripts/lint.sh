@@ -83,6 +83,10 @@ check_build_jobs() {
   python3 -B "${ROOT_DIR}/Scripts/test_build_jobs.py"
 }
 
+check_mutation_probe_runner() {
+  "${ROOT_DIR}/Scripts/test.sh" --command python3 -B "${ROOT_DIR}/Scripts/test_run_mutation_probes.py"
+}
+
 check_ci_isolated_commands() {
   "${ROOT_DIR}/Scripts/test.sh" --command python3 -B "${ROOT_DIR}/Scripts/test_ci_isolated_commands.py"
   "${ROOT_DIR}/Scripts/test.sh" --command python3 -B "${ROOT_DIR}/Scripts/test_swift_test_artifact.py"
@@ -156,6 +160,7 @@ run_portable_checks() {
     check_mimo_usage_script
   fi
   check_build_jobs
+  check_mutation_probe_runner
   check_ci_isolated_commands
   check_codexbar_skill
   check_swift_test_sharding

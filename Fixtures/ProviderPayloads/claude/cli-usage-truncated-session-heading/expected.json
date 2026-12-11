@@ -1,0 +1,12 @@
+{
+  "accountEmail": null,
+  "accountOrganization": null,
+  "extraRateWindows": [],
+  "loginMethod": null,
+  "opusPercentLeft": 99,
+  "opusResetDescription": "Resets Feb 12 at 1:30pm (Asia/Calcutta)",
+  "primaryResetDescription": "resetsin 4h",
+  "secondaryResetDescription": "Resets Feb 12 at 1:30pm (Asia/Calcutta)",
+  "sessionPercentLeft": 85,
+  "weeklyPercentLeft": 97
+}

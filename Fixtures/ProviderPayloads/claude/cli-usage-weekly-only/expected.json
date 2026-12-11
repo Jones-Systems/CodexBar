@@ -1,0 +1,24 @@
+{
+  "accountEmail": null,
+  "accountOrganization": null,
+  "extraRateWindows": [
+    {
+      "id": "claude-weekly-scoped-fable-only",
+      "title": "Fable only",
+      "usageKnown": true,
+      "window": {
+        "isSyntheticPlaceholder": false,
+        "resetDescription": "Resets Fri 6:59pm (America/New_York)",
+        "usedPercent": 1.0,
+        "windowMinutes": 10080
+      }
+    }
+  ],
+  "loginMethod": null,
+  "opusPercentLeft": null,
+  "opusResetDescription": null,
+  "primaryResetDescription": null,
+  "secondaryResetDescription": "Resets Fri 6:59pm (America/New_York)",
+  "sessionPercentLeft": null,
+  "weeklyPercentLeft": 96
+}
