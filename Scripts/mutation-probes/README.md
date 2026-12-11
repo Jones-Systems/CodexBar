@@ -13,6 +13,10 @@ small, curated starter set, not generated mutation testing.
 | `05-claude-cli-truncated-session-label` | provider parsing (#61) | A truncated `Curretsession` heading is still the session | `ProviderPayloadCorpusTests` |
 | `06-claude-oauth-duplicate-weekly-primary` | provider parsing (#56) | A weekly OAuth fallback is not shown twice | `ProviderPayloadCorpusTests` |
 | `07-jones-code-denied-row-admission` | provider parsing (#57) | Denied Jones Code rows stay hidden | `ProviderPayloadCorpusTests` |
+| `08-claude-account-identity-persisted-switch` | account identity | A switch away from the persisted Claude account invalidates its cached state | `ClaudeActiveAccountIdentityInvalidationTests` |
+| `09-claude-oauth-quarantine-recording` | account identity | A rejected Claude credentials file stays quarantined until it changes | `ClaudeActiveAccountIdentityInvalidationTests` |
+| `10-reset-backfill-expired-cached-reset` | quota window | Only a future cached reset time is backfilled | `ResetTimeBackfillTests` |
+| `11-binding-cap-reset-boundary` | quota window | An exhausted binding lane stops capping at its reset instant | `MenuCardBindingQuotaTests` |
 
 The parser probes are killed by the [provider payload corpus](../../Fixtures/ProviderPayloads/README.md).
 
@@ -22,7 +26,8 @@ A probe starts with a header block, then a blank line, then a unified diff that 
 
 ```text
 Mutation-Probe: <name, equal to the file name without its numeric prefix>
-Category: refresh-admission | cancellation | generation-guarded-publication | provider-parsing
+Category: refresh-admission | cancellation | generation-guarded-publication | provider-parsing |
+          account-identity | quota-window
 Guard: <the behavior the guard protects>
 Mutation: <the exact inversion>
 Killed-By: <swift test --filter pattern>
@@ -44,7 +49,11 @@ python3 Scripts/run_mutation_probes.py --run [--probe NAME ...] [--work-dir DIR]
 reads or writes the working tree.
 
 `--run` checks every probe first. It then exports `HEAD` with `git archive` into a new directory
-under the system temporary directory, or under `--work-dir`. The work directory must be outside the
+under `--work-dir`. The default parent is `~/Library/Caches/codexbar-mutation-probes` on macOS, created
+when missing, and the system temporary directory elsewhere. macOS resolves its temporary directory
+under `/private`, and Foundation's `standardizedFileURL` strips that prefix only from paths that
+exist. Claude credential profile identities derived from fixture paths would then shift mid-test, so
+choose a `--work-dir` outside `/private`. The work directory must be outside the
 repository. In that copy it builds once and runs every `Killed-By` filter unmutated. A failing or
 empty baseline aborts the run with exit status 2. For each probe it applies the patch, rebuilds,
 runs that probe's filter, reverts the patch and verifies the source digest. A probe passes only when

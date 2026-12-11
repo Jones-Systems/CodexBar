@@ -71,7 +71,8 @@ class ParseTests(unittest.TestCase):
 
     def test_repository_probes_cover_every_category(self):
         loaded = probes.load_probes()
-        self.assertTrue(5 <= len(loaded) <= 7, [probe.name for probe in loaded])
+        # A small curated set, not generated mutation testing; raise the ceiling deliberately with new probes.
+        self.assertTrue(5 <= len(loaded) <= 12, [probe.name for probe in loaded])
         self.assertEqual({probe.category for probe in loaded}, probes.CATEGORIES)
         self.assertEqual(len({probe.name for probe in loaded}), len(loaded))
 
@@ -139,6 +140,14 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaises(probes.InfrastructureError):
                 probes.run_probes(self.loaded, self.repo, work_dir=self.work, execute=execute)
             self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_default_work_parent_avoids_private_paths_on_macos(self):
+        parent = probes.default_work_parent()
+        if sys.platform == "darwin":
+            self.assertEqual(parent, Path.home() / "Library" / "Caches" / "codexbar-mutation-probes")
+            self.assertFalse(str(parent).startswith("/private/"))
+        else:
+            self.assertEqual(parent, Path(tempfile.gettempdir()))
 
     def test_run_refuses_a_work_directory_inside_the_repository(self):
         with self.assertRaises(probes.InfrastructureError):

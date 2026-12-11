@@ -92,7 +92,10 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
         let stored = ClaudeOAuthCredentialsStore.withOAuthCacheOperationRecorderForTesting(nil) {
             KeychainCacheStore.storeResult(
                 key: state.cacheKey,
-                entry: ClaudeOAuthCredentialsStore.CacheEntry(data: data, storedAt: storedAt))
+                entry: ClaudeOAuthCredentialsStore.CacheEntry(
+                    data: data,
+                    storedAt: storedAt,
+                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
         }
         #expect(stored)
     }
@@ -161,7 +164,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                 self.seedCache(state, accessToken: "cached-token")
 
                 let initialChange = ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged()
+                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged(environment: [:])
                 }
                 #expect(initialChange)
 
@@ -171,10 +174,10 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                 try updatedData.write(to: fileURL)
 
                 let changed = ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged()
+                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged(environment: [:])
                 }
                 let changedAgain = ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged()
+                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged(environment: [:])
                 }
 
                 #expect(changed)
@@ -213,7 +216,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
             try self.withCredentialsFile(data: nil) { _ in
                 self.seedCache(state, accessToken: "cached-token")
                 ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                 }
 
                 let hasCached = KeychainCacheStore.withClearFailureStatusOverrideForTesting(
@@ -248,7 +251,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                     storedAt: Date(timeIntervalSince1970: 0))
 
                 _ = ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged()
+                    ClaudeOAuthCredentialsStore.invalidateCacheIfCredentialsFileChanged(environment: [:])
                 }
                 #expect(state.pendingStore.isPending)
                 #expect(state.recorder.operations.isEmpty)
@@ -277,7 +280,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                 self.seedCache(state, accessToken: "cached-token")
 
                 ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                 }
                 #expect(state.pendingStore.isPending)
                 #expect(state.recorder.operations.isEmpty)
@@ -315,7 +318,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
             try self.withCredentialsFile(data: fileData) { _ in
                 self.seedCache(state, accessToken: "cached-token")
                 ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                 }
 
                 let first = try KeychainCacheStore.withClearFailureStatusOverrideForTesting(
@@ -361,7 +364,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
             try self.withCredentialsFile(data: nil) { _ in
                 self.seedCache(state, accessToken: "cached-token")
                 ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                 }
 
                 let syncData = self.makeCredentialsData(
@@ -377,7 +380,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                                 data: syncData,
                                 fingerprint: nil)
                             {
-                                ClaudeOAuthCredentialsStore.syncFromClaudeKeychainWithoutPrompt()
+                                ClaudeOAuthCredentialsStore.syncFromClaudeKeychainWithoutPrompt(environment: [:])
                             }
                         }
                     }
@@ -398,7 +401,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
             try self.withCredentialsFile(data: nil) { _ in
                 self.seedCache(state, accessToken: "cached-token")
                 ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                 }
 
                 let syncData = self.makeCredentialsData(
@@ -415,7 +418,7 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                                     data: syncData,
                                     fingerprint: nil)
                                 {
-                                    ClaudeOAuthCredentialsStore.syncFromClaudeKeychainWithoutPrompt()
+                                    ClaudeOAuthCredentialsStore.syncFromClaudeKeychainWithoutPrompt(environment: [:])
                                 }
                             }
                         }

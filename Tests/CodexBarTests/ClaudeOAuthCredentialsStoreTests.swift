@@ -166,9 +166,10 @@ struct ClaudeOAuthCredentialsStoreTests {
                                     expiresAt: Date(timeIntervalSinceNow: 3600))
                                 let cacheEntry = ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: cachedData,
-                                    storedAt: Date())
+                                    storedAt: Date(),
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier)
                                 let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
-                                ClaudeOAuthCredentialsStore.invalidateCache()
+                                ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                                 KeychainCacheStore.store(key: cacheKey, entry: cacheEntry)
                                 defer { KeychainCacheStore.clear(key: cacheKey) }
                                 _ = try ClaudeOAuthKeychainReadStrategyPreference.withTaskOverrideForTesting(
@@ -469,7 +470,7 @@ struct ClaudeOAuthCredentialsStoreTests {
         try ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
             try ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                 try ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                    ClaudeOAuthCredentialsStore.invalidateCache()
+                    ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                     let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
                     defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -481,7 +482,8 @@ struct ClaudeOAuthCredentialsStoreTests {
                         key: cacheKey,
                         entry: ClaudeOAuthCredentialsStore.CacheEntry(
                             data: validData,
-                            storedAt: Date()))
+                            storedAt: Date(),
+                            profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                     let record = try ClaudeOAuthCredentialsStore.loadRecord(
                         environment: [:],

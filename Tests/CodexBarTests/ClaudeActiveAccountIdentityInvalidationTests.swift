@@ -721,14 +721,15 @@ struct ClaudeActiveAccountIdentityInvalidationTests {
         return ClaudeIdentityFixture(
             store: store,
             settings: settings,
-            priorSnapshot: priorSnapshot)
+            priorSnapshot: priorSnapshot,
+            environment: environment)
     }
 
     @MainActor
     private func persistIdentity(_ uuid: String, in fixture: ClaudeIdentityFixture) {
         fixture.settings.userDefaults.set(
-            UsageStore._activeClaudeAccountIdentityForTesting(uuid),
-            forKey: UsageStore._claudeActiveAccountIdentityDefaultsKeyForTesting())
+            UsageStore._activeClaudeAccountIdentityForTesting(uuid, environment: fixture.environment),
+            forKey: UsageStore._claudeActiveAccountIdentityDefaultsKeyForTesting(environment: fixture.environment))
     }
 
     private static func transientFailureOutcome() -> ProviderFetchOutcome {
@@ -1225,13 +1226,17 @@ extension ClaudeActiveAccountIdentityInvalidationTests {
                 (
                     snapshot: fixture.store.snapshot(for: .claude),
                     persistedIdentity: fixture.settings.userDefaults.string(
-                        forKey: UsageStore._claudeActiveAccountIdentityDefaultsKeyForTesting()))
+                        forKey: UsageStore._claudeActiveAccountIdentityDefaultsKeyForTesting(
+                            environment: fixture.environment)))
             }
             #expect(result.snapshot?.updatedAt == replacementSnapshot.updatedAt)
             #expect(result.snapshot?.accountEmail(for: .claude) == "replacement@example.com")
-            #expect(result.persistedIdentity == UsageStore._activeClaudeAccountIdentityForTesting("account-b"))
+            #expect(result.persistedIdentity == UsageStore._activeClaudeAccountIdentityForTesting(
+                "account-b",
+                environment: fixture.environment))
 
-            #expect(ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth())
+            #expect(ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth(
+                environment: fixture.environment))
 
             let secondReplacementSnapshot = Self.secondReplacementSnapshot()
             let secondOutcomes = ClaudeReplacementFetchSequence(
@@ -1268,10 +1273,72 @@ extension ClaudeActiveAccountIdentityInvalidationTests {
                 await fixture.store.refreshProvider(.claude)
             }
             #expect(await !postRewriteOutcomes.replacementStarted())
-            #expect(!ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth())
+            #expect(!ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth(
+                environment: fixture.environment))
             #expect(await MainActor.run {
                 fixture.store.snapshot(for: .claude)?.updatedAt == postRewriteOAuthSnapshot.updatedAt
             })
+        }
+    }
+
+    /// Regression: agent harnesses export `CLAUDE_CONFIG_DIR`, which selects a different credentials profile than
+    /// an empty injected environment. Each arm runs the same pre-fetch account switch under one injected profile and
+    /// must observe the store's quarantine only through that profile. Reading through the ambient process
+    /// environment instead fails one arm whether the ambient variable is unset or poisoned.
+    @Test(arguments: [false, true])
+    func `pre fetch quarantine verdict is identical with Claude config dir unset or poisoned`(
+        poisonsClaudeConfigDir: Bool) async throws
+    {
+        try await self.withMissingCredentialsFile { credentialsURL in
+            let credentialsDirectory = credentialsURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: credentialsDirectory, withIntermediateDirectories: true)
+            try Data("stale-account-a-credentials".utf8).write(to: credentialsURL)
+            // Never created: the poisoned value only changes which credentials profile the environment selects.
+            let poisonedConfigDirectory = credentialsDirectory
+                .appendingPathComponent("poisoned-claude-config", isDirectory: true)
+            let unsetEnvironment: [String: String] = [:]
+            let poisonedEnvironment = [ClaudeConfigPaths.configDirectoryEnvironmentKey: poisonedConfigDirectory.path]
+            let environment = poisonsClaudeConfigDir ? poisonedEnvironment : unsetEnvironment
+            let contrastingEnvironment = poisonsClaudeConfigDir ? unsetEnvironment : poisonedEnvironment
+            #expect(ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(environment: environment)
+                != ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(environment: contrastingEnvironment))
+
+            let replacementSnapshot = Self.replacementSnapshot()
+            let fixture = try await MainActor.run {
+                try self.makeFixture(
+                    source: .auto,
+                    outcome: Self.successOutcome(replacementSnapshot),
+                    environment: environment)
+            }
+            await self.persistIdentity("account-a", in: fixture)
+            let outcomes = ClaudeReplacementFetchSequence(
+                first: Self.successOutcome(Self.freshSnapshot(), sourceLabel: "OAuth", strategyKind: .oauth),
+                replacement: Self.successOutcome(replacementSnapshot))
+            await outcomes.releaseReplacement()
+            await MainActor.run {
+                fixture.store._test_providerFetchOutcomeOverride = { _ in await outcomes.next() }
+            }
+
+            await UsageStore.withActiveClaudeAccountUuidForTesting("account-b") {
+                await fixture.store.refreshProvider(.claude)
+            }
+
+            let result = await MainActor.run {
+                (
+                    snapshot: fixture.store.snapshot(for: .claude),
+                    persistedIdentity: fixture.settings.userDefaults.string(
+                        forKey: UsageStore._claudeActiveAccountIdentityDefaultsKeyForTesting(
+                            environment: fixture.environment)))
+            }
+            #expect(await outcomes.replacementStarted())
+            #expect(result.snapshot?.updatedAt == replacementSnapshot.updatedAt)
+            #expect(result.persistedIdentity == UsageStore._activeClaudeAccountIdentityForTesting(
+                "account-b",
+                environment: fixture.environment))
+            #expect(ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth(
+                environment: fixture.environment))
+            #expect(!ClaudeOAuthCredentialsStore.isCurrentCredentialsFileQuarantinedForOAuth(
+                environment: contrastingEnvironment))
         }
     }
 }
@@ -1281,6 +1348,10 @@ private struct ClaudeIdentityFixture {
     let store: UsageStore
     let settings: SettingsStore
     let priorSnapshot: UsageSnapshot
+    /// The fetch environment injected into `store`. Profile-scoped assertions (quarantine, identity keys) must
+    /// read through it: the `ClaudeOAuthCredentialsStore` defaults fall back to the ambient process environment,
+    /// where an inherited `CLAUDE_CONFIG_DIR` selects a different credentials profile than the store used.
+    let environment: [String: String]
 }
 
 private final class ClaudeIdentitySequence: @unchecked Sendable {

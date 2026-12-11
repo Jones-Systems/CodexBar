@@ -1,0 +1,17 @@
+Mutation-Probe: binding-cap-reset-boundary
+Category: quota-window
+Guard: An exhausted binding lane stops capping the session row once its reset time is reached.
+Mutation: the active-exhaustion check widens from `> now` to `>= now`, so a lane resetting now still caps.
+Killed-By: MenuCardBindingQuotaTests
+
+--- a/Sources/CodexBarCore/RateWindow+BindingCap.swift
++++ b/Sources/CodexBarCore/RateWindow+BindingCap.swift
+@@ -43,7 +43,7 @@
+
+     private static func isActivelyExhausted(_ window: RateWindow, now: Date) -> Bool {
+         guard window.remainingPercent <= 0 else { return false }
+-        return window.resetsAt.map { $0 > now } ?? true
++        return window.resetsAt.map { $0 >= now } ?? true
+     }
+
+     /// All exhausted gates must reset before the primary lane is usable again. Do not promise an
