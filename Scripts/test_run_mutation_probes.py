@@ -141,6 +141,14 @@ class RepositoryTests(unittest.TestCase):
                 probes.run_probes(self.loaded, self.repo, work_dir=self.work, execute=execute)
             self.assertEqual(list(self.work.iterdir()), [])
 
+    def test_default_work_parent_avoids_private_paths_on_macos(self):
+        parent = probes.default_work_parent()
+        if sys.platform == "darwin":
+            self.assertEqual(parent, Path.home() / "Library" / "Caches" / "codexbar-mutation-probes")
+            self.assertFalse(str(parent).startswith("/private/"))
+        else:
+            self.assertEqual(parent, Path(tempfile.gettempdir()))
+
     def test_run_refuses_a_work_directory_inside_the_repository(self):
         with self.assertRaises(probes.InfrastructureError):
             probes.run_probes(self.loaded, self.repo, work_dir=self.repo / "Sources", execute=None)

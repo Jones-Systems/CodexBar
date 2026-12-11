@@ -49,7 +49,11 @@ python3 Scripts/run_mutation_probes.py --run [--probe NAME ...] [--work-dir DIR]
 reads or writes the working tree.
 
 `--run` checks every probe first. It then exports `HEAD` with `git archive` into a new directory
-under the system temporary directory, or under `--work-dir`. The work directory must be outside the
+under `--work-dir`. The default parent is `~/Library/Caches/codexbar-mutation-probes` on macOS, created
+when missing, and the system temporary directory elsewhere. macOS resolves its temporary directory
+under `/private`, and Foundation's `standardizedFileURL` strips that prefix only from paths that
+exist. Claude credential profile identities derived from fixture paths would then shift mid-test, so
+choose a `--work-dir` outside `/private`. The work directory must be outside the
 repository. In that copy it builds once and runs every `Killed-By` filter unmutated. A failing or
 empty baseline aborts the run with exit status 2. For each probe it applies the patch, rebuilds,
 runs that probe's filter, reverts the patch and verifies the source digest. A probe passes only when

@@ -182,9 +182,24 @@ def export_head(repo: Path, source: Path) -> None:
         raise InfrastructureError("could not export HEAD into the disposable copy")
 
 
+def default_work_parent() -> Path:
+    """Parent for the disposable copy when --work-dir is omitted.
+
+    macOS resolves the system temporary directory under /private. Foundation's standardizedFileURL strips that
+    prefix only from paths that exist, so Claude credential profile identities derived from fixture paths shift
+    when a fixture file appears, and path-sensitive baseline suites fail in the copy.
+    """
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "codexbar-mutation-probes"
+    return Path(tempfile.gettempdir())
+
+
 def run_probes(probes: list[Probe], repo: Path = ROOT, *, work_dir: Path | None = None, keep: bool = False,
                execute: Callable[[list[str], Path, Path, int], int] = execute_logged) -> list[Outcome]:
-    parent = (work_dir or Path(tempfile.gettempdir())).resolve()
+    if work_dir is None:
+        work_dir = default_work_parent()
+        work_dir.mkdir(parents=True, exist_ok=True)
+    parent = work_dir.resolve()
     if parent == repo.resolve() or repo.resolve() in parent.parents:
         raise InfrastructureError(f"the work directory must be outside {repo}")
     root = Path(tempfile.mkdtemp(prefix="codexbar-mutation-probes-", dir=parent))
@@ -250,7 +265,9 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--run", action="store_true", help="require the targeted tests to kill each probe")
     parser.add_argument("--probe", action="append", dest="probes", metavar="NAME",
                         help="limit --run or --check-apply to this probe (repeatable)")
-    parser.add_argument("--work-dir", type=Path, help="parent for the disposable copy (default: system temp)")
+    parser.add_argument("--work-dir", type=Path,
+                        help="parent for the disposable copy (default: ~/Library/Caches/codexbar-mutation-probes "
+                             "on macOS, the system temp directory elsewhere)")
     parser.add_argument("--keep-work-dir", action="store_true", help="keep the disposable copy and its logs")
     args = parser.parse_args(argv)
 
