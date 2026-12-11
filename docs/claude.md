@@ -214,10 +214,13 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated
   `ClaudeProbe` project directory so background `/usage` polling does not clutter the user's Claude project history.
 - Command flow:
-  1) Start CLI with `--allowed-tools ""` (no tools).
+  1) Start CLI with `--allowed-tools ""` (no tools) and `--mcp-config '{"mcpServers":{}}' --strict-mcp-config`
+     (no MCP servers from `~/.claude.json`, project `.mcp.json`, or any other MCP configuration).
   2) Auto-respond to first-run prompts (trust files, workspace, telemetry).
   3) Send `/usage`, wait for rendered panel; send Enter retries if needed.
   4) Optionally send `/status` to extract identity fields.
+- If the PTY `/usage` read times out or cannot load usage, a short headless `claude /usage` fallback runs with the
+  same MCP isolation flags.
 - Parsing (`ClaudeStatusProbe`):
   - Strips ANSI, locates "Current session" + "Current week" headers.
   - Extracts percent left/used and reset text near those headers.

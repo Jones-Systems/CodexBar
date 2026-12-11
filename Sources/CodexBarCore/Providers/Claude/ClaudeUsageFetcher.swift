@@ -1279,6 +1279,9 @@ extension ClaudeUsageFetcher {
         return try Self.makeSnapshot(from: snap)
     }
 
+    /// Headless `/usage` fallback: options precede the operand and keep the PTY probe's MCP isolation.
+    static let directUsageArguments = ClaudeCLISession.mcpIsolationArguments + ["/usage"]
+
     private func loadViaDirectCLI(timeout: TimeInterval) async throws -> ClaudeUsageSnapshot {
         guard let claudeBinary = ClaudeCLIResolver.resolvedBinaryPath(environment: self.environment) else {
             throw ClaudeUsageError.claudeNotInstalled
@@ -1295,7 +1298,7 @@ extension ClaudeUsageFetcher {
 
         let result = try await SubprocessRunner.run(
             binary: claudeBinary,
-            arguments: ["/usage"],
+            arguments: Self.directUsageArguments,
             environment: environment,
             timeout: timeout,
             standardInput: FileHandle.nullDevice,
