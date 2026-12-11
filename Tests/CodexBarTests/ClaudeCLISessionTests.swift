@@ -205,6 +205,8 @@ struct ClaudeCLISessionTests {
         #expect(ClaudeCLISession.launchArguments(sessionID: first) == [
             "--allowed-tools",
             "",
+            "--mcp-config",
+            #"{"mcpServers":{}}"#,
             "--strict-mcp-config",
             "--session-id",
             first.uuidString.lowercased(),

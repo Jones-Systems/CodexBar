@@ -67,6 +67,38 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(invocations.contains("direct-auto-updater-disabled"))
         #expect(!invocations.contains("pty-secret-env"))
         #expect(!invocations.contains("direct-secret-env"))
+
+        let lines = invocations.split(separator: "\n").map(String.init)
+        let isolation = #"--mcp-config {"mcpServers":{}} --strict-mcp-config"#
+        #expect(lines.contains("direct-args:\(isolation) /usage"))
+        let ptyArgs = lines.filter { $0.hasPrefix("pty-args:") }
+        #expect(!ptyArgs.isEmpty)
+        #expect(ptyArgs.allSatisfy { $0.contains(" \(isolation) --session-id ") })
+    }
+
+    @Test
+    func `direct usage fallback keeps the probe's strict empty mcp configuration`() throws {
+        #expect(ClaudeCLISession.mcpIsolationArguments == [
+            "--mcp-config",
+            #"{"mcpServers":{}}"#,
+            "--strict-mcp-config",
+        ])
+        #expect(ClaudeUsageFetcher.directUsageArguments == [
+            "--mcp-config",
+            #"{"mcpServers":{}}"#,
+            "--strict-mcp-config",
+            "/usage",
+        ])
+
+        // `--mcp-config` is variadic, so a boolean flag must end it before any appended operand or option.
+        let isolation = ClaudeCLISession.mcpIsolationArguments
+        #expect(isolation.last == "--strict-mcp-config")
+        let configIndex = try #require(isolation.firstIndex(of: "--mcp-config"))
+        let config = try #require(isolation[configIndex + 1].data(using: .utf8))
+        let decoded = try #require(JSONSerialization.jsonObject(with: config) as? [String: Any])
+        let servers = try #require(decoded["mcpServers"] as? [String: Any])
+        #expect(decoded.count == 1)
+        #expect(servers.isEmpty)
     }
 
     @Test
@@ -100,8 +132,11 @@ struct ClaudeDirectUsageFallbackTests {
 
     private static func makeDirectFallbackClaudeCLI(logURL: URL) throws -> URL {
         try self.makeClaudeCLI(name: "claude-direct-fallback", logURL: logURL, scriptBody: """
-        if [ "$1" = "/usage" ]; then
+        last=''
+        for last; do :; done
+        if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
+          printf 'direct-args:%s\\n' "$*" >> "$LOG_FILE"
           if [ "$DISABLE_AUTOUPDATER" = "1" ]; then
             printf 'direct-auto-updater-disabled\\n' >> "$LOG_FILE"
           fi
@@ -113,6 +148,7 @@ struct ClaudeDirectUsageFallbackTests {
           printf '%s\\n' 'You are currently using your subscription to power your Claude Code usage'
           exit 0
         fi
+        printf 'pty-args:%s\\n' "$*" >> "$LOG_FILE"
         while IFS= read -r line; do
           case "$line" in
             *"/usage"*)
@@ -138,7 +174,9 @@ struct ClaudeDirectUsageFallbackTests {
 
     private static func makeDirectTimeoutClaudeCLI(logURL: URL) throws -> URL {
         try self.makeClaudeCLI(name: "claude-direct-timeout", logURL: logURL, scriptBody: """
-        if [ "$1" = "/usage" ]; then
+        last=''
+        for last; do :; done
+        if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
           sleep 30
           exit 0

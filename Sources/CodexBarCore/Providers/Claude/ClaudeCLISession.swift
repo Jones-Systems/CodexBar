@@ -503,11 +503,17 @@ actor ClaudeCLISession {
         self.startedAt = Date()
     }
 
+    /// Probes never use MCP tools and are killed on timeout, so they must not start ambient servers from
+    /// `~/.claude.json`, project `.mcp.json`, or any other MCP configuration: a probe that exits while a server is
+    /// still registering can leave that server's shared state wedged for every other Claude or Codex session.
+    /// `--strict-mcp-config` admits only `--mcp-config` servers, and the explicit empty config leaves none.
+    /// `--mcp-config` is variadic, so the boolean flag stays last to end it before any following operand.
+    static let mcpIsolationArguments = ["--mcp-config", #"{"mcpServers":{}}"#, "--strict-mcp-config"]
+
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps
-        // repeated probe launches from registering a fresh empty account session every time. The probe never uses MCP
-        // tools, so ignore ambient MCP configuration rather than waiting for unrelated user servers to initialize.
-        ["--allowed-tools", "", "--strict-mcp-config", "--session-id", sessionID.uuidString.lowercased()]
+        // repeated probe launches from registering a fresh empty account session every time.
+        ["--allowed-tools", ""] + self.mcpIsolationArguments + ["--session-id", sessionID.uuidString.lowercased()]
     }
 
     static func loadOrCreateProbeSessionID(
