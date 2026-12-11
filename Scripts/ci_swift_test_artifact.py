@@ -43,6 +43,9 @@ IDENTITY_FIELDS = frozenset({
 # Apple build identifiers such as 25G83, 25G332 or 25A5316i.
 OS_BUILD_PATTERN = re.compile(r"[0-9]{1,3}[A-Z][0-9]{1,5}[a-z]?")
 PRODUCER_OS_BUILD_ENV = "CODEXBAR_TEST_PRODUCER_OS_BUILD"
+# `fail` (default) refuses OS-build skew; `rebuild` lets an ordinary shard compile locally.
+OS_SKEW_POLICY_ENV = "CODEXBAR_TEST_OS_SKEW_POLICY"
+OS_SKEW_POLICIES = ("fail", "rebuild")
 
 
 def require(condition, message):
@@ -248,13 +251,49 @@ def record_os_build(environment):
         output.write(f"os-build={value}\n")
 
 
+def os_build_mode(producer, shard, policy):
+    """Route one shard: `handoff` restores the producer build, `rebuild` compiles locally.
+
+    Only a well-formed OS build difference under the `rebuild` policy permits local
+    compilation. Every other handoff check (identity, integrity, discovery) stays strict
+    and runs only in `handoff` mode, so corrupt or foreign artifacts still fail.
+    """
+    require(policy in OS_SKEW_POLICIES, "macOS build skew policy is invalid")
+    require(isinstance(producer, str) and OS_BUILD_PATTERN.fullmatch(producer),
+            "producer macOS build version is missing or malformed")
+    require(isinstance(shard, str) and OS_BUILD_PATTERN.fullmatch(shard),
+            "local macOS build version is missing or malformed")
+    if producer == shard:
+        return "handoff"
+    require(policy == "rebuild",
+            f"macOS build mismatch: producer={producer} shard={shard}. "
+            "Rerun all jobs to start a new producer and both shards.")
+    return "rebuild"
+
+
 def check_os_build(environment):
+    policy = environment.get(OS_SKEW_POLICY_ENV, "fail")
+    require(policy in OS_SKEW_POLICIES, "macOS build skew policy is invalid")
     producer = environment.get(PRODUCER_OS_BUILD_ENV, "")
     require(OS_BUILD_PATTERN.fullmatch(producer), "producer macOS build version is missing or malformed")
+    output_path = environment.get("GITHUB_OUTPUT")
+    # A rebuild-capable shard must be able to route later steps; never guess the mode.
+    require(policy == "fail" or output_path, "GITHUB_OUTPUT is required to record the shard build mode")
     local = local_os_build()
-    require(producer == local,
-            f"macOS build mismatch: producer={producer} shard={local}. "
-            "Rerun all jobs to start a new producer and both shards.")
+    mode = os_build_mode(producer, local, policy)
+    if output_path:
+        with open(output_path, "a") as output:
+            output.write(f"mode={mode}\nproducer-os-build={producer}\nshard-os-build={local}\n")
+    if mode == "rebuild":
+        print(f"::warning title=macOS build skew::producer={producer} shard={local}; "
+              "fallback: rebuilt test products on this shard", flush=True)
+        summary = environment.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a") as output:
+                output.write("### macOS build skew\n\n| Field | Value |\n| --- | --- |\n"
+                             f"| Fallback | `rebuilt` |\n| Producer macOS build | `{producer}` |\n"
+                             f"| Shard macOS build | `{local}` |\n\n")
+    return mode
 
 
 def native_precheck(workspace, capture, swift_command=None):

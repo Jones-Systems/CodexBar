@@ -75,7 +75,9 @@ Both must verify static linkage. Release-only compilation is a main/manual check
 
 Selected macOS runs compile test products once in `swift-build-macos`; both shards must verify and
 restore its same-run artifact and use `--skip-build`. A missing, mismatched or invalid handoff fails
-qualification; workers must never fall back to compilation. See [compiled test handoff](docs/ci-test-build-handoff.md).
+qualification; workers must never fall back to compilation. The one exception is a well-formed
+producer/shard macOS build skew on an ordinary shard, which rebuilds locally and records
+`fallback: rebuilt` with both builds. See [compiled test handoff](docs/ci-test-build-handoff.md).
 
 Every other check is advisory, including Jones app/menu candidates, native
 workflow proofs, release artifacts, and manual performance campaigns. An

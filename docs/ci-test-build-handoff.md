@@ -7,12 +7,18 @@ leaves qualification incomplete. No check or compiler coverage becomes advisory.
 
 The producer runs the isolated `Scripts/test.sh --export-build <directory>` path:
 normal SwiftPM build, test discovery, and a complete `.build` archive. Only this
-job restores the existing source/toolchain/profile-qualified build cache, and it
+job restores the existing source/toolchain/profile-qualified build cache (a shard
+restores the same key read-only solely for a macOS build skew rebuild), and it
 saves a new entry only on `main` pushes and manual `seed` campaigns. Pull requests
 restore `main`'s latest entry; their branch-scoped entries served no other pull
 request and evicted the shared cache budget. SwiftPM validates cached inputs
 normally. There is at most one cache writer per run.
-Swift formatting and locale checks run on the producer. The macOS Xcode selection
+Swift formatting and locale checks (`lint-macos`) run on the producer, in the
+background beside the build: `needs: swift-build-macos` waits for the whole producer
+job, so moving the step after the upload alone would not start the shards sooner.
+The formatter installs synchronously first so nothing writes under `.build` while it
+is compiled and archived; a step after the upload waits for the check and fails the
+producer (and therefore the aggregate) on any lint failure. The macOS Xcode selection
 uses `DEVELOPER_DIR` and does not change the runner's global selected Xcode.
 
 Each worker downloads the producer's immutable artifact ID from the current run
@@ -21,17 +27,30 @@ it verifies the producer manifest hash passed through job outputs, the archive's
 SHA256 and size, source commit, Package.swift/Package.resolved/profile-manifest
 hashes, selected profile, workflow run/attempt/ref, toolchain, ARM64 architecture,
 runner compatibility, and canonical checkout path. Discovery must exactly match the
-producer's complete test-ID list. Invalid or missing handoff data fails; there is
-no worker compilation fallback. Invocations without either handoff flag retain
-the existing conservative build and Sparkle discovery recovery.
+producer's complete test-ID list. Invalid or missing handoff data fails; the only
+worker compilation fallback is the macOS build skew described below. Invocations
+without either handoff flag retain the existing conservative build and Sparkle
+discovery recovery.
 Use **rerun all jobs** after a failure: a worker-only rerun cannot accept the
 producer's artifact from an earlier attempt.
 
 Hosted runners with the same label can receive different macOS builds during
-an image rollout. The producer records its macOS build and each worker compares
-it with its own before downloading the archive. A mismatch reports both builds
-and directs the operator to rerun all jobs. Matching builds proceed to artifact
-and native compatibility checks.
+an image rollout. The producer records its macOS build (also part of the artifact
+name) and each worker compares it with its own before downloading the archive.
+Matching builds (`mode=handoff`) proceed to artifact and native compatibility checks.
+On a well-formed mismatch an ordinary shard (`mode=rebuild`) skips the download,
+restores the producer's SwiftPM cache key read-only (with content-verified mtime
+replay), compiles through the conservative non-handoff path and runs its unchanged
+shard partition. It records `fallback: rebuilt` with both builds in a warning
+annotation and the job summary. Malformed or missing build evidence still fails,
+and every non-OS-skew handoff error stays fatal. Manual campaigns keep strict
+refusal (both builds reported, rerun all jobs) so measurements stay comparable.
+On December 11, 2026 producer/shard build skew cost three full reruns (54 minutes).
+
+Ordinary macOS jobs time out after 20 minutes (producer build step 16, shard test
+step 17, including a skew rebuild). Recent ordinary producers took 5-13 minutes
+and shards 6-9 minutes. Manual campaigns, which may run every selection on one
+shard with one group per process, keep 45-minute jobs.
 
 Runner image revisions are retained as provenance. Different revisions require
 matching native OS build and dyld shared-cache UUID, selected SDK/toolchain/helper
