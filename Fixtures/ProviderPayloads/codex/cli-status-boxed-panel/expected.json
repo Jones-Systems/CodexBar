@@ -2,9 +2,9 @@
   "codexCreditLimit": null,
   "credits": 1234.5,
   "fiveHourPercentLeft": 72,
-  "fiveHourResetDescription": "14:05)            │",
-  "fiveHourResetsAtLocal": null,
+  "fiveHourResetDescription": "14:05)",
+  "fiveHourResetsAtLocal": "2026-12-11T14:05:00",
   "weeklyPercentLeft": 91,
-  "weeklyResetDescription": "09:30 on 15 Dec)  │",
-  "weeklyResetsAtLocal": null
+  "weeklyResetDescription": "09:30 on 15 Dec)",
+  "weeklyResetsAtLocal": "2026-12-15T09:30:00"
 }

@@ -123,9 +123,10 @@ public struct CodexStatusProbe {
                 "Run `bun install -g @openai/codex` to continue (update prompt blocking /status).")
         }
         let credits = TextParsing.firstNumber(pattern: #"Credits:\s*([0-9][0-9.,]*)"#, text: clean)
-        // Pull reset info from the same lines that contain the percentages.
-        let fiveLine = TextParsing.firstLine(matching: #"5h limit[^\n]*"#, text: clean)
-        let weekLine = TextParsing.firstLine(matching: #"Weekly limit[^\n]*"#, text: clean)
+        // Pull reset info from the same lines that contain the percentages. A row ends at any line terminator (LF,
+        // CRLF or a lone CR), as `ClaudeStatusProbe` splits rows, so no row reads a later row's reset.
+        let fiveLine = TextParsing.firstLine(matching: #"5h limit[^\r\n]*"#, text: clean)
+        let weekLine = TextParsing.firstLine(matching: #"Weekly limit[^\r\n]*"#, text: clean)
         let fivePct = fiveLine.flatMap(TextParsing.percentLeft(fromLine:))
         let weekPct = weekLine.flatMap(TextParsing.percentLeft(fromLine:))
         let fiveReset = fiveLine.flatMap(TextParsing.resetString(fromLine:))
@@ -147,7 +148,7 @@ public struct CodexStatusProbe {
     }
 
     private static func parseMonthlyCreditLimit(text: String, now: Date) -> CodexCreditLimitSnapshot? {
-        guard let monthlyLine = TextParsing.firstLine(matching: #"Monthly credit limit[^\n]*"#, text: text) else {
+        guard let monthlyLine = TextParsing.firstLine(matching: #"Monthly credit limit[^\r\n]*"#, text: text) else {
             return nil
         }
         guard let limit = TextParsing.firstNumber(
