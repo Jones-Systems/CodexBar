@@ -23,7 +23,8 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 PROBE_DIR = ROOT / "Scripts" / "mutation-probes"
-CATEGORIES = frozenset({"refresh-admission", "cancellation", "generation-guarded-publication", "provider-parsing"})
+CATEGORIES = frozenset({"refresh-admission", "cancellation", "generation-guarded-publication", "provider-parsing",
+                        "account-identity", "quota-window"})
 HEADER_KEYS = ("Mutation-Probe", "Category", "Guard", "Mutation", "Killed-By")
 MAX_CHANGED_LINES = 4
 BUILD_TIMEOUT = 3600

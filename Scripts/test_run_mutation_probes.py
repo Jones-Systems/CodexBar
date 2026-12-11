@@ -71,7 +71,8 @@ class ParseTests(unittest.TestCase):
 
     def test_repository_probes_cover_every_category(self):
         loaded = probes.load_probes()
-        self.assertTrue(5 <= len(loaded) <= 7, [probe.name for probe in loaded])
+        # A small curated set, not generated mutation testing; raise the ceiling deliberately with new probes.
+        self.assertTrue(5 <= len(loaded) <= 12, [probe.name for probe in loaded])
         self.assertEqual({probe.category for probe in loaded}, probes.CATEGORIES)
         self.assertEqual(len({probe.name for probe in loaded}), len(loaded))
 

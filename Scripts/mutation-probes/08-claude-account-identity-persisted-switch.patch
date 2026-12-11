@@ -1,0 +1,17 @@
+Mutation-Probe: claude-account-identity-persisted-switch
+Category: account-identity
+Guard: A Claude account switch away from the persisted identity invalidates that account's cached usage and resets.
+Mutation: the persisted-identity comparison is inverted from `!=` to `==`, so a switch reads as unchanged.
+Killed-By: ClaudeActiveAccountIdentityInvalidationTests
+
+--- a/Sources/CodexBar/UsageStore+ClaudeActiveAccountIdentity.swift
++++ b/Sources/CodexBar/UsageStore+ClaudeActiveAccountIdentity.swift
+@@ -77,7 +77,7 @@
+             observedAccountUuids: observedAccountUuids)
+
+         let changedFromPersistedIdentity = persistedIdentity.map { persisted in
+-            observedIdentities.contains { $0 != persisted }
++            observedIdentities.contains { $0 == persisted }
+         } ?? false
+         let changedDuringFetch = beforeFetch != nil && afterFetch != nil && beforeFetch != afterFetch
+

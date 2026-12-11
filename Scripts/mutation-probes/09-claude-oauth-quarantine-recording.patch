@@ -1,0 +1,17 @@
+Mutation-Probe: claude-oauth-quarantine-recording
+Category: account-identity
+Guard: After an account switch, the rejected Claude credentials file stays quarantined until its fingerprint changes.
+Mutation: quarantine stores `nil` instead of the file fingerprint, so stale OAuth credentials can re-enter.
+Killed-By: ClaudeActiveAccountIdentityInvalidationTests
+
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthCredentials.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthCredentials.swift
+@@ -1804,7 +1804,7 @@
+             self.saveQuarantinedCredentialsFileFingerprint(nil, profileIdentifier: profileIdentifier)
+             return false
+         }
+-        self.saveQuarantinedCredentialsFileFingerprint(fingerprint, profileIdentifier: profileIdentifier)
++        self.saveQuarantinedCredentialsFileFingerprint(nil, profileIdentifier: profileIdentifier)
+         return true
+     }
+
