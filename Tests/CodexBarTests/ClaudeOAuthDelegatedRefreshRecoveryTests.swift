@@ -84,7 +84,7 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                             .withCredentialsURLOverrideForTesting(fileURL) {
                                 // Seed an expired cache entry owned by Claude CLI, so the initial load delegates
                                 // refresh.
-                                ClaudeOAuthCredentialsStore.invalidateCache()
+                                ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                                 let expiredData = self.makeCredentialsData(
                                     accessToken: "expired-token",
                                     expiresAt: Date(timeIntervalSinceNow: -3600))
@@ -92,7 +92,8 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                                 let cacheEntry = ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: expiredData,
                                     storedAt: Date(),
-                                    owner: .claudeCLI)
+                                    owner: .claudeCLI,
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier)
                                 KeychainCacheStore.store(key: cacheKey, entry: cacheEntry)
                                 defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -192,7 +193,7 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                             .withCredentialsURLOverrideForTesting(fileURL) {
                                 // Seed an expired cache entry owned by Claude CLI, so the initial load delegates
                                 // refresh.
-                                ClaudeOAuthCredentialsStore.invalidateCache()
+                                ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                                 let expiredData = self.makeCredentialsData(
                                     accessToken: "expired-token",
                                     expiresAt: Date(timeIntervalSinceNow: -3600))
@@ -200,7 +201,8 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                                 let cacheEntry = ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: expiredData,
                                     storedAt: Date(),
-                                    owner: .claudeCLI)
+                                    owner: .claudeCLI,
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier)
                                 KeychainCacheStore.store(key: cacheKey, entry: cacheEntry)
                                 defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -307,7 +309,7 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                         let fileURL = tempDir.appendingPathComponent("credentials.json")
 
                         await ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
-                            ClaudeOAuthCredentialsStore.invalidateCache()
+                            ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                             let expiredData = self.makeCredentialsData(
                                 accessToken: "expired-token",
                                 expiresAt: Date(timeIntervalSinceNow: -3600))
@@ -315,7 +317,8 @@ struct ClaudeOAuthDelegatedRefreshRecoveryTests {
                             let cacheEntry = ClaudeOAuthCredentialsStore.CacheEntry(
                                 data: expiredData,
                                 storedAt: Date(),
-                                owner: .claudeCLI)
+                                owner: .claudeCLI,
+                                profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier)
                             KeychainCacheStore.store(key: cacheKey, entry: cacheEntry)
                             defer { KeychainCacheStore.clear(key: cacheKey) }
 

@@ -49,7 +49,7 @@ struct ClaudeOAuthCredentialsStoreMCPOnlyGuardTests {
                                     }
                                 #expect(userInitiatedIsMcpOnly)
 
-                                ClaudeOAuthCredentialsStore.invalidateCache()
+                                ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                                 let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
                                 defer { KeychainCacheStore.clear(key: cacheKey) }
                                 KeychainCacheStore.store(
@@ -57,7 +57,8 @@ struct ClaudeOAuthCredentialsStoreMCPOnlyGuardTests {
                                     entry: ClaudeOAuthCredentialsStore.CacheEntry(
                                         data: self.expiredCredentialsData,
                                         storedAt: Date(),
-                                        owner: .claudeCLI))
+                                        owner: .claudeCLI,
+                                        profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                                 do {
                                     _ = try await ClaudeOAuthCredentialsStore.loadWithAutoRefresh(

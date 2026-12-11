@@ -553,6 +553,18 @@ immediate responses and a controlled 0.5-second response delay, beyond the forme
 Capture budgets remain two seconds for profile/reuse and five seconds for overlap. Account, environment,
 launch-count, isolation, and stale-artifact assertions remain independent of the completion condition.
 
+### Ambient provider environment
+
+Agent harnesses often export `CLAUDE_CONFIG_DIR`, and the runner does not remove it. `ClaudeOAuthCredentialsStore`
+APIs and `CacheEntry` default to the process environment, and that variable selects a different credentials
+profile. A fixture must therefore seed, clear, load and assert under one explicit environment. Fixtures that
+load with `[:]` stamp seeded cache entries with `ClaudeOAuthTestProfile.emptyEnvironmentIdentifier`. Store
+fixtures assert through their injected environment, as `ClaudeIdentityFixture.environment` does. To check a test
+change for leaks, run the affected suites twice: once with the provider variables unset, and once with
+`CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME`
+pointing to nonexistent paths, and with fake `ANTHROPIC_API_KEY`, `ANTHROPIC_ADMIN_KEY` and `OPENAI_API_KEY`
+values.
+
 ### Codex credential fixtures
 
 Ordinary tests deny Codex credential-file access at the Codex-owned I/O boundaries, before reads,

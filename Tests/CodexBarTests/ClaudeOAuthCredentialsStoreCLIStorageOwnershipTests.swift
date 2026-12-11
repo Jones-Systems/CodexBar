@@ -105,7 +105,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                 try await ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
                     try await ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                         try await ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                            ClaudeOAuthCredentialsStore.invalidateCache()
+                            ClaudeOAuthCredentialsStore.invalidateCache(environment: environment)
                             let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                                 environment: environment)
                             let profileCacheKey = ClaudeOAuthCredentialsStore.cacheKeyForTesting(
@@ -234,7 +234,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
             try await ClaudeOAuthCredentialsStore.withIsolatedCredentialsFileTrackingForTesting {
                 try await ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                     try await ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                        ClaudeOAuthCredentialsStore.invalidateCache()
+                        ClaudeOAuthCredentialsStore.invalidateCache(environment: environment)
                         let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                             environment: environment)
                         let profileCacheKey = ClaudeOAuthCredentialsStore.cacheKeyForTesting(
@@ -332,7 +332,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                 try ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
                     try ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                         try ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                            ClaudeOAuthCredentialsStore.invalidateCache()
+                            ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                             let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
                             defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -351,7 +351,8 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                                 entry: ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: cachedData,
                                     storedAt: Date(timeIntervalSinceNow: 60),
-                                    owner: .codexbar))
+                                    owner: .codexbar,
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                             let record = try ClaudeOAuthCredentialsStore.loadRecord(
                                 environment: [:],
@@ -387,7 +388,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                 try await ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
                     try await ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                         try await ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                            ClaudeOAuthCredentialsStore.invalidateCache()
+                            ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                             let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
                             defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -402,7 +403,8 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                                 entry: ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: expiredData,
                                     storedAt: Date(timeIntervalSinceNow: 60),
-                                    owner: .codexbar))
+                                    owner: .codexbar,
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                             await ClaudeOAuthRefreshFailureGate.$shouldAttemptOverride.withValue(false) {
                                 do {
@@ -447,7 +449,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                 await ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
                     await ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
                         await ClaudeOAuthCredentialsStore.withKeychainAccessOverrideForTesting(true) {
-                            ClaudeOAuthCredentialsStore.invalidateCache()
+                            ClaudeOAuthCredentialsStore.invalidateCache(environment: environment)
                             let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                                 environment: environment)
                             let cacheKey = ClaudeOAuthCredentialsStore.cacheKeyForTesting(
@@ -507,7 +509,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
             try ClaudeOAuthCredentialsStore.withIsolatedCredentialsFileTrackingForTesting {
                 try ClaudeOAuthCredentialsStore.withIsolatedMemoryCacheForTesting {
                     try ClaudeOAuthCredentialsStore.withCredentialsURLOverrideForTesting(fileURL) {
-                        ClaudeOAuthCredentialsStore.invalidateCache()
+                        ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                         let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                             environment: [:])
                         let cacheKey = ClaudeOAuthCredentialsStore.cacheKeyForTesting(
@@ -587,7 +589,8 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                                 entry: ClaudeOAuthCredentialsStore.CacheEntry(
                                     data: cachedData,
                                     storedAt: Date(),
-                                    owner: .codexbar))
+                                    owner: .codexbar,
+                                    profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                             do {
                                 _ = try ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.never) {
@@ -650,7 +653,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                             await ClaudeOAuthCredentialsStore.withSecurityCLIReadOverrideForTesting(
                                 .data(mcpOAuthOnly))
                             {
-                                ClaudeOAuthCredentialsStore.invalidateCache()
+                                ClaudeOAuthCredentialsStore.invalidateCache(environment: [:])
                                 let cacheKey = KeychainCacheStore.Key.oauth(provider: .claude)
                                 defer { KeychainCacheStore.clear(key: cacheKey) }
 
@@ -663,7 +666,8 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
                                     entry: ClaudeOAuthCredentialsStore.CacheEntry(
                                         data: expiredData,
                                         storedAt: Date(),
-                                        owner: .claudeCLI))
+                                        owner: .claudeCLI,
+                                        profileIdentifier: ClaudeOAuthTestProfile.emptyEnvironmentIdentifier))
 
                                 do {
                                     _ = try await ClaudeOAuthCredentialsStore.loadWithAutoRefresh(
