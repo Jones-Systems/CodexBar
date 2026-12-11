@@ -16,8 +16,7 @@ public enum TextParsing {
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range),
               match.numberOfRanges >= 2,
-              let r = Range(match.range(at: 1), in: text) else { return nil }
-        let raw = String(text[r])
+              let raw = Self.matchedText(match.range(at: 1), in: text) else { return nil }
         return Self.parseNumber(raw)
     }
 
@@ -62,9 +61,8 @@ public enum TextParsing {
     public static func firstLine(matching pattern: String, text: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        guard let match = regex.firstMatch(in: text, options: [], range: range),
-              let r = Range(match.range(at: 0), in: text) else { return nil }
-        return String(text[r])
+        guard let match = regex.firstMatch(in: text, options: [], range: range) else { return nil }
+        return Self.matchedText(match.range(at: 0), in: text)
     }
 
     /// Reads `N% left` from a complete whole number only, never the `500` of `1500%` or the `5` of `12.5%`.
@@ -81,18 +79,30 @@ public enum TextParsing {
         let range = NSRange(line.startIndex..<line.endIndex, in: line)
         guard let match = regex.firstMatch(in: line, options: [], range: range),
               match.numberOfRanges >= 3,
-              let r = Range(match.range(at: 2), in: line)
+              let text = Self.matchedText(match.range(at: 2), in: line)
         else {
             return nil
         }
         // Return the tail text only (drop the "resets" prefix and a bordered card's padding and right border).
-        let tail = self.textBeforeBoxBorder(String(line[r]))
+        let tail = self.textBeforeBoxBorder(text)
         // A "(resets …" cut off before its ")" is incomplete: a truncated or wrapped "(resets 12:03 on 15 Dec)"
         // would otherwise resolve as today's 12:03.
         if match.range(at: 1).location != NSNotFound, !tail.contains(")") {
             return nil
         }
         return tail.isEmpty ? nil : tail
+    }
+
+    /// The text a regex match range covers, read by UTF-16 offset. `Range(_:in:)` returns nil on Linux when either
+    /// end falls inside a grapheme cluster, such as between the `\r` and `\n` of a CRLF line ending, while Darwin
+    /// returns the text; reading offsets gives both platforms the same result.
+    static func matchedText(_ range: NSRange, in text: String) -> String? {
+        guard range.location != NSNotFound else { return nil }
+        let utf16 = text.utf16
+        guard let lower = utf16.index(utf16.startIndex, offsetBy: range.location, limitedBy: utf16.endIndex),
+              let upper = utf16.index(lower, offsetBy: range.length, limitedBy: utf16.endIndex)
+        else { return nil }
+        return String(utf16[lower..<upper])
     }
 
     /// Cuts `text` at its first box-drawing character (U+2500–U+257F, such as a card's `│` border) and trims the

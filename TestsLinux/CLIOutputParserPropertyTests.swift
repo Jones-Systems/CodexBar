@@ -7,8 +7,8 @@ import Testing
 ///
 /// Every case is drawn from a SplitMix64 stream keyed by `(property, case)`, so a failure message's property
 /// number and case index reproduce the exact input on macOS and Linux. The generators cover box borders, ANSI
-/// escapes, truncated lines, Unicode whitespace, malformed percentages and arbitrary UTF-8. No property reads
-/// the wall clock, the network, the Keychain or the file system.
+/// escapes, LF, CRLF and CR line endings, truncated lines, Unicode whitespace, malformed percentages and arbitrary
+/// UTF-8. No property reads the wall clock, the network, the Keychain or the file system.
 struct CLIOutputParserPropertyTests {
     private static let caseCount = 160
 
@@ -287,6 +287,49 @@ struct CLIOutputParserRegressionTests {
         """)
         #expect(snapshot?.sessionPercentLeft == expected)
         #expect(snapshot?.weeklyPercentLeft == 96)
+    }
+
+    /// Found by Linux CI: `Range(_:in:)` returns nil there when a match ends inside a grapheme cluster, such as
+    /// between the `\r` and `\n` of a CRLF line ending, so a CRLF Codex card lost its 5h and weekly rows on Linux
+    /// while Darwin read them. Matches are now read by UTF-16 offset on both platforms.
+    @Test
+    func `TextParsing reads a match that ends inside a grapheme cluster`() {
+        let crlf = "5h limit: [██░] 72% left (resets 14:05)\r\nWeekly limit: [██░] 91% left"
+        let row = TextParsing.firstLine(matching: #"5h limit[^\n]*"#, text: crlf)
+        #expect(row == "5h limit: [██░] 72% left (resets 14:05)\r")
+        #expect(TextParsing.firstNumber(pattern: #"Credits:\s*([0-9]+)"#, text: "Credits: 75\u{20E3} credits") == 75)
+    }
+
+    /// Found by Linux CI with CRLF cards. A lone CR also ends a row now, as `ClaudeStatusProbe` splits rows;
+    /// before, a CR-delimited 5h row ran on into the weekly row and reported the weekly reset as its own.
+    @Test(arguments: ["\n", "\r\n", "\r"], [false, true])
+    func `a Codex status card parses the same with LF, CRLF or CR line endings`(
+        newline: String,
+        bordered: Bool) throws
+    {
+        let now = try #require(CLIDates.calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12)))
+        let rows = [
+            ">_ OpenAI Codex (v0.63.0)",
+            "5h limit:             [███████████████░░░░░] 72% left",
+            "Weekly limit:         [██████████████████░░] 91% left (resets 09:30 on 15 Dec)",
+            "Monthly credit limit: [████████████████░░░░] 80% left",
+            "                      200 of 1,000 credits used",
+            "Credits:              1,234.50 credits",
+        ]
+        let text = rows
+            .map { bordered ? "│ " + $0.padding(toLength: 84, withPad: " ", startingAt: 0) + " │" : $0 }
+            .joined(separator: newline)
+        let expected = CodexFields(
+            credits: 1234.5,
+            fivePercent: 72,
+            fiveReset: nil,
+            fiveResetsAt: nil,
+            weeklyPercent: 91,
+            weeklyReset: "09:30 on 15 Dec)",
+            weeklyResetsAt: CLIDates.calendar.date(from: DateComponents(
+                year: 2026, month: 12, day: 15, hour: 9, minute: 30)),
+            monthly: .init(limit: 1000, used: 200, remainingPercent: 80, resetsAt: nil))
+        #expect(try CodexFields(CodexStatusProbe.parse(text: text, now: now)) == expected)
     }
 }
 
@@ -747,9 +790,12 @@ enum CLIRender {
         "\u{1B}[1;36m", "\u{1B}[4m", "\u{1B}[K",
     ]
 
+    /// Mostly LF, as terminals print, with CRLF (a PTY's ONLCR output) and lone CR rows mixed in.
+    static let lineEndings = ["\n", "\n", "\n", "\n", "\n", "\n", "\n", "\r\n", "\r\n", "\r"]
+
     static func render(_ rows: [String], bordered: Bool, _ rng: inout PropertyRNG) -> String {
         let ansi = rng.chance(50)
-        let newline = rng.chance(20) ? "\r\n" : "\n"
+        let newline = rng.pick(Self.lineEndings)
         let width = (rows.map(\.count).max() ?? 0) + rng.int(1...6)
         let style = rng.pick(self.borderStyles)
         let lead = String(repeating: " ", count: rng.int(1...2))
