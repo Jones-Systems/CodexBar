@@ -1,0 +1,17 @@
+Mutation-Probe: refresh-cancellation-shared-waiter
+Category: cancellation
+Guard: Cancelling one waiter cancels the shared refresh task only after the last waiter leaves.
+Mutation: the `waiterIDs.isEmpty` condition is dropped, so any cancelled waiter cancels shared work.
+Killed-By: ProviderRefreshCoordinatorTests
+
+--- a/Sources/CodexBar/ProviderRefreshCoordinator.swift
++++ b/Sources/CodexBar/ProviderRefreshCoordinator.swift
+@@ -155,7 +155,7 @@
+     func cancelWaiter(_ waiterID: UInt64) {
+         let taskToCancel = self.lock.withLock {
+             guard self.waiterIDs.remove(waiterID) != nil else { return nil as Task<Void, Never>? }
+-            return self.waiterIDs.isEmpty && !self.completed ? self.task : nil
++            return !self.completed ? self.task : nil
+         }
+         taskToCancel?.cancel()
+     }

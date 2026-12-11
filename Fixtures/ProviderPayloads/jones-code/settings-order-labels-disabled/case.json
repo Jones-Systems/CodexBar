@@ -1,0 +1,6 @@
+{
+  "home": "/fixture/home",
+  "input": "settings.json",
+  "parser": "jones-code-settings",
+  "settingsPath": "/fixture/home/.t3/userdata/settings.json"
+}

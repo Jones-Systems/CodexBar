@@ -1,0 +1,22 @@
+{
+  "extraRateWindows": null,
+  "identity": {
+    "accountEmail": null,
+    "accountOrganization": null,
+    "loginMethod": "Claude Max 5x"
+  },
+  "primary": null,
+  "providerCost": null,
+  "secondary": {
+    "isSyntheticPlaceholder": false,
+    "resetsAt": "2026-12-11T23:00:00Z",
+    "usedPercent": 4.0,
+    "windowMinutes": 10080
+  },
+  "tertiary": {
+    "isSyntheticPlaceholder": false,
+    "resetsAt": "2026-12-11T23:00:00Z",
+    "usedPercent": 1.0,
+    "windowMinutes": 10080
+  }
+}

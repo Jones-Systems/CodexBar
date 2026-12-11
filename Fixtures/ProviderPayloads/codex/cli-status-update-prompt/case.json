@@ -1,0 +1,5 @@
+{
+  "input": "input.txt",
+  "now": "2026-12-11T12:00",
+  "parser": "codex-cli-status"
+}

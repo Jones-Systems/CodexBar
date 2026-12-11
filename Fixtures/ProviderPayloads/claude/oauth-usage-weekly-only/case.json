@@ -1,0 +1,5 @@
+{
+  "input": "input.json",
+  "parser": "claude-oauth-usage",
+  "rateLimitTier": "default_claude_max_5x"
+}

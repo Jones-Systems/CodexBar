@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "CodexBarCore.CodexStatusProbeError",
+    "value": "updateRequired(\"Run `bun install -g @openai/codex` to continue (update prompt blocking /status).\")"
+  }
+}

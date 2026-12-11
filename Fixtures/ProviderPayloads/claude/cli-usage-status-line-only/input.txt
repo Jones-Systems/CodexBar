@@ -1,0 +1,6 @@
+Claude Code v2.1.29
+22:47 |  | Opus 4.5 | default | ░░░░░░░░░░ 0%  ◯ /ide for Visual Studio Code
+
+Settings:  Status   Config   Usage  (tab to cycle)
+
+Esc to cancel

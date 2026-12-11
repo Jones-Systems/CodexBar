@@ -1,0 +1,8 @@
+✨⬆️ Update available! 0.63.0 -> 0.64.0
+Run bun install -g @openai/codex to update.
+
+› 1. Update now (runs `bun install -g @openai/codex`)
+  2. Skip
+  3. Skip until next version
+
+  Press enter to continue

@@ -1,0 +1,4 @@
+{
+  "input": "input.txt",
+  "parser": "claude-cli-usage"
+}

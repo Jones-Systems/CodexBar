@@ -1,0 +1,12 @@
+[2mSettings:[22m  Status   Config   [1mUsage[22m
+Resume session
+Session ID: 00000000-0000-4000-8000-000000000000
+
+[1mCurrent week (all models)[22m
+[38;5;153m██████████████████████████████████████████████[39m░░░░  4% used
+[2mResets Fri 6:59pm (America/New_York)[22m
+
+[1mCurrent week (Fable only)[22m
+[38;5;153m█████████████████████████████████████████████████[39m░  1% used
+[2mResets Fri 6:59pm (America/New_York)[22m
+Esc to close session
