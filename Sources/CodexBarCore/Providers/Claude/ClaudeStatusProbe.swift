@@ -546,8 +546,9 @@ extension ClaudeStatusProbe {
             return nil
         }
 
-        // Allow optional Unicode whitespace before % to handle CLI formatting changes.
-        let pattern = #"([0-9]{1,3}(?:\.[0-9]+)?)\p{Zs}*%"#
+        // Allow optional Unicode whitespace before % to handle CLI formatting changes. The lookbehind reads only a
+        // complete number, never the `050` of `1050%` or the `5` of `1,5%`.
+        let pattern = #"(?<![0-9.,])([0-9]{1,3}(?:\.[0-9]+)?)\p{Zs}*%"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
         let range = NSRange(line.startIndex..<line.endIndex, in: line)
         guard let match = regex.firstMatch(in: line, options: [], range: range),
@@ -980,7 +981,8 @@ extension ClaudeStatusProbe {
 
     private static func cleanResetLine(_ raw: String) -> String {
         // TTY capture sometimes appends a stray ")" at line ends; trim it to keep snapshots stable.
-        var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A bordered panel row also ends in padding and the card's right border (`│`); drop both.
+        var cleaned = TextParsing.textBeforeBoxBorder(raw)
         cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: " )"))
         cleaned = cleaned.replacingOccurrences(
             of: #"(?i)\b([A-Za-z]{3}\s+\d{1,2})\s+t\s+(\d)"#,
