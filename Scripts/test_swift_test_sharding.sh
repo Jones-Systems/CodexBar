@@ -357,6 +357,7 @@ grep -Fq "Recovered SwiftPM Sparkle test runtime; retrying discovery once." \
 unset FAKE_SWIFT_BIN_PATH
 
 python3 -B "${ROOT_DIR}/Scripts/test_swift_test_evidence.py"
+python3 -B "${ROOT_DIR}/Scripts/test_ci_shard_weights.py"
 python3 "${ROOT_DIR}/Scripts/test_swift_test_process_cleanup.py"
 
 python3 - "${BASH_SOURCE[0]}" "${TEMP_DIR}" <<'PY'

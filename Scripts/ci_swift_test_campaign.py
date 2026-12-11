@@ -55,6 +55,66 @@ GROUP_SIZES = ("4", "12", ORDINARY_GROUP_SIZE)
 # shard's selections) is unchanged; three groups per launch removes ~2/3 of the ~4 s
 # per-process startup. Manual campaign arms keep one group per process.
 ORDINARY_GROUPS_PER_PROCESS = 3
+# Recorded hosted macOS wall time per test selection. Shards are packed by group cost
+# (longest first, onto the least-loaded shard) instead of round-robin, which had left
+# one shard about 45 s slower. Group membership and batching are unchanged.
+SHARD_WEIGHTS = Path(__file__).resolve().with_name("test_shard_weights.json")
+SHARD_WEIGHTS_SCHEMA = "codexbar.swift-test-shard-weights/v1"
+
+
+def load_shard_weights(path=SHARD_WEIGHTS):
+    """Return (milliseconds per selection, milliseconds per group) or None without a recording."""
+    try:
+        document = json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        return None
+    require(isinstance(document, dict) and document.get("schema") == SHARD_WEIGHTS_SCHEMA,
+            "unknown shard weights schema")
+    selections, overhead = document.get("selection_milliseconds"), document.get("group_overhead_milliseconds")
+    require(isinstance(selections, dict) and selections
+            and all(isinstance(name, str) and type(value) is int and value >= 0
+                    for name, value in selections.items()), "invalid shard selection weights")
+    require(type(overhead) is int and overhead >= 0, "invalid shard group overhead")
+    return selections, overhead
+
+
+def group_costs(groups, weights):
+    """Recorded cost per group of selection names, or None when nothing was recorded.
+
+    A selection without a recording costs the recorded mean, so a new group weighs its
+    size; integer milliseconds keep the packing identical on every host.
+    """
+    if weights is None:
+        return None
+    selections, overhead = weights
+    if not any(name in selections for group in groups for name in group):
+        return None
+    unknown = sum(selections.values()) // len(selections)
+    return [overhead + sum(selections.get(name, unknown) for name in group) for group in groups]
+
+
+def shard_assignment(groups, shard_count, weights):
+    """Shard index for each group: longest recorded cost first onto the least-loaded shard.
+
+    Ties go to the earlier group and the lower shard. Without any recorded selection the
+    groups stay round-robin, the equal-count partition used before recordings existed.
+    """
+    require(isinstance(shard_count, int) and shard_count >= 1, "shard count must be positive")
+    costs = group_costs(groups, weights)
+    if costs is None:
+        return [number % shard_count for number in range(len(groups))]
+    loads, assignment = [0] * shard_count, [0] * len(groups)
+    for number in sorted(range(len(groups)), key=lambda item: (-costs[item], item)):
+        shard = min(range(shard_count), key=lambda item: (loads[item], item))
+        loads[shard] += costs[number]
+        assignment[number] = shard
+    return assignment
+
+
+def shard_partition(groups, shard_index, shard_count, weights):
+    """One shard's groups, in their original order so consecutive batching is unchanged."""
+    assignment = shard_assignment(groups, shard_count, weights)
+    return [group for number, group in enumerate(groups) if assignment[number] == shard_index]
 
 
 def group_timeout(group_size):
@@ -473,7 +533,7 @@ def verify(root):
     inventory = selected_inventory(discovery)
     size, index, count = context["group_size"], context["shard_index"], context["shard_count"]
     groups = [inventory[offset:offset + size] for offset in range(0, len(inventory), size)]
-    groups = [group for number, group in enumerate(groups) if number % count == index]
+    groups = shard_partition(groups, index, count, load_shard_weights())
     require(selection["groups"] == groups and selection["shard_index"] == index
             and selection["shard_count"] == count, "selected partition differs from complete discovery")
     require(selection["sha256"] == digest(name for group in groups for name in group), "selection digest mismatch")
