@@ -3,8 +3,12 @@
 
 from __future__ import annotations
 
-import hashlib
 import argparse
+import collections
+import concurrent.futures
+import gzip
+import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -16,7 +20,9 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
+import zlib
 
 from test_profiles import manifest_digest, selected_profile
 
@@ -32,6 +38,11 @@ MAX_PAYLOAD_BYTES = 12 * 1024 ** 3
 MAX_ARCHIVE_BYTES = 4 * 1024 ** 3
 MAX_MANIFEST_BYTES = 16 * 1024 ** 2
 RESERVE_BYTES = 2 * 1024 ** 3
+COMPRESS_BLOCK_BYTES = 2 * 1024 ** 2
+STREAM_BUFFER_BYTES = 1024 ** 2
+EXTRACT_INLINE_MAX_BYTES = 2 * 1024 ** 2
+EXTRACT_MAX_INFLIGHT = 32
+ARCHIVE_MAX_WORKERS = 4
 # upload-artifact excludes hidden ancestors by default. Keep this owned root visible;
 # the workflow uploads only the two named payload files, never the whole workspace.
 ROOT_PREFIX = "swift-test-build-"
@@ -84,11 +95,22 @@ def identity(workspace, environment, swift_command, capture):
         result.check_returncode()
         return result.stdout.strip()
 
-    source = output(["git", "--no-optional-locks", "rev-parse", "HEAD"])
+    commands = (
+        ["git", "--no-optional-locks", "rev-parse", "HEAD"],
+        ["git", "--no-optional-locks", "diff", "--quiet", "HEAD", "--"],
+        ["/usr/bin/xcodebuild", "-version"],
+        [*swift_command, "--version"],
+        [*swift_command, "package", "--version"],
+    )
+    if getattr(capture, "_thread_safe", False):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(commands)) as pool:
+            futures = [pool.submit(output, command) for command in commands]
+            outputs = [future.result() for future in futures]
+    else:
+        outputs = [output(command) for command in commands]
+    source = outputs[0]
     require(source == environment["GITHUB_SHA"], "checkout differs from workflow source")
-    output(["git", "--no-optional-locks", "diff", "--quiet", "HEAD", "--"])
-    versions = [output(["/usr/bin/xcodebuild", "-version"]),
-                output([*swift_command, "--version"]), output([*swift_command, "package", "--version"])]
+    versions = outputs[2:]
     toolchain = hashlib.sha256(("\n".join(versions) + "\n").encode()).hexdigest()
     require(toolchain == environment.get("CODEXBAR_TEST_TOOLCHAIN_ID"), "toolchain fingerprint differs")
     return {
@@ -135,68 +157,191 @@ def link_target(name, raw):
     return target
 
 
-def inventory(build):
+def _archive_workers():
+    return min(ARCHIVE_MAX_WORKERS, max(1, os.cpu_count() or 1))
+
+
+def _compress_gzip_member(data):
+    compressor = zlib.compressobj(1, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
+    return compressor.compress(data) + compressor.flush()
+
+
+class _ParallelGzipHashWriter:
+    """Stream tar bytes into standard concatenated RFC 1952 gzip members while hashing."""
+
+    def __init__(self, path, max_bytes, *, workers=None, block_bytes=COMPRESS_BLOCK_BYTES):
+        self._file = path.open("wb")
+        self._max_bytes = max_bytes
+        self._block_bytes = block_bytes
+        self._hasher = hashlib.sha256()
+        self.compressed_bytes = 0
+        self.uncompressed_bytes = 0
+        self._buffer = bytearray()
+        worker_count = _archive_workers() if workers is None else max(1, workers)
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=worker_count)
+        self._pending = collections.deque()
+        self._max_inflight = worker_count * 2
+        self._closed = False
+
+    def _drain_one(self):
+        compressed = self._pending.popleft().result()
+        self.compressed_bytes += len(compressed)
+        require(self.compressed_bytes <= self._max_bytes, "compressed build budget exceeded")
+        self._file.write(compressed)
+        self._hasher.update(compressed)
+
+    def _submit(self, chunk):
+        self._pending.append(self._pool.submit(_compress_gzip_member, chunk))
+        while self._pending and (len(self._pending) >= self._max_inflight or self._pending[0].done()):
+            self._drain_one()
+
+    def write(self, data):
+        view = memoryview(data)
+        length = len(view)
+        if not length:
+            return 0
+        self.uncompressed_bytes += length
+        block = self._block_bytes
+        if not self._buffer and length >= block:
+            offset = 0
+            while length - offset >= block:
+                self._submit(bytes(view[offset:offset + block]))
+                offset += block
+            if offset < length:
+                self._buffer.extend(view[offset:])
+            return length
+        self._buffer.extend(view)
+        while len(self._buffer) >= block:
+            chunk = bytes(self._buffer[:block])
+            del self._buffer[:block]
+            self._submit(chunk)
+        return length
+
+    def tell(self):
+        return self.uncompressed_bytes
+
+    def flush(self):
+        pass
+
+    def close(self, *, abort=False):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if not abort:
+                if self._buffer or self.uncompressed_bytes == 0:
+                    self._submit(bytes(self._buffer))
+                    self._buffer.clear()
+                while self._pending:
+                    self._drain_one()
+        finally:
+            self._pool.shutdown(wait=True, cancel_futures=abort)
+            self._file.close()
+
+    @property
+    def hexdigest(self):
+        return self._hasher.hexdigest()
+
+
+def _inventory_with_stats(build):
     require(build.is_dir() and not build.is_symlink(), "producer build tree is absent or symlinked")
-    entries = [build]
+    entries = [(build, build.lstat())]
     pending = [build]
     total = 0
+    has_xctest = False
+    has_description = False
     while pending:
         directory = pending.pop()
-        for path in sorted(directory.iterdir()):
-            info = path.lstat()
-            require(stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode),
+        with os.scandir(directory) as listing:
+            children = sorted(listing, key=lambda item: item.name)
+        for child in children:
+            path = Path(child.path)
+            info = child.stat(follow_symlinks=False)
+            mode = info.st_mode
+            require(stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode),
                     "unsupported producer build entry")
-            entries.append(path)
+            entries.append((path, info))
             require(len(entries) <= MAX_ENTRIES, "build tree entry budget exceeded")
-            if stat.S_ISREG(info.st_mode):
+            if stat.S_ISREG(mode):
                 total += info.st_size
                 require(total <= MAX_PAYLOAD_BYTES, "build tree byte budget exceeded")
-            elif stat.S_ISDIR(info.st_mode):
+                if child.name == "description.json":
+                    has_description = True
+            elif stat.S_ISDIR(mode):
                 pending.append(path)
+                if child.name.endswith(".xctest"):
+                    has_xctest = True
             else:
-                require(path.resolve(strict=True).is_relative_to(build), "producer symlink escapes build tree")
-    require(any(path.name.endswith(".xctest") and path.is_dir() for path in entries),
-            "producer has no built XCTest bundle")
-    require(any(path.name == "description.json" for path in entries), "SwiftPM build description is absent")
+                resolved = path.resolve(strict=True)
+                require(resolved.is_relative_to(build), "producer symlink escapes build tree")
+                if child.name.endswith(".xctest") and resolved.is_dir():
+                    has_xctest = True
+                if child.name == "description.json":
+                    has_description = True
+    require(has_xctest, "producer has no built XCTest bundle")
+    require(has_description, "SwiftPM build description is absent")
     return entries, total
+
+
+def inventory(build):
+    entries, total = _inventory_with_stats(build)
+    return [path for path, _ in entries], total
+
+
+def _write_archive(workspace, archive_path, entries):
+    writer = _ParallelGzipHashWriter(archive_path, MAX_ARCHIVE_BYTES)
+    workspace_prefix = str(workspace)
+    prefix_len = len(workspace_prefix) + (0 if workspace_prefix.endswith("/") else 1)
+    aborted = True
+    try:
+        with tarfile.open(fileobj=writer, mode="w", copybufsize=STREAM_BUFFER_BYTES) as archive:
+            for path, st in entries:
+                name = str(path)[prefix_len:]
+                member_path(name)
+                info = tarfile.TarInfo(name)
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                info.mode = stat.S_IMODE(st.st_mode) & 0o777
+                info.mtime = int(st.st_mtime)
+                if stat.S_ISLNK(st.st_mode):
+                    # SwiftPM can cache absolute links; the same build-tree target is portable within this archive.
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = os.path.relpath(path.resolve(strict=True), path.parent)
+                    link_target(name, info.linkname)
+                    archive.addfile(info)
+                elif stat.S_ISREG(st.st_mode):
+                    info.type, info.linkname = tarfile.REGTYPE, ""
+                    with path.open("rb") as content:
+                        actual_size = os.fstat(content.fileno()).st_size
+                        require(actual_size == st.st_size, "producer build file changed during export")
+                        info.size = actual_size
+                        archive.addfile(info, content)
+                else:
+                    info.type, info.linkname = tarfile.DIRTYPE, ""
+                    archive.addfile(info)
+        writer.close(abort=False)
+        aborted = False
+        return writer.hexdigest, writer.compressed_bytes
+    finally:
+        if aborted:
+            writer.close(abort=True)
 
 
 def export_build(workspace, root, current, test_ids, *, resolve_native_runtime=None):
     root = transfer_root(workspace, str(root))
     require(not any(root.iterdir()), "build transfer output must be empty")
     discovery = test_manifest(test_ids)
-    entries, total = inventory(workspace / ".build")
+    entries, total = _inventory_with_stats(workspace / ".build")
     # gzip can slightly expand incompressible input; include tar headers and its worst-case overhead.
     estimate = total + total // 100 + len(entries) * 2048 + 1024 ** 2
     require(shutil.disk_usage(root).free >= RESERVE_BYTES + min(estimate, MAX_ARCHIVE_BYTES),
             "insufficient storage for build archive and residual reserve")
     try:
-        with tarfile.open(root / ARCHIVE, "w:gz", compresslevel=1) as archive:
-            for path in entries:
-                name = path.relative_to(workspace).as_posix()
-                member_path(name)
-                info = archive.gettarinfo(str(path), arcname=name)
-                info.uid = info.gid = 0
-                info.uname = info.gname = ""
-                info.mode &= 0o777
-                if path.is_symlink():
-                    # SwiftPM can cache absolute links; the same build-tree target is portable within this archive.
-                    info.linkname = os.path.relpath(path.resolve(strict=True), path.parent)
-                    link_target(name, info.linkname)
-                    archive.addfile(info)
-                elif path.is_file():
-                    info.type, info.linkname = tarfile.REGTYPE, ""
-                    info.size = path.stat().st_size
-                    with path.open("rb") as content:
-                        archive.addfile(info, content)
-                else:
-                    archive.addfile(info)
-                require((root / ARCHIVE).stat().st_size <= MAX_ARCHIVE_BYTES, "compressed build budget exceeded")
-        archive_sha256 = sha256(root / ARCHIVE)
+        archive_sha256, archive_bytes = _write_archive(workspace, root / ARCHIVE, entries)
         native_runtime = resolve_native_runtime() if resolve_native_runtime is not None else None
         manifest = {
             "schema": SCHEMA, "identity": current, "archive_sha256": archive_sha256,
-            "archive_bytes": (root / ARCHIVE).stat().st_size, "payload_bytes": total,
+            "archive_bytes": archive_bytes, "payload_bytes": total,
             "entries": len(entries), "test_ids": test_ids, "discovery_sha256": discovery,
         }
         if native_runtime is not None:
@@ -206,7 +351,7 @@ def export_build(workspace, root, current, test_ids, *, resolve_native_runtime=N
         require(len(encoded) <= MAX_MANIFEST_BYTES, "build manifest budget exceeded")
         with (root / MANIFEST).open("xb") as output:
             output.write(encoded)
-        return manifest, sha256(root / MANIFEST)
+        return manifest, hashlib.sha256(encoded).hexdigest()
     except BaseException:
         for name in (MANIFEST, ARCHIVE):
             (root / name).unlink(missing_ok=True)
@@ -416,48 +561,136 @@ def read_manifest(root, expected_sha256, current, native_state=None):
     return manifest
 
 
+def _write_extracted_bytes(path, data, mode):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            written += os.write(fd, view[written:])
+        os.fchmod(fd, mode)
+    finally:
+        os.close(fd)
+
+
+def _write_extracted_stream(path, content, expected_size, mode):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            fd = None
+            written = 0
+            while chunk := content.read(STREAM_BUFFER_BYTES):
+                output.write(chunk)
+                written += len(chunk)
+            require(written == expected_size, "truncated archive member")
+            os.fchmod(output.fileno(), mode)
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def extract_build(archive_path, destination, manifest):
-    seen = {}
+    seen_kind = {}
+    required_dirs = set()
+    created_dirs = set()
     links = []
     total = 0
-    with tarfile.open(archive_path, "r:gz") as archive:
-        # Inspect before creating files; tarfile.extract/extractall are deliberately never used.
-        for info in archive:
-            path = member_path(info.name)
-            require(info.name not in seen, "duplicate archive member")
-            require(info.isdir() or info.isreg() or info.issym(), "unsupported archive member type")
-            require(info.mode & ~0o777 == 0, "unsafe archive mode")
-            require(info.size >= 0 and (info.isreg() or info.size == 0), "invalid archive member size")
-            total += info.size
-            seen[info.name] = info
-            require(len(seen) <= manifest["entries"] and total <= manifest["payload_bytes"],
-                    "archive exceeds declared budget")
-            if info.issym():
-                links.append((path, link_target(info.name, info.linkname)))
-        require(len(seen) == manifest["entries"] and total == manifest["payload_bytes"],
+    errors = []
+    error_lock = threading.Lock()
+    sem = threading.BoundedSemaphore(EXTRACT_MAX_INFLIGHT)
+
+    def ensure_dir(rel_dir):
+        if rel_dir and rel_dir != "." and rel_dir not in created_dirs:
+            (destination / rel_dir).mkdir(parents=True, exist_ok=True)
+            cur = rel_dir
+            while cur and cur != "." and cur not in created_dirs:
+                created_dirs.add(cur)
+                cur = posixpath.dirname(cur)
+
+    def write_task(target_path, payload, mode):
+        try:
+            _write_extracted_bytes(target_path, payload, mode)
+        except BaseException as exc:
+            with error_lock:
+                errors.append(exc)
+        finally:
+            sem.release()
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=_archive_workers())
+    aborted = True
+    try:
+        # Single-pass streaming into the owned staging directory; tarfile.extract/extractall are never used.
+        # Every member, ancestor, mode, and budget check runs before writing, and symlinks are created last.
+        with gzip.open(archive_path, "rb") as gz:
+            buffered = io.BufferedReader(gz, buffer_size=STREAM_BUFFER_BYTES)
+            with tarfile.open(fileobj=buffered, mode="r|", copybufsize=STREAM_BUFFER_BYTES) as archive:
+                for info in archive:
+                    if errors:
+                        raise errors[0]
+                    name = info.name
+                    path = member_path(name)
+                    require(name not in seen_kind, "duplicate archive member")
+                    is_dir = info.isdir()
+                    is_reg = info.isreg()
+                    is_sym = info.issym()
+                    require(is_dir or is_reg or is_sym, "unsupported archive member type")
+                    require(info.mode & ~0o777 == 0, "unsafe archive mode")
+                    require(info.size >= 0 and (is_reg or info.size == 0), "invalid archive member size")
+
+                    parent = posixpath.dirname(name)
+                    while parent and parent != ".":
+                        parent_kind = seen_kind.get(parent)
+                        if parent_kind is not None:
+                            require(parent_kind == "d", "archive member has a non-directory ancestor")
+                        if parent in required_dirs:
+                            break
+                        required_dirs.add(parent)
+                        parent = posixpath.dirname(parent)
+                    if not is_dir:
+                        require(name not in required_dirs, "archive member has a non-directory ancestor")
+
+                    total += info.size
+                    seen_kind[name] = "d" if is_dir else ("f" if is_reg else "l")
+                    require(len(seen_kind) <= manifest["entries"] and total <= manifest["payload_bytes"],
+                            "archive exceeds declared budget")
+
+                    if is_dir:
+                        ensure_dir(name)
+                    elif is_reg:
+                        ensure_dir(posixpath.dirname(name))
+                        dest_path = destination / name
+                        with archive.extractfile(info) as content:
+                            if info.size <= EXTRACT_INLINE_MAX_BYTES:
+                                data = content.read()
+                                require(len(data) == info.size, "truncated archive member")
+                                sem.acquire()
+                                if errors:
+                                    sem.release()
+                                    raise errors[0]
+                                pool.submit(write_task, dest_path, data, info.mode)
+                            else:
+                                _write_extracted_stream(dest_path, content, info.size, info.mode)
+                    else:
+                        links.append((path, info.linkname, link_target(name, info.linkname)))
+        pool.shutdown(wait=True)
+        aborted = False
+        if errors:
+            raise errors[0]
+        require(len(seen_kind) == manifest["entries"] and total == manifest["payload_bytes"],
                 "archive differs from declared inventory")
-        require(".build" in seen and seen[".build"].isdir(), "archive build root is absent")
-        for name in seen:
-            for parent in PurePosixPath(name).parents:
-                if str(parent) in seen:
-                    require(seen[str(parent)].isdir(), "archive member has a non-directory ancestor")
-        for _, target in links:
-            require(target in seen, "archive symlink target is absent")
-        for info in seen.values():
-            path = destination / info.name
-            if info.isdir():
-                path.mkdir(parents=True, exist_ok=True)
-            elif info.isreg():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with archive.extractfile(info) as content, path.open("xb") as output:
-                    shutil.copyfileobj(content, output, 1024 ** 2)
-                os.chmod(path, info.mode)
-        for path, _ in links:
-            (destination / path).parent.mkdir(parents=True, exist_ok=True)
-            (destination / path).symlink_to(seen[str(path)].linkname)
-        for path, _ in links:
-            require((destination / path).resolve(strict=True).is_relative_to(destination / ".build"),
+        require(seen_kind.get(".build") == "d", "archive build root is absent")
+        for _, _, target in links:
+            require(target in seen_kind, "archive symlink target is absent")
+        for path, raw_linkname, _ in links:
+            ensure_dir(posixpath.dirname(str(path)))
+            (destination / path).symlink_to(raw_linkname)
+        build_dest = (destination / ".build").resolve(strict=True)
+        for path, _, _ in links:
+            require((destination / path).resolve(strict=True).is_relative_to(build_dest),
                     "archive symlink chain escapes build tree")
+    finally:
+        if aborted:
+            pool.shutdown(wait=True, cancel_futures=True)
 
 
 def restore_build(workspace, root, expected_sha256, current, native_state=None, native_observer=None):
