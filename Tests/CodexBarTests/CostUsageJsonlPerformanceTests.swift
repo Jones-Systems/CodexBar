@@ -52,17 +52,17 @@ struct CostUsageJsonlPerformanceTests {
         var confirmationPass = 0
         while currentFastest >= baselineFastest, confirmationPass < 2 {
             confirmationPass += 1
-            currentFastest = min(
+            currentFastest = try min(
                 currentFastest,
-                try fastestScanDurationNanoseconds(
+                fastestScanDurationNanoseconds(
                     runs: 1,
                     fileURL: fileURL,
                     maxLineBytes: maxLineBytes,
                     prefixBytes: prefixBytes,
                     scanner: CostUsageJsonl.scan))
-            baselineFastest = min(
+            baselineFastest = try min(
                 baselineFastest,
-                try fastestScanDurationNanoseconds(
+                fastestScanDurationNanoseconds(
                     runs: 1,
                     fileURL: fileURL,
                     maxLineBytes: maxLineBytes,

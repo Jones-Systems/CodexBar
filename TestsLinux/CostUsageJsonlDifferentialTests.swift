@@ -130,7 +130,9 @@ struct CostUsageJsonlDifferentialTests {
         let sizes = [chunk - 1, chunk, chunk + 1, 2 * chunk + 1]
         for length in sizes {
             // The first LF falls immediately before, at, or after a read boundary.
-            let text = "{\"body\":\"" + String(repeating: "x", count: length - 12) + "\"}\r\n\n{\"next\":true}\n{\"partial\":\"\\u12"
+            let text = "{\"body\":\""
+                + String(repeating: "x", count: length - 12)
+                + "\"}\r\n\n{\"next\":true}\n{\"partial\":\"\\u12"
             let data = Data(text.utf8)
             try data.write(to: file)
             let splits = Array(Set([chunk - 1, chunk, chunk + 1, data.count])).sorted()
@@ -246,7 +248,7 @@ struct CostUsageJsonlDifferentialTests {
         // Budget runs ending exactly at complete EOF, and time-stop precedence over EOF commit.
         // Cover all 9 suffixes while running the full 3x3 prefix/stop grid on both a complete ("{}")
         // and incomplete ("{") value (18 + 14 = 32 full-256 KiB comparisons).
-        let fullGridSuffixes: Set<String> = ["{}", "{"]
+        let fullGridSuffixes: Set = ["{}", "{"]
         let fullGridPairs: [(Int, Int?)] = [0, 64, chunk * 2].flatMap { prefix in
             [nil, 1, 2].map { (prefix, $0) }
         }
