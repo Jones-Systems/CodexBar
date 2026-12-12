@@ -3120,7 +3120,15 @@ struct ProviderArchitectureGatekeeperTests {
         allowedConstructs: [AllowedProviderConstruct],
         suppressedReferences: [SuppressedProviderReference] = []) -> [String]
     {
-        let lines = file.source.components(separatedBy: .newlines)
+        guard !self.canSkipAnalysis(
+            file: file,
+            providerIDs: providerIDs,
+            allowedConstructs: allowedConstructs,
+            suppressedReferences: suppressedReferences)
+        else {
+            return []
+        }
+        let lines = file.source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         var references = self.providerReferences(in: lines, providerIDs: providerIDs)
         var failures: [String] = []
         var usedSuppressions: Set<String> = []
@@ -3165,7 +3173,6 @@ struct ProviderArchitectureGatekeeperTests {
         }
         references.removeAll { $0.providerOccurrences.isEmpty }
         let clusters = self.providerReferenceClusters(references)
-        let markerLines = lines.indices.filter { self.providerMarkerReason(in: lines[$0]) != nil }
         var allowedClusterIndices: Set<Int> = []
 
         for construct in allowedConstructs {
@@ -3221,10 +3228,48 @@ struct ProviderArchitectureGatekeeperTests {
             }
         }
 
+        failures.append(contentsOf: self.unjustifiedClusterFailures(
+            file: file,
+            lines: lines,
+            clusters: clusters,
+            allowedClusterIndices: allowedClusterIndices))
+
+        return failures
+    }
+
+    private static func canSkipAnalysis(
+        file: SourceFile,
+        providerIDs: Set<String>,
+        allowedConstructs: [AllowedProviderConstruct],
+        suppressedReferences: [SuppressedProviderReference]) -> Bool
+    {
+        guard allowedConstructs.isEmpty, suppressedReferences.isEmpty else { return false }
+        if providerIDs.isEmpty {
+            return true
+        }
+        guard providerIDs.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { $0 < 0x80 } }) else {
+            return false
+        }
+        return !self.containsAnyASCIIProviderIDCaseInsensitive(providerIDs, in: file.source)
+    }
+
+    private static func unjustifiedClusterFailures(
+        file: SourceFile,
+        lines: [String],
+        clusters: [ProviderReferenceCluster],
+        allowedClusterIndices: Set<Int>) -> [String]
+    {
+        guard clusters.indices.contains(where: { !allowedClusterIndices.contains($0) }) else {
+            return []
+        }
+        let markerLines = lines.indices.filter { self.providerMarkerReason(in: lines[$0]) != nil }
+        var failures: [String] = []
         var usedMarkers: Set<Int> = []
         var previousClusterEnd = -1
         for (index, cluster) in clusters.enumerated() where !allowedClusterIndices.contains(index) {
-            let lowerBound = max(previousClusterEnd + 1, cluster.lineRange.lowerBound - self.providerCaseMarkerWindow)
+            let lowerBound = max(
+                previousClusterEnd + 1,
+                cluster.lineRange.lowerBound - self.providerCaseMarkerWindow)
             let marker = markerLines.last { line in
                 lowerBound...cluster.lineRange.lowerBound ~= line && !usedMarkers.contains(line)
             }
@@ -3240,8 +3285,57 @@ struct ProviderArchitectureGatekeeperTests {
             }
             previousClusterEnd = cluster.lineRange.upperBound
         }
-
         return failures
+    }
+
+    private static func asciiLowercased(_ byte: UInt8) -> UInt8 {
+        (byte >= 65 && byte <= 90) ? byte + 32 : byte
+    }
+
+    private static func containsAnyASCIIProviderIDCaseInsensitive(
+        _ providerIDs: Set<String>,
+        in source: String) -> Bool
+    {
+        let lowercasedNeedles: [[UInt8]] = providerIDs.map { providerID in
+            providerID.utf8.map(self.asciiLowercased)
+        }
+        var haystack = source
+        return haystack.withUTF8 { buffer in
+            lowercasedNeedles.contains { needle in
+                self.matchesASCIIByteNeedle(needle, in: buffer)
+            }
+        }
+    }
+
+    private static func matchesASCIIByteNeedle(
+        _ needle: [UInt8],
+        in buffer: UnsafeBufferPointer<UInt8>) -> Bool
+    {
+        let needleCount = needle.count
+        guard needleCount > 0, needleCount <= buffer.count else { return false }
+        let firstLower = needle[0]
+        let firstUpper = (firstLower >= 97 && firstLower <= 122) ? firstLower - 32 : firstLower
+        let lastStart = buffer.count - needleCount
+        var index = 0
+        while index <= lastStart {
+            let byte = buffer[index]
+            if byte == firstLower || byte == firstUpper {
+                var offset = 1
+                var matched = true
+                while offset < needleCount {
+                    if self.asciiLowercased(buffer[index + offset]) != needle[offset] {
+                        matched = false
+                        break
+                    }
+                    offset += 1
+                }
+                if matched {
+                    return true
+                }
+            }
+            index += 1
+        }
+        return false
     }
 
     private static func providerReferenceClusters(
@@ -3276,7 +3370,8 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     private static func providerReferences(in source: String, providerIDs: Set<String>) -> [ProviderReference] {
-        self.providerReferences(in: source.components(separatedBy: .newlines), providerIDs: providerIDs)
+        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        return self.providerReferences(in: lines, providerIDs: providerIDs)
     }
 
     private static func providerReferences(in lines: [String], providerIDs: Set<String>) -> [ProviderReference] {
@@ -3674,19 +3769,19 @@ struct ProviderArchitectureGatekeeperTests {
 
     private static func statementDelimiterDelta(in line: String) -> Int {
         var delta = 0
-        var previous: Character?
+        var previous: UInt8 = 0
         var isInsideString = false
-        for character in line {
-            if character == "\"", previous != "\\" {
+        for byte in line.utf8 {
+            if byte == UInt8(ascii: "\""), previous != UInt8(ascii: "\\") {
                 isInsideString.toggle()
             } else if !isInsideString {
-                if character == "(" || character == "[" {
+                if byte == UInt8(ascii: "(") || byte == UInt8(ascii: "[") {
                     delta += 1
-                } else if character == ")" || character == "]" {
+                } else if byte == UInt8(ascii: ")") || byte == UInt8(ascii: "]") {
                     delta -= 1
                 }
             }
-            previous = character
+            previous = byte
         }
         return delta
     }
@@ -3793,41 +3888,80 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     private static func codeBeforeLineComment(_ line: String) -> String {
-        guard line.utf8.contains(UInt8(ascii: "/")) else { return line }
-        var previous: Character?
+        let utf8 = line.utf8
+        guard utf8.contains(UInt8(ascii: "/")) else { return line }
+        let quote = UInt8(ascii: "\"")
+        let backslash = UInt8(ascii: "\\")
+        let slash = UInt8(ascii: "/")
+        let star = UInt8(ascii: "*")
+        var previous: UInt8 = 0
         var isInsideString = false
-        var characters = Array(line)
-        var index = 0
-        while index < characters.count {
-            let character = characters[index]
-            if character == "\"", previous != "\\" {
+        var index = utf8.startIndex
+        while index < utf8.endIndex {
+            let byte = utf8[index]
+            if byte == quote, previous != backslash {
                 isInsideString.toggle()
-            } else if character == "/", !isInsideString, index + 1 < characters.count {
-                if characters[index + 1] == "/" {
-                    return String(characters[..<index])
+            } else if byte == slash, !isInsideString {
+                let next = utf8.index(after: index)
+                if next < utf8.endIndex {
+                    if utf8[next] == slash {
+                        return String(line[..<index])
+                    }
+                    if utf8[next] == star {
+                        var bytes = Array(utf8)
+                        let byteOffset = utf8.distance(from: utf8.startIndex, to: index)
+                        return self.blankBlockCommentsAndStripLineComment(bytes: &bytes, startingAt: byteOffset)
+                    }
                 }
-                if characters[index + 1] == "*" {
+            }
+            previous = byte
+            index = utf8.index(after: index)
+        }
+        return line
+    }
+
+    private static func blankBlockCommentsAndStripLineComment(
+        bytes: inout [UInt8],
+        startingAt startIndex: Int) -> String
+    {
+        let quote = UInt8(ascii: "\"")
+        let backslash = UInt8(ascii: "\\")
+        let slash = UInt8(ascii: "/")
+        let star = UInt8(ascii: "*")
+        let space = UInt8(ascii: " ")
+        var previous: UInt8 = 0
+        var isInsideString = false
+        var index = startIndex
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == quote, previous != backslash {
+                isInsideString.toggle()
+            } else if byte == slash, !isInsideString, index + 1 < bytes.count {
+                if bytes[index + 1] == slash {
+                    return String(bytes: bytes[..<index], encoding: .utf8) ?? ""
+                }
+                if bytes[index + 1] == star {
                     // Blank single-line block comments with spaces so punctuation adjacency stays
-                    // visible to position heuristics while every character index is preserved.
+                    // visible to position heuristics while every byte boundary is preserved.
                     var end = index + 2
-                    while end + 1 < characters.count, !(characters[end] == "*" && characters[end + 1] == "/") {
+                    while end + 1 < bytes.count, !(bytes[end] == star && bytes[end + 1] == slash) {
                         end += 1
                     }
-                    guard end + 1 < characters.count else {
-                        return String(characters[..<index])
+                    guard end + 1 < bytes.count else {
+                        return String(bytes: bytes[..<index], encoding: .utf8) ?? ""
                     }
                     for blank in index...(end + 1) {
-                        characters[blank] = " "
+                        bytes[blank] = space
                     }
-                    previous = " "
+                    previous = space
                     index = end + 2
                     continue
                 }
             }
-            previous = character
+            previous = byte
             index += 1
         }
-        return String(characters)
+        return String(bytes: bytes, encoding: .utf8) ?? ""
     }
 
     private static func isIdentifierCharacter(_ character: Character) -> Bool {

@@ -22,7 +22,8 @@ struct MainThreadHangWatchdogTests {
     func `watchdog reports a breadcrumb for a delayed main thread response`() throws {
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
-            hangThreshold: 0.05,
+            tracePollInterval: 0.005,
+            hangThreshold: 0.01,
             sampleThreshold: 60,
             sampleCooldown: 3600)
 
@@ -32,12 +33,12 @@ struct MainThreadHangWatchdogTests {
         }
 
         MainThreadActivityBreadcrumb.push("testStall")
-        watchdog.traceHangForTesting(responseDelay: 0.25)
+        watchdog.traceHangForTesting(responseDelay: 0.03)
         MainThreadActivityBreadcrumb.pop()
 
         let report = try #require(reported.get().first)
         #expect(report.1.contains("testStall"))
-        #expect(report.0 >= 0.05)
+        #expect(report.0 >= 0.01)
     }
 
     @Test
@@ -47,7 +48,8 @@ struct MainThreadHangWatchdogTests {
         let reported = DispatchSemaphore(value: 0)
         let pendingResponse = OSAllocatedBox<(@Sendable () -> Void)?>(nil)
         let watchdog = MainThreadHangWatchdog(
-            pingInterval: 1,
+            pingInterval: 0.01,
+            tracePollInterval: 0.005,
             hangThreshold: 0.02,
             sampleThreshold: 60,
             sampleCooldown: 3600,
@@ -76,12 +78,13 @@ struct MainThreadHangWatchdogTests {
         let sampleRequested = OSAllocatedBox(false)
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
-            hangThreshold: 0.03,
-            sampleThreshold: 0.05,
+            tracePollInterval: 0.005,
+            hangThreshold: 0.01,
+            sampleThreshold: 0.01,
             sampleCooldown: 3600,
             sampleCaptureOverride: {
                 sampleRequested.set(true)
-                Thread.sleep(forTimeInterval: 1)
+                Thread.sleep(forTimeInterval: 0.15)
                 return "/tmp/codexbar-watchdog-test-sample.txt"
             })
 
@@ -91,14 +94,14 @@ struct MainThreadHangWatchdogTests {
         }
 
         MainThreadActivityBreadcrumb.push("sampledStall")
-        watchdog.traceHangForTesting(responseDelay: 0.05, waitForSampleAttempt: true)
+        watchdog.traceHangForTesting(responseDelay: 0.015, waitForSampleAttempt: true)
         MainThreadActivityBreadcrumb.pop()
 
         let report = try #require(reported.get().first)
         #expect(sampleRequested.get())
         #expect(report.1.contains("sampledStall"))
-        #expect(report.0 >= 0.03)
-        #expect(report.0 < 0.75)
+        #expect(report.0 >= 0.01)
+        #expect(report.0 < 0.10)
     }
 
     @Test
@@ -106,6 +109,7 @@ struct MainThreadHangWatchdogTests {
         let attempts = OSAllocatedBox(0)
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
+            tracePollInterval: 0.005,
             hangThreshold: 0.01,
             sampleThreshold: 0,
             sampleCooldown: 3600,
@@ -114,7 +118,7 @@ struct MainThreadHangWatchdogTests {
                 return nil
             })
 
-        watchdog.traceHangForTesting(responseDelay: 0.05, waitForSampleAttempt: true)
+        watchdog.traceHangForTesting(responseDelay: 0.02, waitForSampleAttempt: true)
 
         #expect(attempts.get() == 1)
     }
@@ -124,37 +128,67 @@ struct MainThreadHangWatchdogTests {
         let attempts = OSAllocatedBox(0)
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
+            tracePollInterval: 0.005,
             hangThreshold: 0.01,
-            sampleThreshold: 0.02,
+            sampleThreshold: 0.01,
             sampleCooldown: 3600,
             sampleCaptureOverride: {
                 attempts.withValue { $0 += 1 }
                 return nil
             })
 
-        watchdog.traceHangForTesting(responseDelay: 0.05, responseBeforeTrace: true)
+        watchdog.traceHangForTesting(responseDelay: 0.02, responseBeforeTrace: true)
         #expect(attempts.get() == 0)
 
-        watchdog.traceHangForTesting(responseDelay: 0.05, waitForSampleAttempt: true)
+        watchdog.traceHangForTesting(responseDelay: 0.015, waitForSampleAttempt: true)
         #expect(attempts.get() == 1)
     }
 
     @Test
     func `cooldown blocked hang samples when cooldown expires`() {
         let attempts = OSAllocatedBox(0)
+        let clockReads = OSAllocatedBox(0)
+        let attempt1Reached = DispatchSemaphore(value: 0)
+        let attempt2Reached = DispatchSemaphore(value: 0)
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
+            tracePollInterval: 0.005,
             hangThreshold: 0.01,
             sampleThreshold: 0,
-            sampleCooldown: 0.2,
+            sampleCooldown: 60,
+            now: {
+                let read = clockReads.withValue { count -> Int in
+                    count += 1
+                    return count
+                }
+                switch read {
+                case 1:
+                    return baseDate
+                case 2:
+                    return baseDate.addingTimeInterval(1)
+                default:
+                    return baseDate.addingTimeInterval(61)
+                }
+            },
             sampleCaptureOverride: {
-                attempts.withValue { $0 += 1 }
+                let count = attempts.withValue { value -> Int in
+                    value += 1
+                    return value
+                }
+                if count == 1 {
+                    attempt1Reached.signal()
+                } else if count == 2 {
+                    attempt2Reached.signal()
+                }
                 return nil
             })
 
-        watchdog.traceHangForTesting(responseDelay: 0.05, waitForSampleAttempt: true)
-        watchdog.traceHangForTesting(responseDelay: 1)
+        watchdog.traceHangForTesting(waitForResponseSignal: attempt1Reached)
+        #expect(attempts.get() == 1)
 
+        watchdog.traceHangForTesting(waitForResponseSignal: attempt2Reached)
+        #expect(clockReads.get() == 3)
         #expect(attempts.get() == 2)
     }
 }
@@ -188,9 +222,10 @@ extension OSAllocatedBox {
         self.lock.unlock()
     }
 
-    func withValue(_ body: (inout T) -> Void) {
+    @discardableResult
+    func withValue<Result>(_ body: (inout T) -> Result) -> Result {
         self.lock.lock()
-        body(&self.value)
-        self.lock.unlock()
+        defer { self.lock.unlock() }
+        return body(&self.value)
     }
 }

@@ -292,6 +292,8 @@ final class CLILocalHTTPServer: @unchecked Sendable {
     private let handler: Handler
     private let stateLock = NSLock()
     private var listeningFD: Int32?
+    private var wakeupReadFD: Int32?
+    private var wakeupWriteFD: Int32?
     private var boundPort: UInt16?
     private var stopRequested = false
 
@@ -311,6 +313,10 @@ final class CLILocalHTTPServer: @unchecked Sendable {
         self.handler = handler
     }
 
+    deinit {
+        self.closeInstalledDescriptors()
+    }
+
     /// The port the listening socket is bound to, once `run` is accepting connections.
     /// Resolves ephemeral (`0`) port requests to the kernel-assigned port.
     var listeningPort: UInt16? {
@@ -322,6 +328,9 @@ final class CLILocalHTTPServer: @unchecked Sendable {
     func stop() {
         self.stateLock.lock()
         self.stopRequested = true
+        if let writeFD = self.wakeupWriteFD {
+            writeWakeupByte(writeFD)
+        }
         self.stateLock.unlock()
     }
 
@@ -377,19 +386,30 @@ final class CLILocalHTTPServer: @unchecked Sendable {
         guard listen(serverFD, 16) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        guard self.installListeningFD(serverFD, port: Self.resolvedPort(of: serverFD) ?? self.port) else {
+        let wakeupPipe = makeWakeupPipe()
+        var ownsWakeupPipe = wakeupPipe != nil
+        defer {
+            if ownsWakeupPipe, let wakeupPipe {
+                closeSocket(wakeupPipe.readFD)
+                closeSocket(wakeupPipe.writeFD)
+            }
+        }
+        guard self.installServerDescriptors(
+            listeningFD: serverFD,
+            wakeupPipe: wakeupPipe,
+            port: Self.resolvedPort(of: serverFD) ?? self.port)
+        else {
             return
         }
         ownsServerFD = false
+        ownsWakeupPipe = false
         defer {
-            if self.releaseListeningFD(serverFD) {
-                closeSocket(serverFD)
-            }
+            self.releaseServerDescriptors(listeningFD: serverFD)
         }
         onListening()
 
         while !self.isStopRequested {
-            guard waitForReadable(serverFD, timeoutMilliseconds: 250) else {
+            guard waitForReadable(serverFD, wakeupFD: wakeupPipe?.readFD, timeoutMilliseconds: 250) else {
                 continue
             }
             var clientAddress = sockaddr()
@@ -432,11 +452,17 @@ final class CLILocalHTTPServer: @unchecked Sendable {
         return value
     }
 
-    private func installListeningFD(_ fd: Int32, port: UInt16) -> Bool {
+    private func installServerDescriptors(
+        listeningFD fd: Int32,
+        wakeupPipe: (readFD: Int32, writeFD: Int32)?,
+        port: UInt16) -> Bool
+    {
         self.stateLock.lock()
         defer { self.stateLock.unlock() }
         guard !self.stopRequested else { return false }
         self.listeningFD = fd
+        self.wakeupReadFD = wakeupPipe?.readFD
+        self.wakeupWriteFD = wakeupPipe?.writeFD
         self.boundPort = port
         return true
     }
@@ -453,12 +479,46 @@ final class CLILocalHTTPServer: @unchecked Sendable {
         return UInt16(bigEndian: address.sin_port)
     }
 
-    private func releaseListeningFD(_ fd: Int32) -> Bool {
+    private func releaseServerDescriptors(listeningFD fd: Int32) {
         self.stateLock.lock()
-        defer { self.stateLock.unlock() }
-        guard self.listeningFD == fd else { return false }
-        self.listeningFD = nil
-        return true
+        var descriptorsToClose: [Int32] = []
+        if self.listeningFD == fd {
+            self.listeningFD = nil
+            descriptorsToClose.append(fd)
+            if let readFD = self.wakeupReadFD {
+                self.wakeupReadFD = nil
+                descriptorsToClose.append(readFD)
+            }
+            if let writeFD = self.wakeupWriteFD {
+                self.wakeupWriteFD = nil
+                descriptorsToClose.append(writeFD)
+            }
+        }
+        self.stateLock.unlock()
+        for descriptor in descriptorsToClose {
+            closeSocket(descriptor)
+        }
+    }
+
+    private func closeInstalledDescriptors() {
+        self.stateLock.lock()
+        var descriptorsToClose: [Int32] = []
+        if let fd = self.listeningFD {
+            self.listeningFD = nil
+            descriptorsToClose.append(fd)
+        }
+        if let readFD = self.wakeupReadFD {
+            self.wakeupReadFD = nil
+            descriptorsToClose.append(readFD)
+        }
+        if let writeFD = self.wakeupWriteFD {
+            self.wakeupWriteFD = nil
+            descriptorsToClose.append(writeFD)
+        }
+        self.stateLock.unlock()
+        for descriptor in descriptorsToClose {
+            closeSocket(descriptor)
+        }
     }
 }
 
@@ -550,17 +610,91 @@ private func sendResponse(_ response: CLILocalHTTPResponse, to fd: Int32) {
     }
 }
 
-private func waitForReadable(_ fd: Int32, timeoutMilliseconds: Int32) -> Bool {
-    var pollFD = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+private func waitForReadable(_ fd: Int32, wakeupFD: Int32? = nil, timeoutMilliseconds: Int32) -> Bool {
+    guard let wakeupFD else {
+        var pollFD = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        while true {
+            let result = poll(&pollFD, 1, timeoutMilliseconds)
+            if result > 0 {
+                return (pollFD.revents & Int16(POLLIN)) != 0
+            }
+            if result == -1, errno == EINTR {
+                continue
+            }
+            return false
+        }
+    }
+    var pollFDs = [
+        pollfd(fd: fd, events: Int16(POLLIN), revents: 0),
+        pollfd(fd: wakeupFD, events: Int16(POLLIN), revents: 0),
+    ]
     while true {
-        let result = poll(&pollFD, 1, timeoutMilliseconds)
+        let result = poll(&pollFDs, 2, timeoutMilliseconds)
         if result > 0 {
-            return (pollFD.revents & Int16(POLLIN)) != 0
+            if (pollFDs[1].revents & Int16(POLLIN | POLLHUP | POLLERR)) != 0 {
+                return false
+            }
+            return (pollFDs[0].revents & Int16(POLLIN)) != 0
         }
         if result == -1, errno == EINTR {
             continue
         }
         return false
+    }
+}
+
+private func makeWakeupPipe() -> (readFD: Int32, writeFD: Int32)? {
+    var fds: [Int32] = [-1, -1]
+    guard pipe(&fds) == 0 else { return nil }
+    let readFD = fds[0]
+    let writeFD = fds[1]
+    for fd in [readFD, writeFD] {
+        guard configureWakeupPipeDescriptor(fd) else {
+            closeSocket(readFD)
+            closeSocket(writeFD)
+            return nil
+        }
+    }
+    return (readFD, writeFD)
+}
+
+private func configureWakeupPipeDescriptor(_ fd: Int32) -> Bool {
+    #if canImport(Darwin)
+    let fdFlags = Darwin.fcntl(fd, F_GETFD)
+    guard fdFlags >= 0, Darwin.fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC) == 0 else { return false }
+    let statusFlags = Darwin.fcntl(fd, F_GETFL)
+    guard statusFlags >= 0, Darwin.fcntl(fd, F_SETFL, statusFlags | O_NONBLOCK) == 0 else { return false }
+    return true
+    #elseif canImport(Glibc)
+    let fdFlags = Glibc.fcntl(fd, F_GETFD)
+    guard fdFlags >= 0, Glibc.fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC) == 0 else { return false }
+    let statusFlags = Glibc.fcntl(fd, F_GETFL)
+    guard statusFlags >= 0, Glibc.fcntl(fd, F_SETFL, statusFlags | O_NONBLOCK) == 0 else { return false }
+    return true
+    #elseif canImport(Musl)
+    let fdFlags = Musl.fcntl(fd, F_GETFD)
+    guard fdFlags >= 0, Musl.fcntl(fd, F_SETFD, fdFlags | FD_CLOEXEC) == 0 else { return false }
+    let statusFlags = Musl.fcntl(fd, F_GETFL)
+    guard statusFlags >= 0, Musl.fcntl(fd, F_SETFL, statusFlags | O_NONBLOCK) == 0 else { return false }
+    return true
+    #endif
+}
+
+private func writeWakeupByte(_ fd: Int32) {
+    var byte: UInt8 = 1
+    while true {
+        let result: Int
+        #if canImport(Darwin)
+        result = Darwin.write(fd, &byte, 1)
+        #elseif canImport(Glibc)
+        result = Glibc.write(fd, &byte, 1)
+        #elseif canImport(Musl)
+        result = Musl.write(fd, &byte, 1)
+        #endif
+        if result < 0, errno == EINTR {
+            continue
+        }
+        return
     }
 }
 
