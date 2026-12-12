@@ -137,6 +137,7 @@ actor CostUsageStore {
     private let busyTimeoutMilliseconds: Int32
     private var connection: SQLiteConnection?
     private var failureGeneration = UUID()
+    let jsonEncoder = JSONEncoder()
     var retainedCodexBaseline: RetainedCodexBaseline?
     #if DEBUG
     var codexBaselineReleaseObserverForTesting: (@Sendable () -> Void)?
@@ -493,12 +494,22 @@ extension CostUsageStore {
             throw StoreError.sqlite(result)
         }
         do {
-            try Self.configure(opened, busyTimeoutMilliseconds: self.busyTimeoutMilliseconds)
+            try Self.configure(
+                opened,
+                busyTimeoutMilliseconds: self.busyTimeoutMilliseconds,
+                enableIncrementalAutoVacuum: !existed)
             if existed {
                 try self.validateExistingDatabase(opened)
             } else {
-                try Self.execute(opened, "PRAGMA auto_vacuum=INCREMENTAL")
-                try Self.execute(opened, "VACUUM")
+                // On a brand-new 0-page database, setting auto_vacuum before journal_mode=WAL
+                // writes the header with auto_vacuum=2 directly without a VACUUM pass. Keep the
+                // VACUUM fallback whenever pages already exist with a different mode.
+                if try Self.scalarInt(opened, "PRAGMA auto_vacuum") != 2 {
+                    try Self.execute(opened, "PRAGMA auto_vacuum=INCREMENTAL")
+                    if try Self.scalarInt(opened, "PRAGMA page_count") > 0 {
+                        try Self.execute(opened, "VACUUM")
+                    }
+                }
                 try self.createSchema(opened)
             }
             return opened
@@ -588,7 +599,7 @@ extension CostUsageStore {
                table: "scan_metadata")
         {
             metadata.previousReportPayload = nil
-            let payload = try JSONEncoder().encode(metadata)
+            let payload = try self.jsonEncoder.encode(metadata)
             let metadataStatement = try Self.prepare(
                 database,
                 "UPDATE scan_metadata SET payload = ? WHERE id = 1")
@@ -817,11 +828,18 @@ extension CostUsageStore {
 // MARK: - SQLite primitives
 
 extension CostUsageStore {
-    static func configure(_ database: OpaquePointer, busyTimeoutMilliseconds: Int32) throws {
+    static func configure(
+        _ database: OpaquePointer,
+        busyTimeoutMilliseconds: Int32,
+        enableIncrementalAutoVacuum: Bool = false) throws
+    {
         guard sqlite3_busy_timeout(database, busyTimeoutMilliseconds) == SQLITE_OK else {
             throw self.sqliteError(database)
         }
         try self.execute(database, "PRAGMA foreign_keys=ON")
+        if enableIncrementalAutoVacuum {
+            try self.execute(database, "PRAGMA auto_vacuum=INCREMENTAL")
+        }
         try self.execute(database, "PRAGMA journal_mode=WAL")
     }
 

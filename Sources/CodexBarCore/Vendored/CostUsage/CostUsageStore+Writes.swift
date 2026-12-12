@@ -12,7 +12,7 @@ extension CostUsageStore {
     @discardableResult
     func upsertFile(_ file: CostUsageStoreFile) -> Bool {
         self.withDatabase(default: false) { database in
-            let state = try JSONEncoder().encode(file.scanState)
+            let state = try self.jsonEncoder.encode(file.scanState)
             let statement = try Self.prepare(database, """
             INSERT INTO files (
                 path, inode, mtime_ms, size, parsed_bytes, anchor_indexed_bytes,
@@ -61,40 +61,7 @@ extension CostUsageStore {
         guard !snapshots.isEmpty else { return true }
         return self.withDatabase(default: false) { database in
             try Self.inTransaction(database) {
-                let statement = try Self.prepare(database, """
-                INSERT INTO token_snapshots (
-                    file_id, event_index, timestamp, timestamp_ms, day,
-                    last_input, last_cached, last_output, last_reasoning,
-                    total_input, total_cached, total_output, total_reasoning, end_offset
-                ) VALUES ((SELECT id FROM files WHERE path = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(file_id, event_index) DO UPDATE SET
-                    timestamp = excluded.timestamp,
-                    timestamp_ms = excluded.timestamp_ms,
-                    day = excluded.day,
-                    last_input = excluded.last_input,
-                    last_cached = excluded.last_cached,
-                    last_output = excluded.last_output,
-                    last_reasoning = excluded.last_reasoning,
-                    total_input = excluded.total_input,
-                    total_cached = excluded.total_cached,
-                    total_output = excluded.total_output,
-                    total_reasoning = excluded.total_reasoning,
-                    end_offset = excluded.end_offset
-                """)
-                defer { sqlite3_finalize(statement) }
-                for snapshot in snapshots {
-                    sqlite3_reset(statement)
-                    sqlite3_clear_bindings(statement)
-                    Self.bind(snapshot.path, to: statement, at: 1)
-                    sqlite3_bind_int64(statement, 2, Int64(snapshot.eventIndex))
-                    Self.bind(snapshot.timestamp, to: statement, at: 3)
-                    Self.bind(snapshot.timestampUnixMs, to: statement, at: 4)
-                    Self.bind(snapshot.day, to: statement, at: 5)
-                    Self.bindTotals(snapshot.last, to: statement, startingAt: 6)
-                    Self.bindTotals(snapshot.total, to: statement, startingAt: 10)
-                    Self.bind(snapshot.endOffset, to: statement, at: 14)
-                    try Self.stepDone(statement, database: database)
-                }
+                try Self.insertTokenSnapshots(database, snapshots: snapshots)
             }
             return true
         }
@@ -105,13 +72,17 @@ extension CostUsageStore {
         guard snapshots.allSatisfy({ $0.path == path }) else { return false }
         return self.withDatabase(default: false) { database in
             try Self.inTransaction(database) {
-                let delete = try Self.prepare(database, """
-                DELETE FROM token_snapshots WHERE file_id = (SELECT id FROM files WHERE path = ?)
-                """)
+                guard let fileID = try Self.fileID(database, path: path) else {
+                    if !snapshots.isEmpty {
+                        throw StoreError.sqlite(SQLITE_CONSTRAINT)
+                    }
+                    return
+                }
+                let delete = try Self.prepare(database, "DELETE FROM token_snapshots WHERE file_id = ?")
                 defer { sqlite3_finalize(delete) }
-                Self.bind(path, to: delete, at: 1)
+                sqlite3_bind_int64(delete, 1, fileID)
                 try Self.stepDone(delete, database: database)
-                try Self.insertTokenSnapshots(database, snapshots: snapshots)
+                try Self.insertTokenSnapshots(database, snapshots: snapshots, knownFileIDs: [path: fileID])
             }
             return true
         }
@@ -146,13 +117,17 @@ extension CostUsageStore {
     {
         self.withDatabase(default: false) { database in
             try Self.inTransaction(database) {
-                let delete = try Self.prepare(database, """
-                DELETE FROM file_day_aggregates
-                WHERE file_id = (SELECT id FROM files WHERE path = ?)
-                """)
+                guard let fileID = try Self.fileID(database, path: path) else {
+                    if !aggregates.isEmpty {
+                        throw StoreError.sqlite(SQLITE_CONSTRAINT)
+                    }
+                    return
+                }
+                let delete = try Self.prepare(database, "DELETE FROM file_day_aggregates WHERE file_id = ?")
                 defer { sqlite3_finalize(delete) }
-                Self.bind(path, to: delete, at: 1)
+                sqlite3_bind_int64(delete, 1, fileID)
                 try Self.stepDone(delete, database: database)
+                guard !aggregates.isEmpty else { return }
 
                 let insert = try Self.prepare(database, """
                 INSERT INTO file_day_aggregates (
@@ -161,13 +136,13 @@ extension CostUsageStore {
                     standard_input_tokens, standard_cached_tokens, standard_output_tokens,
                     priority_input_tokens, priority_cached_tokens, priority_output_tokens,
                     standard_tokens, priority_tokens
-                ) VALUES ((SELECT id FROM files WHERE path = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
                 defer { sqlite3_finalize(insert) }
                 for aggregate in aggregates {
                     sqlite3_reset(insert)
                     sqlite3_clear_bindings(insert)
-                    Self.bind(path, to: insert, at: 1)
+                    sqlite3_bind_int64(insert, 1, fileID)
                     Self.bind(aggregate.day, to: insert, at: 2)
                     Self.bind(aggregate.model, to: insert, at: 3)
                     Self.bindAggregateValues(aggregate, to: insert, startingAt: 4)
@@ -238,14 +213,17 @@ extension CostUsageStore {
 extension CostUsageStore {
     static func insertTokenSnapshots(
         _ database: OpaquePointer,
-        snapshots: [CostUsageStoreTokenSnapshot]) throws
+        snapshots: [CostUsageStoreTokenSnapshot],
+        knownFileIDs: [String: Int64] = [:]) throws
     {
+        guard !snapshots.isEmpty else { return }
+        var fileIDs = knownFileIDs
         let statement = try self.prepare(database, """
         INSERT INTO token_snapshots (
             file_id, event_index, timestamp, timestamp_ms, day,
             last_input, last_cached, last_output, last_reasoning,
             total_input, total_cached, total_output, total_reasoning, end_offset
-        ) VALUES ((SELECT id FROM files WHERE path = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(file_id, event_index) DO UPDATE SET
             timestamp = excluded.timestamp, timestamp_ms = excluded.timestamp_ms, day = excluded.day,
             last_input = excluded.last_input, last_cached = excluded.last_cached,
@@ -256,9 +234,10 @@ extension CostUsageStore {
         """)
         defer { sqlite3_finalize(statement) }
         for snapshot in snapshots {
+            let fileID = try self.requireFileID(database, path: snapshot.path, cache: &fileIDs)
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
-            self.bind(snapshot.path, to: statement, at: 1)
+            sqlite3_bind_int64(statement, 1, fileID)
             sqlite3_bind_int64(statement, 2, Int64(snapshot.eventIndex))
             self.bind(snapshot.timestamp, to: statement, at: 3)
             self.bind(snapshot.timestampUnixMs, to: statement, at: 4)
@@ -332,24 +311,28 @@ extension CostUsageStore {
         guard lines.allSatisfy({ $0.path == path && $0.kind == kind }) else { return false }
         return self.withDatabase(default: false) { database in
             try Self.inTransaction(database) {
-                let delete = try Self.prepare(database, """
-                DELETE FROM buffered_lines
-                WHERE file_id = (SELECT id FROM files WHERE path = ?) AND kind = ?
-                """)
-                Self.bind(path, to: delete, at: 1)
+                guard let fileID = try Self.fileID(database, path: path) else {
+                    if !lines.isEmpty {
+                        throw StoreError.sqlite(SQLITE_CONSTRAINT)
+                    }
+                    return
+                }
+                let delete = try Self.prepare(database, "DELETE FROM buffered_lines WHERE file_id = ? AND kind = ?")
+                sqlite3_bind_int64(delete, 1, fileID)
                 Self.bind(kind.rawValue, to: delete, at: 2)
                 defer { sqlite3_finalize(delete) }
                 try Self.stepDone(delete, database: database)
+                guard !lines.isEmpty else { return }
 
                 let insert = try Self.prepare(database, """
                 INSERT INTO buffered_lines (file_id, kind, line_index, ordinal, end_offset, payload)
-                VALUES ((SELECT id FROM files WHERE path = ?), ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """)
                 defer { sqlite3_finalize(insert) }
                 for line in lines {
                     sqlite3_reset(insert)
                     sqlite3_clear_bindings(insert)
-                    Self.bind(line.path, to: insert, at: 1)
+                    sqlite3_bind_int64(insert, 1, fileID)
                     Self.bind(line.kind.rawValue, to: insert, at: 2)
                     sqlite3_bind_int64(insert, 3, Int64(line.lineIndex))
                     Self.bind(line.ordinal, to: insert, at: 4)
@@ -385,7 +368,10 @@ extension CostUsageStore {
     func advanceLastScanUnixMs(_ incomingUnixMs: Int64) -> Bool {
         self.withDatabase(default: false) { database in
             try Self.inTransaction(database) {
-                try Self.writeAdvancedLastScanUnixMs(incomingUnixMs, database: database)
+                try Self.writeAdvancedLastScanUnixMs(
+                    incomingUnixMs,
+                    database: database,
+                    encoder: self.jsonEncoder)
             }
         }
     }
@@ -394,13 +380,17 @@ extension CostUsageStore {
     @discardableResult
     func advanceLastScanUnixMsInCurrentTransaction(_ incomingUnixMs: Int64) -> Bool {
         self.withDatabase(default: false) { database in
-            try Self.writeAdvancedLastScanUnixMs(incomingUnixMs, database: database)
+            try Self.writeAdvancedLastScanUnixMs(
+                incomingUnixMs,
+                database: database,
+                encoder: self.jsonEncoder)
         }
     }
 
     private static func writeAdvancedLastScanUnixMs(
         _ incomingUnixMs: Int64,
-        database: OpaquePointer) throws -> Bool
+        database: OpaquePointer,
+        encoder: JSONEncoder) throws -> Bool
     {
         var metadata = try self.readSingleton(
             CostUsageStoreMetadata.self,
@@ -412,7 +402,7 @@ extension CostUsageStore {
         let advancedUnixMs = max(metadata.lastScanUnixMs, incomingUnixMs)
         guard advancedUnixMs != metadata.lastScanUnixMs else { return true }
         metadata.lastScanUnixMs = advancedUnixMs
-        let payload = try JSONEncoder().encode(metadata)
+        let payload = try encoder.encode(metadata)
         let statement = try self.prepare(database, """
         INSERT INTO scan_metadata(id, payload) VALUES (1, ?)
         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
@@ -426,7 +416,7 @@ extension CostUsageStore {
     @discardableResult
     func upsertAccumulator(_ accumulator: CostUsageStoreAccumulator) -> Bool {
         self.withDatabase(default: false) { database in
-            let seen = try JSONEncoder().encode(accumulator.seenRawTotals)
+            let seen = try self.jsonEncoder.encode(accumulator.seenRawTotals)
             let statement = try Self.prepare(database, """
             INSERT INTO accumulators (
                 file_id, event_count, next_usage_row_index,
@@ -474,7 +464,7 @@ extension CostUsageStore {
     private func setSingleton(_ value: (some Encodable)?, table: String) -> Bool {
         self.withDatabase(default: false) { database in
             if let value {
-                let payload = try JSONEncoder().encode(value)
+                let payload = try self.jsonEncoder.encode(value)
                 let statement = try Self.prepare(database, """
                 INSERT INTO \(table)(id, payload) VALUES (1, ?)
                 ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
@@ -498,30 +488,68 @@ extension CostUsageStore {
         path: String,
         rows: [CostUsageStoreUsageRow]) throws
     {
-        let delete = try self.prepare(database, """
-        DELETE FROM usage_rows WHERE file_id = (SELECT id FROM files WHERE path = ?)
-        """)
+        guard let fileID = try self.fileID(database, path: path) else {
+            if !rows.isEmpty {
+                throw StoreError.sqlite(SQLITE_CONSTRAINT)
+            }
+            return
+        }
+        let delete = try self.prepare(database, "DELETE FROM usage_rows WHERE file_id = ?")
         defer { sqlite3_finalize(delete) }
-        self.bind(path, to: delete, at: 1)
+        sqlite3_bind_int64(delete, 1, fileID)
         try self.stepDone(delete, database: database)
-        try self.insertUsageRows(database, rows: rows)
+        try self.insertUsageRows(database, rows: rows, knownFileIDs: [path: fileID])
     }
 
-    static func insertUsageRows(_ database: OpaquePointer, rows: [CostUsageStoreUsageRow]) throws {
+    static func insertUsageRows(
+        _ database: OpaquePointer,
+        rows: [CostUsageStoreUsageRow],
+        knownFileIDs: [String: Int64] = [:]) throws
+    {
+        guard !rows.isEmpty else { return }
+        var fileIDs = knownFileIDs
         let statement = try self.prepare(database, """
         INSERT INTO usage_rows (file_id, row_index, payload)
-        VALUES ((SELECT id FROM files WHERE path = ?), ?, ?)
+        VALUES (?, ?, ?)
         ON CONFLICT(file_id, row_index) DO UPDATE SET payload = excluded.payload
         """)
         defer { sqlite3_finalize(statement) }
         for row in rows {
+            let fileID = try self.requireFileID(database, path: row.path, cache: &fileIDs)
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
-            self.bind(row.path, to: statement, at: 1)
+            sqlite3_bind_int64(statement, 1, fileID)
             sqlite3_bind_int64(statement, 2, Int64(row.rowIndex))
             self.bind(row.payload, to: statement, at: 3)
             try self.stepDone(statement, database: database)
         }
+    }
+
+    private static func fileID(_ database: OpaquePointer, path: String) throws -> Int64? {
+        let statement = try self.prepare(database, "SELECT id FROM files WHERE path = ?")
+        defer { sqlite3_finalize(statement) }
+        self.bind(path, to: statement, at: 1)
+        let result = sqlite3_step(statement)
+        if result == SQLITE_ROW {
+            return sqlite3_column_int64(statement, 0)
+        }
+        guard result == SQLITE_DONE else { throw StoreError.sqlite(result) }
+        return nil
+    }
+
+    private static func requireFileID(
+        _ database: OpaquePointer,
+        path: String,
+        cache: inout [String: Int64]) throws -> Int64
+    {
+        if let cached = cache[path] {
+            return cached
+        }
+        guard let resolved = try self.fileID(database, path: path) else {
+            throw StoreError.sqlite(SQLITE_CONSTRAINT)
+        }
+        cache[path] = resolved
+        return resolved
     }
 
     static func inTransaction<T>(_ database: OpaquePointer, _ operation: () throws -> T) throws -> T {

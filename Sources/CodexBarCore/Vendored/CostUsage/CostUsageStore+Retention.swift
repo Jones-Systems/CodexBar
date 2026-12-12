@@ -28,7 +28,12 @@ extension CostUsageStore {
             deletedFileDayAggregates: 0,
             deletedDayAggregates: 0)
         return self.withDatabase(default: fallback) { database in
-            try Self.prune(database, sinceDay: sinceDay, untilDay: untilDay, calendar: calendar)
+            try Self.prune(
+                database,
+                sinceDay: sinceDay,
+                untilDay: untilDay,
+                calendar: calendar,
+                encoder: self.jsonEncoder)
         }
     }
 
@@ -47,7 +52,8 @@ extension CostUsageStore {
         _ database: OpaquePointer,
         sinceDay: String,
         untilDay: String,
-        calendar: Calendar) throws -> CostUsageStoreRetentionResult
+        calendar: Calendar,
+        encoder: JSONEncoder) throws -> CostUsageStoreRetentionResult
     {
         try self.inTransaction(database) {
             let beforeFiles = try self.scalarInt(database, "SELECT COUNT(*) FROM files")
@@ -94,14 +100,14 @@ extension CostUsageStore {
             self.bind(untilDay, to: deleteAggregates, at: 2)
             try self.stepDone(deleteAggregates, database: database)
 
-            try self.pruneDiscovery(database, candidates: candidates)
+            try self.pruneDiscovery(database, candidates: candidates, encoder: encoder)
             var metadata = try self.readSingleton(
                 CostUsageStoreMetadata.self,
                 database: database,
                 table: "scan_metadata") ?? .empty
             metadata.scanSinceDay = sinceDay
             metadata.scanUntilDay = untilDay
-            try self.writeSingleton(metadata, database: database, table: "scan_metadata")
+            try self.writeSingleton(metadata, database: database, table: "scan_metadata", encoder: encoder)
 
             let afterFiles = try self.scalarInt(database, "SELECT COUNT(*) FROM files")
             let afterSnapshots = try self.scalarInt(database, "SELECT COUNT(*) FROM token_snapshots")
@@ -201,7 +207,8 @@ extension CostUsageStore {
 
     private static func pruneDiscovery(
         _ database: OpaquePointer,
-        candidates: [RetentionCandidate]) throws
+        candidates: [RetentionCandidate],
+        encoder: JSONEncoder) throws
     {
         guard !candidates.isEmpty,
               var state = try self.readSingleton(
@@ -244,9 +251,9 @@ extension CostUsageStore {
             discovery.nextDirectoryIndex = 0
             discovery.validationDirectoryIndex = 0
             discovery.isComplete = false
-            state.payload = (try? JSONEncoder().encode(discovery)) ?? state.payload
+            state.payload = (try? encoder.encode(discovery)) ?? state.payload
         }
-        try self.writeSingleton(state, database: database, table: "discovery_state")
+        try self.writeSingleton(state, database: database, table: "discovery_state", encoder: encoder)
     }
 }
 
@@ -276,10 +283,23 @@ extension CostUsageStore {
             let untilDay = requestedUntilDay ?? metadata?.scanUntilDay
             let rowLimit = max(0, maxRows)
             let byteLimit = max(0, maxFileBytes)
+            var deletedRowsInPass = false
             if initialRows > Int64(rowLimit) || initialBytes > byteLimit,
                let sinceDay, let untilDay, sinceDay <= untilDay
             {
-                _ = try Self.prune(database, sinceDay: sinceDay, untilDay: untilDay, calendar: calendar)
+                let pruned = try Self.prune(
+                    database,
+                    sinceDay: sinceDay,
+                    untilDay: untilDay,
+                    calendar: calendar,
+                    encoder: self.jsonEncoder)
+                if pruned.deletedFiles > 0
+                    || pruned.deletedTokenSnapshots > 0
+                    || pruned.deletedFileDayAggregates > 0
+                    || pruned.deletedDayAggregates > 0
+                {
+                    deletedRowsInPass = true
+                }
             }
 
             var catchUpRequired = false
@@ -293,9 +313,10 @@ extension CostUsageStore {
                     untilDay: untilDay,
                     calendar: calendar,
                     protectRequestedWindow: true) else { break }
+                deletedRowsInPass = true
                 catchUpRequired = true
             }
-            try Self.reclaimFreePages(database)
+            try Self.reclaimFreePages(database, vacuum: deletedRowsInPass)
 
             var fileBytes = Self.fileSize(at: self.databaseURL)
             while fileBytes > byteLimit {
@@ -307,12 +328,12 @@ extension CostUsageStore {
                     protectRequestedWindow: true)
                 else { break }
                 catchUpRequired = true
-                try Self.reclaimFreePages(database)
+                try Self.reclaimFreePages(database, vacuum: true)
                 fileBytes = Self.fileSize(at: self.databaseURL)
             }
             if catchUpRequired {
                 try Self.rebuildDayAggregates(database)
-                try Self.markCatchUpRequired(database)
+                try Self.markCatchUpRequired(database, encoder: self.jsonEncoder)
             }
             let finalRows = try Self.rowCount(database)
             return CostUsageStoreBudgetResult(
@@ -325,7 +346,7 @@ extension CostUsageStore {
 
     func fileSizeBytes() -> Int64 {
         self.withDatabase(default: 0) { database in
-            try Self.reclaimFreePages(database)
+            try Self.reclaimFreePages(database, vacuum: true)
             return Self.fileSize(at: self.databaseURL)
         }
     }
@@ -405,7 +426,7 @@ extension CostUsageStore {
         """)
     }
 
-    private static func markCatchUpRequired(_ database: OpaquePointer) throws {
+    private static func markCatchUpRequired(_ database: OpaquePointer, encoder: JSONEncoder) throws {
         var metadata = try self.readSingleton(
             CostUsageStoreMetadata.self,
             database: database,
@@ -413,11 +434,13 @@ extension CostUsageStore {
         metadata.catchUpPending = true
         metadata.lastScanUnixMs = 0
         metadata.scanInventoryPaths = nil
-        try self.writeSingleton(metadata, database: database, table: "scan_metadata")
+        try self.writeSingleton(metadata, database: database, table: "scan_metadata", encoder: encoder)
     }
 
-    private static func reclaimFreePages(_ database: OpaquePointer) throws {
-        try self.execute(database, "PRAGMA incremental_vacuum(1000000)")
+    private static func reclaimFreePages(_ database: OpaquePointer, vacuum: Bool) throws {
+        if vacuum {
+            try self.execute(database, "PRAGMA incremental_vacuum(1000000)")
+        }
         try self.execute(database, "PRAGMA wal_checkpoint(TRUNCATE)")
     }
 
@@ -433,9 +456,10 @@ extension CostUsageStore {
     private static func writeSingleton(
         _ value: some Encodable,
         database: OpaquePointer,
-        table: String) throws
+        table: String,
+        encoder: JSONEncoder) throws
     {
-        let payload = try JSONEncoder().encode(value)
+        let payload = try encoder.encode(value)
         let statement = try self.prepare(database, """
         INSERT INTO \(table)(id, payload) VALUES (1, ?)
         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
