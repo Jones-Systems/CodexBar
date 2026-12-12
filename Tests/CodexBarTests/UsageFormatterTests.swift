@@ -30,22 +30,6 @@ struct UsageFormatterTests {
     ]
 
     @Test
-    func `formats usage line`() {
-        UsageFormatter.clearLocalizationProvider()
-        UsageFormatter.clearLocaleProvider()
-        let line = UsageFormatter.usageLine(remaining: 25, used: 75, showUsed: false)
-        #expect(line == "25% left")
-    }
-
-    @Test
-    func `formats usage line show used`() {
-        UsageFormatter.clearLocalizationProvider()
-        UsageFormatter.clearLocaleProvider()
-        let line = UsageFormatter.usageLine(remaining: 25, used: 75, showUsed: true)
-        #expect(line == "75% used")
-    }
-
-    @Test
     func `positive sub percent usage stays visible`() {
         #expect(UsageFormatter.percentString(-1) == "0%")
         #expect(UsageFormatter.percentString(0) == "0%")

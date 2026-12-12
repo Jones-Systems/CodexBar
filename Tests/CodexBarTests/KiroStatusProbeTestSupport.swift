@@ -155,16 +155,3 @@ final class KiroTestInstantMarker: @unchecked Sendable {
         self.lock.withLock { self.instant }
     }
 }
-
-final class KiroTestCompletionMarker: @unchecked Sendable {
-    private let lock = NSLock()
-    private var completed = false
-
-    func markCompleted() {
-        self.lock.withLock { self.completed = true }
-    }
-
-    func isCompleted() -> Bool {
-        self.lock.withLock { self.completed }
-    }
-}
