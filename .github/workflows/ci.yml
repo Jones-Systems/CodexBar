@@ -806,21 +806,34 @@ jobs:
             sudo bash "$POST_INSTALL_SCRIPT"
           fi
 
+          hash -r
           toolchain_bin=""
-          while IFS= read -r candidate; do
-            if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
-              toolchain_bin="$(dirname "$candidate")"
-              break
-            fi
-          done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 5 -type f -path '*/usr/bin/swift' | sort)
+          toolchain_loc="$(swiftly use --print-location 2>/dev/null || true)"
+          if [[ -n "$toolchain_loc" && -x "$toolchain_loc/usr/bin/swift" ]] && \
+            "$toolchain_loc/usr/bin/swift" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+            toolchain_bin="$toolchain_loc/usr/bin"
+          fi
+          if [[ -z "$toolchain_bin" && -d "$SWIFTLY_HOME_DIR/toolchains" ]]; then
+            while IFS= read -r candidate; do
+              if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+                toolchain_bin="$(dirname "$candidate")"
+                break
+              fi
+            done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 6 \( -type f -o -type l \) -path '*/usr/bin/swift' | sort)
+          fi
           if [[ -z "$toolchain_bin" ]]; then
-            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR/toolchains" >&2
+            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR" >&2
+            find "$SWIFTLY_HOME_DIR" -maxdepth 4 2>/dev/null || true
             exit 1
           fi
-          printf '%s\n' "${toolchain_bin#"$SWIFTLY_HOME_DIR"/}" > "$TOOLCHAIN_META"
+          toolchain_rel="$(python3 -c 'import os, sys; print(os.path.relpath(os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])))' "$toolchain_bin" "$SWIFTLY_HOME_DIR")"
+          if [[ -z "$toolchain_rel" || "$toolchain_rel" == /* || "$toolchain_rel" == ..* ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain is outside $SWIFTLY_HOME_DIR: $toolchain_bin" >&2
+            exit 1
+          fi
+          printf '%s\n' "$toolchain_rel" > "$TOOLCHAIN_META"
           cp "$POST_INSTALL_SCRIPT" "$POST_INSTALL_CACHE"
 
-          hash -r
           swift --version
 
       - name: Install Swift Static Linux SDK
@@ -1089,21 +1102,34 @@ jobs:
             sudo bash "$POST_INSTALL_SCRIPT"
           fi
 
+          hash -r
           toolchain_bin=""
-          while IFS= read -r candidate; do
-            if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
-              toolchain_bin="$(dirname "$candidate")"
-              break
-            fi
-          done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 5 -type f -path '*/usr/bin/swift' | sort)
+          toolchain_loc="$(swiftly use --print-location 2>/dev/null || true)"
+          if [[ -n "$toolchain_loc" && -x "$toolchain_loc/usr/bin/swift" ]] && \
+            "$toolchain_loc/usr/bin/swift" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+            toolchain_bin="$toolchain_loc/usr/bin"
+          fi
+          if [[ -z "$toolchain_bin" && -d "$SWIFTLY_HOME_DIR/toolchains" ]]; then
+            while IFS= read -r candidate; do
+              if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+                toolchain_bin="$(dirname "$candidate")"
+                break
+              fi
+            done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 6 \( -type f -o -type l \) -path '*/usr/bin/swift' | sort)
+          fi
           if [[ -z "$toolchain_bin" ]]; then
-            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR/toolchains" >&2
+            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR" >&2
+            find "$SWIFTLY_HOME_DIR" -maxdepth 4 2>/dev/null || true
             exit 1
           fi
-          printf '%s\n' "${toolchain_bin#"$SWIFTLY_HOME_DIR"/}" > "$TOOLCHAIN_META"
+          toolchain_rel="$(python3 -c 'import os, sys; print(os.path.relpath(os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])))' "$toolchain_bin" "$SWIFTLY_HOME_DIR")"
+          if [[ -z "$toolchain_rel" || "$toolchain_rel" == /* || "$toolchain_rel" == ..* ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain is outside $SWIFTLY_HOME_DIR: $toolchain_bin" >&2
+            exit 1
+          fi
+          printf '%s\n' "$toolchain_rel" > "$TOOLCHAIN_META"
           cp "$POST_INSTALL_SCRIPT" "$POST_INSTALL_CACHE"
 
-          hash -r
           swift --version
 
       - name: Plan Linux application cache
