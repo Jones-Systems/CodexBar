@@ -561,7 +561,9 @@ public struct TTYCommandRunner {
 
         return nil
     }
+}
 
+extension TTYCommandRunner {
     // swiftlint:disable function_body_length
     // swiftlint:disable:next cyclomatic_complexity
     public func run(
@@ -643,6 +645,15 @@ public struct TTYCommandRunner {
 
         let baseEnv = options.baseEnvironment ?? ProcessInfo.processInfo.environment
         let ttyLaunch = Self.providerTTYLaunch(requested: binary, resolved: resolved, environment: baseEnv)
+        let ttyStatusCommand = ProviderDescriptorRegistry.all
+            .first { $0.cli.name == binaryName }?.cli.ttyStatusCommand
+        let isCodex = ttyStatusCommand != nil || options.forceCodexStatusMode
+        var holdSecondaryForDrain = false
+        #if canImport(Darwin)
+        // Interactive writes must still see a disconnected child.
+        holdSecondaryForDrain = !isCodex && script.isEmpty && options.sendEnterEvery == nil &&
+            options.sendOnSubstrings.isEmpty
+        #endif
         let executable: String
         let arguments: [String]
         if let watchdogName = ttyLaunch?.bundledWatchdogHelperName,
@@ -726,7 +737,9 @@ public struct TTYCommandRunner {
                 workingDirectory: workingDirectory,
                 fileDescriptors: (primary: primaryFD, secondary: secondaryFD))
             launchedProcess = process
-            try? secondaryHandle.close()
+            if !holdSecondaryForDrain {
+                try? secondaryHandle.close()
+            }
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -753,9 +766,6 @@ public struct TTYCommandRunner {
 
         let deadline = Date().addingTimeInterval(options.timeout)
         let trimmed = script.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ttyStatusCommand = ProviderDescriptorRegistry.all
-            .first { $0.cli.name == binaryName }?.cli.ttyStatusCommand
-        let isCodex = ttyStatusCommand != nil || options.forceCodexStatusMode
         let isCodexStatus = isCodex && trimmed == (ttyStatusCommand ?? "/status")
 
         let outputLimitBytes = TTYCommandRunnerTestingOverrides.outputLimitBytes ?? BoundedOutputBuffer.defaultMaxBytes
@@ -769,6 +779,9 @@ public struct TTYCommandRunner {
         }
 
         func readChunkResult() -> (data: Data, terminalRead: Int, errno: Int32) {
+            // Darwin can discard unread output on the last secondary close. Observe exit before
+            // reading so a child that writes and exits during the read gets another drain pass.
+            let closeAfterRead = holdSecondaryForDrain && !process.isRunning
             var appended = Data()
             var terminalRead = 0
             var terminalErrno: Int32 = 0
@@ -788,6 +801,10 @@ public struct TTYCommandRunner {
                 terminalRead = Int(n)
                 terminalErrno = errno
                 break
+            }
+            if closeAfterRead, terminalErrno != EINTR {
+                holdSecondaryForDrain = false
+                try? secondaryHandle.close()
             }
             return (appended, terminalRead, terminalErrno)
         }
