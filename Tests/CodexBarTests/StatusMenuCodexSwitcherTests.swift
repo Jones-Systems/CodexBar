@@ -14,12 +14,12 @@ struct StatusMenuCodexSwitcherTests {
 
     private func makeSettings() -> SettingsStore {
         let suite = "StatusMenuCodexSwitcherTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(
-            userDefaults: defaults,
-            configStore: configStore)
+            userDefaults: InMemoryUserDefaults(),
+            configStore: testConfigStore(suiteName: suite),
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
     }
 
     private func makeStatusBarForTesting() -> NSStatusBar {
@@ -755,6 +755,7 @@ extension StatusMenuCodexSwitcherTests {
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
+        settings.multiAccountMenuLayout = .stacked
         settings.costUsageEnabled = false
         settings.codexCookieSource = .off
         self.enableOnlyCodex(settings)
@@ -809,7 +810,7 @@ extension StatusMenuCodexSwitcherTests {
                 settings: settings,
                 store: store))
 
-        await blocker.waitUntilStarted()
+        try await blocker.waitUntilStarted()
         #expect(settings.codexActiveSource == .managedAccount(id: managedAccountID))
         #expect(store.snapshots[.codex] == nil)
 
@@ -823,10 +824,8 @@ extension StatusMenuCodexSwitcherTests {
                     accountEmail: "managed@example.com",
                     accountOrganization: nil,
                     loginMethod: "Pro"))))
-        for _ in 0..<10 where store.snapshots[.codex]?.accountEmail(for: .codex) != "managed@example.com" {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
         await refreshTask.value
+        #expect(await blocker.startCount == 2)
         #expect(store.snapshots[.codex]?.accountEmail(for: .codex) == "managed@example.com")
     }
 
@@ -1157,7 +1156,7 @@ extension StatusMenuCodexSwitcherTests {
         }
         #expect(rebuildCount == 1)
 
-        await blocker.waitUntilStarted()
+        try await blocker.waitUntilStarted()
         await blocker.resume(with: .success(self.snapshot(email: "managed@example.com", percent: 17)))
     }
 
@@ -1233,7 +1232,7 @@ extension StatusMenuCodexSwitcherTests {
             switcher._test_selectAccount(id: managedVisibleAccount.id)
         }
 
-        await blocker.waitUntilStarted()
+        try await blocker.waitUntilStarted()
         controller?.releaseStatusItemsForTesting()
         controller = nil
         for _ in 0..<20 where releasedController.value != nil {
@@ -1377,39 +1376,44 @@ private struct StatusMenuTestCodexFetchStrategy: ProviderFetchStrategy {
 }
 
 private actor BlockingStatusMenuCodexFetchStrategy {
+    private enum FixtureError: Error {
+        case fetchDidNotStart
+    }
+
     private var waiters: [CheckedContinuation<Result<UsageSnapshot, Error>, Never>] = []
-    private var startedWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var startCount = 0
+    private var releasedResult: Result<UsageSnapshot, Error>?
+    private var startWaiter: CheckedContinuation<Void, Error>?
+    private(set) var startCount = 0
 
     func awaitResult() async throws -> UsageSnapshot {
+        self.startCount += 1
+        // Stacked refresh starts one fetch per account. A sibling can arrive after the test releases the first.
+        if let releasedResult { return try releasedResult.get() }
         let result = await withCheckedContinuation { continuation in
             self.waiters.append(continuation)
-            self.startCount += 1
-            self.resumeStartedWaitersIfReady()
+            self.startWaiter?.resume()
+            self.startWaiter = nil
         }
         return try result.get()
     }
 
-    func waitUntilStarted() async {
-        await self.waitForStartCount(1)
-    }
-
-    func waitForStartCount(_ count: Int) async {
-        if self.startCount >= count { return }
-        await withCheckedContinuation { continuation in
-            self.startedWaiters.append((count, continuation))
+    func waitUntilStarted() async throws {
+        guard self.startCount == 0 else { return }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
+            guard let waiter = self.startWaiter else { return }
+            self.startWaiter = nil
+            self.releasedResult = .failure(FixtureError.fetchDidNotStart)
+            waiter.resume(throwing: FixtureError.fetchDidNotStart)
         }
+        defer { timeout.cancel() }
+        try await withCheckedThrowingContinuation { self.startWaiter = $0 }
     }
 
     func resume(with result: Result<UsageSnapshot, Error>) {
+        self.releasedResult = result
         self.waiters.forEach { $0.resume(returning: result) }
         self.waiters.removeAll()
-    }
-
-    private func resumeStartedWaitersIfReady() {
-        let readyWaiters = self.startedWaiters.filter { self.startCount >= $0.count }
-        self.startedWaiters.removeAll { self.startCount >= $0.count }
-        readyWaiters.forEach { $0.continuation.resume() }
     }
 }
 
