@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -45,11 +46,20 @@ FAKE = textwrap.dedent(
 
     if os.environ.get("FAKE_SPAWN_CHILD") == "1":
         marker = os.environ["FAKE_MARKER"]
+        child_pid_file = os.environ["FAKE_CHILD_PID"]
         subprocess.Popen([
             sys.executable,
             "-c",
-            f"import pathlib,time; time.sleep(2); pathlib.Path({marker!r}).write_text('alive')",
+            (
+                f"import os,pathlib,time; "
+                f"p=pathlib.Path({child_pid_file!r}); "
+                f"t=p.with_suffix('.tmp'); t.write_text(str(os.getpid())); t.replace(p); "
+                f"time.sleep(1.5); pathlib.Path({marker!r}).write_text('alive')"
+            ),
         ])
+        deadline = time.monotonic() + 2
+        while not os.path.exists(child_pid_file) and time.monotonic() < deadline:
+            time.sleep(0.01)
         time.sleep(5)
 
     delay = os.environ.get(f"FAKE_{key}_DELAY")
@@ -217,12 +227,32 @@ class CodexBarSkillTests(unittest.TestCase):
             root = Path(tmp)
             env, _ = make_env(root)
             marker = root / "child-survived"
+            child_pid_file = root / "child-pid"
             env["CODEXBAR_TIMEOUT"] = "1"
             env["FAKE_SPAWN_CHILD"] = "1"
             env["FAKE_MARKER"] = str(marker)
+            env["FAKE_CHILD_PID"] = str(child_pid_file)
             result = helper("usage", env=env)
-            time.sleep(2.2)
-            self.assertFalse(marker.exists())
+            self.assertTrue(child_pid_file.exists(), "child helper did not start before timeout")
+            child_pid = int(child_pid_file.read_text(encoding="utf-8"))
+            alive = True
+            deadline = time.monotonic() + 1.6
+            try:
+                while time.monotonic() < deadline:
+                    try:
+                        os.kill(child_pid, 0)
+                    except ProcessLookupError:
+                        alive = False
+                        break
+                    time.sleep(0.02)
+                self.assertFalse(alive, f"child process {child_pid} survived process-group timeout")
+                self.assertFalse(marker.exists())
+            finally:
+                if alive:
+                    try:
+                        os.kill(child_pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
         self.assertEqual(result.returncode, 124)
         self.assertEqual(json.loads(result.stdout)["error"]["kind"], "timeout")
 

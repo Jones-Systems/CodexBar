@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise packaging resource contracts with owned executables, never a real app."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shlex
@@ -11,6 +12,8 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
 
 
@@ -19,6 +22,71 @@ SCRIPT = ROOT / "Scripts/verify_packaged_app_launch.sh"
 
 
 class LaunchSmokeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        scratch = Path(os.environ.get("CODEXBAR_TEST_SCRATCH_PARENT", str(ROOT / ".build")))
+        assert scratch.is_absolute() and ROOT in scratch.parents and scratch.resolve() == scratch
+        scratch.mkdir(exist_ok=True)
+        cls._template_dir = tempfile.TemporaryDirectory(prefix=".launch-smoke-template-", dir=scratch)
+        cls._template_checkout = Path(cls._template_dir.name) / "checkout"
+        (cls._template_checkout / "Scripts").mkdir(parents=True)
+        (cls._template_checkout / ".build").mkdir()
+        resource_input = cls._template_checkout / "Sources/CodexBarCore/Resources/fixture.js"
+        resource_input.parent.mkdir(parents=True)
+        resource_input.write_text("synthetic tracked resource\n")
+        git_env = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
+        subprocess.run(["/usr/bin/git", "-C", str(cls._template_checkout), "init", "--quiet"],
+                       env=git_env, check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(["/usr/bin/git", "-C", str(cls._template_checkout), "add", "--",
+                        "Sources/CodexBarCore/Resources/fixture.js"],
+                       env=git_env, check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        script = cls._template_checkout / "Scripts/verify_packaged_app_launch.sh"
+        script.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+        script.chmod(0o700)
+        cls._real_sleep = shutil.which("sleep") or "/bin/sleep"
+        cls._template_tools = Path(cls._template_dir.name) / "tools"
+        cls._template_tools.mkdir()
+        cls.write_executable(cls._template_tools / "launchctl", "#!/bin/sh\nprintf 'Aqua\\n'\n")
+        # Accelerate fixed 0.2s/0.5s polling waits while keeping long fixture sleeps intact.
+        real_sleep = shlex.quote(cls._real_sleep)
+        cls.write_executable(cls._template_tools / "sleep", f'''#!/bin/sh
+case "${{1:-}}" in
+  0.2) exec {real_sleep} 0.01 ;;
+  0.5) exec {real_sleep} 0.05 ;;
+  *) exec {real_sleep} "$@" ;;
+esac
+''')
+        # Emulate the profile's path denial; this is not native sandbox proof.
+        cls.write_executable(cls._template_tools / "sandbox-exec", '''#!/bin/sh
+set -eu
+[ "${1:-}" = "-p" ] || exit 99
+profile="$2"
+shift 2
+denied="$(printf '%s\\n' "$profile" | sed -n 's/.*(subpath "\\([^"]*\\)").*/\\1/p')"
+[ -n "$denied" ] || exit 99
+denied="$(cd "$denied" && pwd -P)"
+expected="$(cd "$FIXTURE_CHECKOUT" && pwd -P)"
+[ "$denied" = "$expected" ] || exit 99
+target="$1"
+while [ -L "$target" ]; do
+  link="$(readlink "$target")"
+  case "$link" in
+    /*) target="$link" ;;
+    *) target="$(dirname "$target")/$link" ;;
+  esac
+done
+exec_dir="$(cd "$(dirname "$target")" && pwd -P)"
+executable="${exec_dir}/$(basename "$target")"
+case "$executable" in
+  "$denied"|"$denied"/*) exit 133 ;;
+esac
+exec "$@"
+''')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._template_dir.cleanup()
+
     def setUp(self):
         scratch = Path(os.environ.get("CODEXBAR_TEST_SCRATCH_PARENT", str(ROOT / ".build")))
         self.assertTrue(scratch.is_absolute() and ROOT in scratch.parents and scratch.resolve() == scratch)
@@ -31,35 +99,14 @@ class LaunchSmokeTests(unittest.TestCase):
         self.scratch = self.root / "scratch"
         self.scratch.mkdir()
         self.checkout = self.root / "checkout"
-        (self.checkout / "Scripts").mkdir(parents=True)
-        (self.checkout / ".build").mkdir()
+        shutil.copytree(self._template_checkout, self.checkout)
         self.resource_input = self.checkout / "Sources/CodexBarCore/Resources/fixture.js"
-        self.resource_input.parent.mkdir(parents=True)
-        self.resource_input.write_text("synthetic tracked resource\n")
-        self.git("init", "--quiet")
-        self.git("add", "--", str(self.resource_input.relative_to(self.checkout)))
         self.script = self.checkout / "Scripts/verify_packaged_app_launch.sh"
-        self.write_executable(self.script, SCRIPT.read_text(encoding="utf-8"))
         self.app = self.checkout / "Fixture.app"
         executable = self.app / "Contents/MacOS/CodexBar"
         cli = self.app / "Contents/Helpers/CodexBarCLI"
         (self.app / "Contents/Helpers/CodexBar_CodexBarCore.bundle").mkdir(parents=True)
         executable.parent.mkdir(parents=True)
-        self.write_executable(self.tools / "launchctl", "#!/bin/sh\nprintf 'Aqua\\n'\n")
-        # Emulate the profile's path denial; this is not native sandbox proof.
-        self.write_executable(self.tools / "sandbox-exec", f"#!{sys.executable}\n" + '''
-import os
-from pathlib import Path
-import re
-import sys
-assert sys.argv[1] == "-p"
-denied = Path(re.search(r'\\(subpath "([^"]+)"\\)', sys.argv[2])[1]).resolve()
-assert denied == Path(os.environ["FIXTURE_CHECKOUT"]).resolve()
-executable = Path(sys.argv[3]).resolve()
-if executable == denied or denied in executable.parents:
-    sys.exit(133)
-os.execv(sys.argv[3], sys.argv[3:])
-''')
         fixture = '''#!/bin/sh
 if [ "${1:-}" = --help ]; then
   case "$0" in */codexbar) printf 'symlink-help\\n' >> "$FIXTURE_RECORD" ;;
@@ -98,7 +145,7 @@ exec sleep 300
 
     def environment(self, *, resource_only=False, probe_failure=False, scratch=None):
         environment = {
-            "PATH": f"{self.tools}:/usr/bin:/bin",
+            "PATH": f"{self.tools}:{self._template_tools}:/usr/bin:/bin",
             "HOME": str(self.root),
             "TMPDIR": str(scratch or self.scratch),
             "FIXTURE_RECORD": str(self.record),
@@ -116,16 +163,26 @@ exec sleep 300
             command, env=environment, cwd=self.checkout,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
         )
+        with _ACTIVE_LOCK:
+            _ACTIVE_PROCESSES.add(process)
         try:
             stdout, stderr = process.communicate(timeout=30)
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
                 try:
                     process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                     process.wait()
+            with _ACTIVE_LOCK:
+                _ACTIVE_PROCESSES.discard(process)
         self.assertEqual(list(self.scratch.iterdir()), [], "smoke scratch survived the command")
         return process.returncode, stdout, stderr
 
@@ -360,10 +417,76 @@ exec /bin/bash Scripts/verify_packaged_app_launch.sh "$FIXTURE_APP"
                 self.assertFalse((self.checkout / ".mac-release.jones.env").exists())
 
 
+_ACTIVE_LOCK = threading.Lock()
+_ACTIVE_PROCESSES: set[subprocess.Popen] = set()
+
+
+def _stop_active_processes():
+    with _ACTIVE_LOCK:
+        processes = list(_ACTIVE_PROCESSES)
+    for process in processes:
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+    deadline = time.monotonic() + 3
+    for process in processes:
+        if process.poll() is None:
+            try:
+                process.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=2)
+
+
+def _run_parallel_suite() -> int:
+    names = unittest.defaultTestLoader.getTestCaseNames(LaunchSmokeTests)
+    started = time.monotonic()
+    LaunchSmokeTests.setUpClass()
+    try:
+        def run_one(name):
+            test = LaunchSmokeTests(name)
+            result = unittest.TestResult()
+            test.run(result)
+            return name, result
+
+        workers = min(6, max(2, os.cpu_count() or 4), len(names))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            outcomes = list(pool.map(run_one, names))
+    finally:
+        _stop_active_processes()
+        LaunchSmokeTests.tearDownClass()
+
+    elapsed = time.monotonic() - started
+    total_ran = sum(result.testsRun for _, result in outcomes)
+    failures = [(name, item) for name, result in outcomes for item in result.failures]
+    errors = [(name, item) for name, result in outcomes for item in result.errors]
+    for label, entries in (("FAIL", failures), ("ERROR", errors)):
+        for _, (test, traceback_text) in entries:
+            print("=" * 70, file=sys.stderr)
+            print(f"{label}: {test}", file=sys.stderr)
+            print("-" * 70, file=sys.stderr)
+            print(traceback_text, file=sys.stderr)
+    print("-" * 70, file=sys.stderr)
+    print(f"Ran {total_ran} tests in {elapsed:.3f}s\n", file=sys.stderr)
+    if not all(result.wasSuccessful() for _, result in outcomes) or total_ran != len(names):
+        print(f"FAILED (failures={len(failures)}, errors={len(errors)})", file=sys.stderr, flush=True)
+        return 1
+    print("OK", file=sys.stderr, flush=True)
+    return 0
+
+
 if __name__ == "__main__":
     def cancelled(signum, _frame):
+        _stop_active_processes()
         raise SystemExit(128 + signum)
 
     for caught_signal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(caught_signal, cancelled)
+    if len(sys.argv) == 1 and os.environ.get("CODEXBAR_SERIAL_TESTS") != "1":
+        raise SystemExit(_run_parallel_suite())
     unittest.main()

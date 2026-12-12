@@ -39,6 +39,14 @@ class HarnessTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="jones-harness-test-", dir=parent)
         self.root = Path(self.temporary.name)
         self.addCleanup(self.temporary.cleanup)
+        original_serve_forever = harness.FixtureServer.serve_forever
+        fast_serve = patch.object(
+            harness.FixtureServer,
+            "serve_forever",
+            lambda server, poll_interval=0.01: original_serve_forever(server, poll_interval=poll_interval),
+        )
+        fast_serve.start()
+        self.addCleanup(fast_serve.stop)
 
     def rejects(self, code, function, *args, **kwargs):
         with self.assertRaises(harness.candidate.CandidateError) as caught:

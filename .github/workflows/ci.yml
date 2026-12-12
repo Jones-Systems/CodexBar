@@ -183,6 +183,12 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
+      - name: Restore lint tools cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/lint-tools
+          key: lint-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Scripts/install_lint_tools.sh') }}
+
       - name: Install lint tools
         run: ./Scripts/install_lint_tools.sh swiftlint oxlint oxfmt
 
@@ -721,10 +727,48 @@ jobs:
           uname -m
           swift --version
 
+      - name: Restore musl toolchain, SDK, and SQLite cache
+        id: musl-env-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/swiftly
+            ~/.swiftpm/swift-sdks
+            ~/.config/swiftpm/swift-sdks
+            ~/.local/share/codexbar-musl-sqlite
+          key: swift-musl-env-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.SWIFT_VERSION }}-swiftly-${{ env.SWIFTLY_VERSION }}-${{ env.SWIFT_STATIC_LINUX_SDK_CHECKSUM }}-${{ env.SQLITE_AMALGAMATION_VERSION }}-${{ env.SQLITE_AMALGAMATION_SHA3_256 }}
+
       - name: Install Swift ${{ env.SWIFT_VERSION }} via swiftly
         shell: bash
+        env:
+          CACHE_HIT: ${{ steps.musl-env-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
+
+          SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
+          SWIFTLY_BIN_DIR="$HOME/.local/bin"
+          TOOLCHAIN_META="$SWIFTLY_HOME_DIR/.codexbar-toolchain-bin"
+          POST_INSTALL_CACHE="$SWIFTLY_HOME_DIR/.codexbar-post-install.sh"
+
+          echo "Musl environment cache hit: ${CACHE_HIT:-false}"
+          if [[ "${CACHE_HIT:-false}" == "true" && -f "$TOOLCHAIN_META" && -f "$POST_INSTALL_CACHE" ]]; then
+            TOOLCHAIN_REL="$(cat "$TOOLCHAIN_META")"
+            TOOLCHAIN_BIN="$SWIFTLY_HOME_DIR/$TOOLCHAIN_REL"
+            if [[ -n "$TOOLCHAIN_REL" && "$TOOLCHAIN_REL" != /* && "$TOOLCHAIN_REL" != *..* && -x "$TOOLCHAIN_BIN/swift" ]]; then
+              if [[ -s "$POST_INSTALL_CACHE" ]]; then
+                sudo apt-get update
+                sudo bash "$POST_INSTALL_CACHE"
+              fi
+              echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
+              echo "SWIFTLY_HOME_DIR=$SWIFTLY_HOME_DIR" >> "$GITHUB_ENV"
+              echo "SWIFTLY_BIN_DIR=$SWIFTLY_BIN_DIR" >> "$GITHUB_ENV"
+              export PATH="$TOOLCHAIN_BIN:$PATH"
+              hash -r
+              swift --version
+              swift --version | grep -Fq "Swift version ${SWIFT_VERSION}"
+              exit 0
+            fi
+          fi
 
           if ! command -v gpg >/dev/null 2>&1; then
             sudo apt-get update
@@ -734,8 +778,6 @@ jobs:
           SWIFTLY_ARCH="$(uname -m)"
           SWIFTLY_ARCHIVE="$RUNNER_TEMP/swiftly-${SWIFTLY_VERSION}-${SWIFTLY_ARCH}.tar.gz"
           SWIFTLY_SIGNATURE="${SWIFTLY_ARCHIVE}.sig"
-          SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
-          SWIFTLY_BIN_DIR="$HOME/.local/bin"
           SWIFT_GNUPGHOME="$(mktemp -d)"
           SWIFT_KEYS="$RUNNER_TEMP/swift-signing-keys.asc"
           POST_INSTALL_SCRIPT="$(mktemp)"
@@ -765,12 +807,54 @@ jobs:
           fi
 
           hash -r
+          toolchain_bin=""
+          toolchain_loc="$(swiftly use --print-location 2>/dev/null || true)"
+          if [[ -n "$toolchain_loc" && -x "$toolchain_loc/usr/bin/swift" ]] && \
+            "$toolchain_loc/usr/bin/swift" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+            toolchain_bin="$toolchain_loc/usr/bin"
+          fi
+          if [[ -z "$toolchain_bin" && -d "$SWIFTLY_HOME_DIR/toolchains" ]]; then
+            while IFS= read -r candidate; do
+              if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+                toolchain_bin="$(dirname "$candidate")"
+                break
+              fi
+            done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 6 \( -type f -o -type l \) -path '*/usr/bin/swift' | sort)
+          fi
+          if [[ -z "$toolchain_bin" ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR" >&2
+            find "$SWIFTLY_HOME_DIR" -maxdepth 4 2>/dev/null || true
+            exit 1
+          fi
+          toolchain_rel="$(python3 -c 'import os, sys; print(os.path.relpath(os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])))' "$toolchain_bin" "$SWIFTLY_HOME_DIR")"
+          if [[ -z "$toolchain_rel" || "$toolchain_rel" == /* || "$toolchain_rel" == ..* ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain is outside $SWIFTLY_HOME_DIR: $toolchain_bin" >&2
+            exit 1
+          fi
+          printf '%s\n' "$toolchain_rel" > "$TOOLCHAIN_META"
+          cp "$POST_INSTALL_SCRIPT" "$POST_INSTALL_CACHE"
+
           swift --version
 
       - name: Install Swift Static Linux SDK
         shell: bash
+        env:
+          CACHE_HIT: ${{ steps.musl-env-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
+          if [[ "${CACHE_HIT:-false}" == "true" ]]; then
+            if swift sdk list | grep -Fx "$SWIFT_STATIC_LINUX_SDK"; then
+              sdk_root="$(
+                find "$HOME" -type d -path "*/${SWIFT_STATIC_LINUX_SDK}.artifactbundle/${SWIFT_STATIC_LINUX_SDK}/swift-linux-musl" | head -n1
+              )"
+              if [[ -n "$sdk_root" && -f "$sdk_root/swift-sdk.json" && -d "$sdk_root/musl-1.2.5.sdk/$SWIFT_STATIC_LINUX_SDK_ARCH" ]]; then
+                echo "Restored cached Swift Static Linux SDK: $sdk_root"
+                exit 0
+              fi
+            fi
+            echo "Cached Swift Static Linux SDK incomplete; reinstalling."
+          fi
+
           swift sdk install "$SWIFT_STATIC_LINUX_SDK_URL" --checksum "$SWIFT_STATIC_LINUX_SDK_CHECKSUM"
           swift sdk list | grep -Fx "$SWIFT_STATIC_LINUX_SDK"
 
@@ -808,8 +892,30 @@ jobs:
 
       - name: Build static SQLite for musl SDK
         shell: bash
+        env:
+          CACHE_HIT: ${{ steps.musl-env-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
+
+          sqlite_out="$HOME/.local/share/codexbar-musl-sqlite/${SQLITE_AMALGAMATION_VERSION}-${SWIFT_STATIC_LINUX_SDK_TRIPLE}"
+          sdk_bundle="$(
+            find "$HOME" -type d -name "${SWIFT_STATIC_LINUX_SDK}.artifactbundle" | head -n1
+          )"
+          if [[ -z "$sdk_bundle" ]]; then
+            echo "Swift SDK artifact bundle not found." >&2
+            exit 1
+          fi
+          sysroot="$sdk_bundle/$SWIFT_STATIC_LINUX_SDK/swift-linux-musl/musl-1.2.5.sdk/$SWIFT_STATIC_LINUX_SDK_ARCH"
+          if [[ ! -d "$sysroot" ]]; then
+            echo "Swift SDK sysroot not found: $sysroot" >&2
+            exit 1
+          fi
+
+          if [[ "${CACHE_HIT:-false}" == "true" && -f "$sqlite_out/lib/libsqlite3.a" && -f "$sysroot/usr/include/sqlite3.h" ]]; then
+            echo "Restored cached static SQLite: $sqlite_out/lib/libsqlite3.a"
+            echo "CODEXBAR_SQLITE3_LIB_DIR=$sqlite_out/lib" >> "$GITHUB_ENV"
+            exit 0
+          fi
 
           missing_packages=()
           for tool in clang openssl unzip; do
@@ -824,7 +930,7 @@ jobs:
 
           sqlite_zip="$RUNNER_TEMP/sqlite-amalgamation-${SQLITE_AMALGAMATION_VERSION}.zip"
           sqlite_src="$RUNNER_TEMP/sqlite-src"
-          sqlite_out="$RUNNER_TEMP/sqlite-${SWIFT_STATIC_LINUX_SDK_TRIPLE}"
+          sqlite_build="$RUNNER_TEMP/sqlite-build-${SWIFT_STATIC_LINUX_SDK_TRIPLE}"
 
           curl -fsSL "https://www.sqlite.org/2026/sqlite-amalgamation-${SQLITE_AMALGAMATION_VERSION}.zip" -o "$sqlite_zip"
           actual_sha3="$(openssl dgst -sha3-256 "$sqlite_zip" | awk '{print $NF}')"
@@ -833,22 +939,9 @@ jobs:
             exit 1
           fi
 
-          rm -rf "$sqlite_src" "$sqlite_out"
-          mkdir -p "$sqlite_src" "$sqlite_out/build" "$sqlite_out/lib"
+          rm -rf "$sqlite_src" "$sqlite_build" "$sqlite_out"
+          mkdir -p "$sqlite_src" "$sqlite_build" "$sqlite_out/lib"
           unzip -q "$sqlite_zip" -d "$sqlite_src"
-
-          sdk_bundle="$(
-            find "$HOME" -type d -name "${SWIFT_STATIC_LINUX_SDK}.artifactbundle" | head -n1
-          )"
-          if [[ -z "$sdk_bundle" ]]; then
-            echo "Swift SDK artifact bundle not found." >&2
-            exit 1
-          fi
-          sysroot="$sdk_bundle/$SWIFT_STATIC_LINUX_SDK/swift-linux-musl/musl-1.2.5.sdk/$SWIFT_STATIC_LINUX_SDK_ARCH"
-          if [[ ! -d "$sysroot" ]]; then
-            echo "Swift SDK sysroot not found: $sysroot" >&2
-            exit 1
-          fi
 
           sqlite_amalgamation="$sqlite_src/sqlite-amalgamation-${SQLITE_AMALGAMATION_VERSION}"
           mkdir -p "$sysroot/usr/include"
@@ -860,8 +953,8 @@ jobs:
             -O2 \
             -DSQLITE_OMIT_LOAD_EXTENSION=1 \
             -c "$sqlite_amalgamation/sqlite3.c" \
-            -o "$sqlite_out/build/sqlite3.o"
-          llvm-ar crs "$sqlite_out/lib/libsqlite3.a" "$sqlite_out/build/sqlite3.o"
+            -o "$sqlite_build/sqlite3.o"
+          llvm-ar crs "$sqlite_out/lib/libsqlite3.a" "$sqlite_build/sqlite3.o"
 
           echo "CODEXBAR_SQLITE3_LIB_DIR=$sqlite_out/lib" >> "$GITHUB_ENV"
 
@@ -929,12 +1022,43 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/swiftly
-          key: swift-${{ runner.os }}-${{ runner.arch }}-${{ env.SWIFT_VERSION }}-swiftly-${{ env.SWIFTLY_VERSION }}
+          key: swift-${{ runner.os }}-${{ runner.arch }}-${{ env.SWIFT_VERSION }}-swiftly-${{ env.SWIFTLY_VERSION }}-v2
 
       - name: Install Swift ${{ env.SWIFT_VERSION }} via swiftly
         shell: bash
+        env:
+          CACHE_HIT: ${{ steps.swift-toolchain-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
+
+          SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
+          SWIFTLY_BIN_DIR="$HOME/.local/bin"
+          TOOLCHAIN_META="$SWIFTLY_HOME_DIR/.codexbar-toolchain-bin"
+          POST_INSTALL_CACHE="$SWIFTLY_HOME_DIR/.codexbar-post-install.sh"
+
+          echo "Swift toolchain cache hit: ${CACHE_HIT:-false}"
+          if [[ "${CACHE_HIT:-false}" == "true" && -f "$TOOLCHAIN_META" && -f "$POST_INSTALL_CACHE" ]]; then
+            TOOLCHAIN_REL="$(cat "$TOOLCHAIN_META")"
+            TOOLCHAIN_BIN="$SWIFTLY_HOME_DIR/$TOOLCHAIN_REL"
+            if [[ -n "$TOOLCHAIN_REL" && "$TOOLCHAIN_REL" != /* && "$TOOLCHAIN_REL" != *..* && -x "$TOOLCHAIN_BIN/swift" ]]; then
+              if ! dpkg-query -W -f='${Status}' libcurl4-openssl-dev 2>/dev/null | grep -q "install ok installed"; then
+                sudo apt-get update
+                sudo apt-get install -y libcurl4-openssl-dev
+              fi
+              if [[ -s "$POST_INSTALL_CACHE" ]]; then
+                sudo apt-get update
+                sudo bash "$POST_INSTALL_CACHE"
+              fi
+              echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
+              echo "SWIFTLY_HOME_DIR=$SWIFTLY_HOME_DIR" >> "$GITHUB_ENV"
+              echo "SWIFTLY_BIN_DIR=$SWIFTLY_BIN_DIR" >> "$GITHUB_ENV"
+              export PATH="$TOOLCHAIN_BIN:$PATH"
+              hash -r
+              swift --version
+              swift --version | grep -Fq "Swift version ${SWIFT_VERSION}"
+              exit 0
+            fi
+          fi
 
           missing_packages=()
           for package in ca-certificates gpg libcurl4-openssl-dev; do
@@ -950,15 +1074,12 @@ jobs:
           SWIFTLY_ARCH="$(uname -m)"
           SWIFTLY_ARCHIVE="$RUNNER_TEMP/swiftly-${SWIFTLY_VERSION}-${SWIFTLY_ARCH}.tar.gz"
           SWIFTLY_SIGNATURE="${SWIFTLY_ARCHIVE}.sig"
-          SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
-          SWIFTLY_BIN_DIR="$HOME/.local/bin"
           SWIFT_GNUPGHOME="$(mktemp -d)"
           SWIFT_KEYS="$RUNNER_TEMP/swift-signing-keys.asc"
           POST_INSTALL_SCRIPT="$(mktemp)"
 
           mkdir -p "$SWIFTLY_BIN_DIR"
           chmod 700 "$SWIFT_GNUPGHOME"
-          echo "Swift toolchain cache hit: ${{ steps.swift-toolchain-cache.outputs.cache-hit }}"
           curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-${SWIFTLY_VERSION}-${SWIFTLY_ARCH}.tar.gz" -o "$SWIFTLY_ARCHIVE"
           curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-${SWIFTLY_VERSION}-${SWIFTLY_ARCH}.tar.gz.sig" -o "$SWIFTLY_SIGNATURE"
           curl -fsSL --compressed "https://www.swift.org/keys/all-keys.asc" -o "$SWIFT_KEYS"
@@ -982,6 +1103,33 @@ jobs:
           fi
 
           hash -r
+          toolchain_bin=""
+          toolchain_loc="$(swiftly use --print-location 2>/dev/null || true)"
+          if [[ -n "$toolchain_loc" && -x "$toolchain_loc/usr/bin/swift" ]] && \
+            "$toolchain_loc/usr/bin/swift" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+            toolchain_bin="$toolchain_loc/usr/bin"
+          fi
+          if [[ -z "$toolchain_bin" && -d "$SWIFTLY_HOME_DIR/toolchains" ]]; then
+            while IFS= read -r candidate; do
+              if [[ -x "$candidate" ]] && "$candidate" --version | grep -Fq "Swift version ${SWIFT_VERSION}"; then
+                toolchain_bin="$(dirname "$candidate")"
+                break
+              fi
+            done < <(find "$SWIFTLY_HOME_DIR/toolchains" -maxdepth 6 \( -type f -o -type l \) -path '*/usr/bin/swift' | sort)
+          fi
+          if [[ -z "$toolchain_bin" ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain binary not found under $SWIFTLY_HOME_DIR" >&2
+            find "$SWIFTLY_HOME_DIR" -maxdepth 4 2>/dev/null || true
+            exit 1
+          fi
+          toolchain_rel="$(python3 -c 'import os, sys; print(os.path.relpath(os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])))' "$toolchain_bin" "$SWIFTLY_HOME_DIR")"
+          if [[ -z "$toolchain_rel" || "$toolchain_rel" == /* || "$toolchain_rel" == ..* ]]; then
+            echo "Installed Swift ${SWIFT_VERSION} toolchain is outside $SWIFTLY_HOME_DIR: $toolchain_bin" >&2
+            exit 1
+          fi
+          printf '%s\n' "$toolchain_rel" > "$TOOLCHAIN_META"
+          cp "$POST_INSTALL_SCRIPT" "$POST_INSTALL_CACHE"
+
           swift --version
 
       - name: Plan Linux application cache
