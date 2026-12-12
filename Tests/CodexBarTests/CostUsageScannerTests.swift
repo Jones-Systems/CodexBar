@@ -1306,8 +1306,8 @@ struct CostUsageTestEnvironment {
         return url
     }
 
-    func seedCodexSessionFile(day: Date, filename: String, contents: String, mtime: Date? = nil) throws -> URL {
-        try self.codexSessionDirectory(day: day).seed(filename: filename, contents: contents, mtime: mtime)
+    func seedCodexSessionFile(day: Date, filename: String, contents: String) throws -> URL {
+        try self.codexSessionDirectory(day: day).seed(filename: filename, contents: contents)
     }
 
     func codexSessionDirectory(day: Date) throws -> CodexSessionDirectory {
