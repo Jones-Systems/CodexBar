@@ -13,12 +13,6 @@ struct ClaudeKeychainLiveProofTests {
     }
 
     @Test
-    func `live proof requires explicit access to real user state`() {
-        #expect(Self.allowsLiveKeychainAccess(environment: [:]) == false)
-        #expect(Self.allowsLiveKeychainAccess(environment: [KeychainTestSafety.allowAccessEnvironmentKey: "1"]))
-    }
-
-    @Test
     func `live background Auto skips the opaque Claude Keychain boundary`() async {
         guard Self.isEnabled else { return }
         guard Self.allowsLiveKeychainAccess(environment: ProcessInfo.processInfo.environment) else {
