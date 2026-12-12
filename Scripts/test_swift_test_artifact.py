@@ -11,9 +11,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import ci_swift_test_artifact as artifact
 import ci_swift_test_by_suite as runner
@@ -218,7 +219,7 @@ class BuildArtifactTests(unittest.TestCase):
         if diagnostic is not None:
             payload["diagnostic"] = diagnostic
         manifest, digest = artifact.export_build(self.workspace, self.root, self.current, TEST_IDS,
-                                                 native_runtime=payload)
+                                                 resolve_native_runtime=lambda: payload)
         shutil.rmtree(self.workspace / ".build")
         return manifest, digest, fingerprint
 
@@ -631,17 +632,32 @@ class BuildArtifactTests(unittest.TestCase):
     def test_tool_preflight_precedes_build_and_never_substitutes_for_fresh_product_closure(self):
         self.runtime()
         order = []
+        collecting = threading.Event()
+        archived = threading.Event()
+        sha256 = artifact.sha256
+
+        def digest(path):
+            result = sha256(path)
+            if path.name == artifact.ARCHIVE:
+                self.assertTrue(collecting.wait(5), "post-build collection did not overlap export")
+                archived.set()
+            return result
+
         def precheck(*_args):
             order.append("host")
             def closure(**kwargs):
                 order.append("tools" if kwargs == {"include_build":False} else "products")
                 if kwargs == {"include_build":False}:
                     return {"schema":artifact_native.SCHEMA, "context":{}, "entries":{}, "edges":{}}
+                collecting.set()
+                self.assertTrue(archived.wait(5), "archive was blocked by post-build collection")
+                self.assertFalse((self.root / artifact.MANIFEST).exists())
                 raise artifact_native.UnsupportedRuntime("unresolved-runtime-dependency")
             return {"host":SimpleNamespace(closure=closure), "reason":None, "host_seconds":0.1}
         import ci_swift_test_native as artifact_native
         with self.harness(["--export-build", str(self.root)]) as (captured, execute), \
                 patch.object(artifact, "native_precheck", side_effect=precheck), \
+                patch.object(artifact, "sha256", side_effect=digest), \
                 patch.object(runner, "emit_evidence") as evidence:
             result = captured.return_value
             def capture(command, **_kwargs):
@@ -660,6 +676,45 @@ class BuildArtifactTests(unittest.TestCase):
         self.assertGreaterEqual(preflight[0]["closure_seconds"], 0)
         self.assertEqual(json.loads((self.root / artifact.MANIFEST).read_text())["native_runtime"], {
             "status":"unavailable", "reason":"unresolved-runtime-dependency"})
+
+    def test_post_build_proof_failure_or_cancellation_discards_archive_before_publication(self):
+        self.runtime()
+        output = self.workspace / "github-output"
+        for failure in (RuntimeError("proof failed"), SystemExit(143)):
+            state = {"host": SimpleNamespace(closure=Mock(side_effect=failure)), "host_seconds": 0.1}
+            with self.subTest(failure=failure), self.harness(["--export-build", str(self.root)]), \
+                    patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), \
+                    patch.object(artifact, "native_precheck", side_effect=[None, state]):
+                with self.assertRaises(type(failure)) as raised:
+                    runner.run_suites()
+                self.assertIs(raised.exception, failure)
+                self.assertEqual(list(self.root.iterdir()), [])
+                self.assertFalse(output.exists())
+
+    def test_cancelled_archive_drains_post_build_reader(self):
+        self.runtime()
+        readers = []
+        writing = threading.Event()
+
+        def closure():
+            readers.append(threading.current_thread())
+            writing.wait(5)
+            return {}
+
+        def cancel(*_args):
+            writing.set()
+            raise SystemExit(143)
+
+        state = {"host": SimpleNamespace(closure=closure), "host_seconds": 0.1}
+        with self.harness(["--export-build", str(self.root)]), \
+                patch.object(artifact, "native_precheck", side_effect=[None, state]), \
+                patch.object(tarfile.TarFile, "addfile", side_effect=cancel), \
+                self.assertRaises(SystemExit) as raised:
+            runner.run_suites()
+        self.assertEqual(raised.exception.code, 143)
+        self.assertEqual(len(readers), 1)
+        self.assertFalse(readers[0].is_alive())
+        self.assertEqual(list(self.root.iterdir()), [])
 
     def test_complete_host_with_unsupported_tools_fails_before_compiler_sentinel(self):
         import ci_swift_test_native as artifact_native

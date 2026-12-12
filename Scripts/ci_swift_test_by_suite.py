@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 
@@ -1108,18 +1109,24 @@ def run_suites() -> int:
             # Recollect after compilation: the bounded native budget never spans
             # the build, and the final manifest binds fresh host/runtime evidence.
             native_state = build_artifact.native_precheck(Path.cwd(), run_captured_command, swift_command)
-            native_runtime = None
-            if native_state is not None:
+
+            def collect_native_runtime():
                 native_runtime, native_seconds = build_artifact.native_finish(native_state, Path.cwd() / ".build")
                 emit_evidence("native-compatibility-produced", status=native_runtime["status"],
                               reason=native_runtime.get("reason"), host_seconds=native_state["host_seconds"],
                               closure_seconds=native_seconds, diagnostic=native_runtime.get("diagnostic"),
                               work=native_state.get("closure_work"))
-            artifact_started = time.monotonic()
-            manifest, manifest_sha256 = build_artifact.export_build(
-                Path.cwd(), args.export_build, current, stats.test_ids,
-                native_runtime=native_runtime,
-            )
+                return native_runtime
+
+            # Discovery has drained. Both readers now see the same immutable build.
+            # Keep writes and cancellation cleanup on the main thread, and join before the manifest.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                proof = pool.submit(collect_native_runtime) if native_state is not None else None
+                artifact_started = time.monotonic()
+                manifest, manifest_sha256 = build_artifact.export_build(
+                    Path.cwd(), args.export_build, current, stats.test_ids,
+                    resolve_native_runtime=proof.result if proof is not None else None,
+                )
             stats.artifact_seconds = time.monotonic() - artifact_started
             emit_evidence("build-exported", manifest_sha256=manifest_sha256,
                           archive_sha256=manifest["archive_sha256"], archive_bytes=manifest["archive_bytes"],

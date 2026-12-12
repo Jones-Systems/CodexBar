@@ -161,7 +161,7 @@ def inventory(build):
     return entries, total
 
 
-def export_build(workspace, root, current, test_ids, native_runtime=None):
+def export_build(workspace, root, current, test_ids, *, resolve_native_runtime=None):
     root = transfer_root(workspace, str(root))
     require(not any(root.iterdir()), "build transfer output must be empty")
     discovery = test_manifest(test_ids)
@@ -192,8 +192,10 @@ def export_build(workspace, root, current, test_ids, native_runtime=None):
                 else:
                     archive.addfile(info)
                 require((root / ARCHIVE).stat().st_size <= MAX_ARCHIVE_BYTES, "compressed build budget exceeded")
+        archive_sha256 = sha256(root / ARCHIVE)
+        native_runtime = resolve_native_runtime() if resolve_native_runtime is not None else None
         manifest = {
-            "schema": SCHEMA, "identity": current, "archive_sha256": sha256(root / ARCHIVE),
+            "schema": SCHEMA, "identity": current, "archive_sha256": archive_sha256,
             "archive_bytes": (root / ARCHIVE).stat().st_size, "payload_bytes": total,
             "entries": len(entries), "test_ids": test_ids, "discovery_sha256": discovery,
         }
