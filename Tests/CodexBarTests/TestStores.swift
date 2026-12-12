@@ -145,14 +145,91 @@ func testConfigStore(suiteName: String, reset: Bool = true) -> CodexBarConfigSto
 
 @MainActor
 func testConfigWithAllProvidersDisabled() -> CodexBarConfig {
+    testConfig(enabledProviders: [])
+}
+
+@MainActor
+func testConfig(enabledProviders: Set<UsageProvider>) -> CodexBarConfig {
     let metadata = ProviderRegistry.shared.metadata
     var config = CodexBarConfig.makeDefault(metadata: metadata)
     for index in config.providers.indices {
         guard let provider = config.providers[index].id.firstPartyProvider,
               metadata[provider] != nil else { continue }
-        config.providers[index].enabled = false
+        config.providers[index].enabled = enabledProviders.contains(provider)
     }
     return config
+}
+
+final class TestConditionSignal: @unchecked Sendable {
+    private let lock = NSLock()
+    private var currentCount = 0
+    private var waiters: [UUID: (target: Int, continuation: CheckedContinuation<Bool, Never>)] = [:]
+
+    func advance(to count: Int) {
+        let ready: [CheckedContinuation<Bool, Never>] = self.lock.withLock {
+            self.currentCount = max(self.currentCount, count)
+            return self.lockedDrainReadyWaiters()
+        }
+        for continuation in ready {
+            continuation.resume(returning: true)
+        }
+    }
+
+    func signal() {
+        let ready: [CheckedContinuation<Bool, Never>] = self.lock.withLock {
+            self.currentCount += 1
+            return self.lockedDrainReadyWaiters()
+        }
+        for continuation in ready {
+            continuation.resume(returning: true)
+        }
+    }
+
+    func wait(until count: Int = 1, timeout: Duration = .seconds(5)) async -> Bool {
+        if self.lock.withLock({ self.currentCount >= count }) {
+            return true
+        }
+        let id = UUID()
+        let timeoutTask = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            self?.finishWaiter(id: id, result: false)
+        }
+        defer { timeoutTask.cancel() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let immediateResult: Bool? = self.lock.withLock {
+                    if self.currentCount >= count {
+                        return true
+                    }
+                    if Task.isCancelled {
+                        return false
+                    }
+                    self.waiters[id] = (target: count, continuation: continuation)
+                    return nil
+                }
+                if let immediateResult {
+                    continuation.resume(returning: immediateResult)
+                }
+            }
+        } onCancel: {
+            self.finishWaiter(id: id, result: false)
+        }
+    }
+
+    private func lockedDrainReadyWaiters() -> [CheckedContinuation<Bool, Never>] {
+        let readyIDs = self.waiters.compactMap { id, waiter in
+            self.currentCount >= waiter.target ? id : nil
+        }
+        return readyIDs.compactMap { self.waiters.removeValue(forKey: $0)?.continuation }
+    }
+
+    private func finishWaiter(id: UUID, result: Bool) {
+        let continuation = self.lock.withLock {
+            self.waiters.removeValue(forKey: id)?.continuation
+        }
+        continuation?.resume(returning: result)
+    }
 }
 
 @MainActor
@@ -163,10 +240,7 @@ func testSettingsStore(
     prepareDefaults: ((UserDefaults) -> Void)? = nil) -> SettingsStore
 {
     let isolatedSuiteName = "\(suiteName)-\(UUID().uuidString)"
-    guard let defaults = UserDefaults(suiteName: isolatedSuiteName) else {
-        preconditionFailure("Could not create test defaults suite")
-    }
-    defaults.removePersistentDomain(forName: isolatedSuiteName)
+    let defaults = InMemoryUserDefaults()
     prepareDefaults?(defaults)
     let configStore = testConfigStore(suiteName: isolatedSuiteName)
     if let config {

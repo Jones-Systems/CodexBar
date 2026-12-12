@@ -19,6 +19,8 @@ private final class UpdateReadyUpdater: UpdaterProviding {
 @MainActor
 private final class ManualRefreshGate {
     private var continuation: CheckedContinuation<Void, Never>?
+    private let signal = TestConditionSignal()
+    private var consumedSignals = 0
     private var isOpen = false
 
     func wait() async {
@@ -35,19 +37,16 @@ private final class ManualRefreshGate {
         if let continuation = self.continuation {
             continuation.resume()
             self.continuation = nil
-        } else {
-            self.isOpen = true
+            return
         }
+        self.isOpen = true
+        self.signal.signal()
     }
 
     func waitUntilSignaled(timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while !self.isOpen {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        let target = self.consumedSignals + 1
+        guard await self.signal.wait(until: target, timeout: timeout) else { return false }
+        self.consumedSignals = target
         self.isOpen = false
         return true
     }
@@ -61,32 +60,37 @@ enum BlockingEnrichmentStage: Sendable {
 @MainActor
 @Suite(.serialized)
 struct StatusMenuPersistentRefreshTests {
-    func makeSettings() -> SettingsStore {
-        testSettingsStore(suiteName: "StatusMenuPersistentRefreshTests")
+    func makeSettings(enabledProviders: Set<UsageProvider>? = nil) -> SettingsStore {
+        testSettingsStore(
+            suiteName: "StatusMenuPersistentRefreshTests",
+            config: enabledProviders.map(testConfig(enabledProviders:)),
+            prepareDefaults: enabledProviders == nil ? nil : { $0.set(false, forKey: "openAIWebAccessEnabled") })
     }
 
     func makeController(
-        settings: SettingsStore,
+        settings: SettingsStore? = nil,
+        enabledProviders: Set<UsageProvider>? = nil,
         updater: UpdaterProviding = DisabledUpdaterController(),
         account: AccountInfo? = nil) -> StatusItemController
     {
+        let resolvedSettings = settings ?? self.makeSettings(enabledProviders: enabledProviders)
         let environment = Self.isolatedEnvironment()
         let fetcher = UsageFetcher(environment: environment)
         let store = UsageStore(
             fetcher: fetcher,
             browserDetection: BrowserDetection(cacheTTL: 0),
-            settings: settings,
+            settings: resolvedSettings,
             startupBehavior: .testing,
             environmentBase: environment)
         if let account {
             store.accountInfoCache[.codex] = UsageStore.AccountInfoCacheEntry(
                 account: account,
-                configRevision: settings.configRevision,
+                configRevision: resolvedSettings.configRevision,
                 expiresAt: .distantFuture)
         }
         return StatusItemController(
             store: store,
-            settings: settings,
+            settings: resolvedSettings,
             account: account ?? AccountInfo(email: nil, plan: nil),
             updater: updater,
             preferencesSelection: PreferencesSelection(),
@@ -102,13 +106,6 @@ struct StatusMenuPersistentRefreshTests {
             "CODEX_HOME": root.appendingPathComponent(".codex", isDirectory: true).path,
             "XDG_CONFIG_HOME": root.appendingPathComponent(".config", isDirectory: true).path,
         ]
-    }
-
-    private func enableOnly(_ providers: Set<UsageProvider>, settings: SettingsStore) {
-        for provider in UsageProvider.allCases {
-            guard let metadata = ProviderRegistry.shared.metadata[provider] else { continue }
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: providers.contains(provider))
-        }
     }
 
     private static func makeTokenSnapshot() -> CostUsageTokenSnapshot {
@@ -132,6 +129,7 @@ struct StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
@@ -159,6 +157,7 @@ struct StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         controller.menuRefreshEnabledOverrideForTesting = true
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
@@ -198,6 +197,7 @@ struct StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings, updater: UpdateReadyUpdater())
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
 
@@ -239,6 +239,7 @@ struct StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
 
@@ -294,8 +295,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor follows refresh success and failure`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let fallback = MenuCardLiveSubtitle(text: "Fallback", style: .info)
 
@@ -363,8 +364,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `scoped refresh monitor leaves unrelated providers unchanged`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let codexModel = try #require(controller.menuCardModel(for: .codex))
         let fallback = MenuCardLiveSubtitle(text: "Claude idle", style: .info)
@@ -392,8 +393,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor updates compatible usage values after manual refresh completes`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.snapshots[.claude] = UsageSnapshot(
             primary: RateWindow(
@@ -436,9 +437,7 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor publishes compatible core and pins it until final reconciliation`() throws {
-        let settings = self.makeSettings()
-        self.enableOnly([.codex], settings: settings)
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController(enabledProviders: [.codex])
         defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -496,9 +495,7 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor keeps incompatible core frozen until reconciliation`() throws {
-        let settings = self.makeSettings()
-        self.enableOnly([.codex], settings: settings)
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController(enabledProviders: [.codex])
         defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -549,9 +546,7 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor publishes compatible core error honestly`() throws {
-        let settings = self.makeSettings()
-        self.enableOnly([.codex], settings: settings)
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController(enabledProviders: [.codex])
         defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -581,8 +576,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `manual refresh keeps frozen quota even if menu rebuilds before completion`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         for provider in [UsageProvider.claude, .codex] {
             controller.store.snapshots[provider.instanceID] = UsageSnapshot(
@@ -621,8 +616,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `manual refresh uses fallback when frozen quota layout is incompatible`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.snapshots[.claude] = UsageSnapshot(
             primary: RateWindow(
@@ -660,10 +655,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `manual refresh preserves frozen quota when supplemental metric remains`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(
-            settings: settings,
-            account: AccountInfo(email: "test@example.com", plan: "pro"))
+        let controller = self.makeController(account: AccountInfo(email: "test@example.com", plan: "pro"))
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.openAIDashboard = OpenAIDashboardSnapshot(
             signedInEmail: "test@example.com",
@@ -707,10 +700,8 @@ struct StatusMenuPersistentRefreshTests {
 
     @Test
     func `manual refresh uses fallback when empty quota gains credit content`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(
-            settings: settings,
-            account: AccountInfo(email: "test@example.com", plan: "pro"))
+        let controller = self.makeController(account: AccountInfo(email: "test@example.com", plan: "pro"))
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.snapshots[.codex] = UsageSnapshot(
             primary: RateWindow(
@@ -747,8 +738,8 @@ struct StatusMenuPersistentRefreshTests {
 extension StatusMenuPersistentRefreshTests {
     @Test
     func `manual refresh uses fallback when empty quota gains a placeholder`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.snapshots[.claude] = UsageSnapshot(
             primary: RateWindow(
@@ -776,10 +767,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor updates single line credit balances`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(
-            settings: settings,
-            account: AccountInfo(email: "test@example.com", plan: "pro"))
+        let controller = self.makeController(account: AccountInfo(email: "test@example.com", plan: "pro"))
+        defer { controller.releaseStatusItemsForTesting() }
         let now = Date()
         controller.store.snapshots[.codex] = UsageSnapshot(
             primary: RateWindow(
@@ -804,8 +793,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor preserves multiline workspace credit text`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         func snapshot(personal: String, team: String) throws -> UsageSnapshot {
             try UsageSnapshot(
                 primary: nil,
@@ -830,8 +819,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `refresh monitor preserves tracked layout when refresh adds usage sections`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let fallback = try #require(controller.menuCardModel(for: .claude))
         #expect(fallback.metrics.isEmpty)
 
@@ -856,6 +845,7 @@ extension StatusMenuPersistentRefreshTests {
         settings.costUsageEnabled = true
         settings.costSummaryDisplayStyle = .both
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         controller.store._setTokenSnapshotForTesting(Self.makeTokenSnapshot(), provider: .claude)
         let fallback = try #require(controller.menuCardModel(for: .claude))
         #expect(fallback.tokenUsage?.errorLine == nil)
@@ -872,6 +862,7 @@ extension StatusMenuPersistentRefreshTests {
         settings.costUsageEnabled = true
         settings.costSummaryDisplayStyle = .both
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         controller.store._setTokenSnapshotForTesting(Self.makeTokenSnapshot(), provider: .claude)
         controller.store._setTokenErrorForTesting("Old token usage error", provider: .claude)
         let fallback = try #require(controller.menuCardModel(for: .claude))
@@ -886,10 +877,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `live subtitle preserves canonical model error filtering`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(
-            settings: settings,
-            account: AccountInfo(email: "test@example.com", plan: "pro"))
+        let controller = self.makeController(account: AccountInfo(email: "test@example.com", plan: "pro"))
+        defer { controller.releaseStatusItemsForTesting() }
         controller.store.errors[.codex] = UsageError.noRateLimitsFound.errorDescription
         let model = try #require(controller.menuCardModel(for: .codex))
         let fallback = MenuCardLiveSubtitle(text: "Fallback", style: .error)
@@ -907,8 +896,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `override cards keep their own subtitle`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let liveModel = try #require(controller.menuCardModel(for: .codex))
         let overrideModel = try #require(controller.menuCardModel(
             for: .codex,
@@ -922,8 +911,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `live failure keeps the measured card height`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
 
         func fittingHeight(for model: UsageMenuCardView.Model) -> CGFloat {
             NSHostingView(rootView: UsageMenuCardView(model: model, width: 320)
@@ -963,8 +952,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `manual refresh is suppressed after shutdown preparation`() {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         var requestCount = 0
         controller._test_manualRefreshOperation = {
             requestCount += 1
@@ -985,6 +974,7 @@ extension StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let gate = ManualRefreshGate()
         var requestCount = 0
@@ -1011,12 +1001,12 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider menu refresh row and command R refresh all providers`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
-        self.enableOnly([.claude, .codex], settings: settings)
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = try #require(controller.makeMenu(for: .claude) as? StatusItemMenu)
         let codexMenu = try #require(controller.makeMenu(for: .codex) as? StatusItemMenu)
         controller.menuWillOpen(menu)
@@ -1067,14 +1057,14 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test(arguments: [false, true])
     func `provider menu blocks global refresh while another provider is fetching`(merged: Bool) async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = merged
-        self.enableOnly([.claude, .codex], settings: settings)
         settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = try #require(controller.makeMenu(for: merged ? nil : .claude) as? StatusItemMenu)
         if merged {
             controller.mergedMenu = menu
@@ -1103,13 +1093,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `merged overview and provider tab both refresh all providers`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
-        self.enableOnly([.claude, .codex], settings: settings)
         settings.mergedMenuLastSelectedWasOverview = true
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = try #require(controller.makeMenu() as? StatusItemMenu)
         controller.mergedMenu = menu
         controller.menuWillOpen(menu)
@@ -1158,12 +1148,12 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider scoped refresh updates status and widget snapshot`() async {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude])
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = true
-        self.enableOnly([.claude], settings: settings)
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         controller.store._test_providerRefreshOverride = { _ in }
         controller.store._test_providerStatusFetchOverride = { provider in
             #expect(provider == .claude)
@@ -1191,6 +1181,7 @@ extension StatusMenuPersistentRefreshTests {
         settings.mergeIcons = false
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
         let refreshItem = try #require(menu.items.first { $0.title == "Refresh" })
@@ -1221,8 +1212,8 @@ extension StatusMenuPersistentRefreshTests {
 extension StatusMenuPersistentRefreshTests {
     @Test
     func `global manual refresh only marks active provider cards as refreshing`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let fallback = MenuCardLiveSubtitle(text: "Idle", style: .info)
 
@@ -1253,15 +1244,15 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider menu click refreshes both providers and freezes quota during its fetch`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = false
         settings.openAIWebAccessEnabled = false
         settings.codexCookieSource = .off
-        self.enableOnly([.claude, .codex], settings: settings)
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let claudeStarted = ManualRefreshGate()
         let releaseClaude = ManualRefreshGate()
         defer { releaseClaude.resume() }
@@ -1333,13 +1324,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `token-cost tail does not keep completed provider card refreshing`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
         settings.codexCookieSource = .off
-        self.enableOnly([.codex], settings: settings)
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let tokenRefreshStarted = ManualRefreshGate()
         let releaseTokenRefresh = ManualRefreshGate()
         defer { releaseTokenRefresh.resume() }
@@ -1404,7 +1395,7 @@ extension StatusMenuPersistentRefreshTests {
     }
 
     private func verifyCompletedProviderCardStopsRefreshing(whileBlocking stage: BlockingEnrichmentStage) async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = false
         settings.openAIWebAccessEnabled = stage == .dashboard
@@ -1415,9 +1406,9 @@ extension StatusMenuPersistentRefreshTests {
             observedAt: Date(),
             identity: .emailOnly(normalizedEmail: "fixture@example.com"))
         settings.codexActiveSource = .liveSystem
-        self.enableOnly([.codex], settings: settings)
         let account = AccountInfo(email: "fixture@example.com", plan: "pro")
         let controller = self.makeController(settings: settings, account: account)
+        defer { controller.releaseStatusItemsForTesting() }
         controller.store.accountInfoCache[.codex] = UsageStore.AccountInfoCacheEntry(
             account: account,
             configRevision: settings.configRevision,
@@ -1513,13 +1504,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider scoped refresh waits for global forced enrichment`() async {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
         settings.codexCookieSource = .off
-        self.enableOnly([.codex], settings: settings)
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let tokenRefreshStarted = ManualRefreshGate()
         let releaseTokenRefresh = ManualRefreshGate()
         let scopedWaitStarted = ManualRefreshGate()
@@ -1580,8 +1571,8 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `concurrent manual refreshes keep each provider's frozen card`() throws {
-        let settings = self.makeSettings()
-        let controller = self.makeController(settings: settings)
+        let controller = self.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
         let monitor = controller.menuCardRefreshMonitor
         let now = Date()
 
@@ -1629,12 +1620,12 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider menu blocks global refresh through another provider's manual refresh tail`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
-        self.enableOnly([.claude, .codex], settings: settings)
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let codexMenu = try #require(controller.makeMenu(for: .codex) as? StatusItemMenu)
         controller.menuWillOpen(codexMenu)
         defer { controller.menuDidClose(codexMenu) }
@@ -1661,13 +1652,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `overview stays busy through a provider refresh tail and blocks a global refresh`() async throws {
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
-        self.enableOnly([.claude, .codex], settings: settings)
         settings.mergedMenuLastSelectedWasOverview = true
 
         let controller = self.makeController(settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = try #require(controller.makeMenu() as? StatusItemMenu)
         controller.mergedMenu = menu
         controller.menuWillOpen(menu)

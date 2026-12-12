@@ -42,11 +42,7 @@ extension UsageStore {
     }
 
     private static func isRunningTestsProcess() -> Bool {
-        let environment = ProcessInfo.processInfo.environment
-        let testKeys = ["XCTestConfigurationFilePath", "XCTestSessionIdentifier", "SWIFT_TESTING_ENABLED"]
-        return testKeys.contains(where: { environment[$0] != nil }) || CommandLine.arguments.contains { argument in
-            argument.contains("xctest") || argument.contains("swift-testing")
-        }
+        SettingsStore.isRunningTests
     }
 
     /// Returns the login method (plan type) for the specified provider, if available.
@@ -453,8 +449,10 @@ final class UsageStore {
         let planHistoryStore = Self.resolvedPlanHistoryStore(planUtilizationHistoryStore, startup: self.startupBehavior)
         self.planUtilizationHistoryStore = planHistoryStore
         self.sessionQuotaNotifier = sessionQuotaNotifier
+        let shouldUseDefaultCodexAccountSnapshotStore =
+            self.startupBehavior.automaticallyStartsBackgroundWork && !Self.isRunningTestsProcess()
         self.codexAccountUsageSnapshotStore = codexAccountUsageSnapshotStore ??
-            (self.startupBehavior.automaticallyStartsBackgroundWork ? FileCodexAccountUsageSnapshotStore() : nil)
+            (shouldUseDefaultCodexAccountSnapshotStore ? FileCodexAccountUsageSnapshotStore() : nil)
         self.planUtilizationPersistenceCoordinator = PlanUtilizationHistoryPersistenceCoordinator(
             store: planHistoryStore)
         self.providerMetadata = registry.metadata
@@ -489,12 +487,15 @@ final class UsageStore {
         }
         self.logStartupState()
         self.bindSettings()
+        guard self.startupBehavior.automaticallyStartsBackgroundWork else {
+            self.pathDebugInfo = .empty
+            return
+        }
         self.pathDebugInfo = PathDebugSnapshot(
             codexBinary: nil,
             claudeBinary: nil,
             effectivePATH: PathBuilder.effectivePATH(purposes: [.rpc, .tty, .nodeTooling]),
             loginShellPATH: LoginShellPathCache.shared.current?.joined(separator: ":"))
-        guard self.startupBehavior.automaticallyStartsBackgroundWork else { return }
         self.hydrateCachedTokenSnapshots()
         self.startSharedSpendDashboardPublication()
         self.detectVersions()
@@ -829,8 +830,12 @@ final class UsageStore {
 
     #if DEBUG
     @ObservationIgnored private(set) var refreshTimerSleepOverrideForTesting: Duration?
+    @ObservationIgnored var _test_timerSleepOverride: (@Sendable (Duration) async throws -> Void)?
     @ObservationIgnored private(set) var fixedRefreshIntervalForTesting: TimeInterval?
     @ObservationIgnored var adaptiveRefreshComputedIntervalForTesting: TimeInterval?
+    var timerTaskForTesting: Task<Void, Never>? {
+        self.timerTask
+    }
 
     /// Sets this store's timer sleep override and restarts the timer with it applied, so tests can
     /// observe multiple fixed/adaptive ticks without waiting real minutes. The reason/delay a tick
@@ -845,6 +850,7 @@ final class UsageStore {
 
     private func startTimer(preservingResetBoundaryRefresh: Bool = false) {
         self.timerTask?.cancel()
+        self.timerTask = nil
         self.adaptiveRefreshScheduledAt = nil
         #if DEBUG
         self.fixedRefreshIntervalForTesting = nil
@@ -858,6 +864,11 @@ final class UsageStore {
         guard frequency != .manual else { return }
 
         if frequency.usesAdaptivePolicy {
+            #if DEBUG
+            let timerSleepOverride = self._test_timerSleepOverride
+            #else
+            let timerSleepOverride: (@Sendable (Duration) async throws -> Void)? = nil
+            #endif
             // Background poller so the menu stays responsive; canceled when settings change or store
             // deallocates. Delay is recomputed before every tick from live power/thermal state and the
             // in-memory menu-open signal; the policy itself stays pure (Input is built here). `self` is
@@ -866,7 +877,15 @@ final class UsageStore {
             self.timerTask = Task.detached(priority: .utility) { [weak self] in
                 while !Task.isCancelled {
                     guard let sleepDuration = await Self.nextAdaptiveTimerSleepDuration(for: self) else { return }
-                    try? await Task.sleep(for: sleepDuration)
+                    if let timerSleepOverride {
+                        do {
+                            try await timerSleepOverride(sleepDuration)
+                        } catch {
+                            return
+                        }
+                    } else {
+                        try? await Task.sleep(for: sleepDuration)
+                    }
                     guard !Task.isCancelled else { return }
                     await self?.refresh(enrichmentMode: .automatic)
                 }
@@ -881,8 +900,10 @@ final class UsageStore {
         #if DEBUG
         self.fixedRefreshIntervalForTesting = wait
         let fixedTimerSleepOverride = self.refreshTimerSleepOverrideForTesting
+        let timerSleepOverride = self._test_timerSleepOverride
         #else
         let fixedTimerSleepOverride: Duration? = nil
+        let timerSleepOverride: (@Sendable (Duration) async throws -> Void)? = nil
         #endif
 
         // Background poller so the menu stays responsive; canceled when settings change or store deallocates.
@@ -892,6 +913,9 @@ final class UsageStore {
             await Self.runFixedRefreshTimer(
                 interval: .seconds(wait),
                 sleepOverride: fixedTimerSleepOverride,
+                sleep: timerSleepOverride ?? { duration in
+                    try await Task.sleep(for: duration)
+                },
                 refresh: { [weak self] in
                     await self?.refresh(enrichmentMode: .automatic)
                 })

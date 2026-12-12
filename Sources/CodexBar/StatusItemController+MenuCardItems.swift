@@ -11,6 +11,11 @@ final class MenuCardMenuItem: NSMenuItem {
 
 extension StatusItemController {
     func refreshMenuCardHeights(in menu: NSMenu) {
+        guard menu.items.contains(where: { item in
+            item.view is PersistentRefreshMenuView || item.view is any MenuCardMeasuring
+        }) else {
+            return
+        }
         let width = self.renderedMenuWidth(for: menu)
         for item in menu.items {
             if let view = item.view as? PersistentRefreshMenuView {

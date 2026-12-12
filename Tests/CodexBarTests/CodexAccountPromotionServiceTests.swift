@@ -9,7 +9,8 @@ struct CodexAccountPromotionServiceTests {
     @Test
     func `happy path promotion swaps target auth into live home`() async throws {
         let container = try CodexAccountPromotionTestContainer(
-            suiteName: "CodexAccountPromotionServiceTests-happy-path")
+            suiteName: "CodexAccountPromotionServiceTests-happy-path",
+            includeUsageStore: true)
         defer { container.tearDown() }
 
         let target = try container.createManagedAccount(
@@ -529,7 +530,7 @@ struct CodexAccountPromotionServiceTests {
             authMaterialReader: DefaultCodexAuthMaterialReader(),
             liveAuthSwapper: DefaultCodexLiveAuthSwapper(),
             activeSourceWriter: SettingsStoreCodexActiveSourceWriter(settingsStore: container.settings),
-            accountScopedRefresher: UsageStoreCodexAccountScopedRefresher(usageStore: container.usageStore),
+            accountScopedRefresher: container.defaultAccountScopedRefresher,
             baseEnvironment: container.baseEnvironment,
             fileManager: .default)
 
@@ -783,7 +784,8 @@ struct CodexAccountPromotionServiceTests {
     @Test
     func `post promotion refresh re-resolves codex state from the new live auth`() async throws {
         let container = try CodexAccountPromotionTestContainer(
-            suiteName: "CodexAccountPromotionServiceTests-state-reresolution")
+            suiteName: "CodexAccountPromotionServiceTests-state-reresolution",
+            includeUsageStore: true)
         defer { container.tearDown() }
 
         let target = try container.createManagedAccount(

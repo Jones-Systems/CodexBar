@@ -206,9 +206,9 @@ struct AdaptiveRefreshTimerTests {
         let store = Self.makeUsageStore(settings: settings, startupBehavior: .full)
         try await Self.waitUntil { store.completedRefreshCountForTesting >= 1 }
 
-        // Manual mode never starts a timer, so nothing can push the count past the one launch refresh
-        // no matter how long we wait; a short settle window is enough to catch a regression.
-        try await Task.sleep(for: .milliseconds(300))
+        // Manual mode never starts a timer, so nothing can push the count past the one launch refresh.
+        await Task.yield()
+        #expect(store.timerTaskForTesting == nil)
         #expect(store.completedRefreshCountForTesting == 1)
     }
 
@@ -332,29 +332,26 @@ struct AdaptiveRefreshTimerTests {
     func `changing frequency away from fixed cancels the pending tick without an extra refresh`() async throws {
         let settings = Self.makeSettingsStore(suite: "AdaptiveRefreshTimerTests-cancel", frequency: .oneMinute)
         let store = Self.makeUsageStore(settings: settings, startupBehavior: .full)
-        // Deliberately much longer than anything else in this test: the assertion only needs this
-        // sleep to still be pending (uncompleted) when we switch away, not to time anything precisely.
+        let sleepGate = TimerSleepGate()
+        store._test_timerSleepOverride = { duration in
+            await sleepGate.sleep(for: duration)
+        }
         store.restartTimerWithSleepOverrideForTesting(.seconds(5))
-        // Only the initial launch refresh can land this quickly; the fixed-mode timer's first tick
-        // needs the full 5s override to elapse, so it cannot have fired yet.
         try await Self.waitUntil { store.completedRefreshCountForTesting >= 1 }
+        try await sleepGate.waitForEntryCount(1)
+        let oldTimer = try #require(store.timerTaskForTesting)
         let countBeforeSwitch = store.completedRefreshCountForTesting
 
         settings.refreshFrequency = .manual
 
-        // The settings-change path (outside adaptive-refresh scope) may fire its own refresh(es) for
-        // reasons unrelated to the timer under test; wait for the count to stop moving rather than
-        // assuming it fires exactly once. Windows are doubled from an earlier version that flaked once
-        // under full parallel `make test` load.
-        let countAfterSettling = try await Self.waitForStableCount(store: store, settleWindow: .milliseconds(800))
-        #expect(countAfterSettling > countBeforeSwitch)
-
-        // Settle comfortably within the 5s override window. If the old fixed-mode timer had not been
-        // canceled, its pending tick would eventually land and push the count past the settled value —
-        // but not within this window, so any further increase here indicates a real cancellation bug,
-        // not settings-change noise.
-        try await Task.sleep(for: .milliseconds(1600))
-        #expect(store.completedRefreshCountForTesting == countAfterSettling)
+        await oldTimer.value
+        try await Self.waitUntil {
+            store.timerTaskForTesting == nil && store.completedRefreshCountForTesting > countBeforeSwitch
+        }
+        let countAfterSwitch = store.completedRefreshCountForTesting
+        await Task.yield()
+        #expect(store.timerTaskForTesting == nil)
+        #expect(store.completedRefreshCountForTesting == countAfterSwitch)
     }
 
     // The test above goes through `settings.refreshFrequency = .manual`, which also triggers the
@@ -371,18 +368,22 @@ struct AdaptiveRefreshTimerTests {
     func `restarting the timer cancels a pending fixed tick without an extra refresh`() async throws {
         let settings = Self.makeSettingsStore(suite: "AdaptiveRefreshTimerTests-cancel-fixed", frequency: .oneMinute)
         let store = Self.makeUsageStore(settings: settings, startupBehavior: .full)
+        let sleepGate = TimerSleepGate()
+        store._test_timerSleepOverride = { duration in
+            await sleepGate.sleep(for: duration)
+        }
         store.restartTimerWithSleepOverrideForTesting(.seconds(5))
         try await Self.waitUntil { store.completedRefreshCountForTesting >= 1 }
+        try await sleepGate.waitForEntryCount(1)
+        let oldTimer = try #require(store.timerTaskForTesting)
         let countBeforeRestart = store.completedRefreshCountForTesting
 
-        // Cancels the pending 5s sleep above and starts a fresh one, still at .oneMinute. No settings
+        // Cancels the pending sleep above and starts a fresh one, still at .oneMinute. No settings
         // mutation, so no settings-observer refresh is expected here at all.
         store.restartTimerWithSleepOverrideForTesting(.seconds(5))
+        await oldTimer.value
+        try await sleepGate.waitForEntryCount(2)
 
-        // Neither the old (canceled) timer's tick nor the new timer's first tick can land within this
-        // window — both need the full 5s override. Any refresh here can only be the canceled sleep's
-        // body running anyway.
-        try await Task.sleep(for: .milliseconds(800))
         #expect(store.completedRefreshCountForTesting == countBeforeRestart)
     }
 
@@ -390,13 +391,20 @@ struct AdaptiveRefreshTimerTests {
     func `restarting the timer cancels a pending adaptive tick without an extra refresh`() async throws {
         let settings = Self.makeSettingsStore(suite: "AdaptiveRefreshTimerTests-cancel-adaptive", frequency: .adaptive)
         let store = Self.makeUsageStore(settings: settings, startupBehavior: .full)
+        let sleepGate = TimerSleepGate()
+        store._test_timerSleepOverride = { duration in
+            await sleepGate.sleep(for: duration)
+        }
         store.restartTimerWithSleepOverrideForTesting(.seconds(5))
         try await Self.waitUntil { store.completedRefreshCountForTesting >= 1 }
+        try await sleepGate.waitForEntryCount(1)
+        let oldTimer = try #require(store.timerTaskForTesting)
         let countBeforeRestart = store.completedRefreshCountForTesting
 
         store.restartTimerWithSleepOverrideForTesting(.seconds(5))
+        await oldTimer.value
+        try await sleepGate.waitForEntryCount(2)
 
-        try await Task.sleep(for: .milliseconds(800))
         #expect(store.completedRefreshCountForTesting == countBeforeRestart)
     }
 
@@ -404,7 +412,7 @@ struct AdaptiveRefreshTimerTests {
     /// scheduling takes. Throws `CancellationError` (surfaced as a test failure) on timeout.
     private static func waitUntil(
         timeout: Duration = .seconds(30),
-        pollInterval: Duration = .milliseconds(20),
+        pollInterval: Duration = .milliseconds(10),
         _ condition: () -> Bool) async throws
     {
         let deadline = ContinuousClock.now + timeout
@@ -413,34 +421,6 @@ struct AdaptiveRefreshTimerTests {
                 throw CancellationError()
             }
             try await Task.sleep(for: pollInterval)
-        }
-    }
-
-    /// Polls `store.completedRefreshCountForTesting` until it stops changing for `settleWindow`,
-    /// tolerating an unknown number of in-flight refreshes (e.g. settings-change side effects
-    /// unrelated to the timer under test) before returning the final, stable count.
-    private static func waitForStableCount(
-        store: UsageStore,
-        settleWindow: Duration,
-        timeout: Duration = .seconds(30),
-        pollInterval: Duration = .milliseconds(20)) async throws -> Int
-    {
-        let deadline = ContinuousClock.now + timeout
-        var lastCount = store.completedRefreshCountForTesting
-        var lastChangedAt = ContinuousClock.now
-        while true {
-            try await Task.sleep(for: pollInterval)
-            let current = store.completedRefreshCountForTesting
-            let now = ContinuousClock.now
-            if current != lastCount {
-                lastCount = current
-                lastChangedAt = now
-            } else if now - lastChangedAt >= settleWindow {
-                return lastCount
-            }
-            if now >= deadline {
-                throw CancellationError()
-            }
         }
     }
 
@@ -504,5 +484,77 @@ private actor FixedTimerLoopHarness {
 
     func maximumConcurrentRefreshes() -> Int {
         self.maximumActiveRefreshes
+    }
+}
+
+private actor TimerSleepGate {
+    private var sleepEntryCount = 0
+    private var entryWaiters: [UUID: (target: Int, continuation: CheckedContinuation<Void, Never>)] = [:]
+    private var suspendedSleeps: [UUID: CheckedContinuation<Void, Never>] = [:]
+
+    func waitForEntryCount(_ target: Int, timeout: Duration = .seconds(10)) async throws {
+        if self.sleepEntryCount >= target { return }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                await self.awaitEntryCount(target)
+                try Task.checkCancellation()
+            }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw CancellationError()
+            }
+            defer { group.cancelAll() }
+            try await group.next()
+        }
+    }
+
+    private func awaitEntryCount(_ target: Int) async {
+        if self.sleepEntryCount >= target { return }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if self.sleepEntryCount >= target || Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    self.entryWaiters[id] = (target: target, continuation: continuation)
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelEntryWaiter(id: id) }
+        }
+    }
+
+    func sleep(for _: Duration) async {
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume()
+                    return
+                }
+                self.suspendedSleeps[id] = continuation
+                self.sleepEntryCount += 1
+                self.resumeSatisfiedEntryWaiters()
+            }
+        } onCancel: {
+            Task { await self.cancelSleep(id: id) }
+        }
+    }
+
+    private func cancelSleep(id: UUID) {
+        self.suspendedSleeps.removeValue(forKey: id)?.resume()
+    }
+
+    private func cancelEntryWaiter(id: UUID) {
+        self.entryWaiters.removeValue(forKey: id)?.continuation.resume()
+    }
+
+    private func resumeSatisfiedEntryWaiters() {
+        let satisfiedIDs = self.entryWaiters.compactMap { id, waiter in
+            self.sleepEntryCount >= waiter.target ? id : nil
+        }
+        for id in satisfiedIDs {
+            self.entryWaiters.removeValue(forKey: id)?.continuation.resume()
+        }
     }
 }

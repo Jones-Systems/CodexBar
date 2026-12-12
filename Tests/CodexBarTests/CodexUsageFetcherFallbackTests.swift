@@ -158,7 +158,7 @@ struct CodexUsageFetcherFallbackTests {
             try? FileManager.default.removeItem(atPath: requestPath)
         }
 
-        let fetcher = self.makeStubUsageFetcher(stubCLIPath, requestTimeoutSeconds: 0.2)
+        let fetcher = self.makeStubUsageFetcher(stubCLIPath, requestTimeoutSeconds: 0.1)
 
         let started = Date()
         do {
@@ -188,7 +188,7 @@ struct CodexUsageFetcherFallbackTests {
             try? FileManager.default.removeItem(atPath: requestPath)
         }
 
-        let fetcher = self.makeStubUsageFetcher(stubCLIPath, requestTimeoutSeconds: 0.2)
+        let fetcher = self.makeStubUsageFetcher(stubCLIPath, requestTimeoutSeconds: 0.1)
 
         for attempt in 1...2 {
             let started = Date()
@@ -341,190 +341,124 @@ struct CodexUsageFetcherFallbackTests {
             })
     }
 
+    private func shellSingleQuoted(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    private func makeJSONRPCStubCodexCLI(
+        prefix: String,
+        requireReadOnlyPrefix: Bool = false,
+        rateLimitsResponseBody: String,
+        accountResponseBody: String) throws -> String
+    {
+        let argsCheck = requireReadOnlyPrefix
+            ? """
+            if [ "$#" -lt 5 ] || [ "$1" != "-s" ] || [ "$2" != "read-only" ] || [ "$3" != "-a" ] \
+            || [ "$4" != "never" ] || [ "$5" != "app-server" ]; then
+              printf 'unexpected Codex arguments: %s\\n' "$*" >&2
+              exit 64
+            fi
+            """
+            : """
+            case " $* " in
+              *" app-server "*) ;;
+              *) printf '%s\\n' "unexpected non app-server Codex invocation" >&2; exit 92 ;;
+            esac
+            """
+        let rateLimitsLiteral = self.shellSingleQuoted(rateLimitsResponseBody)
+        let accountLiteral = self.shellSingleQuoted(accountResponseBody)
+        let script = """
+        #!/bin/sh
+        \(argsCheck)
+
+        id_key='"id":'
+        extract_id() {
+          rest=${1#*"$id_key"}
+          while [ "${rest# }" != "$rest" ]; do
+            rest=${rest# }
+          done
+          rest=${rest%%,*}
+          rest=${rest%%\\}*}
+          while [ "${rest% }" != "$rest" ]; do
+            rest=${rest% }
+          done
+          printf '%s' "$rest"
+        }
+
+        while IFS= read -r line; do
+          case "$line" in
+            "")
+              continue
+              ;;
+            *'"method":"initialized"'*|*'"method": "initialized"'*)
+              continue
+              ;;
+          esac
+
+          id=$(extract_id "$line")
+          case "$line" in
+            *'"method":"initialize"'*|*'"method": "initialize"'*)
+              printf '{"id":%s,"result":{}}\\n' "$id"
+              ;;
+            *'"account/rateLimits/read"'*|*'"account\\/rateLimits\\/read"'*)
+              printf '{"id":%s,%s}\\n' "$id" \(rateLimitsLiteral)
+              ;;
+            *'"account/read"'*|*'"account\\/read"'*)
+              printf '{"id":%s,%s}\\n' "$id" \(accountLiteral)
+              ;;
+            *)
+              printf '{"id":%s,"result":{}}\\n' "$id"
+              ;;
+          esac
+        done
+        """
+        let url = TestFixtureScratch.root
+            .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: false)
+        try Data(script.utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url.path
+    }
+
     private func makeDecodeMismatchStubCodexCLI(
         message: String = Self.decodeMismatchBodyMessage)
         throws -> String
     {
-        let script = """
-        #!/usr/bin/python3 -S
-        import json
-        import sys
-
-        args = sys.argv[1:]
-        if "app-server" in args:
-            for line in sys.stdin:
-                if not line.strip():
-                    continue
-                message = json.loads(line)
-                method = message.get("method")
-                if method == "initialized":
-                    continue
-
-                identifier = message.get("id")
-                if method == "initialize":
-                    payload = {"id": identifier, "result": {}}
-                elif method == "account/rateLimits/read":
-                    payload = {
-                        "id": identifier,
-                        "error": {
-                            "message": '''\(message)'''
-                        }
-                    }
-                elif method == "account/read":
-                    payload = {
-                        "id": identifier,
-                        "result": {
-                            "account": {
-                                "type": "chatgpt",
-                                "email": "stub@example.com",
-                                "planType": "prolite"
-                            },
-                            "requiresOpenaiAuth": False
-                        }
-                    }
-                else:
-                    payload = {"id": identifier, "result": {}}
-
-                print(json.dumps(payload), flush=True)
-        else:
-            sys.stderr.write("unexpected non app-server Codex invocation\\n")
-            sys.exit(92)
-        """
-        let url = TestFixtureScratch.root
-            .appendingPathComponent("codex-fallback-stub-\(UUID().uuidString)", isDirectory: false)
-        try Data(script.utf8).write(to: url)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        return url.path
+        let errorData = try JSONSerialization.data(withJSONObject: ["message": message])
+        let errorJSON = String(decoding: errorData, as: UTF8.self)
+        let accountJSON =
+            "\"result\":{\"account\":{\"type\":\"chatgpt\",\"email\":\"stub@example.com\"," +
+            "\"planType\":\"prolite\"},\"requiresOpenaiAuth\":false}"
+        return try self.makeJSONRPCStubCodexCLI(
+            prefix: "codex-fallback-stub",
+            rateLimitsResponseBody: "\"error\":\(errorJSON)",
+            accountResponseBody: accountJSON)
     }
 
     private func makePlanOnlyStubCodexCLI(includeCredits: Bool = false) throws -> String {
-        let creditsPayload = includeCredits
-            ? [
-                ",",
-                "                                \"credits\": {",
-                "                                    \"hasCredits\": True,",
-                "                                    \"unlimited\": False,",
-                "                                    \"balance\": \"21\"",
-                "                                }",
-            ].joined(separator: "\n")
+        let creditsSegment = includeCredits
+            ? ",\"credits\":{\"hasCredits\":true,\"unlimited\":false,\"balance\":\"21\"}"
             : ""
-        let script = """
-        #!/usr/bin/python3 -S
-        import json
-        import sys
-
-        args = sys.argv[1:]
-        expected_prefix = ["-s", "read-only", "-a", "never", "app-server"]
-        if args[:5] != expected_prefix:
-            sys.stderr.write(f"unexpected Codex arguments: {args!r}\\n")
-            sys.exit(64)
-
-        if "app-server" in args:
-            for line in sys.stdin:
-                if not line.strip():
-                    continue
-                message = json.loads(line)
-                method = message.get("method")
-                if method == "initialized":
-                    continue
-
-                identifier = message.get("id")
-                if method == "initialize":
-                    payload = {"id": identifier, "result": {}}
-                elif method == "account/rateLimits/read":
-                    payload = {
-                        "id": identifier,
-                        "result": {
-                            "rateLimits": {
-                                "planType": "pro"
-                                \(creditsPayload)
-                            }
-                        }
-                    }
-                elif method == "account/read":
-                    payload = {
-                        "id": identifier,
-                        "result": {
-                            "account": {
-                                "type": "chatgpt",
-                                "email": "stub@example.com",
-                                "planType": "pro"
-                            },
-                            "requiresOpenaiAuth": False
-                        }
-                    }
-                else:
-                    payload = {"id": identifier, "result": {}}
-
-                print(json.dumps(payload), flush=True)
-        else:
-            sys.stderr.write("unexpected non app-server Codex invocation\\n")
-            sys.exit(92)
-        """
-        let url = TestFixtureScratch.root
-            .appendingPathComponent("codex-plan-only-stub-\(UUID().uuidString)", isDirectory: false)
-        try Data(script.utf8).write(to: url)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        return url.path
+        let rateLimitsJSON = "\"result\":{\"rateLimits\":{\"planType\":\"pro\"\(creditsSegment)}}"
+        let accountJSON =
+            "\"result\":{\"account\":{\"type\":\"chatgpt\",\"email\":\"stub@example.com\"," +
+            "\"planType\":\"pro\"},\"requiresOpenaiAuth\":false}"
+        return try self.makeJSONRPCStubCodexCLI(
+            prefix: "codex-plan-only-stub",
+            requireReadOnlyPrefix: true,
+            rateLimitsResponseBody: rateLimitsJSON,
+            accountResponseBody: accountJSON)
     }
 
     private func makeCreditsOnlyStubCodexCLI() throws -> String {
-        let script = """
-        #!/usr/bin/python3 -S
-        import json
-        import sys
-
-        args = sys.argv[1:]
-        if "app-server" in args:
-            for line in sys.stdin:
-                if not line.strip():
-                    continue
-                message = json.loads(line)
-                method = message.get("method")
-                if method == "initialized":
-                    continue
-
-                identifier = message.get("id")
-                if method == "initialize":
-                    payload = {"id": identifier, "result": {}}
-                elif method == "account/rateLimits/read":
-                    payload = {
-                        "id": identifier,
-                        "result": {
-                            "rateLimits": {
-                                "credits": {
-                                    "hasCredits": True,
-                                    "unlimited": False,
-                                    "balance": "21"
-                                }
-                            }
-                        }
-                    }
-                elif method == "account/read":
-                    payload = {
-                        "id": identifier,
-                        "result": {
-                            "account": {
-                                "type": "chatgpt",
-                                "email": "stub@example.com",
-                                "planType": "pro"
-                            },
-                            "requiresOpenaiAuth": False
-                        }
-                    }
-                else:
-                    payload = {"id": identifier, "result": {}}
-
-                print(json.dumps(payload), flush=True)
-        else:
-            sys.stderr.write("unexpected non app-server Codex invocation\\n")
-            sys.exit(92)
-        """
-        let url = TestFixtureScratch.root
-            .appendingPathComponent("codex-credits-only-stub-\(UUID().uuidString)", isDirectory: false)
-        try Data(script.utf8).write(to: url)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        return url.path
+        let rateLimitsJSON =
+            "\"result\":{\"rateLimits\":{\"credits\":{\"hasCredits\":true,\"unlimited\":false,\"balance\":\"21\"}}}"
+        let accountJSON =
+            "\"result\":{\"account\":{\"type\":\"chatgpt\",\"email\":\"stub@example.com\"," +
+            "\"planType\":\"pro\"},\"requiresOpenaiAuth\":false}"
+        return try self.makeJSONRPCStubCodexCLI(
+            prefix: "codex-credits-only-stub",
+            rateLimitsResponseBody: rateLimitsJSON,
+            accountResponseBody: accountJSON)
     }
 
     private func makeHungRateLimitsStubCodexCLI() throws -> String {
@@ -544,7 +478,7 @@ struct CodexUsageFetcherFallbackTests {
               ;;
             *'"account/rateLimits/read"'*|*'"account\\/rateLimits\\/read"'*)
               printf '%s\\n' 'account/rateLimits/read' >> "$CODEXBAR_TEST_RPC_REQUEST_PATH"
-              exec /bin/sleep 30
+              exec /bin/sleep 5
               ;;
             *)
               printf '%s\\n' '{"id":1,"result":{}}'

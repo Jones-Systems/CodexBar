@@ -1325,6 +1325,7 @@ actor BlockingForcedTokenRefresh {
 
     private var calls: [Call] = []
     private var continuations: [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
+    private let startedSignal = TestConditionSignal()
 
     func run(
         provider: UsageProvider,
@@ -1340,6 +1341,7 @@ actor BlockingForcedTokenRefresh {
             interaction: interaction,
             refreshPhase: refreshPhase,
             browserRetryAllowed: browserRetryAllowed))
+        self.startedSignal.advance(to: self.calls.count)
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 if Task.isCancelled {
@@ -1355,14 +1357,7 @@ actor BlockingForcedTokenRefresh {
 
     @discardableResult
     func waitUntilStarted(count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.calls.count < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func resumeNext() {
@@ -1412,6 +1407,7 @@ private actor LoginThenSuccessDashboardLoader {
 
 private actor ForcedRefreshRetrySleepGate {
     private var continuation: CheckedContinuation<Void, Error>?
+    private let sleepingSignal = TestConditionSignal()
     private var cancelled = false
 
     func sleep(_ delay: TimeInterval) async throws {
@@ -1422,6 +1418,7 @@ private actor ForcedRefreshRetrySleepGate {
                     continuation.resume(throwing: CancellationError())
                 } else {
                     self.continuation = continuation
+                    self.sleepingSignal.advance(to: 1)
                 }
             }
         }, onCancel: {
@@ -1431,14 +1428,7 @@ private actor ForcedRefreshRetrySleepGate {
 
     @discardableResult
     func waitUntilSleeping(timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.continuation == nil {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.sleepingSignal.wait(until: 1, timeout: timeout)
     }
 
     func resume() {
@@ -1456,11 +1446,13 @@ private actor ForcedRefreshRetrySleepGate {
 private actor BlockingSecondProviderRefresh {
     private var interactions: [ProviderInteraction] = []
     private var blockedContinuation: CheckedContinuation<Void, Never>?
+    private let startedSignal = TestConditionSignal()
     private var blockedCallCancelled = false
     private var blockedCallReleased = false
 
     func run(interaction: ProviderInteraction) async {
         self.interactions.append(interaction)
+        self.startedSignal.advance(to: self.interactions.count)
         guard self.interactions.count == 2 else { return }
 
         await withTaskCancellationHandler {
@@ -1480,14 +1472,7 @@ private actor BlockingSecondProviderRefresh {
     }
 
     func waitUntilStarted(count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.interactions.count < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func releaseBlockedCall() {
@@ -1513,15 +1498,15 @@ private actor BlockingSecondProviderRefresh {
 
 private actor CancellationAwareOpenAIDashboardLoader {
     private let email: String
-    private var started = false
     private var cancelled = false
+    private let startedSignal = TestConditionSignal()
 
     init(email: String) {
         self.email = email
     }
 
     func load() async throws -> OpenAIDashboardSnapshot {
-        self.started = true
+        self.startedSignal.advance(to: 1)
 
         do {
             try await Task.sleep(for: .seconds(30))
@@ -1543,14 +1528,7 @@ private actor CancellationAwareOpenAIDashboardLoader {
     }
 
     func waitUntilStarted(timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while !self.started {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: 1, timeout: timeout)
     }
 
     func wasCancelled() -> Bool {
@@ -1563,6 +1541,8 @@ private actor BlockingOpenAIDashboardCookieImport {
     private typealias ResultContinuation = CheckedContinuation<Result<ImportResult, Error>, Never>
 
     private var continuations: [(id: UUID, continuation: ResultContinuation)] = []
+    private let startedSignal = TestConditionSignal()
+    private let cancellationSignal = TestConditionSignal()
     private var started = 0
     private var cancellations = 0
     private var cancelledIDs: Set<UUID> = []
@@ -1577,6 +1557,7 @@ private actor BlockingOpenAIDashboardCookieImport {
                 } else {
                     self.continuations.append((id: id, continuation: continuation))
                     self.started += 1
+                    self.startedSignal.advance(to: self.started)
                 }
             }
         } onCancel: {
@@ -1586,25 +1567,11 @@ private actor BlockingOpenAIDashboardCookieImport {
     }
 
     func waitUntilStarted(count: Int = 1, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.started < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func waitUntilCancellationCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.cancellations < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.cancellationSignal.wait(until: count, timeout: timeout)
     }
 
     func resumeNext(with result: Result<OpenAIDashboardBrowserCookieImporter.ImportResult, Error>) {
@@ -1625,5 +1592,6 @@ private actor BlockingOpenAIDashboardCookieImport {
     private func cancel(id: UUID) {
         guard self.continuations.contains(where: { $0.id == id }), self.cancelledIDs.insert(id).inserted else { return }
         self.cancellations += 1
+        self.cancellationSignal.advance(to: self.cancellations)
     }
 }

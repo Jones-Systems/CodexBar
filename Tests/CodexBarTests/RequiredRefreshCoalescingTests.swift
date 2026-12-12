@@ -499,10 +499,12 @@ extension CodexBackgroundRefreshCoalescingTests {
 private actor BlockingRequiredProviderRefresh {
     private var interactions: [ProviderInteraction] = []
     private var continuations: [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
+    private let startedSignal = TestConditionSignal()
 
     func run(interaction: ProviderInteraction) async {
         let id = UUID()
         self.interactions.append(interaction)
+        self.startedSignal.advance(to: self.interactions.count)
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 if Task.isCancelled {
@@ -517,14 +519,7 @@ private actor BlockingRequiredProviderRefresh {
     }
 
     func waitUntilStarted(count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.interactions.count < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func startedCount() -> Int {
