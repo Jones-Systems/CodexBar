@@ -11,19 +11,22 @@ struct JsonlParityRow: Codable, Equatable {
 
 struct JsonlParityOutcome: Codable, Equatable {
     var rows: [JsonlParityRow] = []
-    var committed: Int64? = nil
-    var read: Int64? = nil
-    var resume: Data? = nil
+    var committed: Int64?
+    var read: Int64?
+    var resume: Data?
     var events: [String] = []
-    var failure: String? = nil
+    var failure: String?
     var lineCount = 0
 }
 
 enum JsonlParityError: Error { case cancelled }
-func encodeJsonlParity(_ value: some Encodable) throws -> Data {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
-    return try encoder.encode(value)
+func encodeJsonlParity(_ value: some Encodable, encoder: JSONEncoder? = nil) throws -> Data {
+    if let encoder {
+        return try encoder.encode(value)
+    }
+    let fresh = JSONEncoder()
+    fresh.outputFormatting = [.sortedKeys]
+    return try fresh.encode(value)
 }
 
 func runJsonlParity(
@@ -38,6 +41,8 @@ func runJsonlParity(
     stopAfterLine: Bool = false,
     cancelAt: Int? = nil,
     cancelAfterLine: Bool = false,
+    encoder: JSONEncoder? = nil,
+    decoder: JSONDecoder? = nil,
     action: ((Int) throws -> Void)? = nil) -> JsonlParityOutcome
 {
     var result = JsonlParityOutcome()
@@ -62,8 +67,9 @@ func runJsonlParity(
     do {
         switch variant {
         case .scalar:
-            let state = try resume
-                .map { try JSONDecoder().decode(FrozenScalarCostUsageJsonl.ResumeState.self, from: $0) }
+            let state = try resume.map {
+                try (decoder ?? JSONDecoder()).decode(FrozenScalarCostUsageJsonl.ResumeState.self, from: $0)
+            }
             let progress = try FrozenScalarCostUsageJsonl.scanBounded(
                 fileURL: file,
                 offset: offset,
@@ -76,9 +82,11 @@ func runJsonlParity(
                 onLine: { line($0.bytes, $0.wasTruncated, $0.startOffset, $0.endOffset) })
             result.committed = progress.committedOffset
             result.read = progress.readOffset
-            result.resume = try progress.resumeState.map { try encodeJsonlParity($0) }
+            result.resume = try progress.resumeState.map { try encodeJsonlParity($0, encoder: encoder) }
         case .production:
-            let state = try resume.map { try JSONDecoder().decode(CostUsageJsonl.ResumeState.self, from: $0) }
+            let state = try resume.map {
+                try (decoder ?? JSONDecoder()).decode(CostUsageJsonl.ResumeState.self, from: $0)
+            }
             let progress = try CostUsageJsonl.scanBounded(
                 fileURL: file,
                 offset: offset,
@@ -95,7 +103,7 @@ func runJsonlParity(
                     $0.endOffset) })
             result.committed = progress.committedOffset
             result.read = progress.readOffset
-            result.resume = try progress.resumeState.map { try encodeJsonlParity($0) }
+            result.resume = try progress.resumeState.map { try encodeJsonlParity($0, encoder: encoder) }
         }
     } catch {
         let value = error as NSError
@@ -109,17 +117,54 @@ enum JsonlParityVariant { case scalar, production }
 final class JsonlParityFixture {
     let root: URL
     let file: URL
+    private let encoder: JSONEncoder
+    private let decoder: JSONDecoder
     private(set) var comparisons = 0
 
     init() throws {
         self.root = TestFixtureScratch.root
             .appendingPathComponent("CodexBar-jsonl-parity-" + UUID().uuidString, isDirectory: true)
         self.file = self.root.appendingPathComponent("input.jsonl")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        self.encoder = encoder
+        self.decoder = JSONDecoder()
         try FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
     }
 
     func remove() {
         try? FileManager.default.removeItem(at: self.root)
+    }
+
+    func run(
+        _ variant: JsonlParityVariant,
+        _ file: URL,
+        offset: Int64 = 0,
+        maximum: Int = 524_288,
+        prefix: Int = 524_288,
+        budget: Int64? = nil,
+        resume: Data? = nil,
+        stopAt: Int? = nil,
+        stopAfterLine: Bool = false,
+        cancelAt: Int? = nil,
+        cancelAfterLine: Bool = false,
+        action: ((Int) throws -> Void)? = nil) -> JsonlParityOutcome
+    {
+        runJsonlParity(
+            variant,
+            file,
+            offset: offset,
+            maximum: maximum,
+            prefix: prefix,
+            budget: budget,
+            resume: resume,
+            stopAt: stopAt,
+            stopAfterLine: stopAfterLine,
+            cancelAt: cancelAt,
+            cancelAfterLine: cancelAfterLine,
+            encoder: self.encoder,
+            decoder: self.decoder,
+            action: action)
     }
 
     @discardableResult

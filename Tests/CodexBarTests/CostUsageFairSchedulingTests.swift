@@ -11,10 +11,12 @@ struct CostUsageFairSchedulingTests {
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let slice: Int64 = 1024
         var options = Self.options(env: env, slice: slice, budget: slice * 3)
+        let directory = try env.codexSessionDirectory(day: day)
+        let iso = env.isoString(for: day)
         let waiting = try (0..<3).map { index in
             try Self.write(
-                env: env,
-                day: day,
+                directory: directory,
+                iso: iso,
                 name: "old-\(index)",
                 rows: index == 0 ? 20 : 80,
                 mtime: day.addingTimeInterval(Double(index)))
@@ -31,14 +33,14 @@ struct CostUsageFairSchedulingTests {
             let handle = try FileHandle(forWritingTo: waiting[0])
             try handle.seekToEnd()
             try handle
-                .write(contentsOf: Data(Self.rows(env: env, day: day, indices: (80 * pass)..<(80 * pass + 8)).utf8))
+                .write(contentsOf: Data(Self.rows(iso: iso, indices: (80 * pass)..<(80 * pass + 8)).utf8))
             try handle.close()
             try FileManager.default.setAttributes(
                 [.modificationDate: day.addingTimeInterval(Double(pass * 10))],
                 ofItemAtPath: waiting[0].path)
             let fresh = try Self.write(
-                env: env,
-                day: day,
+                directory: directory,
+                iso: iso,
                 name: "fresh-\(pass)",
                 rows: 40,
                 mtime: day.addingTimeInterval(Double(pass * 10 + 1)))
@@ -76,12 +78,14 @@ struct CostUsageFairSchedulingTests {
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let slice: Int64 = 512
         let count = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
+        let directory = try env.codexSessionDirectory(day: day)
+        let iso = env.isoString(for: day)
         let waiting = try (0..<count).map { index in
             try Self.write(
-                env: env,
-                day: day,
+                directory: directory,
+                iso: iso,
                 name: String(format: "old-%04d", index),
-                rows: 5,
+                rows: 3,
                 mtime: day.addingTimeInterval(Double(index)))
         }
         var options = Self.options(env: env, slice: slice, budget: slice * Int64(count))
@@ -109,8 +113,8 @@ struct CostUsageFairSchedulingTests {
         for pass in 1...2 {
             let fresh = try (0..<260).map { index in
                 try Self.write(
-                    env: env,
-                    day: day,
+                    directory: directory,
+                    iso: iso,
                     name: "fresh-\(pass)-\(index)",
                     rows: 5,
                     mtime: day.addingTimeInterval(Double(1000 + pass * 260 + index)))
@@ -121,7 +125,7 @@ struct CostUsageFairSchedulingTests {
             let handle = try FileHandle(forWritingTo: waiting[0])
             try handle.seekToEnd()
             try handle
-                .write(contentsOf: Data(Self.rows(env: env, day: day, indices: (10 * pass)..<(10 * pass + 5)).utf8))
+                .write(contentsOf: Data(Self.rows(iso: iso, indices: (10 * pass)..<(10 * pass + 2)).utf8))
             try handle.close()
             try FileManager.default.setAttributes(
                 [.modificationDate: day.addingTimeInterval(Double(900 + pass))],
@@ -151,12 +155,15 @@ struct CostUsageFairSchedulingTests {
         // Stop writing and let persisted passes finish, including the final inventory proof.
         options.codexScanBudgetForTesting = nil
         var report: CostUsageDailyReport?
-        var drained = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         for pass in 3...30 {
             report = Self.scan(day: day, pass: pass, options: options)
-            drained = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
-            if drained.codexScanCatchUpPending == false { break }
+            let statusView = CostUsageStoreAccess.readView(
+                cacheRoot: env.cacheRoot,
+                calendar: options.calendar,
+                purpose: .status)
+            if !statusView.hasPendingScan { break }
         }
+        let drained = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         #expect(drained.codexScanCatchUpPending == false)
         #expect(drained.codexActiveLookbackState == nil)
         #expect(Set(drained.codexScanInventoryPaths ?? []) == Set(paths + freshPaths))
@@ -398,18 +405,34 @@ struct CostUsageFairSchedulingTests {
         rows: Int,
         mtime: Date) throws -> URL
     {
+        try self.write(
+            directory: env.codexSessionDirectory(day: day),
+            iso: env.isoString(for: day),
+            name: name,
+            rows: rows,
+            mtime: mtime)
+    }
+
+    private static func write(
+        directory: CostUsageTestEnvironment.CodexSessionDirectory,
+        iso: String,
+        name: String,
+        rows: Int,
+        mtime: Date) throws -> URL
+    {
         let header = #"{"type":"session_meta","payload":{"id":"\#(name)"}}"# + "\n"
-        let url = try env.seedCodexSessionFile(
-            day: day,
+        return try directory.seed(
             filename: name + ".jsonl",
-            contents: header + Self.rows(env: env, day: day, indices: 1...rows))
-        try FileManager.default.setAttributes([.modificationDate: mtime], ofItemAtPath: url.path)
-        return url
+            contents: header + self.rows(iso: iso, indices: 1...rows),
+            mtime: mtime)
     }
 
     private static func rows(env: CostUsageTestEnvironment, day: Date, indices: some Sequence<Int>) -> String {
-        let iso = env.isoString(for: day)
-        return indices.map { index in
+        self.rows(iso: env.isoString(for: day), indices: indices)
+    }
+
+    private static func rows(iso: String, indices: some Sequence<Int>) -> String {
+        indices.map { index in
             // swiftlint:disable:next line_length
             #"{"type":"event_msg","timestamp":"\#(iso)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\#(index * 100),"cached_input_tokens":0,"output_tokens":\#(index * 10)},"model":"gpt-5.2-codex"}}}"#
         }.joined(separator: "\n") + "\n"

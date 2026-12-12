@@ -20,16 +20,22 @@ struct CostUsageJsonlShapeBenchmarkTests {
         let maxLineBytes = 256 * 1024
         let prefixBytes = 32 * 1024
 
+        let runBenchmark = ProcessInfo.processInfo.environment["CODEXBAR_COST_JSONL_SHAPE_BENCHMARK"] == "1"
         let currentSummary = try self.summarizeScan(
             fileURL: fileURL,
             maxLineBytes: maxLineBytes,
             prefixBytes: prefixBytes,
             scanner: CostUsageJsonl.scan)
-        let baselineSummary = try self.summarizeScan(
-            fileURL: fileURL,
-            maxLineBytes: maxLineBytes,
-            prefixBytes: prefixBytes,
-            scanner: self.scanWithFrontBufferBaseline)
+        let baselineSummary = try runBenchmark
+            ? self.summarizeScan(
+                fileURL: fileURL,
+                maxLineBytes: maxLineBytes,
+                prefixBytes: prefixBytes,
+                scanner: self.scanWithFrontBufferBaseline)
+            : self.summarizeReferenceScan(
+                fileURL: fileURL,
+                maxLineBytes: maxLineBytes,
+                prefixBytes: prefixBytes)
 
         #expect(currentSummary.lineCount == fixture.lineCount)
         #expect(currentSummary.truncatedCount == fixture.truncatedLineCount)
@@ -41,7 +47,7 @@ struct CostUsageJsonlShapeBenchmarkTests {
         // The timing pass below only prints throughput; it asserts nothing. Keep it as an opt-in manual
         // benchmark (optionally with CODEXBAR_COST_JSONL_SHAPE_DIVISOR=1 for the full-size shape) so the
         // default suite runs only the shape and parity assertions above.
-        guard ProcessInfo.processInfo.environment["CODEXBAR_COST_JSONL_SHAPE_BENCHMARK"] == "1" else { return }
+        guard runBenchmark else { return }
 
         _ = try self.summarizeScan(
             fileURL: fileURL,
@@ -172,6 +178,53 @@ struct CostUsageJsonlShapeBenchmarkTests {
             lineCount: lineCount,
             truncatedCount: truncatedCount,
             endOffset: endOffset)
+    }
+
+    private func summarizeReferenceScan(
+        fileURL: URL,
+        maxLineBytes: Int,
+        prefixBytes: Int) throws -> JsonlShapeScanSummary
+    {
+        let handle = try FileHandle(forReadingFrom: fileURL)
+        defer { try? handle.close() }
+
+        let limit = min(maxLineBytes, prefixBytes)
+        var bytesRead: Int64 = 0
+        var lineBytes = 0
+        var lineCount = 0
+        var truncatedCount = 0
+
+        func flushLine() {
+            guard lineBytes > 0 else { return }
+            lineCount += 1
+            if lineBytes > limit {
+                truncatedCount += 1
+            }
+            lineBytes = 0
+        }
+
+        while true {
+            let chunk = try handle.read(upToCount: 256 * 1024) ?? Data()
+            if chunk.isEmpty {
+                flushLine()
+                break
+            }
+            bytesRead += Int64(chunk.count)
+            chunk.withUnsafeBytes { rawBuffer in
+                for byte in rawBuffer {
+                    if byte == 0x0A {
+                        flushLine()
+                    } else {
+                        lineBytes += 1
+                    }
+                }
+            }
+        }
+
+        return JsonlShapeScanSummary(
+            lineCount: lineCount,
+            truncatedCount: truncatedCount,
+            endOffset: bytesRead)
     }
 
     private func fastestScanDurationNanoseconds(
@@ -322,11 +375,10 @@ private struct CodexJsonlShapeFixture {
         var byteCount: Int64 = 0
         var lineCount = 0
 
-        func writeLine(_ line: String) throws {
-            let data = Data((line + "\n").utf8)
+        func writeChunk(_ data: Data, lines: Int) throws {
             try handle.write(contentsOf: data)
             byteCount += Int64(data.count)
-            lineCount += 1
+            lineCount += lines
         }
 
         let longTurnContextCount = min(plan.longTurnContextLines, plan.turnContextLines)
@@ -349,31 +401,31 @@ private struct CodexJsonlShapeFixture {
         try self.writeRepeated(
             count: plan.tokenCountWithoutModelLines,
             line: self.tokenCountWithoutModelLine,
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: shortTurnContextCount,
             line: self.turnContextLine(fillerBytes: 2048),
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: longTurnContextCount,
             line: self.turnContextLine(fillerBytes: 40 * 1024),
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: otherRelevantCount,
             line: self.taskStartedLine,
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: largeIrrelevantOver32Count,
             line: self.irrelevantLine(fillerBytes: 64 * 1024),
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: largeIrrelevantOver256Count,
             line: self.irrelevantLine(fillerBytes: 300 * 1024),
-            writer: writeLine)
+            writer: writeChunk)
         try self.writeRepeated(
             count: smallIrrelevantCount,
             line: self.irrelevantLine(fillerBytes: 512),
-            writer: writeLine)
+            writer: writeChunk)
 
         return CodexJsonlShapeFixture(
             byteCount: byteCount,
@@ -403,10 +455,25 @@ private struct CodexJsonlShapeFixture {
     private static func writeRepeated(
         count: Int,
         line: String,
-        writer: (String) throws -> Void) throws
+        writer: (Data, Int) throws -> Void) throws
     {
-        for _ in 0..<count {
-            try writer(line)
+        guard count > 0 else { return }
+        let lineData = Data((line + "\n").utf8)
+        let targetChunkBytes = 256 * 1024
+        let linesPerChunk = max(1, targetChunkBytes / max(1, lineData.count))
+        let chunkLineCount = min(count, linesPerChunk)
+        var chunk = Data()
+        chunk.reserveCapacity(chunkLineCount * lineData.count)
+        for _ in 0..<chunkLineCount {
+            chunk.append(lineData)
+        }
+        let fullChunks = count / chunkLineCount
+        for _ in 0..<fullChunks {
+            try writer(chunk, chunkLineCount)
+        }
+        let remainder = count % chunkLineCount
+        if remainder > 0 {
+            try writer(chunk.prefix(remainder * lineData.count), remainder)
         }
     }
 }

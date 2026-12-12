@@ -4,6 +4,11 @@ import Darwin
 #elseif canImport(Glibc)
 import Glibc
 #endif
+#if canImport(SQLite3)
+import SQLite3
+#elseif canImport(CSQLite3)
+import CSQLite3
+#endif
 import Testing
 @testable import CodexBarCore
 
@@ -1253,10 +1258,46 @@ struct CostUsageTestEnvironment {
         return date
     }
 
+    private static let isoFormatterThreadKey = "CodexBar.CostUsageTestEnvironment.iso8601Formatter"
+
     func isoString(for date: Date) -> String {
-        let fmt = ISO8601DateFormatter()
-        fmt.formatOptions = [.withInternetDateTime]
-        return fmt.string(from: date)
+        let dictionary = Thread.current.threadDictionary
+        let formatter: ISO8601DateFormatter
+        if let existing = dictionary[Self.isoFormatterThreadKey] as? ISO8601DateFormatter {
+            formatter = existing
+        } else {
+            let created = ISO8601DateFormatter()
+            created.formatOptions = [.withInternetDateTime]
+            dictionary[Self.isoFormatterThreadKey] = created
+            formatter = created
+        }
+        return formatter.string(from: date)
+    }
+
+    static func checkpointSQLiteDatabase(at url: URL) throws {
+        #if canImport(SQLite3) || canImport(CSQLite3)
+        var database: OpaquePointer?
+        let openResult = sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil)
+        guard openResult == SQLITE_OK, let database else {
+            if let database { sqlite3_close_v2(database) }
+            throw NSError(domain: "CostUsageTestEnvironment", code: Int(openResult))
+        }
+        defer { sqlite3_close_v2(database) }
+        let checkpointResult = sqlite3_wal_checkpoint_v2(database, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
+        guard checkpointResult == SQLITE_OK else {
+            throw NSError(domain: "CostUsageTestEnvironment", code: Int(checkpointResult))
+        }
+        #endif
+    }
+
+    func installTemplateDatabase(from sourceDatabaseURL: URL) throws {
+        let targetDir = self.cacheRoot.appendingPathComponent("cost-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let targetURL = targetDir.appendingPathComponent(CostUsageStore.databaseFilename, isDirectory: false)
+        if FileManager.default.fileExists(atPath: targetURL.path) {
+            try FileManager.default.removeItem(at: targetURL)
+        }
+        try FileManager.default.copyItem(at: sourceDatabaseURL, to: targetURL)
     }
 
     func writeCodexSessionFile(day: Date, filename: String, contents: String) throws -> URL {
@@ -1290,23 +1331,67 @@ struct CostUsageTestEnvironment {
             self.root.appendingPathComponent(filename, isDirectory: false)
         }
 
-        func seed(filename: String, contents: String) throws -> URL {
+        func seed(filename: String, contents: String, mtime: Date? = nil) throws -> URL {
             let url = self.fileURL(filename)
             // Initial corpus files have no readers until setup returns; no atomic publication or fsync is needed.
             let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)
             guard descriptor >= 0 else {
-                let code = errno
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            do {
-                try handle.write(contentsOf: Data(contents.utf8))
-                try handle.close()
-            } catch {
-                try? handle.close()
-                throw error
+            var writeError: Error?
+            var bytes = contents
+            bytes.withUTF8 { buffer in
+                guard let base = buffer.baseAddress else { return }
+                var remaining = buffer.count
+                var offset = 0
+                while remaining > 0 {
+                    let written = write(descriptor, base.advanced(by: offset), remaining)
+                    if written < 0 {
+                        if errno == EINTR { continue }
+                        writeError = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                        return
+                    }
+                    offset += written
+                    remaining -= written
+                }
+            }
+            if writeError == nil, let mtime {
+                let interval = mtime.timeIntervalSince1970
+                var wholeSeconds = floor(interval)
+                var nanos = Int(((interval - wholeSeconds) * 1_000_000_000).rounded(.down))
+                if nanos >= 1_000_000_000 {
+                    wholeSeconds += 1
+                    nanos = 0
+                } else if nanos < 0 {
+                    nanos = 0
+                }
+                let spec = timespec(tv_sec: time_t(wholeSeconds), tv_nsec: nanos)
+                let times = [spec, spec]
+                if futimens(descriptor, times) != 0 {
+                    writeError = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                }
+            }
+            let closeResult = close(descriptor)
+            if let writeError {
+                throw writeError
+            }
+            if closeResult != 0 {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }
             return url
+        }
+
+        func hardlink(from source: URL, filename: String) throws -> URL {
+            let destination = self.fileURL(filename)
+            if link(source.path, destination.path) != 0 {
+                let code = errno
+                if code == EXDEV {
+                    try FileManager.default.copyItem(at: source, to: destination)
+                    return destination
+                }
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            }
+            return destination
         }
     }
 

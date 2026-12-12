@@ -22,19 +22,14 @@ struct CostUsagePerformanceGateTests {
     func `time limited codex catch-up bounds oversized active day discovery`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: env.root)
-        defer { CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: env.root) }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = 1500
+        let shared = try SharedIncidentCorpus.load()
+        CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: shared.root)
+        defer { CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: shared.root) }
+        let day = shared.day
         let candidateLimit = CostUsageScanner.codexCatchUpScanCandidateLimit
-        _ = try Self.writeSyntheticCodexCorpus(
-            env: env,
-            day: day,
-            files: corpusSize,
-            turnsPerFile: 1)
 
         var options = CostUsageScanner.Options(
-            codexSessionsRoot: env.codexSessionsRoot,
+            codexSessionsRoot: shared.codexSessionsRoot,
             claudeProjectsRoots: nil,
             cacheRoot: env.cacheRoot,
             codexTraceDatabaseURL: env.root.appendingPathComponent("missing.sqlite"),
@@ -63,7 +58,7 @@ struct CostUsagePerformanceGateTests {
         #expect(firstCache.files.count == candidateLimit)
         #expect(firstCache.codexScanCatchUpPending == true)
 
-        CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: env.root)
+        CostUsageScanner.resetCodexDirectoryCursorsForTesting(under: shared.root)
         let relaunchedRecorder = CostUsageScanner.CodexScanWorkRecorder()
         options.codexScanWorkRecorderForTesting = relaunchedRecorder
         _ = CostUsageScanner.loadDailyReport(
@@ -115,16 +110,12 @@ struct CostUsagePerformanceGateTests {
     func `warm codex refresh indexes cache aliases once at incident corpus scale`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = 1500
-        _ = try Self.writeSyntheticCodexCorpus(
-            env: env,
-            day: day,
-            files: corpusSize,
-            turnsPerFile: 1)
+        let shared = try SharedIncidentCorpus.load()
+        let day = shared.day
+        let corpusSize = shared.corpusSize
 
         var options = CostUsageScanner.Options(
-            codexSessionsRoot: env.codexSessionsRoot,
+            codexSessionsRoot: shared.codexSessionsRoot,
             claudeProjectsRoots: nil,
             cacheRoot: env.cacheRoot,
             codexTraceDatabaseURL: env.root.appendingPathComponent("missing.sqlite"))
@@ -414,22 +405,10 @@ struct CostUsagePerformanceGateTests {
     func `compatible predecessor store adoption performs zero session head parses`(predecessorHash: String) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        _ = try Self.writeSyntheticCodexCorpus(env: env, day: day, files: 3, turnsPerFile: 2)
-        let coldCacheRoot = env.root.appendingPathComponent("cold-cache", isDirectory: true)
-        var coldOptions = CostUsageScanner.Options(
-            codexSessionsRoot: env.codexSessionsRoot,
-            claudeProjectsRoots: nil,
-            cacheRoot: coldCacheRoot,
-            codexTraceDatabaseURL: env.root.appendingPathComponent("missing.sqlite"))
-        coldOptions.refreshMinIntervalSeconds = 0
-        let cold = CostUsageScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: coldOptions)
-        let cache = CostUsageStoreAccess.read(cacheRoot: coldCacheRoot, calendar: coldOptions.calendar)
+        let shared = try SharedPredecessorCorpus.load()
+        let day = shared.day
+        let cold = shared.cold
+        let cache = shared.cache
         let predecessorStore = CostUsageStore(
             cacheRoot: env.cacheRoot,
             schemaVersion: CostUsageStore.combinedSchemaVersion(
@@ -438,15 +417,20 @@ struct CostUsagePerformanceGateTests {
             parserHash: predecessorHash)
         _ = predecessorStore.syncSaveCodexCache(
             cache,
-            calendar: coldOptions.calendar,
+            calendar: shared.calendar,
             requestedScanWindow: (
                 sinceKey: CostUsageScanner.CostUsageDayRange.dayKey(from: day),
                 untilKey: CostUsageScanner.CostUsageDayRange.dayKey(from: day)))
         let originalFileNumber = try #require(FileManager.default.attributesOfItem(
             atPath: predecessorStore.databaseURL.path)[.systemFileNumber] as? NSNumber)
 
-        var warmOptions = coldOptions
-        warmOptions.cacheRoot = env.cacheRoot
+        var warmOptions = CostUsageScanner.Options(
+            codexSessionsRoot: shared.codexSessionsRoot,
+            claudeProjectsRoots: nil,
+            cacheRoot: env.cacheRoot,
+            codexTraceDatabaseURL: shared.missingTraceDatabaseURL,
+            calendar: shared.calendar)
+        warmOptions.refreshMinIntervalSeconds = 0
         let counter = HeadParseCounter()
         let warm = CostUsageScanner.withCodexSessionHeadParseObserverForTesting {
             counter.increment()
@@ -2147,8 +2131,10 @@ extension CostUsagePerformanceGateTests {
         model: String = "openai/gpt-5.2-codex",
         inputTokensPerTurn: Int = 100) throws -> [URL]
     {
+        let directory = try env.codexSessionDirectory(day: day)
         let baseISO = env.isoString(for: day)
         var fileURLs: [URL] = []
+        fileURLs.reserveCapacity(files)
         for fileIndex in 0..<files {
             var lines: [String] = []
             lines.reserveCapacity(turnsPerFile + 2)
@@ -2168,13 +2154,110 @@ extension CostUsagePerformanceGateTests {
                             + #""model":"\#(model)"}}}"#)
                 }
             }
-            let fileURL = try env.seedCodexSessionFile(
-                day: day,
+            let fileURL = try directory.seed(
                 filename: "session-\(fileIndex).jsonl",
                 contents: lines.joined(separator: "\n") + "\n")
             fileURLs.append(fileURL)
         }
         return fileURLs
+    }
+
+    private enum SharedIncidentCorpus {
+        struct Fixture: Sendable {
+            let root: URL
+            let day: Date
+            let corpusSize: Int
+            let codexSessionsRoot: URL
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    let corpusSize = 1500
+                    _ = try CostUsagePerformanceGateTests.writeSyntheticCodexCorpus(
+                        env: env,
+                        day: day,
+                        files: corpusSize,
+                        turnsPerFile: 1)
+                    let fixture = Fixture(
+                        root: env.root,
+                        day: day,
+                        corpusSize: corpusSize,
+                        codexSessionsRoot: env.codexSessionsRoot)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    throw error
+                }
+            }
+        }
+    }
+
+    private enum SharedPredecessorCorpus {
+        struct Fixture: Sendable {
+            let day: Date
+            let calendar: Calendar
+            let codexSessionsRoot: URL
+            let missingTraceDatabaseURL: URL
+            let cold: CostUsageDailyReport
+            let cache: CostUsageCache
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    _ = try CostUsagePerformanceGateTests.writeSyntheticCodexCorpus(
+                        env: env,
+                        day: day,
+                        files: 3,
+                        turnsPerFile: 2)
+                    let coldCacheRoot = env.root.appendingPathComponent("cold-cache", isDirectory: true)
+                    let missingTraceDatabaseURL = env.root.appendingPathComponent("missing.sqlite")
+                    var coldOptions = CostUsageScanner.Options(
+                        codexSessionsRoot: env.codexSessionsRoot,
+                        claudeProjectsRoots: nil,
+                        cacheRoot: coldCacheRoot,
+                        codexTraceDatabaseURL: missingTraceDatabaseURL)
+                    coldOptions.refreshMinIntervalSeconds = 0
+                    let cold = CostUsageScanner.loadDailyReport(
+                        provider: .codex,
+                        since: day,
+                        until: day,
+                        now: day,
+                        options: coldOptions)
+                    let cache = CostUsageStoreAccess.read(cacheRoot: coldCacheRoot, calendar: coldOptions.calendar)
+                    let fixture = Fixture(
+                        day: day,
+                        calendar: coldOptions.calendar,
+                        codexSessionsRoot: env.codexSessionsRoot,
+                        missingTraceDatabaseURL: missingTraceDatabaseURL,
+                        cold: cold,
+                        cache: cache)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    throw error
+                }
+            }
+        }
     }
 
     private static func codexTokenCountLine(timestamp: String, totalInput: Int) -> String {

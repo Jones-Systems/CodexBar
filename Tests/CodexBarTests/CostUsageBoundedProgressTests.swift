@@ -21,7 +21,12 @@ struct CostUsageBoundedProgressTests {
             options: options)
 
         let corpusSize = 600
-        try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let shared = try SharedCorpus.load()
+        try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs)
         options.maxCodexScanDurationPerRefresh = 60
         _ = CostUsageScanner.loadDailyReport(
             provider: .codex,
@@ -145,7 +150,12 @@ struct CostUsageBoundedProgressTests {
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let corpusSize = 1500
-        try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let shared = try SharedCorpus.load()
+        try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs)
 
         var options = Self.boundedOptions(env: env)
         let saveCounter = BoundedProgressCounter()
@@ -229,38 +239,31 @@ struct CostUsageBoundedProgressTests {
         var deferredCompletionCache = finalCache
         deferredCompletionCache.codexScanCatchUpPending = true
         CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: deferredCompletionCache)
-        let restoredPendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
-        #expect(restoredPendingCache.codexScanCatchUpPending == true)
+        let restoredPendingView = CostUsageStoreAccess.readView(
+            cacheRoot: env.cacheRoot,
+            calendar: options.calendar,
+            purpose: .status)
+        #expect(restoredPendingView.hasPendingScan == true)
     }
 
     @Test
     func `bounded queue advances past a cached complete prefix`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
-        let oldModificationDate = day.addingTimeInterval(-24 * 60 * 60)
-        for fileURL in fileURLs {
-            try FileManager.default.setAttributes(
-                [.modificationDate: oldModificationDate],
-                ofItemAtPath: fileURL.path)
-        }
+        let shared = try SharedCorpus.load()
+        let day = shared.day
+        let corpusSize = shared.fileURLs.count
+        let fileURLs = shared.fileURLs
 
         var options = CostUsageScanner.Options(
-            codexSessionsRoot: env.codexSessionsRoot,
+            codexSessionsRoot: shared.codexSessionsRoot,
             claudeProjectsRoots: nil,
             cacheRoot: env.cacheRoot,
-            codexTraceDatabaseURL: env.root.appendingPathComponent("missing.sqlite"),
+            codexTraceDatabaseURL: shared.missingTraceDatabaseURL,
             maxCodexSessionFileBytes: 0,
             maxCodexScanBytesPerRefresh: 0)
         options.refreshMinIntervalSeconds = 0
-        _ = CostUsageScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: options)
+        try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
 
         var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         let incompleteFilename = try #require(fileURLs.last?.lastPathComponent)
@@ -336,15 +339,17 @@ struct CostUsageBoundedProgressTests {
     func `bounded queue rescans an appended cached complete path outside the first slice`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
         let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
-        let oldModificationDate = day.addingTimeInterval(-24 * 60 * 60)
-        for fileURL in fileURLs {
-            try FileManager.default.setAttributes(
-                [.modificationDate: oldModificationDate],
-                ofItemAtPath: fileURL.path)
-        }
+        let oldModificationDate = shared.oldModificationDate
+        let fileURLs = try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs,
+            freshIndices: [CostUsageScanner.codexCatchUpScanCandidateLimit],
+            mtime: oldModificationDate)
 
         var options = Self.boundedOptions(env: env)
         options.maxCodexScanDurationPerRefresh = nil
@@ -446,9 +451,14 @@ struct CostUsageBoundedProgressTests {
     func `active bounded queue appends a newly discovered tail path`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
         let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs)
 
         var options = Self.boundedOptions(env: env)
         options.preferNewestCodexSessionsFirst = false
@@ -546,9 +556,15 @@ struct CostUsageBoundedProgressTests {
     func `exact validation requeues a completed prefix path rewritten after its slice`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
         let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let fileURLs = try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs,
+            freshIndices: [0])
 
         var options = Self.boundedOptions(env: env)
         options.maxCodexScanDurationPerRefresh = nil
@@ -652,9 +668,14 @@ struct CostUsageBoundedProgressTests {
     func `missing queue prefix advances after scanner validation`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
         let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let fileURLs = try Self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            hardlinkingFrom: shared.fileURLs)
 
         var options = Self.boundedOptions(env: env)
         options.maxCodexScanDurationPerRefresh = nil
@@ -743,19 +764,16 @@ struct CostUsageBoundedProgressTests {
     func `time budget stop retains selected paths that were not scanned`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
+        let fileURLs = shared.fileURLs
 
         var options = Self.boundedOptions(env: env)
+        options.codexSessionsRoot = shared.codexSessionsRoot
+        options.codexTraceDatabaseURL = shared.missingTraceDatabaseURL
         options.maxCodexScanDurationPerRefresh = nil
         options.preferNewestCodexSessionsFirst = false
-        _ = CostUsageScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: options)
+        try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
 
         var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         let incompleteURL = try #require(fileURLs.last)
@@ -800,19 +818,16 @@ struct CostUsageBoundedProgressTests {
     func `reset progress baseline counts validated cached snapshots`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let shared = try SharedCorpus.load()
+        let day = shared.day
+        let corpusSize = shared.fileURLs.count
 
         var options = Self.boundedOptions(env: env)
+        options.codexSessionsRoot = shared.codexSessionsRoot
+        options.codexTraceDatabaseURL = shared.missingTraceDatabaseURL
         options.maxCodexScanDurationPerRefresh = nil
         options.preferNewestCodexSessionsFirst = false
-        _ = CostUsageScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: options)
+        try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
 
         var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         for path in pendingCache.files.keys {
@@ -880,13 +895,36 @@ struct CostUsageBoundedProgressTests {
     private static func writeSyntheticCorpus(
         env: CostUsageTestEnvironment,
         day: Date,
-        fileCount: Int) throws -> [URL]
+        fileCount: Int,
+        mtime: Date? = nil) throws -> [URL]
+    {
+        try self.populateCorpus(
+            env: env,
+            day: day,
+            fileCount: fileCount,
+            hardlinkingFrom: [],
+            mtime: mtime)
+    }
+
+    @discardableResult
+    private static func populateCorpus(
+        env: CostUsageTestEnvironment,
+        day: Date,
+        fileCount: Int,
+        hardlinkingFrom templateURLs: [URL],
+        freshIndices: Set<Int> = [],
+        mtime: Date? = nil) throws -> [URL]
     {
         let directory = try env.codexSessionDirectory(day: day)
         let iso = env.isoString(for: day)
         var fileURLs: [URL] = []
         fileURLs.reserveCapacity(fileCount)
         for index in 0..<fileCount {
+            let filename = String(format: "progress-%04d.jsonl", index)
+            if index < templateURLs.count, !freshIndices.contains(index) {
+                try fileURLs.append(directory.hardlink(from: templateURLs[index], filename: filename))
+                continue
+            }
             let lines = [
                 #"{"type":"session_meta","timestamp":"\#(iso)","payload":{"session_id":"progress-\#(index)"}}"#,
                 #"{"type":"turn_context","timestamp":"\#(iso)","payload":{"model":"openai/gpt-5.2-codex"}}"#,
@@ -895,10 +933,69 @@ struct CostUsageBoundedProgressTests {
                     + #""model":"openai/gpt-5.2-codex"}}}"#,
             ]
             try fileURLs.append(directory.seed(
-                filename: String(format: "progress-%04d.jsonl", index),
-                contents: lines.joined(separator: "\n") + "\n"))
+                filename: filename,
+                contents: lines.joined(separator: "\n") + "\n",
+                mtime: mtime))
         }
         return fileURLs
+    }
+
+    private enum SharedCorpus {
+        struct Fixture: Sendable {
+            let day: Date
+            let oldModificationDate: Date
+            let codexSessionsRoot: URL
+            let missingTraceDatabaseURL: URL
+            let fileURLs: [URL]
+            let baselineDatabaseURL: URL
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    let oldModificationDate = day.addingTimeInterval(-24 * 60 * 60)
+                    let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
+                    let fileURLs = try CostUsageBoundedProgressTests.writeSyntheticCorpus(
+                        env: env,
+                        day: day,
+                        fileCount: corpusSize,
+                        mtime: oldModificationDate)
+                    let missingTraceDatabaseURL = env.root.appendingPathComponent("missing.sqlite")
+                    var options = CostUsageBoundedProgressTests.boundedOptions(env: env)
+                    options.codexTraceDatabaseURL = missingTraceDatabaseURL
+                    options.maxCodexScanDurationPerRefresh = nil
+                    options.preferNewestCodexSessionsFirst = false
+                    _ = CostUsageScanner.loadDailyReport(
+                        provider: .codex,
+                        since: day,
+                        until: day,
+                        now: day,
+                        options: options)
+                    let baselineDatabaseURL = CostUsageStore(cacheRoot: env.cacheRoot).databaseURL
+                    try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: baselineDatabaseURL)
+                    let fixture = Fixture(
+                        day: day,
+                        oldModificationDate: oldModificationDate,
+                        codexSessionsRoot: env.codexSessionsRoot,
+                        missingTraceDatabaseURL: missingTraceDatabaseURL,
+                        fileURLs: fileURLs,
+                        baselineDatabaseURL: baselineDatabaseURL)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    throw error
+                }
+            }
+        }
     }
 }
 

@@ -8,26 +8,34 @@ struct CostUsageEmptyFragmentTests {
     func `bounded progress counts empty fragments before and after their contributor`(_ emptyIndex: Int) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedContributorCorpus.load()
+        let day = shared.day
+        let iso = shared.iso
+        let directory = try env.codexSessionDirectory(day: day)
         let contributorIndex = emptyIndex == 0 ? 599 : 0
         var emptyURL: URL?
         for index in 0..<600 {
-            let session = "progress-\(index == emptyIndex ? contributorIndex : index)"
-            let url = try env.seedCodexSessionFile(
-                day: day,
-                filename: String(format: "progress-%04d.jsonl", index),
-                contents: Self.header(session: session, day: day, env: env)
-                    + (index == emptyIndex
-                        ? Self.emptyEvent(day: day, env: env)
-                        : Self.tokenEvent(input: 100, output: 10, day: day, env: env)))
+            let filename = String(format: "progress-%04d.jsonl", index)
             if index == emptyIndex {
-                emptyURL = url
+                let session = "progress-\(contributorIndex)"
+                emptyURL = try directory.seed(
+                    filename: filename,
+                    contents: Self.header(session: session, iso: iso) + Self.emptyEvent(iso: iso))
+            } else {
+                _ = try directory.hardlink(from: shared.fileURLs[index], filename: filename)
             }
         }
         var options = Self.options(env: env)
         options.maxCodexScanDurationPerRefresh = 60
         for pass in 0..<5 {
             _ = Self.report(env: env, day: day, pass: pass, options: options)
+            if !CostUsageStoreAccess.readView(
+                cacheRoot: env.cacheRoot,
+                calendar: options.calendar,
+                purpose: .status).hasPendingScan
+            {
+                break
+            }
         }
 
         let cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
@@ -193,21 +201,68 @@ struct CostUsageEmptyFragmentTests {
     }
 
     private static func header(session: String, day: Date, env: CostUsageTestEnvironment) -> String {
-        let iso = env.isoString(for: day)
-        return #"{"type":"session_meta","timestamp":"\#(iso)","payload":{"session_id":"\#(session)"}}"# + "\n"
+        self.header(session: session, iso: env.isoString(for: day))
+    }
+
+    private static func header(session: String, iso: String) -> String {
+        #"{"type":"session_meta","timestamp":"\#(iso)","payload":{"session_id":"\#(session)"}}"# + "\n"
             + #"{"type":"turn_context","timestamp":"\#(iso)","payload":{"model":"openai/gpt-5.2-codex"}}"# + "\n"
     }
 
     private static func emptyEvent(day: Date, env: CostUsageTestEnvironment) -> String {
-        let iso = env.isoString(for: day)
-        return #"{"type":"event_msg","timestamp":"\#(iso)","payload":{"type":"token_count","info":null}}"# + "\n"
+        self.emptyEvent(iso: env.isoString(for: day))
+    }
+
+    private static func emptyEvent(iso: String) -> String {
+        #"{"type":"event_msg","timestamp":"\#(iso)","payload":{"type":"token_count","info":null}}"# + "\n"
     }
 
     private static func tokenEvent(input: Int, output: Int, day: Date, env: CostUsageTestEnvironment) -> String {
-        let iso = env.isoString(for: day)
-        return #"{"type":"event_msg","timestamp":"\#(iso)","payload":{"type":"token_count","info":"#
+        self.tokenEvent(input: input, output: output, iso: env.isoString(for: day))
+    }
+
+    private static func tokenEvent(input: Int, output: Int, iso: String) -> String {
+        #"{"type":"event_msg","timestamp":"\#(iso)","payload":{"type":"token_count","info":"#
             + #"{"total_token_usage":{"input_tokens":\#(input),"cached_input_tokens":0,"output_tokens":\#(output)},"#
             + #""model":"openai/gpt-5.2-codex"}}}"# + "\n"
+    }
+
+    private enum SharedContributorCorpus {
+        struct Fixture: Sendable {
+            let day: Date
+            let iso: String
+            let fileURLs: [URL]
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    let iso = env.isoString(for: day)
+                    let directory = try env.codexSessionDirectory(day: day)
+                    let tokenLine = CostUsageEmptyFragmentTests.tokenEvent(input: 100, output: 10, iso: iso)
+                    let fileURLs = try (0..<600).map { index in
+                        try directory.seed(
+                            filename: String(format: "progress-%04d.jsonl", index),
+                            contents: CostUsageEmptyFragmentTests.header(session: "progress-\(index)", iso: iso)
+                                + tokenLine)
+                    }
+                    let fixture = Fixture(day: day, iso: iso, fileURLs: fileURLs)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    throw error
+                }
+            }
+        }
     }
 
     private static func bareEvent(input: Int, output: Int, day: Date, env: CostUsageTestEnvironment) -> String {

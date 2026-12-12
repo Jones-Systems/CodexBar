@@ -122,9 +122,9 @@ struct CostUsageStoreCutoverTests {
         #expect(appendRecorder.snapshot().tokenTimestampComparisons == 1)
         #expect(appended.summary?.totalInputTokens == prefixCount + 1)
 
-        let cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
-        let path = try #require(cache.files.keys.first { $0.hasSuffix("linear.jsonl") })
         let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        let path = fileURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let storedFile = try #require(await store.fetchFile(path: path))
         #expect(await store.fetchUsageRows(path: path).count == prefixCount + 1)
         #expect(await store.fetchAccumulator(path: path)?.eventCount == prefixCount + 1)
 
@@ -139,7 +139,7 @@ struct CostUsageStoreCutoverTests {
         #expect(stableRecorder.snapshot().usageRowsProcessed == 0)
         #expect(stableRecorder.snapshot().usageRowsRepriced == 0)
         #expect(stableRecorder.snapshot().tokenTimestampComparisons == 0)
-        #expect(cache.files[path]?.codexTokenTimestampsMonotonic == true)
+        #expect(storedFile.scanState.tokenTimestampsMonotonic == true)
         #expect(stable.data == appended.data)
         #expect(stable.summary == appended.summary)
     }
