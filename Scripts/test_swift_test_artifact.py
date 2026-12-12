@@ -884,6 +884,97 @@ class OSBuildSkewTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.main("check-os-build", {artifact.PRODUCER_OS_BUILD_ENV: "25G332"}, self.sw_vers("garbage"))
 
+    def test_mode_routes_matching_builds_to_handoff_and_permitted_skew_to_rebuild(self):
+        for policy in artifact.OS_SKEW_POLICIES:
+            self.assertEqual(artifact.os_build_mode("25G332", "25G332", policy), "handoff")
+        self.assertEqual(artifact.os_build_mode("25G83", "25G332", "rebuild"), "rebuild")
+        self.assertEqual(artifact.os_build_mode("25G332", "25A5316i", "rebuild"), "rebuild")
+        with self.assertRaisesRegex(ValueError, "producer=25G83 shard=25G332"):
+            artifact.os_build_mode("25G83", "25G332", "fail")
+
+    def test_mode_refuses_malformed_builds_and_unknown_policies_even_when_rebuild_is_allowed(self):
+        for producer, shard in (("", "25G332"), ("25G332", ""), ("25g332", "25G332"), (None, "25G332"),
+                                ("25G332\n", "25G83"), ("25G332", "../25G83")):
+            with self.subTest(producer=producer, shard=shard), self.assertRaisesRegex(ValueError, "malformed"):
+                artifact.os_build_mode(producer, shard, "rebuild")
+        for policy in ("", "Rebuild", "skip", None):
+            with self.subTest(policy=policy), self.assertRaisesRegex(ValueError, "policy is invalid"):
+                artifact.os_build_mode("25G83", "25G332", policy)
+
+    def test_check_records_handoff_mode_and_both_builds_for_matching_rebuild_policy(self):
+        summary = Path(self.temporary.name) / "summary"
+        env = {artifact.PRODUCER_OS_BUILD_ENV: "25G332", artifact.OS_SKEW_POLICY_ENV: "rebuild",
+               "GITHUB_OUTPUT": str(self.output), "GITHUB_STEP_SUMMARY": str(summary)}
+        self.main("check-os-build", env, self.sw_vers("25G332\n"))
+        self.assertEqual(self.output.read_text(),
+                         "mode=handoff\nproducer-os-build=25G332\nshard-os-build=25G332\n")
+        self.assertFalse(summary.exists(), "matching builds record no fallback evidence")
+
+    def test_check_skew_with_rebuild_policy_records_fallback_evidence_and_succeeds(self):
+        summary = Path(self.temporary.name) / "summary"
+        env = {artifact.PRODUCER_OS_BUILD_ENV: "25G83", artifact.OS_SKEW_POLICY_ENV: "rebuild",
+               "GITHUB_OUTPUT": str(self.output), "GITHUB_STEP_SUMMARY": str(summary)}
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.main("check-os-build", env, self.sw_vers("25G332\n"))
+        self.assertEqual(self.output.read_text(),
+                         "mode=rebuild\nproducer-os-build=25G83\nshard-os-build=25G332\n")
+        evidence = summary.read_text()
+        for expected in ("| Fallback | `rebuilt` |", "| Producer macOS build | `25G83` |",
+                         "| Shard macOS build | `25G332` |"):
+            self.assertIn(expected, evidence)
+        self.assertIn("::warning title=macOS build skew::producer=25G83 shard=25G332", stdout.getvalue())
+
+    def test_check_rebuild_policy_requires_output_and_never_rebuilds_on_malformed_evidence(self):
+        env = {artifact.PRODUCER_OS_BUILD_ENV: "25G83", artifact.OS_SKEW_POLICY_ENV: "rebuild"}
+        with self.assertRaises(SystemExit) as error:
+            self.main("check-os-build", env, self.sw_vers("25G332\n"))
+        self.assertIn("GITHUB_OUTPUT", str(error.exception.code))
+        for producer, shard in (("bad\n::error::injected", "25G332\n"), ("25G83", "garbage")):
+            self.output.write_text("")
+            env = {artifact.PRODUCER_OS_BUILD_ENV: producer, artifact.OS_SKEW_POLICY_ENV: "rebuild",
+                   "GITHUB_OUTPUT": str(self.output)}
+            with self.subTest(producer=producer, shard=shard), self.assertRaises(SystemExit) as error:
+                self.main("check-os-build", env, self.sw_vers(shard))
+            self.assertIn("malformed", str(error.exception.code))
+            self.assertNotIn("injected", str(error.exception.code))
+            self.assertEqual(self.output.read_text(), "", "malformed evidence must not route a rebuild")
+        with self.assertRaises(SystemExit) as error:
+            self.main("check-os-build", {artifact.PRODUCER_OS_BUILD_ENV: "25G83",
+                                         artifact.OS_SKEW_POLICY_ENV: "ignore-skew::injected",
+                                         "GITHUB_OUTPUT": str(self.output)}, self.sw_vers("25G332\n"))
+        self.assertIn("policy is invalid", str(error.exception.code))
+        self.assertNotIn("injected", str(error.exception.code))
+
+    def test_workflow_routes_only_ordinary_skew_to_a_contained_local_rebuild(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        producer = workflow.split("  swift-build-macos:\n", 1)[1].split("  swift-test-macos:\n", 1)[0]
+        worker = workflow.split("  swift-test-macos:\n", 1)[1].split("  lint-build-test:\n", 1)[0]
+        # The producer's OS build is visible in the artifact name as well as its job output.
+        self.assertIn("-macos-${{ steps.host-os.outputs.os-build }}", producer)
+        check = worker.split("- name: Check producer and shard macOS builds\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("id: os-build", check)
+        self.assertIn("CODEXBAR_TEST_OS_SKEW_POLICY: ${{ matrix.campaign && 'fail' || 'rebuild' }}", check)
+        handoff = "steps.os-build.outputs.mode == 'handoff'"
+        rebuild = "steps.os-build.outputs.mode == 'rebuild'"
+        for name in ("Require producer artifact identity", "Prepare compiled test transfer",
+                     "Download exact producer build"):
+            step = worker.split(f"- name: {name}\n", 1)[1].split("      - name:", 1)[0]
+            self.assertIn(handoff, step, name)
+        restore = worker.split("- name: Restore SwiftPM build cache for skew rebuild\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn(rebuild, restore)
+        self.assertIn("uses: actions/cache/restore@", restore)
+        self.assertNotIn("actions/cache/save", worker)
+        self.assertNotIn("uses: actions/cache@", worker)
+        swift = worker.split("- name: Swift Test\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn('OS_BUILD_MODE: ${{ steps.os-build.outputs.mode }}', swift)
+        self.assertIn('./Scripts/test.sh --use-build "$CODEXBAR_TEST_BUILD_ROOT"', swift)
+        self.assertIn('if [[ "$OS_BUILD_MODE" == rebuild ]]; then', swift)
+        self.assertIn('elif [[ "$OS_BUILD_MODE" == handoff ]]; then', swift)
+        summary = worker.split("- name: Summarize macOS shard\n", 1)[1].split("      - name:", 1)[0]
+        for field in ("OS build mode", "Producer macOS build", "Shard macOS build"):
+            self.assertIn(field, summary)
+
     def test_os_commands_never_touch_workspace_archive_guards_or_extraction(self):
         env = {artifact.PRODUCER_OS_BUILD_ENV: "25G83", "GITHUB_OUTPUT": str(self.output)}
         with patch.object(artifact, "extract_build") as extract, patch.object(artifact, "restore_build") as restore, \
@@ -891,6 +982,7 @@ class OSBuildSkewTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.main("check-os-build", env, self.sw_vers("25G332\n"))
             self.main("record-os-build", env, self.sw_vers("25G332\n"))
+            self.main("check-os-build", {**env, artifact.OS_SKEW_POLICY_ENV: "rebuild"}, self.sw_vers("25G332\n"))
         for guard in (extract, restore, manifest, root):
             guard.assert_not_called()
 

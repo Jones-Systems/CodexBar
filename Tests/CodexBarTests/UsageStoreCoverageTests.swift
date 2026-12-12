@@ -571,7 +571,7 @@ extension UsageStoreCoverageTests {
     }
 
     @Test
-    func `background work settings observation ignores menu provider selection churn`() async throws {
+    func `background work settings observation ignores menu provider selection churn`() throws {
         let settings = Self.makeSettingsStore(suite: "UsageStoreCoverageTests-switcher-selection-observation")
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -587,7 +587,6 @@ extension UsageStoreCoverageTests {
         }
 
         settings.selectedMenuProvider = .codex
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(didChange.get() == false)
 
         let refreshDidChange = ObservationFlag()
@@ -598,12 +597,11 @@ extension UsageStoreCoverageTests {
         }
 
         settings.refreshFrequency = .oneMinute
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(refreshDidChange.get() == true)
     }
 
     @Test
-    func `background work settings observation ignores display only settings churn`() async throws {
+    func `background work settings observation ignores display only settings churn`() throws {
         let settings = Self.makeSettingsStore(suite: "UsageStoreCoverageTests-display-only-observation")
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = false
@@ -628,7 +626,6 @@ extension UsageStoreCoverageTests {
         settings.codexSparkUsageVisible.toggle()
         settings.debugLoadingPattern = .pulse
         settings.updateConfig(reason: "order-only", affectsBackgroundWork: false) { $0.providers.reverse() }
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(didChange.get() == false)
 
         let refreshDidChange = ObservationFlag()
@@ -639,7 +636,6 @@ extension UsageStoreCoverageTests {
         }
 
         settings.statusChecksEnabled = true
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(refreshDidChange.get() == true)
 
         let layoutDidChange = ObservationFlag()
@@ -650,7 +646,6 @@ extension UsageStoreCoverageTests {
         }
 
         settings.multiAccountMenuLayout = .stacked
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(layoutDidChange.get() == true)
 
         let optionalUsageDidChange = ObservationFlag()
@@ -661,7 +656,6 @@ extension UsageStoreCoverageTests {
         }
 
         settings.showOptionalCreditsAndExtraUsage = true
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(optionalUsageDidChange.get() == true)
     }
 

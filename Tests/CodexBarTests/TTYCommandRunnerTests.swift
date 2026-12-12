@@ -641,21 +641,16 @@ struct TTYCommandRunnerEnvTests {
 
         let runner = TTYCommandRunner()
         let timeout: TimeInterval = 6
-        var fastestElapsed = TimeInterval.greatestFiniteMagnitude
-        // CI can occasionally pause a test process long enough to miss an idle window.
-        // Retry once and assert that at least one run exits well before timeout.
-        for _ in 0..<2 {
-            let startedAt = Date()
-            let result = try runner.run(
-                binary: scriptURL.path,
-                send: "",
-                options: .init(timeout: timeout, idleTimeout: 0.2))
-            let elapsed = Date().timeIntervalSince(startedAt)
+        let startedAt = ContinuousClock.now
+        let result = try runner.run(
+            binary: scriptURL.path,
+            send: "",
+            options: .init(timeout: timeout, idleTimeout: 0.2, initialDelay: 0, settleAfterStop: 0))
+        let elapsed = startedAt.duration(to: .now)
 
-            #expect(result.text.contains("hello"))
-            fastestElapsed = min(fastestElapsed, elapsed)
-        }
-        #expect(fastestElapsed < (timeout - 1.0))
+        #expect(result.text.contains("hello"))
+        #expect(result.completion == .idleTimeout)
+        #expect(elapsed < .seconds(timeout - 1.0))
     }
 
     @Test
