@@ -176,7 +176,7 @@ struct SubprocessRunnerTests {
                 binary: "/bin/sleep",
                 arguments: ["5"],
                 environment: ProcessInfo.processInfo.environment,
-                timeout: 1,
+                timeout: 0.3,
                 label: "hung-process-test")
             Issue.record("Expected SubprocessRunnerError.timedOut but no error was thrown")
         } catch let error as SubprocessRunnerError {
@@ -191,7 +191,7 @@ struct SubprocessRunnerTests {
 
         let elapsed = Date().timeIntervalSince(start)
         // Must complete in well under 5s (the sleep duration). Allow generous bound for CI.
-        #expect(elapsed < 3, "Timeout should fire in ~1s, not wait for process to exit naturally")
+        #expect(elapsed < 3, "Timeout should fire in ~0.3s, not wait for process to exit naturally")
     }
 
     @Test
@@ -206,16 +206,15 @@ struct SubprocessRunnerTests {
         environment["CODEXBAR_TEST_CHILD_PID_FILE"] = childPIDFile.path
         let script = """
         import os
-        import subprocess
-        import sys
         import time
 
-        child = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(30)"],
-            start_new_session=True,
-        )
-        with open(os.environ["CODEXBAR_TEST_CHILD_PID_FILE"], "w") as handle:
-            handle.write(str(child.pid))
+        child = os.fork()
+        if child == 0:
+            os.setsid()
+            with open(os.environ["CODEXBAR_TEST_CHILD_PID_FILE"], "w") as handle:
+                handle.write(str(os.getpid()))
+            time.sleep(30)
+            os._exit(0)
         time.sleep(30)
         """
 
@@ -245,7 +244,7 @@ struct SubprocessRunnerTests {
     @Test
     func `concurrent hung processes all time out`() async {
         let start = Date()
-        let count = 8
+        let count = 10
 
         await withTaskGroup(of: Void.self) { group in
             for i in 0..<count {
@@ -255,7 +254,7 @@ struct SubprocessRunnerTests {
                             binary: "/bin/sleep",
                             arguments: ["30"],
                             environment: ProcessInfo.processInfo.environment,
-                            timeout: 2,
+                            timeout: 0.6,
                             label: "concurrent-hung-\(i)")
                         Issue.record("Expected .timedOut for concurrent-hung-\(i)")
                     } catch let error as SubprocessRunnerError {
@@ -272,33 +271,57 @@ struct SubprocessRunnerTests {
 
         let elapsed = Date().timeIntervalSince(start)
         // Under release-load parallel tests the runner can be CPU-starved, but it should still finish far before
-        // the natural sleep exit and below a serial 8 * 2s timeout chain.
+        // the natural sleep exit and below a serial 10 * 0.6s timeout chain.
         #expect(
-            elapsed < 15,
-            "All \(count) concurrent timeouts should fire in ~2s, took \(elapsed)s")
+            elapsed < 5.0,
+            "All \(count) concurrent timeouts should fire in ~0.6s, took \(elapsed)s")
     }
 
     /// Stress-test the timeout race guard: with very short timeouts, the exit-code task
     /// and the timeout task race tightly, exercising the KillFlag synchronization path.
     @Test
-    func `timeout race stress`() async {
-        for i in 0..<20 {
-            do {
-                _ = try await SubprocessRunner.run(
-                    binary: "/bin/sleep",
-                    arguments: ["1"],
-                    environment: ProcessInfo.processInfo.environment,
-                    timeout: 0.1,
-                    label: "race-stress-\(i)")
-                Issue.record("Expected .timedOut for iteration \(i)")
-            } catch let error as SubprocessRunnerError {
-                guard case .timedOut = error else {
-                    Issue.record("Expected .timedOut, got \(error) at iteration \(i)")
-                    continue
+    func `timeout race stress`() async throws {
+        let iterationCount = 20
+        let concurrencyLimit = 5
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var nextIteration = 0
+            for _ in 0..<min(iterationCount, concurrencyLimit) {
+                let iteration = nextIteration
+                nextIteration += 1
+                group.addTask {
+                    await Self.runTimeoutRaceIteration(iteration)
                 }
-            } catch {
-                Issue.record("Unexpected error at iteration \(i): \(error)")
             }
+
+            while try await group.next() != nil {
+                if nextIteration < iterationCount {
+                    let iteration = nextIteration
+                    nextIteration += 1
+                    group.addTask {
+                        await Self.runTimeoutRaceIteration(iteration)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func runTimeoutRaceIteration(_ iteration: Int) async {
+        do {
+            _ = try await SubprocessRunner.run(
+                binary: "/bin/sleep",
+                arguments: ["5"],
+                environment: ProcessInfo.processInfo.environment,
+                timeout: 0.1,
+                label: "race-stress-\(iteration)")
+            Issue.record("Expected .timedOut for iteration \(iteration)")
+        } catch let error as SubprocessRunnerError {
+            guard case .timedOut = error else {
+                Issue.record("Expected .timedOut, got \(error) at iteration \(iteration)")
+                return
+            }
+        } catch {
+            Issue.record("Unexpected error at iteration \(iteration): \(error)")
         }
     }
 

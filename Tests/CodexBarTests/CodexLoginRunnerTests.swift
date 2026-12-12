@@ -110,9 +110,15 @@ struct CodexLoginRunnerTests {
         let codex = binDir.appendingPathComponent("codex")
         let script = """
         #!/bin/sh
-        /bin/sh -c 'trap "" TERM; /bin/sleep 20' &
-        child_pid=$!
-        printf '%s\\n' "$child_pid" > "$CODEXBAR_TEST_CHILD_PID_FILE"
+        /bin/sh -c '
+            trap "" TERM
+            printf "%s\\n" "$$" > "$CODEXBAR_TEST_CHILD_PID_FILE.tmp"
+            /bin/mv "$CODEXBAR_TEST_CHILD_PID_FILE.tmp" "$CODEXBAR_TEST_CHILD_PID_FILE"
+            exec /bin/sleep 20
+        ' &
+        while [ ! -s "$CODEXBAR_TEST_CHILD_PID_FILE" ]; do
+            /bin/sleep 0.01
+        done
         printf 'login-started\\n'
         /bin/sleep 20
         """
@@ -122,8 +128,8 @@ struct CodexLoginRunnerTests {
         let start = Date()
         let result = await CodexLoginRunner.run(
             homePath: homeDir.path,
-            timeout: 5,
-            outputDrainTimeout: 0.5,
+            timeout: 0.6,
+            outputDrainTimeout: 0.25,
             environment: [
                 "CODEXBAR_TEST_CHILD_PID_FILE": childPIDFile.path,
                 "PATH": binDir.path,
@@ -133,6 +139,6 @@ struct CodexLoginRunnerTests {
 
         #expect(result.outcome == .timedOut)
         #expect(result.output.contains("login-started"))
-        #expect(elapsed < 8.0, "Output drain should stay bounded, took \(elapsed)s")
+        #expect(elapsed < 4.0, "Output drain should stay bounded, took \(elapsed)s")
     }
 }

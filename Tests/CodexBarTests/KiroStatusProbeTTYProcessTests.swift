@@ -30,7 +30,9 @@ extension KiroStatusProbeTests {
             options: .init(
                 timeout: 30,
                 idleTimeout: 0.1,
-                extraArgs: [readyFile.path, startFile.path]))
+                extraArgs: [readyFile.path, startFile.path],
+                initialDelay: 0,
+                settleAfterStop: 0))
 
         #expect(result.completion == .idleTimeout)
         #expect(result.text.contains("partial-output"))
@@ -45,20 +47,22 @@ extension KiroStatusProbeTests {
             """
             #!/usr/bin/python3
             import os
-            import subprocess
+            import signal
             import sys
             import time
 
-            child = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)",
-                ],
-                start_new_session=True,
-            )
-            with open(sys.argv[1], "w") as handle:
-                handle.write(str(child.pid))
+            child = os.fork()
+            if child == 0:
+                os.setsid()
+                signal.signal(signal.SIGHUP, signal.SIG_IGN)
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                with open(sys.argv[1], "w") as handle:
+                    handle.write(str(os.getpid()))
+                time.sleep(30)
+                os._exit(0)
+
+            while not (os.path.exists(sys.argv[1]) and os.path.getsize(sys.argv[1]) > 0):
+                time.sleep(0.01)
             with open(sys.argv[2], "w"):
                 pass
             while not os.path.exists(sys.argv[3]):
@@ -75,7 +79,9 @@ extension KiroStatusProbeTests {
             options: .init(
                 timeout: 30,
                 idleTimeout: 0.1,
-                extraArgs: [childPIDFile.path, readyFile.path, startFile.path]))
+                extraArgs: [childPIDFile.path, readyFile.path, startFile.path],
+                initialDelay: 0,
+                settleAfterStop: 0))
 
         #expect(result.completion == .idleTimeout)
         #expect(result.text.contains("partial output"))
@@ -129,7 +135,9 @@ extension KiroStatusProbeTests {
             startFile: startFile,
             options: .init(
                 timeout: 30,
-                extraArgs: [childPIDFile.path, readyFile.path, startFile.path]))
+                extraArgs: [childPIDFile.path, readyFile.path, startFile.path],
+                initialDelay: 0,
+                settleAfterStop: 0))
 
         #expect(result.completion == .processExited(status: 0))
         #expect(result.text.contains("parent complete"))
@@ -163,6 +171,8 @@ extension KiroStatusProbeTests {
             options: .init(
                 timeout: 30,
                 extraArgs: [readyFile.path, startFile.path],
+                initialDelay: 0,
+                settleAfterStop: 0,
                 returnOnEmptyProcessExit: true))
 
         #expect(result.text.isEmpty)
@@ -185,7 +195,11 @@ extension KiroStatusProbeTests {
             try TTYCommandRunner().run(
                 binary: cliURL.path,
                 send: "",
-                options: .init(timeout: 30, extraArgs: [pidFile.path]))
+                options: .init(
+                    timeout: 30,
+                    extraArgs: [pidFile.path],
+                    initialDelay: 0,
+                    settleAfterStop: 0))
         }
         defer { task.cancel() }
 
