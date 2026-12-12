@@ -1491,6 +1491,37 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(collector.diagnostic["truncated"])
         self.assertEqual(str(error.exception), "runtime-path-outside-approved-roots")
 
+    def test_repeated_labels_reuse_rendering_only_within_the_current_collection(self):
+        stage = self.root / "stage" / ".build"
+        path = stage / "Tool"
+        collector = native.RuntimeClosure(self.host(stage))
+        with patch.object(native.posixpath, "normpath", wraps=native.posixpath.normpath) as normalize:
+            self.assertEqual(collector.label(path), "<build>/Tool")
+            self.assertEqual(collector.label(str(path)), "<build>/Tool")
+            normalize.assert_called_once_with(str(path))
+        other = native.RuntimeClosure(self.host())
+        self.assertTrue(other.label(path).startswith("<outside-approved-roots:"))
+        self.assertNotIn(str(stage), other.label(path))
+
+    def test_full_label_cache_preserves_the_fingerprint_and_redacted_failure(self):
+        host, nodes = self.shared_dag(levels=2, width=2, leaf_count=3)
+        with patch.object(native, "MAX_CACHED_LABELS", 0):
+            reference = host.closure(include_build=False)
+        with patch.object(native, "MAX_CACHED_LABELS", 1):
+            native.same_native_fingerprint(reference, host.closure(include_build=False))
+        nodes[0][0].write_bytes(image(kind=6, dependencies=[(0xC, "/private/hidden-root/outside.dylib")]))
+        with patch.object(native, "MAX_CACHED_LABELS", 0), \
+                self.assertRaisesRegex(native.UnsupportedRuntime, "outside-approved-roots") as uncached:
+            host.closure(include_build=False)
+        with patch.object(native, "MAX_CACHED_LABELS", 1):
+            collector = native.RuntimeClosure(host)
+            with self.assertRaisesRegex(native.UnsupportedRuntime, "outside-approved-roots") as error:
+                collector.collect(include_build=False)
+        self.assertEqual(len(collector._labels), 1)
+        self.assertEqual(error.exception.diagnostic, uncached.exception.diagnostic)
+        self.assertTrue(error.exception.diagnostic["install_name"].startswith("<outside-approved-roots:"))
+        self.assertNotIn("hidden-root", json.dumps(error.exception.diagnostic))
+
     def test_resolver_diagnostic_caps_and_escapes_without_using_untrusted_fields(self):
         self.products()
         self.write("workspace/.build/many-paths", image(dependencies=[(0xC, "@rpath/Absent.dylib")],

@@ -36,6 +36,7 @@ MAX_CHAIN = 32
 MAX_EDGES = 16384
 MAX_CANDIDATES = 128
 MAX_DIAGNOSTIC_ITEMS = 64
+MAX_CACHED_LABELS = 1024
 MAX_DECLARATION_INSPECTIONS = 4096
 MAX_ALIAS_COMPONENTS = 32
 ARM64 = 0x100000C
@@ -859,6 +860,7 @@ class RuntimeClosure:
         self.edge_count = 0
         self.attempted_edges = self.memo_hits = self.memo_misses = self.processes = 0
         self.loader_key = None
+        self._labels = {}
         self.diagnostic = {"type":"resolver", "loader":"<inventory>", "install_name":None,
                            "executable":None, "mode":"audit", "chain":[], "rpaths":[],
                            "candidates":[], "truncated":False}
@@ -872,6 +874,16 @@ class RuntimeClosure:
         if value is None:
             return None
         raw = str(value)
+        # Each edge repeats its entire loader chain. Only the diagnostic text
+        # is reusable here, and the staging roots are local to this collection.
+        if raw in self._labels:
+            return self._labels[raw]
+        label = self._render_label(raw)
+        if len(self._labels) < MAX_CACHED_LABELS and len(raw) < 4096:
+            self._labels[raw] = label
+        return label
+
+    def _render_label(self, raw):
         if raw.startswith("/"):
             path = Path(posixpath.normpath(raw))
             for root, token in ((self.host.logical_build, "<build>"), (self.host.build, "<build>"),
