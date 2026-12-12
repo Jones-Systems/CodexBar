@@ -1165,61 +1165,69 @@ struct ClaudeAutoFetcherCharacterizationTests {
             manualCookieHeader: "sessionKey=sk-ant-session-token")
 
         try await ClaudeCLISession.withIsolatedSessionForTesting {
-            try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
-                try await self.withNoOAuthCredentials {
-                    try await self.withClaudeWebStub(handler: { request in
-                        let url = try #require(request.url)
-                        switch url.path {
-                        case "/api/organizations":
-                            return Self.makeJSONResponse(
-                                url: url,
-                                body: #"[{"uuid":"org-123","name":"Test Org","capabilities":["chat"]}]"#)
-                        case "/api/organizations/org-123/usage":
-                            let body = """
-                            {
-                              "five_hour": { "utilization": 11, "resets_at": "2025-12-23T16:00:00.000Z" },
-                              "seven_day": { "utilization": 22, "resets_at": "2025-12-29T23:00:00.000Z" },
-                              "seven_day_opus": { "utilization": 33 }
-                            }
-                            """
-                            return Self.makeJSONResponse(
-                                url: url,
-                                body: body)
-                        case "/api/account":
-                            let body = """
-                            {
-                              "email_address": "web@example.com",
-                              "memberships": [
-                                {
-                                  "organization": {
-                                    "uuid": "org-123",
-                                    "name": "Test Org",
-                                    "rate_limit_tier": "claude_max",
-                                    "billing_type": "stripe"
-                                  }
+            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                    usageSettleAfterStop: 0.05,
+                    statusIdleTimeout: 0.05,
+                    statusSettleAfterStop: 0.05)
+                {
+                    try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
+                        try await self.withNoOAuthCredentials {
+                            try await self.withClaudeWebStub(handler: { request in
+                                let url = try #require(request.url)
+                                switch url.path {
+                                case "/api/organizations":
+                                    return Self.makeJSONResponse(
+                                        url: url,
+                                        body: #"[{"uuid":"org-123","name":"Test Org","capabilities":["chat"]}]"#)
+                                case "/api/organizations/org-123/usage":
+                                    let body = """
+                                    {
+                                      "five_hour": { "utilization": 11, "resets_at": "2025-12-23T16:00:00.000Z" },
+                                      "seven_day": { "utilization": 22, "resets_at": "2025-12-29T23:00:00.000Z" },
+                                      "seven_day_opus": { "utilization": 33 }
+                                    }
+                                    """
+                                    return Self.makeJSONResponse(
+                                        url: url,
+                                        body: body)
+                                case "/api/account":
+                                    let body = """
+                                    {
+                                      "email_address": "web@example.com",
+                                      "memberships": [
+                                        {
+                                          "organization": {
+                                            "uuid": "org-123",
+                                            "name": "Test Org",
+                                            "rate_limit_tier": "claude_max",
+                                            "billing_type": "stripe"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                    """
+                                    return Self.makeJSONResponse(
+                                        url: url,
+                                        body: body)
+                                case "/api/organizations/org-123/overage_spend_limit":
+                                    let body = """
+                                    {"monthly_credit_limit":5000,"currency":"USD","used_credits":1200,"is_enabled":true}
+                                    """
+                                    return Self.makeJSONResponse(
+                                        url: url,
+                                        body: body)
+                                default:
+                                    return Self.makeJSONResponse(url: url, body: "{}", statusCode: 404)
                                 }
-                              ]
-                            }
-                            """
-                            return Self.makeJSONResponse(
-                                url: url,
-                                body: body)
-                        case "/api/organizations/org-123/overage_spend_limit":
-                            let body = """
-                            {"monthly_credit_limit":5000,"currency":"USD","used_credits":1200,"is_enabled":true}
-                            """
-                            return Self.makeJSONResponse(
-                                url: url,
-                                body: body)
-                        default:
-                            return Self.makeJSONResponse(url: url, body: "{}", statusCode: 404)
-                        }
-                    }, operation: {
-                        let snapshot = try await fetcher.loadLatestUsage(model: "sonnet")
+                            }, operation: {
+                                let snapshot = try await fetcher.loadLatestUsage(model: "sonnet")
 
-                        #expect(snapshot.rawText != nil)
-                        #expect(log.contents().contains("usage"))
-                    })
+                                #expect(snapshot.rawText != nil)
+                                #expect(log.contents().contains("usage"))
+                            })
+                        }
+                    }
                 }
             }
         }

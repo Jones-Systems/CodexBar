@@ -461,18 +461,26 @@ struct ClaudeBaselineCharacterizationTests {
         // out of a durably dead OAuth step. The stub here reports logged-out, so `loadViaAutoCLI` fails
         // fast on the auth-status check — but it was tried, which is the point of this fallback.
         await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
-            await self.withBackgroundKeychainAccess {
-                await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
-                    await self.withNoOAuthCredentials {
-                        let outcome = await self.fetchOutcome(
-                            runtime: .app,
-                            sourceMode: .auto,
-                            env: env,
-                            settings: settings)
+            await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                    usageSettleAfterStop: 0.05,
+                    statusIdleTimeout: 0.05,
+                    statusSettleAfterStop: 0.05)
+                {
+                    await self.withBackgroundKeychainAccess {
+                        await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
+                            await self.withNoOAuthCredentials {
+                                let outcome = await self.fetchOutcome(
+                                    runtime: .app,
+                                    sourceMode: .auto,
+                                    env: env,
+                                    settings: settings)
 
-                        #expect(outcome.attempts.map(\.strategyID) == ["claude.oauth", "claude.cli"])
-                        #expect(outcome.attempts.map(\.wasAvailable) == [true, true])
-                        #expect(FileManager.default.fileExists(atPath: invocationLog.path))
+                                #expect(outcome.attempts.map(\.strategyID) == ["claude.oauth", "claude.cli"])
+                                #expect(outcome.attempts.map(\.wasAvailable) == [true, true])
+                                #expect(FileManager.default.fileExists(atPath: invocationLog.path))
+                            }
+                        }
                     }
                 }
             }
@@ -544,11 +552,23 @@ struct ClaudeBaselineCharacterizationTests {
         }
 
         let outcome = await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
-            await self.withBackgroundKeychainAccess {
-                await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
-                    await self.withNoOAuthCredentials {
-                        await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
-                            await self.fetchOutcome(runtime: .app, sourceMode: .auto, env: env, settings: settings)
+            await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                    usageSettleAfterStop: 0.05,
+                    statusIdleTimeout: 0.05,
+                    statusSettleAfterStop: 0.05)
+                {
+                    await self.withBackgroundKeychainAccess {
+                        await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
+                            await self.withNoOAuthCredentials {
+                                await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
+                                    await self.fetchOutcome(
+                                        runtime: .app,
+                                        sourceMode: .auto,
+                                        env: env,
+                                        settings: settings)
+                                }
+                            }
                         }
                     }
                 }

@@ -29,6 +29,8 @@ struct ClaudeLoginRunner {
         timeout: TimeInterval = 120,
         binary: String = ClaudeProviderDescriptor.descriptor.cli.name,
         environment: [String: String]? = nil,
+        initialDelay: TimeInterval = 0.4,
+        settleAfterStop: TimeInterval = 0.35,
         onPhaseChange: @escaping @Sendable (Phase) -> Void) async -> Result
     {
         await Task(priority: .userInitiated) {
@@ -38,6 +40,8 @@ struct ClaudeLoginRunner {
                     timeout: timeout,
                     binary: binary,
                     environment: environment,
+                    initialDelay: initialDelay,
+                    settleAfterStop: settleAfterStop,
                     onPhaseChange: onPhaseChange)
                 let link = self.firstLink(in: runResult.output)
                 switch runResult.completion {
@@ -77,16 +81,19 @@ struct ClaudeLoginRunner {
         timeout: TimeInterval,
         binary: String,
         environment: [String: String]?,
+        initialDelay: TimeInterval = 0.4,
+        settleAfterStop: TimeInterval = 0.35,
         onPhaseChange: @escaping @Sendable (Phase) -> Void) throws -> PTYRunResult
     {
         let runner = TTYCommandRunner()
         var options = TTYCommandRunner.Options(rows: 50, cols: 160, timeout: timeout)
         options.extraArgs = self.loginArguments
         options.baseEnvironment = environment
+        options.initialDelay = initialDelay
         options.stopOnURL = false // keep running until CLI confirms
         options.stopOnSubstrings = self.successMarkers
         options.sendOnSubstrings = ["press ENTER to open in browser": "\r"]
-        options.settleAfterStop = 0.35
+        options.settleAfterStop = settleAfterStop
         options.returnOnEmptyProcessExit = true
         do {
             let result = try runner.run(

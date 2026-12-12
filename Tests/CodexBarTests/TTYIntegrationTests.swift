@@ -65,7 +65,15 @@ struct TTYIntegrationTests {
         defer { Task { await ClaudeCLISession.shared.reset() } }
 
         let snapshot = try await ClaudeCLISession.withIsolatedSessionForTesting {
-            try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
+            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                    usageSettleAfterStop: 0.2,
+                    statusIdleTimeout: 0.2,
+                    statusSettleAfterStop: 0.05)
+                {
+                    try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
+                }
+            }
         }
 
         #expect(snapshot.sessionPercentLeft == 93)
@@ -84,7 +92,15 @@ struct TTYIntegrationTests {
 
         do {
             try await ClaudeCLISession.withIsolatedSessionForTesting {
-                _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
+                try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                    try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                        usageSettleAfterStop: 0.05,
+                        statusIdleTimeout: 0.2,
+                        statusSettleAfterStop: 0.05)
+                    {
+                        _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
+                    }
+                }
             }
             #expect(Bool(false), "Subscription notice should fail parsing")
         } catch let ClaudeStatusProbeError.parseFailed(message) {
@@ -121,18 +137,26 @@ struct TTYIntegrationTests {
             environment: environment)
 
         try await ClaudeCLISession.withIsolatedSessionForTesting {
-            _ = try await probe.fetch()
-            _ = try await probe.fetch()
-            try Self.writeClaudeAccount("account-b", to: configURL)
-            _ = try await probe.fetch()
-            var changedEnvironment = environment
-            changedEnvironment["AWS_PROFILE"] = "profile-b"
-            let changedEnvironmentProbe = ClaudeStatusProbe(
-                claudeBinary: cli.path,
-                timeout: 5,
-                keepCLISessionsAlive: true,
-                environment: changedEnvironment)
-            _ = try await changedEnvironmentProbe.fetch()
+            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                    usageSettleAfterStop: 0.15,
+                    statusIdleTimeout: 0.2,
+                    statusSettleAfterStop: 0.05)
+                {
+                    _ = try await probe.fetch()
+                    _ = try await probe.fetch()
+                    try Self.writeClaudeAccount("account-b", to: configURL)
+                    _ = try await probe.fetch()
+                    var changedEnvironment = environment
+                    changedEnvironment["AWS_PROFILE"] = "profile-b"
+                    let changedEnvironmentProbe = ClaudeStatusProbe(
+                        claudeBinary: cli.path,
+                        timeout: 5,
+                        keepCLISessionsAlive: true,
+                        environment: changedEnvironment)
+                    _ = try await changedEnvironmentProbe.fetch()
+                }
+            }
         }
 
         let launches = try String(contentsOf: launchLog, encoding: .utf8)
@@ -156,7 +180,7 @@ struct TTYIntegrationTests {
             *"/usage"*)
               printf '%s\\n' 'Settings  Status  Config  Usage'
               printf '%s\\n' 'Current session'
-              sleep 2
+              sleep 0.25
               printf '%s\\n' '93% left'
               printf '%s\\n' 'Current week (all models)'
               printf '%s\\n' '79% left'

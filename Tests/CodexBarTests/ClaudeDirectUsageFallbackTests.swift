@@ -48,14 +48,18 @@ struct ClaudeDirectUsageFallbackTests {
             dataSource: .cli)
 
         try await ClaudeCLISession.withIsolatedSessionForTesting {
-            try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
-                do {
-                    _ = try await fetcher.loadLatestUsage(model: "sonnet")
-                    #expect(Bool(false), "Subscription-only usage should fail parsing")
-                } catch let ClaudeUsageError.parseFailed(message) {
-                    #expect(message.lowercased().contains("subscription"))
-                } catch let ClaudeStatusProbeError.parseFailed(message) {
-                    #expect(message.lowercased().contains("subscription"))
+            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0.05) {
+                    try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
+                        do {
+                            _ = try await fetcher.loadLatestUsage(model: "sonnet")
+                            #expect(Bool(false), "Subscription-only usage should fail parsing")
+                        } catch let ClaudeUsageError.parseFailed(message) {
+                            #expect(message.lowercased().contains("subscription"))
+                        } catch let ClaudeStatusProbeError.parseFailed(message) {
+                            #expect(message.lowercased().contains("subscription"))
+                        }
+                    }
                 }
             }
         }
@@ -113,14 +117,20 @@ struct ClaudeDirectUsageFallbackTests {
             dataSource: .cli)
 
         await ClaudeCLISession.withIsolatedSessionForTesting {
-            await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
-                do {
-                    _ = try await fetcher.loadLatestUsage(model: "sonnet")
-                    #expect(Bool(false), "PTY failure should still surface")
-                } catch let ClaudeStatusProbeError.parseFailed(message) {
-                    #expect(message.lowercased().contains("could not load usage data"))
-                } catch {
-                    #expect(Bool(false), "Unexpected error: \(error)")
+            await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0.05) {
+                    await ClaudeUsageFetcher.withDirectCLIUsageTimeoutOverrideForTesting(0.25) {
+                        await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
+                            do {
+                                _ = try await fetcher.loadLatestUsage(model: "sonnet")
+                                #expect(Bool(false), "PTY failure should still surface")
+                            } catch let ClaudeStatusProbeError.parseFailed(message) {
+                                #expect(message.lowercased().contains("could not load usage data"))
+                            } catch {
+                                #expect(Bool(false), "Unexpected error: \(error)")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -178,8 +188,7 @@ struct ClaudeDirectUsageFallbackTests {
         for last; do :; done
         if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
-          sleep 30
-          exit 0
+          exec /bin/sleep 5
         fi
         while IFS= read -r line; do
           case "$line" in

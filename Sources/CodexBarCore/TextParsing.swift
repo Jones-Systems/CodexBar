@@ -1,18 +1,59 @@
 import Foundation
 
 public enum TextParsing {
+    private final class CaseInsensitiveRegexCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cache: [String: NSRegularExpression] = [:]
+        private let maxEntries = 128
+
+        func regex(for pattern: String) -> NSRegularExpression? {
+            self.lock.lock()
+            if let cached = self.cache[pattern] {
+                self.lock.unlock()
+                return cached
+            }
+            self.lock.unlock()
+
+            guard let compiled = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                return nil
+            }
+            self.lock.lock()
+            if self.cache.count < self.maxEntries {
+                self.cache[pattern] = compiled
+            }
+            self.lock.unlock()
+            return compiled
+        }
+    }
+
+    private static let dynamicRegexCache = CaseInsensitiveRegexCache()
+    private static let ansiEscapeRegex = try? NSRegularExpression(
+        pattern: #"\u001B\[[0-?]*[ -/]*[@-~]|\u001B\[?[0-?]*[ -/]*\z"#,
+        options: [])
+    private static let commaThousandsRegex = try? NSRegularExpression(pattern: #"^\d{1,3}(,\d{3})+$"#, options: [])
+    private static let dotThousandsRegex = try? NSRegularExpression(pattern: #"^\d{1,3}(\.\d{3})+$"#, options: [])
+    private static let percentLeftRegex = try? NSRegularExpression(
+        pattern: #"(?<![0-9.,])([0-9]{1,3})%\s+left"#,
+        options: [.caseInsensitive])
+    private static let resetStringRegex = try? NSRegularExpression(
+        pattern: #"(\()?resets?\s+(.+)"#,
+        options: [.caseInsensitive])
+
     /// Removes ANSI escape sequences so regex parsing works on colored terminal output.
     public static func stripANSICodes(_ text: String) -> String {
         // CSI sequences: ESC [ ... ending in 0x40–0x7E. A capture cut off mid-sequence ends in a dangling ESC,
         // `ESC [` or unterminated parameters; drop that tail too so it never reaches a scraped value.
-        let pattern = #"\u001B\[[0-?]*[ -/]*[@-~]|\u001B\[?[0-?]*[ -/]*\z"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return text }
+        guard text.utf8.contains(0x1B), let regex = ansiEscapeRegex else { return text }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
     }
 
     public static func firstNumber(pattern: String, text: String) -> Double? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        self.firstNumber(regex: self.dynamicRegexCache.regex(for: pattern), text: text)
+    }
+
+    private static func firstNumber(regex: NSRegularExpression?, text: String) -> Double? {
+        guard let regex else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range),
               match.numberOfRanges >= 2,
@@ -39,18 +80,24 @@ public enum TextParsing {
                 }
             }
         } else if hasComma {
-            if text.range(of: #"^\d{1,3}(,\d{3})+$"#, options: .regularExpression) != nil {
+            if self.matches(Self.commaThousandsRegex, in: text) {
                 text = text.replacingOccurrences(of: ",", with: "")
             } else {
                 text = text.replacingOccurrences(of: ",", with: ".")
             }
         } else if hasDot {
-            if text.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil {
+            if self.matches(Self.dotThousandsRegex, in: text) {
                 text = text.replacingOccurrences(of: ".", with: "")
             }
         }
 
         return Double(text)
+    }
+
+    private static func matches(_ regex: NSRegularExpression?, in text: String) -> Bool {
+        guard let regex else { return false }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.firstMatch(in: text, options: [], range: range) != nil
     }
 
     public static func firstInt(pattern: String, text: String) -> Int? {
@@ -59,7 +106,7 @@ public enum TextParsing {
     }
 
     public static func firstLine(matching pattern: String, text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        guard let regex = dynamicRegexCache.regex(for: pattern) else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range) else { return nil }
         return Self.matchedText(match.range(at: 0), in: text)
@@ -67,13 +114,14 @@ public enum TextParsing {
 
     /// Reads `N% left` from a complete whole number only, never the `500` of `1500%` or the `5` of `12.5%`.
     public static func percentLeft(fromLine line: String) -> Int? {
-        guard let pct = firstInt(pattern: #"(?<![0-9.,])([0-9]{1,3})%\s+left"#, text: line) else { return nil }
-        return pct
+        guard line.contains("%"),
+              let pct = self.firstNumber(regex: percentLeftRegex, text: line)
+        else { return nil }
+        return Int(pct)
     }
 
     public static func resetString(fromLine line: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: #"(\()?resets?\s+(.+)"#, options: [.caseInsensitive])
-        else {
+        guard let regex = resetStringRegex else {
             return nil
         }
         let range = NSRange(line.startIndex..<line.endIndex, in: line)

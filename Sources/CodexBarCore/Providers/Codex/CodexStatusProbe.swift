@@ -173,36 +173,79 @@ public struct CodexStatusProbe {
             updatedAt: now)
     }
 
-    private static func parseResetDate(from text: String?, now: Date) -> Date? {
-        guard var raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        raw = raw.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
-        raw = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+    private static let resetWhitespaceRegex = try? NSRegularExpression(pattern: #"\s+"#, options: [])
+    private static let resetDayMonthRegex = try? NSRegularExpression(
+        pattern: #"^([0-9]{1,2}:[0-9]{2}) on ([0-9]{1,2} [A-Za-z]{3})$"#,
+        options: [])
+    private static let resetMonthDayRegex = try? NSRegularExpression(
+        pattern: #"^([0-9]{1,2}:[0-9]{2}) on ([A-Za-z]{3} [0-9]{1,2})$"#,
+        options: [])
 
-        let calendar = Calendar(identifier: .gregorian)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+    private static func resetDateFormatter(format: String, defaultDate: Date) -> DateFormatter {
+        let key = "CodexStatusProbe.resetDateFormatter.\(format)"
+        let threadDict = Thread.current.threadDictionary
+        let formatter = threadDict[key] as? DateFormatter ?? {
+            let created = DateFormatter()
+            created.locale = Self.posixLocale
+            created.dateFormat = format
+            threadDict[key] = created
+            return created
+        }()
+        if formatter.dateFormat != format {
+            formatter.dateFormat = format
+        }
+        formatter.locale = Self.posixLocale
         formatter.timeZone = TimeZone.current
-        formatter.defaultDate = now
+        formatter.defaultDate = defaultDate
+        return formatter
+    }
 
-        if let match = raw.firstMatch(of: /^([0-9]{1,2}:[0-9]{2}) on ([0-9]{1,2} [A-Za-z]{3})$/) {
-            raw = "\(match.output.2) \(match.output.1)"
-            formatter.dateFormat = "d MMM HH:mm"
-            if let date = formatter.date(from: raw) {
-                return self.bumpYearIfNeeded(date, now: now, calendar: calendar)
-            }
+    private static func parseResetDate(from text: String?, now: Date) -> Date? {
+        guard var raw = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              raw.contains(":"),
+              raw.utf8.contains(where: { (0x30...0x39).contains($0) })
+        else { return nil }
+        raw = raw.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+        if let regex = Self.resetWhitespaceRegex {
+            let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+            raw = regex.stringByReplacingMatches(in: raw, options: [], range: range, withTemplate: " ")
+        }
+        raw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty, raw.contains(":"), raw.utf8.contains(where: { (0x30...0x39).contains($0) }) else {
+            return nil
         }
 
-        if let match = raw.firstMatch(of: /^([0-9]{1,2}:[0-9]{2}) on ([A-Za-z]{3} [0-9]{1,2})$/) {
-            raw = "\(match.output.2) \(match.output.1)"
-            formatter.dateFormat = "MMM d HH:mm"
-            if let date = formatter.date(from: raw) {
-                return self.bumpYearIfNeeded(date, now: now, calendar: calendar)
+        let calendar = Calendar(identifier: .gregorian)
+        if raw.contains(" on ") {
+            let nsRange = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+            if let match = Self.resetDayMonthRegex?.firstMatch(in: raw, options: [], range: nsRange),
+               let timePart = TextParsing.matchedText(match.range(at: 1), in: raw),
+               let datePart = TextParsing.matchedText(match.range(at: 2), in: raw)
+            {
+                let rewritten = "\(datePart) \(timePart)"
+                let formatter = self.resetDateFormatter(format: "d MMM HH:mm", defaultDate: now)
+                if let date = formatter.date(from: rewritten) {
+                    return self.bumpYearIfNeeded(date, now: now, calendar: calendar)
+                }
             }
+
+            if let match = Self.resetMonthDayRegex?.firstMatch(in: raw, options: [], range: nsRange),
+               let timePart = TextParsing.matchedText(match.range(at: 1), in: raw),
+               let datePart = TextParsing.matchedText(match.range(at: 2), in: raw)
+            {
+                let rewritten = "\(datePart) \(timePart)"
+                let formatter = self.resetDateFormatter(format: "MMM d HH:mm", defaultDate: now)
+                if let date = formatter.date(from: rewritten) {
+                    return self.bumpYearIfNeeded(date, now: now, calendar: calendar)
+                }
+            }
+            return nil
         }
 
         for format in ["HH:mm", "H:mm"] {
-            formatter.dateFormat = format
+            let formatter = self.resetDateFormatter(format: format, defaultDate: now)
             if let time = formatter.date(from: raw) {
                 let components = calendar.dateComponents([.hour, .minute], from: time)
                 guard let anchored = calendar.date(
