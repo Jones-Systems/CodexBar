@@ -172,8 +172,44 @@ class CacheContractTests(unittest.TestCase):
         self.assertEqual(restore.strip(), key.removesuffix("${{ github.sha }}"))
         self.assertLess(job.index("id: swift-toolchain"), job.index("- name: Restore SwiftPM build cache"))
         worker = re.search(r"(?ms)^  swift-test-macos:\n(.*?)(?=^  [\w-]+:|\Z)", workflow).group(1)
-        self.assertNotIn("uses: actions/cache", worker)
+        # Workers restore the producer's cache key only for an OS-build skew rebuild and never save.
+        self.assertEqual(worker.count("uses: actions/cache"), 1)
+        self.assertNotIn("actions/cache/save", worker)
+        skew = re.search(r"(?ms)^      - name: Restore SwiftPM build cache for skew rebuild\n(.*?)(?=^      - |\Z)",
+                         worker).group(1)
+        self.assertIn("if: ${{ steps.os-build.outputs.mode == 'rebuild' }}", skew)
+        self.assertIn("uses: actions/cache/restore@", skew)
+        self.assertEqual(re.search(r"(?m)^          key: (.+)$", skew).group(1), key)
+        self.assertEqual(re.search(r"(?m)^          restore-keys: \|\n((?:            .+\n)+)", skew).group(1), restore)
         self.assertIn('./Scripts/test.sh --use-build "$CODEXBAR_TEST_BUILD_ROOT"', worker)
+
+
+class MacOSTimeoutContractTests(unittest.TestCase):
+    @staticmethod
+    def budgets(value):
+        """Return (ordinary, manual) minutes for a literal or `${{ cond && manual || ordinary }}` value."""
+        literal = re.fullmatch(r"[0-9]+", value)
+        if literal:
+            return int(value), int(value)
+        match = re.fullmatch(r"\$\{\{ (?:github\.event_name == 'workflow_dispatch'|matrix\.campaign) "
+                             r"&& ([0-9]+) \|\| ([0-9]+) \}\}", value)
+        if match is None:
+            raise AssertionError(f"unsupported timeout expression: {value}")
+        return int(match.group(2)), int(match.group(1))
+
+    def test_ordinary_macos_jobs_use_twenty_minutes_and_no_step_exceeds_its_job(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        for name in ("swift-build-macos", "swift-test-macos"):
+            body = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [\w-]+:|\Z)", workflow).group(1)
+            job = self.budgets(re.search(r"(?m)^    timeout-minutes: (.+)$", body).group(1))
+            self.assertEqual(job[0], 20, name)
+            self.assertLessEqual(job[1], 45, name)
+            steps = [self.budgets(value) for value in re.findall(r"(?m)^        timeout-minutes: (.+)$", body)]
+            self.assertTrue(steps, name)
+            for ordinary, manual in steps:
+                with self.subTest(job=name, step=(ordinary, manual)):
+                    self.assertLess(ordinary, job[0])
+                    self.assertLess(manual, job[1])
 
 
 class CampaignActivationTests(unittest.TestCase):
@@ -232,14 +268,15 @@ class CampaignPlanTests(unittest.TestCase):
     def test_workflow_preserves_caps_qualification_and_scoped_capture(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         job = workflow.split("  swift-test-macos:\n", 1)[1].split("  lint-build-test:\n", 1)[0]
-        self.assertIn("timeout-minutes: 80", job)
-        self.assertIn("timeout-minutes: 70", job)
+        self.assertIn("timeout-minutes: ${{ matrix.campaign && 45 || 20 }}", job)
+        self.assertIn("timeout-minutes: ${{ matrix.campaign && 40 || 17 }}", job)
         self.assertIn("CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }}", job)
         self.assertEqual([campaign.group_timeout(size) for size in ("4", "12", "24")], [120, 180, 360])
         self.assertIn("CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0", job)
         producer = workflow.split("  swift-build-macos:\n", 1)[1].split("  swift-test-macos:\n", 1)[0]
         self.assertIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.cache_mode != 'cold' }}", producer)
-        self.assertNotIn("uses: actions/cache", job)
+        self.assertNotIn("uses: actions/cache@", job)
+        self.assertNotIn("actions/cache/save", job)
         swift_step = job.split("- name: Swift Test\n", 1)[1].split("      - name:", 1)[0]
         self.assertIn("CODEXBAR_TEST_EVIDENCE_DIR:", swift_step)
         self.assertEqual(job.count("CODEXBAR_TEST_EVIDENCE_DIR:"), 1)

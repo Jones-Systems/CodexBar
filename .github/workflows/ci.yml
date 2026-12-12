@@ -193,7 +193,8 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.macos-tests == 'true' && needs.changes.outputs.macos-tests-deferred != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 80
+    # Ordinary producers finish in 5-13 minutes; manual cold/seed campaigns keep extra room.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 45 || 20 }}
     outputs:
       artifact-id: ${{ steps.build-upload.outputs.artifact-id }}
       manifest-sha256: ${{ steps.swift-build.outputs.manifest-sha256 }}
@@ -281,15 +282,27 @@ jobs:
           CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
         run: python3 Scripts/ci_macos_input_mtimes.py restore
 
-      - name: Check app locales and Swift formatting
-        run: ./Scripts/lint.sh lint-macos
+      - name: Start app locale and Swift format checks
+        # `needs: swift-build-macos` waits for this whole job, so moving lint after the
+        # upload alone would not start the shards sooner. lint-macos instead runs beside
+        # the build and still gates this job below. Tools install synchronously first so
+        # nothing writes under .build while the build is compiled and archived.
+        id: lint-macos-start
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./Scripts/install_lint_tools.sh swiftformat
+          lint_dir="$(mktemp -d "$RUNNER_TEMP/lint-macos.XXXXXX")"
+          printf 'CODEXBAR_LINT_MACOS_DIR=%s\n' "$lint_dir" >> "$GITHUB_ENV"
+          nohup bash -c './Scripts/lint.sh lint-macos > "$1/log" 2>&1; printf "%s\n" "$?" > "$1/status.tmp"; mv "$1/status.tmp" "$1/status"' \
+            lint-macos "$lint_dir" > /dev/null 2>&1 &
 
       - name: Prepare compiled test transfer
         run: python3 Scripts/ci_swift_test_artifact.py prepare-transfer
 
       - name: Build and export macOS tests once
         id: swift-build
-        timeout-minutes: 70
+        timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 40 || 16 }}
         env:
           CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
         run: ./Scripts/test.sh --export-build "$CODEXBAR_TEST_BUILD_ROOT"
@@ -298,7 +311,7 @@ jobs:
         id: build-upload
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: swift-test-build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}-${{ env.CODEXBAR_TEST_PROFILE }}
+          name: swift-test-build-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}-${{ env.CODEXBAR_TEST_PROFILE }}-macos-${{ steps.host-os.outputs.os-build }}
           path: |
             ${{ env.CODEXBAR_TEST_BUILD_ROOT }}/manifest.json
             ${{ env.CODEXBAR_TEST_BUILD_ROOT }}/build.tar.gz
@@ -306,6 +319,29 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
+      - name: Check app locales and Swift formatting
+        if: ${{ !cancelled() && steps.lint-macos-start.outcome == 'success' }}
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          status_file="$CODEXBAR_LINT_MACOS_DIR/status"
+          for _ in $(seq 1 240); do
+            [[ -f "$status_file" ]] && break
+            sleep 1
+          done
+          cat "$CODEXBAR_LINT_MACOS_DIR/log"
+          if [[ ! -f "$status_file" ]]; then
+            echo '::error::lint-macos did not finish' >&2
+            exit 1
+          fi
+          status="$(cat "$status_file")"
+          rm -rf -- "$CODEXBAR_LINT_MACOS_DIR"
+          if [[ "$status" != 0 ]]; then
+            echo "::error::lint-macos failed with exit status $status" >&2
+            exit 1
+          fi
 
       - name: Record input mtimes for the saved cache
         id: input-mtimes
@@ -348,7 +384,9 @@ jobs:
     # Apple-Silicon runners: ~2-4x faster Swift builds than the retired-path
     # Intel pool and much shorter queues (see #2585 for the measurements).
     runs-on: macos-26
-    timeout-minutes: 80
+    # Ordinary shards take 6-9 minutes (a skew rebuild adds the producer's warm build);
+    # manual campaigns can run every selection on one shard with one group per process.
+    timeout-minutes: ${{ matrix.campaign && 45 || 20 }}
     strategy:
       fail-fast: false
       # Ordinary CI partitions 24-selection groups over two shards and runs three groups per
@@ -358,8 +396,13 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - name: Check producer and shard macOS builds
+        # A hosted image rollout can give the producer and a shard different macOS builds.
+        # Ordinary shards then rebuild locally (mode=rebuild) instead of failing the run;
+        # manual campaigns keep strict refusal so their measurements stay comparable.
+        id: os-build
         env:
           CODEXBAR_TEST_PRODUCER_OS_BUILD: ${{ needs.swift-build-macos.outputs.os-build }}
+          CODEXBAR_TEST_OS_SKEW_POLICY: ${{ matrix.campaign && 'fail' || 'rebuild' }}
         run: python3 Scripts/ci_swift_test_artifact.py check-os-build
 
       - name: Select Xcode 26.3 or 26.2
@@ -405,7 +448,28 @@ jobs:
           CAMPAIGN_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
         run: python3 Scripts/ci_swift_test_campaign.py prepare --checkout-sha "$(git rev-parse HEAD)"
 
+      - name: Restore SwiftPM build cache for skew rebuild
+        # Restore-only: the producer remains the sole cache writer.
+        id: swift-cache
+        if: ${{ steps.os-build.outputs.mode == 'rebuild' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-macos26-v3-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.cache-id }}-${{ env.CODEXBAR_TEST_PROFILE }}-${{ steps.swift-toolchain.outputs.profile-manifest-sha256 }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            swiftpm-macos26-v3-${{ runner.arch }}-${{ steps.swift-toolchain.outputs.cache-id }}-${{ env.CODEXBAR_TEST_PROFILE }}-${{ steps.swift-toolchain.outputs.profile-manifest-sha256 }}-${{ hashFiles('Package.resolved', 'Package.swift') }}-
+
+      - name: Replay content-verified input mtimes for skew rebuild
+        if: ${{ steps.os-build.outputs.mode == 'rebuild' && steps.swift-cache.outcome == 'success' }}
+        timeout-minutes: 2
+        env:
+          CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
+        run: python3 Scripts/ci_macos_input_mtimes.py restore
+
       - name: Require producer artifact identity
+        if: ${{ steps.os-build.outputs.mode == 'handoff' }}
         env:
           PRODUCER_ARTIFACT_ID: ${{ needs.swift-build-macos.outputs.artifact-id }}
           PRODUCER_MANIFEST_SHA256: ${{ needs.swift-build-macos.outputs.manifest-sha256 }}
@@ -413,9 +477,11 @@ jobs:
           [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]
 
       - name: Prepare compiled test transfer
+        if: ${{ steps.os-build.outputs.mode == 'handoff' }}
         run: python3 Scripts/ci_swift_test_artifact.py prepare-transfer
 
       - name: Download exact producer build
+        if: ${{ steps.os-build.outputs.mode == 'handoff' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.swift-build-macos.outputs.artifact-id }}
@@ -442,19 +508,30 @@ jobs:
         # Batch selections to amortize ~4 s SwiftPM process startup without returning to one
         # aggregate run. Consecutive same-shard groups can share a process; the shard
         # partition is unchanged and the watchdog scales with the groups in each process.
-        timeout-minutes: 70
+        # A skew rebuild compiles with the normal conservative (non-handoff) path, then runs
+        # this shard's unchanged partition; every other handoff failure stays fatal.
+        timeout-minutes: ${{ matrix.campaign && 40 || 17 }}
         env:
           CODEXBAR_TEST_EVIDENCE_DIR: ${{ steps.campaign-evidence.outputs.root }}
           CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
           CODEXBAR_TEST_BUILD_MANIFEST_SHA256: ${{ needs.swift-build-macos.outputs.manifest-sha256 }}
+          OS_BUILD_MODE: ${{ steps.os-build.outputs.mode }}
         run: |
-          CODEXBAR_TEST_GROUP_SIZE=${{ matrix.group-size }} \
-            CODEXBAR_TEST_GROUPS_PER_PROCESS=${{ matrix.groups-per-process }} \
-            CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }} \
-            CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0 \
-            CODEXBAR_TEST_SHARD_INDEX=${{ matrix.shard-index }} \
-            CODEXBAR_TEST_SHARD_COUNT=${{ matrix.shard-count }} \
+          set -euo pipefail
+          export CODEXBAR_TEST_GROUP_SIZE=${{ matrix.group-size }}
+          export CODEXBAR_TEST_GROUPS_PER_PROCESS=${{ matrix.groups-per-process }}
+          export CODEXBAR_TEST_SUITE_TIMEOUT=${{ matrix.timeout-seconds }}
+          export CODEXBAR_TEST_RETRY_NON_TIMEOUT_FAILURES=0
+          export CODEXBAR_TEST_SHARD_INDEX=${{ matrix.shard-index }}
+          export CODEXBAR_TEST_SHARD_COUNT=${{ matrix.shard-count }}
+          if [[ "$OS_BUILD_MODE" == rebuild ]]; then
+            ./Scripts/test.sh
+          elif [[ "$OS_BUILD_MODE" == handoff ]]; then
             ./Scripts/test.sh --use-build "$CODEXBAR_TEST_BUILD_ROOT"
+          else
+            echo "::error::unknown shard build mode: ${OS_BUILD_MODE:-<unset>}" >&2
+            exit 1
+          fi
 
       - name: Remove runner-local compiled test transfer
         if: ${{ always() && env.CODEXBAR_TEST_BUILD_ROOT != '' }}
@@ -501,6 +578,9 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard-index }}
           SHARD_COUNT: ${{ matrix.shard-count }}
           RUNS_LINT_MACOS: 'false'
+          OS_BUILD_MODE: ${{ steps.os-build.outputs.mode }}
+          PRODUCER_OS_BUILD: ${{ steps.os-build.outputs.producer-os-build }}
+          SHARD_OS_BUILD: ${{ steps.os-build.outputs.shard-os-build }}
         run: |
           set -euo pipefail
           display_shard_index=$((SHARD_INDEX + 1))
@@ -513,6 +593,13 @@ jobs:
             printf '| Runner | `%s` |\n' "${RUNNER_NAME:-unknown}"
             printf '| Xcode | `%s` |\n' "${xcode_version:-unknown}"
             printf '| Runs lint-macos | `%s` |\n' "$RUNS_LINT_MACOS"
+            if [[ "$OS_BUILD_MODE" == rebuild ]]; then
+              printf '| OS build mode | `fallback: rebuilt` |\n'
+            else
+              printf '| OS build mode | `%s` |\n' "${OS_BUILD_MODE:-<unset>}"
+            fi
+            printf '| Producer macOS build | `%s` |\n' "${PRODUCER_OS_BUILD:-<unset>}"
+            printf '| Shard macOS build | `%s` |\n' "${SHARD_OS_BUILD:-<unset>}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Validate campaign evidence
