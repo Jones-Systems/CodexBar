@@ -106,7 +106,7 @@ def evidence_records(output):
 
 class DiscoveryRecoveryTests(unittest.TestCase):
     def test_sparkle_recovery_does_not_repeat_the_build(self):
-        build = ["swift", "build", "--build-tests"]
+        build = ["swift", "build", "--build-tests", "--disable-index-store"]
         command = ["swift", "test", "list", "--skip-build"]
         missing_library = (
             "Library not loaded: @rpath/Sparkle.framework/Versions/B/Sparkle\n"
@@ -127,7 +127,7 @@ class DiscoveryRecoveryTests(unittest.TestCase):
 
     def test_other_discovery_failures_do_not_retry_or_claim_a_manifest(self):
         with patch.object(runner, "run_captured_command", side_effect=[
-                completed(["swift", "build", "--build-tests"]), completed([], 42, "discovery failed"),
+                completed(["swift", "build", "--build-tests", "--disable-index-store"]), completed([], 42, "discovery failed"),
         ]) as invoke, \
                 patch.object(runner, "repair_sparkle_test_runtime") as repair, \
                 contextlib.redirect_stderr(io.StringIO()) as output:
@@ -135,7 +135,7 @@ class DiscoveryRecoveryTests(unittest.TestCase):
                 runner.swift_test_list(["swift"])
         self.assertEqual(failure.exception.returncode, 42)
         self.assertEqual([call.args[0] for call in invoke.call_args_list], [
-            ["swift", "build", "--build-tests"], ["swift", "test", "list", "--skip-build"],
+            ["swift", "build", "--build-tests", "--disable-index-store"], ["swift", "test", "list", "--skip-build"],
         ])
         repair.assert_not_called()
         self.assertNotIn('"event": "discovery"', output.getvalue())
@@ -146,13 +146,13 @@ class DiscoveryRecoveryTests(unittest.TestCase):
             "tried: /fixture/PackageFrameworks/Sparkle.framework/Versions/B/Sparkle"
         )
         with patch.object(runner, "run_captured_command", side_effect=[
-                completed(["swift", "build", "--build-tests"]), completed([], 1, missing_library),
+                completed(["swift", "build", "--build-tests", "--disable-index-store"]), completed([], 1, missing_library),
         ]) as invoke, \
                 patch.object(runner, "repair_sparkle_test_runtime", return_value=False):
             with self.assertRaises(subprocess.CalledProcessError):
                 runner.swift_test_list(["swift"])
         self.assertEqual([call.args[0] for call in invoke.call_args_list], [
-            ["swift", "build", "--build-tests"], ["swift", "test", "list", "--skip-build"],
+            ["swift", "build", "--build-tests", "--disable-index-store"], ["swift", "test", "list", "--skip-build"],
         ])
 
 

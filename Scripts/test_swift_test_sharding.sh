@@ -22,7 +22,7 @@ IFS= read -r -d '' FAKE_SWIFT_SCRIPT <<'EOF' || true
 set -euo pipefail
 
 printf '%s\n' "$*" >> "${FAKE_SWIFT_LOG}"
-if [[ "$*" == "build --build-tests" ]]; then
+if [[ "$*" == "build --build-tests --disable-index-store" ]]; then
   if [[ "${FAKE_SWIFT_MODE:-success}" == "build_fail" ]]; then
     echo "build failure marker" >&2
     exit 43
@@ -349,7 +349,7 @@ touch "${FAKE_SWIFT_BIN_PATH}/Sparkle.framework/Versions/B/Sparkle"
 ln -s ../Wrong.framework "${FAKE_SWIFT_BIN_PATH}/PackageFrameworks/Sparkle.framework"
 run_harness --group-size 1 --limit-groups 1 --timeout 10 > "${TEMP_DIR}/sparkle-recovery.log" 2> "${TEMP_DIR}/sparkle-recovery.stderr"
 [[ "$(readlink "${FAKE_SWIFT_BIN_PATH}/PackageFrameworks/Sparkle.framework")" == "../Sparkle.framework" ]]
-[[ "$(grep -c '^build --build-tests$' "${FAKE_SWIFT_LOG}")" -eq 1 ]]
+[[ "$(grep -c '^build --build-tests --disable-index-store$' "${FAKE_SWIFT_LOG}")" -eq 1 ]]
 [[ "$(grep -c '^test list --skip-build$' "${FAKE_SWIFT_LOG}")" -eq 2 ]]
 [[ "$(grep -c '^build --show-bin-path$' "${FAKE_SWIFT_LOG}")" -eq 1 ]]
 grep -Fq "Recovered SwiftPM Sparkle test runtime; retrying discovery once." \
@@ -393,4 +393,4 @@ set -e
 [[ "$build_status" -eq 43 ]]
 grep -Fq 'build failure marker' "${TEMP_DIR}/build-failure.log"
 [[ "$(wc -l < "${FAKE_SWIFT_LOG}")" -eq 1 ]]
-grep -Fxq 'build --build-tests' "${FAKE_SWIFT_LOG}"
+grep -Fxq 'build --build-tests --disable-index-store' "${FAKE_SWIFT_LOG}"

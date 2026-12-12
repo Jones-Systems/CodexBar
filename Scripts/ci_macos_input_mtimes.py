@@ -31,7 +31,7 @@ MANIFEST = Path(".build") / "codexbar-input-mtimes.json"
 CHECKOUTS = Path(".build") / "checkouts"
 # Bump when the producer's compiler command or flags change; the Swift driver's own
 # build record also rejects changed frontend arguments.
-BUILD_COMMAND = "swift build --build-tests"
+BUILD_COMMAND = "swift build --build-tests --disable-index-store"
 MAX_FILES = 50_000
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 

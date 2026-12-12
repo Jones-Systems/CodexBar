@@ -6,7 +6,8 @@ All three selected checks and `lint-build-test` must pass. Draft deferral still
 leaves qualification incomplete. No check or compiler coverage becomes advisory.
 
 The producer runs the isolated `Scripts/test.sh --export-build <directory>` path:
-normal SwiftPM build, test discovery, and a complete `.build` archive. Only this
+SwiftPM test build (`swift build --build-tests --disable-index-store`), test
+discovery, and an export-pruned `.build` archive. Only this
 job restores the existing source/toolchain/profile-qualified build cache (a shard
 restores the same key read-only solely for a macOS build skew rebuild), and it
 saves a new entry only on `main` pushes and manual `seed` campaigns. Pull requests
@@ -64,10 +65,16 @@ collection durations are logged separately. See the [native compatibility contra
 for fixed APIs, contained roots, parser/collection limits and current proof gaps.
 Implementation and portable fixtures do not establish native hosted success.
 
-The complete build tree preserves SwiftPM descriptions and dependency state,
-XCTest products, built CLI/probe/replay tools, resources, dynamic frameworks, and
-internal symlinks. Absolute internal links are normalized to relative links in
-the archive. This is a **same-path handoff**, not a generally relocatable XCTest
+The worker handoff archive prunes compiler- and VCS-only intermediate directories
+at export time (`*.build/`, `ModuleCache/`, and `index/` under build-configuration
+directories, `.build/repositories/`, and `.build/checkouts/*/.git/`) while leaving
+the producer's on-disk `.build` untouched for incremental Actions caching and
+`ci_macos_input_mtimes.py`. The archived build tree preserves SwiftPM descriptions
+and dependency state (including non-`.git` `.build/checkouts/`), XCTest products,
+built CLI/probe/replay tools, resources, dynamic frameworks, `artifacts/`, and
+internal symlinks. Export rejects any kept symlink whose target was pruned, and
+absolute internal links are normalized to relative links in the archive. This is a
+**same-path handoff**, not a generally relocatable XCTest
 distribution. Requiring the same path preserves absolute SwiftPM and generated
 resource-accessor paths, plus source-relative fixtures. A future toolchain or
 runner layout mismatch requires a new successful producer; it must not be ignored.

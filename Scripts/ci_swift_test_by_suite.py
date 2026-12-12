@@ -824,7 +824,7 @@ def swift_test_list(
 ) -> list[TestSelection]:
     if not skip_build:
         build_started = time.monotonic()
-        build = run_captured_command([*swift_command, "build", "--build-tests"])
+        build = run_captured_command([*swift_command, "build", "--build-tests", "--disable-index-store"])
         if stats is not None:
             stats.build_seconds = time.monotonic() - build_started
         for output in (build.stdout, build.stderr):

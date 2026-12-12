@@ -111,6 +111,19 @@ class InputMtimeTests(unittest.TestCase):
         receipt = self.restore()
         self.assertEqual((receipt["status"], receipt["drift"]), ("refused", ["package_swift_sha256"]))
 
+    def test_build_command_disables_index_store_and_invalidates_stale_records(self):
+        self.assertEqual(mtimes.BUILD_COMMAND, "swift build --build-tests --disable-index-store")
+        self.record()
+        manifest = json.loads((self.root / mtimes.MANIFEST).read_text())
+        self.assertEqual(manifest["binding"]["build_command"], mtimes.BUILD_COMMAND)
+        manifest["binding"]["build_command"] = "swift build --build-tests"
+        (self.root / mtimes.MANIFEST).write_text(json.dumps(manifest))
+        self.fresh_checkout()
+        receipt = self.restore()
+        self.assertEqual((receipt["status"], receipt["drift"]), ("refused", ["build_command"]))
+        self.assertEqual(receipt["applied"], 0)
+        self.assertTrue(all(path.stat().st_mtime_ns != OLD_NS for path in self.sources()))
+
     def test_future_record_and_malformed_manifest_are_refused(self):
         self.record()
         manifest = json.loads((self.root / mtimes.MANIFEST).read_text())
