@@ -58,7 +58,7 @@ struct RepositorySyncJournalTests {
         let directory = try repositorySyncDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try RepositorySyncJournal(directory: directory, createNew: true)
-        try Data(repeating: 32, count: 1048577).write(to: directory.appendingPathComponent("operations.json"))
+        try Data(repeating: 32, count: 1_048_577).write(to: directory.appendingPathComponent("operations.json"))
         await #expect(throws: RepositorySyncError.journalUnavailable) { try await journal.record(UUID()) }
     }
 

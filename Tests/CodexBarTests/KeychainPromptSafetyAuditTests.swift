@@ -261,7 +261,7 @@ struct KeychainPromptSafetyAuditTests {
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             let values = try file.resourceValues(forKeys: [.isRegularFileKey])
             if values.isRegularFile == true {
-                files.append(CachedSwiftFile(url: file, data: try Data(contentsOf: file)))
+                try files.append(CachedSwiftFile(url: file, data: Data(contentsOf: file)))
             }
         }
         return files

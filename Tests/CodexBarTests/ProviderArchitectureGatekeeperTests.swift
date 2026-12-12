@@ -3938,7 +3938,7 @@ struct ProviderArchitectureGatekeeperTests {
                 isInsideString.toggle()
             } else if byte == slash, !isInsideString, index + 1 < bytes.count {
                 if bytes[index + 1] == slash {
-                    return String(decoding: bytes[..<index], as: UTF8.self)
+                    return String(bytes: bytes[..<index], encoding: .utf8) ?? ""
                 }
                 if bytes[index + 1] == star {
                     // Blank single-line block comments with spaces so punctuation adjacency stays
@@ -3948,7 +3948,7 @@ struct ProviderArchitectureGatekeeperTests {
                         end += 1
                     }
                     guard end + 1 < bytes.count else {
-                        return String(decoding: bytes[..<index], as: UTF8.self)
+                        return String(bytes: bytes[..<index], encoding: .utf8) ?? ""
                     }
                     for blank in index...(end + 1) {
                         bytes[blank] = space
@@ -3961,7 +3961,7 @@ struct ProviderArchitectureGatekeeperTests {
             previous = byte
             index += 1
         }
-        return String(decoding: bytes, as: UTF8.self)
+        return String(bytes: bytes, encoding: .utf8) ?? ""
     }
 
     private static func isIdentifierCharacter(_ character: Character) -> Bool {
