@@ -143,6 +143,8 @@ struct ClaudeCLISessionTests {
         firstEnvironment["CLAUDE_CONFIG_DIR"] = firstConfig.path
         var secondEnvironment = firstEnvironment
         secondEnvironment["CLAUDE_CONFIG_DIR"] = secondConfig.path
+        let capturedFirstEnvironment = firstEnvironment
+        let capturedSecondEnvironment = secondEnvironment
 
         try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
             let firstTask = Task {
@@ -150,7 +152,7 @@ struct ClaudeCLISessionTests {
                     session: session,
                     binary: cliURL.path,
                     timeout: 5,
-                    environment: firstEnvironment)
+                    environment: capturedFirstEnvironment)
             }
             do {
                 try await Self.waitForLaunchCount(1, at: logURL)
@@ -166,7 +168,7 @@ struct ClaudeCLISessionTests {
                     session: session,
                     binary: cliURL.path,
                     timeout: 5,
-                    environment: secondEnvironment)
+                    environment: capturedSecondEnvironment)
             }
 
             do {
