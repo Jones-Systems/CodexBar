@@ -243,24 +243,57 @@ class _ParallelGzipHashWriter:
         return self._hasher.hexdigest()
 
 
+PRUNED_ROOT_DIRS = frozenset({"repositories"})
+PRUNED_BUILD_CONFIG_DIRS = frozenset({"debug", "release"})
+PRUNED_CONFIG_SUBDIRS = frozenset({"ModuleCache", "index"})
+PRUNED_NON_TRIPLE_DIRS = frozenset({"artifacts", "checkouts", "repositories", "plugins"})
+
+
+def _is_pruned_build_dir(rel_parts):
+    """Return True for compiler/VCS intermediate directories omitted from worker handoff archives.
+
+    The producer's on-disk `.build` stays intact for incremental Actions caching and
+    `ci_macos_input_mtimes.py`; only the exported worker archive excludes directories
+    never read by `swift test --skip-build` or `swift test list --skip-build`.
+    """
+    depth = len(rel_parts)
+    if depth == 1:
+        return rel_parts[0] in PRUNED_ROOT_DIRS
+    if depth == 3:
+        if rel_parts[0] == "checkouts" and rel_parts[2] == ".git":
+            return True
+        if (rel_parts[0] not in PRUNED_NON_TRIPLE_DIRS
+                and rel_parts[1] in PRUNED_BUILD_CONFIG_DIRS
+                and (rel_parts[2] in PRUNED_CONFIG_SUBDIRS or rel_parts[2].endswith(".build"))):
+            return True
+    return False
+
+
 def _inventory_with_stats(build):
     require(build.is_dir() and not build.is_symlink(), "producer build tree is absent or symlinked")
+    build_resolved = build.resolve(strict=True)
     entries = [(build, build.lstat())]
-    pending = [build]
+    included_parts = {()}
+    symlinks = []
+    pending = [(build, ())]
     total = 0
     has_xctest = False
     has_description = False
     while pending:
-        directory = pending.pop()
+        directory, dir_parts = pending.pop()
         with os.scandir(directory) as listing:
             children = sorted(listing, key=lambda item: item.name)
         for child in children:
+            rel_parts = (*dir_parts, child.name)
             path = Path(child.path)
             info = child.stat(follow_symlinks=False)
             mode = info.st_mode
+            if stat.S_ISDIR(mode) and _is_pruned_build_dir(rel_parts):
+                continue
             require(stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode),
                     "unsupported producer build entry")
             entries.append((path, info))
+            included_parts.add(rel_parts)
             require(len(entries) <= MAX_ENTRIES, "build tree entry budget exceeded")
             if stat.S_ISREG(mode):
                 total += info.st_size
@@ -268,16 +301,20 @@ def _inventory_with_stats(build):
                 if child.name == "description.json":
                     has_description = True
             elif stat.S_ISDIR(mode):
-                pending.append(path)
+                pending.append((path, rel_parts))
                 if child.name.endswith(".xctest"):
                     has_xctest = True
             else:
                 resolved = path.resolve(strict=True)
-                require(resolved.is_relative_to(build), "producer symlink escapes build tree")
+                require(resolved.is_relative_to(build_resolved), "producer symlink escapes build tree")
+                symlinks.append(resolved)
                 if child.name.endswith(".xctest") and resolved.is_dir():
                     has_xctest = True
                 if child.name == "description.json":
                     has_description = True
+    for resolved in symlinks:
+        require(resolved.relative_to(build_resolved).parts in included_parts,
+                "producer symlink targets pruned build entry")
     require(has_xctest, "producer has no built XCTest bundle")
     require(has_description, "SwiftPM build description is absent")
     return entries, total

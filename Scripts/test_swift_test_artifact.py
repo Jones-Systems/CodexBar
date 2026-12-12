@@ -146,6 +146,118 @@ class BuildArtifactTests(unittest.TestCase):
         self.assertEqual((debug / "empty.bin").read_bytes(), b"")
         self.assertEqual((debug / "empty.bin").stat().st_mode & 0o777, 0o640)
 
+    def _populate_prunable_intermediates(self):
+        build = self.workspace / ".build"
+        debug = build / "arm64-apple-macosx/debug"
+        release = build / "arm64-apple-macosx/release"
+        intermediates = [
+            debug / "CodexBarCore.build/Usage.swift.o",
+            debug / "CodexBarCore.build/DerivedSources/resource_bundle_accessor.swift",
+            debug / "CodexBarTests.build/output-file-map.json",
+            debug / "ModuleCache/ABCD1234.pcm",
+            debug / "index/store/v5/records/record-1",
+            release / "CodexBar.build/App.swift.o",
+            release / "ModuleCache/EFGH5678.pcm",
+            release / "index/store/v5/units/unit-1",
+            build / "repositories/swift-log.git/objects/pack/pack-1.pack",
+            build / "checkouts/swift-log/.git/objects/pack/pack-2.pack",
+            build / "checkouts/swift-log/.git/HEAD",
+        ]
+        for path in intermediates:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"intermediate:" + path.name.encode())
+        kept = [
+            build / "workspace-state.json",
+            build / "build.db",
+            build / "checkouts/swift-log/Package.swift",
+            build / "checkouts/swift-log/Sources/Logging/Logging.swift",
+        ]
+        for path in kept:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"kept:" + path.name.encode())
+        return intermediates, kept
+
+    def test_export_prunes_intermediates_keeps_runtime_and_leaves_producer_build_untouched(self):
+        self.runtime()
+        intermediates, kept = self._populate_prunable_intermediates()
+        manifest, digest = artifact.export_build(self.workspace, self.root, self.current, TEST_IDS)
+
+        # Producer's on-disk .build stays 100% untouched for incremental Actions caching.
+        for path in intermediates + kept:
+            self.assertTrue(path.is_file(), f"producer file missing after export: {path}")
+            expected_prefix = b"intermediate:" if path in intermediates else b"kept:"
+            self.assertEqual(path.read_bytes(), expected_prefix + path.name.encode())
+
+        with tarfile.open(self.root / artifact.ARCHIVE, "r:gz") as archive:
+            names = set(archive.getnames())
+
+        for path in intermediates:
+            rel = str(path.relative_to(self.workspace))
+            self.assertNotIn(rel, names)
+        for pruned_dir in (
+            ".build/arm64-apple-macosx/debug/CodexBarCore.build",
+            ".build/arm64-apple-macosx/debug/CodexBarTests.build",
+            ".build/arm64-apple-macosx/debug/ModuleCache",
+            ".build/arm64-apple-macosx/debug/index",
+            ".build/arm64-apple-macosx/release/CodexBar.build",
+            ".build/arm64-apple-macosx/release/ModuleCache",
+            ".build/arm64-apple-macosx/release/index",
+            ".build/repositories",
+            ".build/checkouts/swift-log/.git",
+        ):
+            self.assertNotIn(pruned_dir, names)
+            self.assertFalse(any(name.startswith(pruned_dir + "/") for name in names), pruned_dir)
+
+        for expected in (
+            ".build/arm64-apple-macosx/debug/CodexBarPackageTests.xctest/Contents/MacOS/CodexBarPackageTests",
+            ".build/arm64-apple-macosx/debug/description.json",
+            ".build/arm64-apple-macosx/debug/CodexBarCLI",
+            ".build/arm64-apple-macosx/debug/CodexBar_CodexBarCore.bundle/fixture.json",
+            ".build/arm64-apple-macosx/debug/Sparkle.framework",
+            ".build/arm64-apple-macosx/debug/PackageFrameworks/Sparkle.framework",
+            ".build/artifacts/sparkle/Sparkle.framework/Versions/B/Sparkle",
+            ".build/workspace-state.json",
+            ".build/build.db",
+            ".build/checkouts/swift-log/Package.swift",
+            ".build/checkouts/swift-log/Sources/Logging/Logging.swift",
+        ):
+            self.assertIn(expected, names)
+
+        shutil.rmtree(self.workspace / ".build")
+        restored = artifact.restore_build(self.workspace, self.root, digest, self.current)
+        self.assertEqual(restored, manifest)
+        for path in kept:
+            self.assertEqual(path.read_bytes(), b"kept:" + path.name.encode())
+        for path in intermediates:
+            self.assertFalse(path.exists())
+        self.assertTrue((self.workspace / ".build/debug/CodexBar_CodexBarCore.bundle/fixture.json").is_file())
+        self.assertEqual(
+            (self.workspace / ".build/debug/PackageFrameworks/Sparkle.framework/Versions/Current/Sparkle").read_bytes(),
+            b"synthetic framework",
+        )
+
+    def test_export_rejects_kept_symlink_targeting_pruned_build_entry(self):
+        self.runtime()
+        self._populate_prunable_intermediates()
+        debug = self.workspace / ".build/arm64-apple-macosx/debug"
+        cases = {
+            "pruned-build-dir": (debug / "bad-link", "CodexBarCore.build"),
+            "pruned-build-file": (debug / "bad-link", "CodexBarCore.build/Usage.swift.o"),
+            "pruned-module-cache": (debug / "bad-link", "ModuleCache/ABCD1234.pcm"),
+            "pruned-index": (debug / "bad-link", "index/store/v5/records/record-1"),
+            "pruned-repositories": (self.workspace / ".build/bad-link", "repositories/swift-log.git/objects/pack/pack-1.pack"),
+            "pruned-checkout-git": (self.workspace / ".build/checkouts/swift-log/bad-link", ".git/HEAD"),
+        }
+        for name, (link_path, target) in cases.items():
+            with self.subTest(case=name):
+                link_path.symlink_to(target)
+                try:
+                    with self.assertRaisesRegex(ValueError, "pruned build entry"):
+                        artifact.export_build(self.workspace, self.root, self.current, TEST_IDS)
+                    self.assertEqual(list(self.root.iterdir()), [])
+                finally:
+                    link_path.unlink()
+
     def test_export_enforces_compressed_budget_mid_stream_and_cleans_up(self):
         self.runtime()
         (self.workspace / ".build/arm64-apple-macosx/debug/blob.bin").write_bytes(os.urandom(16384))
@@ -698,7 +810,7 @@ class BuildArtifactTests(unittest.TestCase):
         with self.harness(["--export-build", str(self.root)]) as (captured, execute):
             self.assertEqual(runner.run_suites(), 0)
             self.assertEqual([call.args[0] for call in captured.call_args_list], [
-                ["swift", "build", "--build-tests"], ["swift", "test", "list", "--skip-build"],
+                ["swift", "build", "--build-tests", "--disable-index-store"], ["swift", "test", "list", "--skip-build"],
             ])
             execute.assert_not_called()
         self.assertTrue((self.root / artifact.MANIFEST).is_file())
@@ -740,7 +852,7 @@ class BuildArtifactTests(unittest.TestCase):
             self.assertEqual(runner.run_suites(), 0)
         self.assertEqual(order, ["host", "tools", "build", "discovery", "host", "products"])
         self.assertEqual([call.args[0] for call in captured.call_args_list], [
-            ["swift", "build", "--build-tests"], ["swift", "test", "list", "--skip-build"]])
+            ["swift", "build", "--build-tests", "--disable-index-store"], ["swift", "test", "list", "--skip-build"]])
         execute.assert_not_called()
         preflight = [call.kwargs for call in evidence.call_args_list if call.args == ("native-tool-preflight",)]
         self.assertEqual(preflight[0]["status"], "complete")
@@ -822,7 +934,7 @@ class BuildArtifactTests(unittest.TestCase):
                 patch.object(runner, "emit_evidence") as evidence:
             self.assertEqual(runner.run_suites(), 0)
         self.assertEqual([call.args[0] for call in captured.call_args_list], [
-            ["swift", "build", "--build-tests"], ["swift", "test", "list", "--skip-build"]])
+            ["swift", "build", "--build-tests", "--disable-index-store"], ["swift", "test", "list", "--skip-build"]])
         execute.assert_not_called()
         preflight = next(call.kwargs for call in evidence.call_args_list if call.args == ("native-tool-preflight",))
         self.assertEqual(preflight["host_status"], "unavailable")
