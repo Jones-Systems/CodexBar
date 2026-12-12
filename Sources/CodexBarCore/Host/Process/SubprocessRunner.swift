@@ -135,7 +135,7 @@ public enum SubprocessRunner {
             knownDescendants: descendants)
         let killDeadline = Date().addingTimeInterval(0.4)
         while process.isRunning, Date() < killDeadline {
-            usleep(50000)
+            usleep(10000)
         }
         if process.isRunning {
             let currentDescendants = descendantIdentities
@@ -148,7 +148,7 @@ public enum SubprocessRunner {
                 knownDescendants: currentDescendants)
             let reapDeadline = Date().addingTimeInterval(0.4)
             while process.isRunning, Date() < reapDeadline {
-                usleep(50000)
+                usleep(10000)
             }
         } else {
             for identity in descendantIdentities where TTYProcessTreeTerminator.isCurrent(identity) {

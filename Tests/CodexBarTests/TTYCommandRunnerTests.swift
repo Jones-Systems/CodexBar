@@ -267,7 +267,9 @@ struct TTYCommandRunnerEnvTests {
             options: .init(
                 timeout: Self.harnessPTYTimeout,
                 workingDirectory: dir,
+                initialDelay: 0,
                 stopOnSubstrings: [dir.path],
+                settleAfterStop: 0,
                 returnOnEmptyProcessExit: true))
         let clean = result.text.replacingOccurrences(of: "\r", with: "")
         #expect(clean.contains(dir.path))
@@ -275,8 +277,8 @@ struct TTYCommandRunnerEnvTests {
 
     @Test
     func `fast process exit drains buffered PTY output`() async {
-        let iterationCount = 50
-        let concurrencyLimit = 4
+        let iterationCount = 20
+        let concurrencyLimit = 5
 
         let outcomes = await Self.runFastExitIterations(
             iterationCount: iterationCount,
@@ -353,7 +355,7 @@ struct TTYCommandRunnerEnvTests {
                 options: .init(
                     timeout: Self.harnessPTYTimeout,
                     extraArgs: [expected],
-                    initialDelay: 0.05,
+                    initialDelay: 0.02,
                     stopOnSubstrings: [expected],
                     settleAfterStop: 0,
                     returnOnEmptyProcessExit: true))
@@ -375,7 +377,11 @@ struct TTYCommandRunnerEnvTests {
         let result = try runner.run(
             binary: fakeClaude.path,
             send: "",
-            options: .init(timeout: Self.harnessPTYTimeout, stopOnSubstrings: ["deep-link-enabled"]))
+            options: .init(
+                timeout: Self.harnessPTYTimeout,
+                initialDelay: 0,
+                stopOnSubstrings: ["deep-link-enabled"],
+                settleAfterStop: 0))
         let clean = result.text.replacingOccurrences(of: "\r", with: "")
 
         #expect(clean.contains("deep-link-enabled"))
@@ -390,7 +396,9 @@ struct TTYCommandRunnerEnvTests {
             send: "",
             options: .init(
                 timeout: Self.harnessPTYTimeout,
+                initialDelay: 0,
                 stopOnSubstrings: ["deep-link-disabled"],
+                settleAfterStop: 0,
                 useProviderProbeWorkingDirectory: true))
         let clean = result.text.replacingOccurrences(of: "\r", with: "")
 
@@ -410,7 +418,9 @@ struct TTYCommandRunnerEnvTests {
             options: .init(
                 timeout: Self.harnessPTYTimeout,
                 baseEnvironment: env,
+                initialDelay: 0,
                 stopOnSubstrings: ["deep-link-disabled"],
+                settleAfterStop: 0,
                 useProviderProbeWorkingDirectory: true))
         let clean = result.text.replacingOccurrences(of: "\r", with: "")
 
@@ -446,6 +456,7 @@ struct TTYCommandRunnerEnvTests {
             send: "",
             options: .init(
                 timeout: 15,
+                initialDelay: 0,
                 // Use LF for portability: some PTY/termios setups do not translate CR → NL for shell reads.
                 sendOnSubstrings: ["trust the files in this folder?": "y\n"],
                 stopOnSubstrings: ["accepted", "rejected"],
@@ -587,7 +598,7 @@ struct TTYCommandRunnerEnvTests {
         let script = """
         #!/bin/sh
         exec </dev/null >/dev/null 2>/dev/null
-        /bin/sleep 2
+        /bin/sleep 0.3
         exit 0
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)

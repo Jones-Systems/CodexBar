@@ -10,6 +10,7 @@ import Foundation
 #if DEBUG
 private enum SpawnedProcessGroupTestingOverrides {
     @TaskLocal static var outputHolderDiscoveryDelay: TimeInterval?
+    @TaskLocal static var outputHolderBeforeDiscoveryHook: (@Sendable () -> Void)?
     @TaskLocal static var outputHolderPreKillSnapshotHook: (@Sendable () -> Void)?
     @TaskLocal static var outputHolderPreKillDelay: TimeInterval?
     @TaskLocal static var outputHolderCleanupMaxLifetime: TimeInterval?
@@ -1040,11 +1041,13 @@ extension SpawnedProcessGroup {
         #if DEBUG
         // Task-local values do not cross a GCD boundary, so capture the test delay before dispatching.
         let discoveryDelay = max(0, SpawnedProcessGroupTestingOverrides.outputHolderDiscoveryDelay ?? 0)
+        let beforeDiscoveryHook = SpawnedProcessGroupTestingOverrides.outputHolderBeforeDiscoveryHook
         let preKillSnapshotHook = SpawnedProcessGroupTestingOverrides.outputHolderPreKillSnapshotHook
         let preKillDelay = max(0, SpawnedProcessGroupTestingOverrides.outputHolderPreKillDelay ?? 0)
         let cleanupMaxLifetime = max(0, SpawnedProcessGroupTestingOverrides.outputHolderCleanupMaxLifetime ?? 15)
         #else
         let discoveryDelay: TimeInterval = 0
+        let beforeDiscoveryHook: (@Sendable () -> Void)? = nil
         let preKillSnapshotHook: (@Sendable () -> Void)? = nil
         let preKillDelay: TimeInterval = 0
         let cleanupMaxLifetime: TimeInterval = 15
@@ -1069,6 +1072,7 @@ extension SpawnedProcessGroup {
             if discoveryDelay > 0 {
                 Thread.sleep(forTimeInterval: discoveryDelay)
             }
+            beforeDiscoveryHook?()
             SpawnedProcessGroup.terminateOutputHoldersSynchronously(lease: lease)
         }
         _ = lease.waitForCompletion(timeout: 0.2)
@@ -1163,6 +1167,15 @@ extension SpawnedProcessGroup {
         operation: () throws -> T) rethrows -> T
     {
         try SpawnedProcessGroupTestingOverrides.$outputHolderDiscoveryDelay.withValue(delay, operation: operation)
+    }
+
+    package static func withOutputHolderBeforeDiscoveryHookForTesting<T>(
+        _ hook: @escaping @Sendable () -> Void,
+        operation: () throws -> T) rethrows -> T
+    {
+        try SpawnedProcessGroupTestingOverrides.$outputHolderBeforeDiscoveryHook.withValue(
+            hook,
+            operation: operation)
     }
 
     package static func withOutputHolderPreKillDelayForTesting<T>(

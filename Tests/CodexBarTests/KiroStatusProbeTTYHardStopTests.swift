@@ -36,41 +36,44 @@ extension KiroStatusProbeTests {
         }
 
         let hardStopBudget = 3 * TestTimingBudget.slowdownFactor
-        // Repository wall-clock tests use 3 seconds locally and scale to 9 seconds on loaded CI runners. Keep
-        // sequential discovery beyond that assertion in both environments without consuming the cleanup window.
-        let discoveryDelay = hardStopBudget + 1
-        let cleanupMaxLifetime = discoveryDelay + 15
+        let cleanupMaxLifetime = hardStopBudget + 15
         let preKillSnapshotTriggerPath = preKillSnapshotTriggerFile.path
         let cleanupStarted = KiroTestInstantMarker()
+        let releaseDiscovery = DispatchSemaphore(value: 0)
+        defer { releaseDiscovery.signal() }
         #expect(!FileManager.default.fileExists(atPath: preKillSnapshotTriggerPath))
         let runnerTask = Task.detached {
-            try SpawnedProcessGroup.withOutputHolderDiscoveryDelayForTesting(discoveryDelay) {
+            try SpawnedProcessGroup.withOutputHolderBeforeDiscoveryHookForTesting {
+                _ = releaseDiscovery.wait(timeout: .now() + 20)
+            } operation: {
                 try SpawnedProcessGroup.withOutputHolderCleanupMaxLifetimeForTesting(cleanupMaxLifetime) {
                     try SpawnedProcessGroup.withOutputHolderPreKillSnapshotHookForTesting {
                         try? KiroProcessTestSupport.touch(preKillSnapshotTriggerFile)
-                    } operation: {
-                        try SpawnedProcessGroup.withOutputHolderPreKillDelayForTesting(0.5) {
-                            try TTYCommandRunner().run(
-                                binary: cliURL.path,
-                                send: "",
-                                options: .init(
-                                    timeout: 30,
-                                    idleTimeout: 0.1,
-                                    extraArgs: [
-                                        childPIDFile.path,
-                                        termChildPIDFile.path,
-                                        lateChildPIDFile.path,
-                                        rootTermChildPIDFile.path,
-                                        preKillSnapshotTriggerPath,
-                                        fixtureReadyFile.path,
-                                        beginOutputFile.path,
-                                    ],
-                                    initialDelay: 0,
-                                    settleAfterStop: 0),
-                                onURLDetected: {
-                                    cleanupStarted.mark()
-                                })
+                        let deadline = Date().addingTimeInterval(5)
+                        while KiroProcessTestSupport.readPID(from: lateChildPIDFile) == nil, Date() < deadline {
+                            usleep(10_000)
                         }
+                    } operation: {
+                        try TTYCommandRunner().run(
+                            binary: cliURL.path,
+                            send: "",
+                            options: .init(
+                                timeout: 30,
+                                idleTimeout: 0.1,
+                                extraArgs: [
+                                    childPIDFile.path,
+                                    termChildPIDFile.path,
+                                    lateChildPIDFile.path,
+                                    rootTermChildPIDFile.path,
+                                    preKillSnapshotTriggerPath,
+                                    fixtureReadyFile.path,
+                                    beginOutputFile.path,
+                                ],
+                                initialDelay: 0,
+                                settleAfterStop: 0),
+                            onURLDetected: {
+                                cleanupStarted.mark()
+                            })
                     }
                 }
             }
@@ -78,6 +81,7 @@ extension KiroStatusProbeTests {
         do {
             try await KiroProcessTestSupport.waitForFile(fixtureReadyFile)
         } catch {
+            releaseDiscovery.signal()
             runnerTask.cancel()
             _ = try? await runnerTask.value
             throw error
@@ -96,6 +100,9 @@ extension KiroStatusProbeTests {
             "Delayed holder discovery should not extend the PTY hard stop, took \(elapsed)s")
 
         let childPID = try await KiroProcessTestSupport.waitForPID(in: childPIDFile)
+        #expect(kill(childPID, 0) == 0)
+        releaseDiscovery.signal()
+
         let termChildPID = try await KiroProcessTestSupport.waitForPID(in: termChildPIDFile)
         let lateChildPID = try await KiroProcessTestSupport.waitForPID(in: lateChildPIDFile)
         #expect(FileManager.default.fileExists(atPath: preKillSnapshotTriggerPath))
@@ -133,15 +140,18 @@ extension KiroStatusProbeTests {
         }
 
         let hardStopBudget = 3 * TestTimingBudget.slowdownFactor
-        let discoveryDelay = hardStopBudget + 1
-        let cleanupMaxLifetime = discoveryDelay + 15
+        let cleanupMaxLifetime = hardStopBudget + 15
         let allowRootExitPath = allowRootExitFile.path
         let cleanupStarted = KiroTestInstantMarker()
+        let releaseDiscovery = DispatchSemaphore(value: 0)
+        defer { releaseDiscovery.signal() }
         #expect(!FileManager.default.fileExists(atPath: allowRootExitPath))
         #expect(!FileManager.default.fileExists(atPath: rootExitedFile.path))
 
         let runnerTask = Task.detached {
-            try SpawnedProcessGroup.withOutputHolderDiscoveryDelayForTesting(discoveryDelay) {
+            try SpawnedProcessGroup.withOutputHolderBeforeDiscoveryHookForTesting {
+                _ = releaseDiscovery.wait(timeout: .now() + 20)
+            } operation: {
                 try SpawnedProcessGroup.withOutputHolderCleanupMaxLifetimeForTesting(cleanupMaxLifetime) {
                     try TTYCommandRunner().run(
                         binary: cliURL.path,
@@ -157,7 +167,7 @@ extension KiroStatusProbeTests {
                                 beginOutputFile.path,
                             ],
                             initialDelay: 0,
-                            settleAfterStop: 0.6 * TestTimingBudget.slowdownFactor),
+                            settleAfterStop: 0.25 * TestTimingBudget.slowdownFactor),
                         onURLDetected: {
                             cleanupStarted.mark()
                             try? KiroProcessTestSupport.touch(allowRootExitFile)
@@ -168,6 +178,7 @@ extension KiroStatusProbeTests {
         do {
             try await KiroProcessTestSupport.waitForFile(fixtureReadyFile)
         } catch {
+            releaseDiscovery.signal()
             runnerTask.cancel()
             _ = try? await runnerTask.value
             throw error
@@ -187,6 +198,8 @@ extension KiroStatusProbeTests {
             "Delayed holder discovery should not extend cleanup after a settle exit, took \(elapsed)s")
 
         let holderPID = try await KiroProcessTestSupport.waitForPID(in: holderPIDFile)
+        #expect(kill(holderPID, 0) == 0)
+        releaseDiscovery.signal()
         try await KiroProcessTestSupport.waitForExit(
             of: holderPID,
             timeout: .seconds(20),
@@ -314,7 +327,7 @@ extension KiroStatusProbeTests {
         print("https://example.com/idle-stop-ready", flush=True)
         while not os.path.exists(sys.argv[2]):
             time.sleep(0.01)
-        time.sleep(0.1)
+        time.sleep(0.05)
         with open(sys.argv[3], "w") as handle:
             handle.write(str(os.getpid()))
         os._exit(0)

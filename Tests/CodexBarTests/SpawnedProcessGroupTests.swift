@@ -156,7 +156,7 @@ struct SpawnedProcessGroupTests {
             stdoutPipe: stdoutPipe,
             stderrPipe: stderrPipe)
         while process.isRunning {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         await process.terminateResidualProcesses()
         await process.finish()
@@ -196,7 +196,7 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         while process.isRunning {
-            usleep(20000)
+            usleep(5000)
         }
         process.finishSynchronously()
 
@@ -238,7 +238,7 @@ struct SpawnedProcessGroupTests {
         try? secondaryHandle.close()
 
         while process.isRunning {
-            usleep(20000)
+            usleep(5000)
         }
         process.finishSynchronously()
 
@@ -269,7 +269,7 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         while process.isRunning {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         await process.terminateResidualProcesses()
         await process.finish()
@@ -284,20 +284,19 @@ struct SpawnedProcessGroupTests {
         defer { try? FileManager.default.removeItem(at: childPIDFile) }
 
         let script = """
-        import subprocess
+        import os
+        import signal
         import sys
         import time
 
-        child = subprocess.Popen(
-            [
-                sys.executable,
-                "-c",
-                "import os,signal,sys,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
-                "open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(30)",
-                sys.argv[1],
-            ],
-            start_new_session=True,
-        )
+        child = os.fork()
+        if child == 0:
+            os.setsid()
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            with open(sys.argv[1], "w") as handle:
+                handle.write(str(os.getpid()))
+            time.sleep(30)
+            os._exit(0)
         time.sleep(30)
         """
         let stdoutPipe = Pipe()
@@ -310,14 +309,14 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         var childPID: pid_t?
-        for _ in 0..<500 {
+        for _ in 0..<2000 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         guard let escapedPID = childPID else {
             await process.terminate(grace: 0)
@@ -327,10 +326,10 @@ struct SpawnedProcessGroupTests {
         defer { _ = kill(escapedPID, SIGKILL) }
 
         let start = Date()
-        await process.terminate(grace: 0.3)
+        await process.terminate(grace: 0.15)
         let elapsed = Date().timeIntervalSince(start)
 
-        #expect(elapsed >= 0.25, "Termination should honor the grace period before SIGKILL")
+        #expect(elapsed >= 0.12, "Termination should honor the grace period before SIGKILL")
         #expect(kill(escapedPID, 0) == -1)
     }
 
@@ -372,19 +371,19 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let reparentedPID = try #require(childPID)
         defer { _ = kill(reparentedPID, SIGKILL) }
 
-        await process.terminate(grace: 0.2)
+        await process.terminate(grace: 0.08)
 
         #expect(kill(reparentedPID, 0) == -1)
     }
@@ -417,7 +416,7 @@ struct SpawnedProcessGroupTests {
             def handle_term(_signal, _frame):
                 with open(sys.argv[2], "w") as handle:
                     handle.write("term")
-                time.sleep(0.1)
+                time.sleep(0.05)
                 with open(sys.argv[3], "w") as handle:
                     handle.write("graceful")
                 os._exit(0)
@@ -441,21 +440,21 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let reparentedPID = try #require(childPID)
         defer { _ = kill(reparentedPID, SIGKILL) }
-        for _ in 0..<100
+        for _ in 0..<400
             where TTYProcessTreeTerminator.descendantPIDs(of: process.pid).contains(reparentedPID)
         {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         #expect(!TTYProcessTreeTerminator.descendantPIDs(of: process.pid).contains(reparentedPID))
         #expect(getpgid(reparentedPID) == process.processGroup)
@@ -528,28 +527,28 @@ struct SpawnedProcessGroupTests {
             stdoutPipe: stdoutPipe,
             stderrPipe: stderrPipe)
 
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: readyFile.path) {
-            try await Task.sleep(for: .milliseconds(20))
+        for _ in 0..<400 where !FileManager.default.fileExists(atPath: readyFile.path) {
+            try await Task.sleep(for: .milliseconds(5))
         }
         #expect(FileManager.default.fileExists(atPath: readyFile.path))
 
-        await process.terminateResidualProcesses(grace: 0.2)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let resolvedChildPID = try #require(childPID)
         defer { _ = kill(resolvedChildPID, SIGKILL) }
         let heartbeatAfterCleanup = try String(contentsOf: heartbeatFile, encoding: .utf8)
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(80))
         let heartbeatAfterSettle = try String(contentsOf: heartbeatFile, encoding: .utf8)
         #expect(heartbeatAfterSettle == heartbeatAfterCleanup)
     }
@@ -561,20 +560,23 @@ struct SpawnedProcessGroupTests {
         defer { try? FileManager.default.removeItem(at: childPIDFile) }
 
         let script = """
-        import subprocess
+        import os
+        import signal
         import sys
+        import time
 
-        child = subprocess.Popen(
-            [
-                sys.executable,
-                "-c",
-                "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)",
-            ],
-            start_new_session=True,
-        )
-        with open(sys.argv[1], "w") as handle:
-            handle.write(str(child.pid))
+        child = os.fork()
+        if child == 0:
+            os.setsid()
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            with open(sys.argv[1], "w") as handle:
+                handle.write(str(os.getpid()))
+            time.sleep(30)
+            os._exit(0)
+        while not (os.path.exists(sys.argv[1]) and os.path.getsize(sys.argv[1]) > 0):
+            time.sleep(0.005)
         print("parent complete", flush=True)
+        os._exit(0)
         """
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
@@ -586,23 +588,23 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         while process.isRunning {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let resolvedChildPID = try #require(childPID)
         defer { _ = kill(resolvedChildPID, SIGKILL) }
         #expect(kill(resolvedChildPID, 0) == 0)
 
-        await process.terminateResidualProcesses(grace: 0.2)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
         #expect(kill(resolvedChildPID, 0) == -1)
@@ -652,39 +654,38 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         while process.isRunning {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let resolvedChildPID = try #require(childPID)
         defer { _ = kill(resolvedChildPID, SIGKILL) }
         #expect(getpgid(resolvedChildPID) == process.processGroup)
         #expect(kill(resolvedChildPID, 0) == 0)
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: heartbeatFile.path) {
-            try await Task.sleep(for: .milliseconds(20))
+        for _ in 0..<400 where !FileManager.default.fileExists(atPath: heartbeatFile.path) {
+            try await Task.sleep(for: .milliseconds(5))
         }
         let heartbeatBefore = try String(contentsOf: heartbeatFile, encoding: .utf8)
         var heartbeatWhileRunning = heartbeatBefore
-        for _ in 0..<100 where heartbeatWhileRunning == heartbeatBefore {
-            try await Task.sleep(for: .milliseconds(20))
+        for _ in 0..<400 where heartbeatWhileRunning == heartbeatBefore {
+            try await Task.sleep(for: .milliseconds(5))
             heartbeatWhileRunning = try String(contentsOf: heartbeatFile, encoding: .utf8)
         }
         #expect(heartbeatWhileRunning != heartbeatBefore)
 
-        await process.terminateResidualProcesses(grace: 0.2)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
-        try await Task.sleep(for: .milliseconds(100))
         let heartbeatAfterCleanup = try String(contentsOf: heartbeatFile, encoding: .utf8)
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(80))
         let heartbeatAfterSettle = try String(contentsOf: heartbeatFile, encoding: .utf8)
         #expect(heartbeatAfterSettle == heartbeatAfterCleanup)
     }
@@ -758,27 +759,27 @@ struct SpawnedProcessGroupTests {
             stderrPipe: stderrPipe)
 
         while process.isRunning {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         #expect(FileManager.default.fileExists(atPath: readyFile.path))
 
-        await process.terminateResidualProcesses(grace: 0.2)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
         var childPID: pid_t?
-        for _ in 0..<100 {
+        for _ in 0..<400 {
             if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
                let parsedPID = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 childPID = parsedPID
                 break
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(5))
         }
         let resolvedChildPID = try #require(childPID)
         defer { _ = kill(resolvedChildPID, SIGKILL) }
         let heartbeatAfterCleanup = try String(contentsOf: heartbeatFile, encoding: .utf8)
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(80))
         let heartbeatAfterSettle = try String(contentsOf: heartbeatFile, encoding: .utf8)
         #expect(heartbeatAfterSettle == heartbeatAfterCleanup)
     }

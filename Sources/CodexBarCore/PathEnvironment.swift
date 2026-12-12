@@ -498,9 +498,14 @@ public enum ShellCommandLocator {
     static func test_runShellCommand(
         shell: String,
         arguments: [String],
-        timeout: TimeInterval) -> Data?
+        timeout: TimeInterval,
+        beforeTimeoutDeadline: (() -> Void)? = nil) -> Data?
     {
-        self.runShellCommand(shell: shell, arguments: arguments, timeout: timeout)
+        self.runShellCommand(
+            shell: shell,
+            arguments: arguments,
+            timeout: timeout,
+            beforeTimeoutDeadline: beforeTimeoutDeadline)
     }
 
     static func test_makeCloseOnExecPipe() -> (read: Int32, write: Int32)? {
@@ -628,7 +633,8 @@ public enum ShellCommandLocator {
     fileprivate static func runShellCommand(
         shell: String,
         arguments: [String],
-        timeout: TimeInterval) -> Data?
+        timeout: TimeInterval,
+        beforeTimeoutDeadline: (() -> Void)? = nil) -> Data?
     {
         // Darwin needs a lock around raw descriptor creation, close-on-exec flagging,
         // and spawn. Linux creates close-on-exec descriptors atomically with pipe2.
@@ -779,6 +785,7 @@ public enum ShellCommandLocator {
         let process = SpawnedProcessGroup.adopt(
             pid: pid,
             outputFileDescriptors: [stdoutFds.read, stderrFds.read])
+        beforeTimeoutDeadline?()
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning, Date() < deadline {
             usleep(10000)
