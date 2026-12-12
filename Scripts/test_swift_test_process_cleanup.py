@@ -247,9 +247,6 @@ class ProcessCleanupTests(unittest.TestCase):
             timer = None
             try:
                 wait_until(lambda: (sentinel_root / "pid").exists())
-                if interrupt:
-                    timer = threading.Timer(2, lambda: os.kill(os.getpid(), signal.SIGINT))
-                    timer.start()
                 started = time.monotonic()
                 command = [sys.executable, __file__, "--fixture", mode, str(child_root), str(ready_delay)]
                 original_refresh = runner.TestProcessOwnership.refresh
@@ -257,11 +254,14 @@ class ProcessCleanupTests(unittest.TestCase):
                 acknowledged = False
                 draining = False
                 def refresh(ownership, **kwargs):
-                    nonlocal acknowledged
+                    nonlocal acknowledged, timer
                     owned = original_refresh(ownership, **kwargs)
                     if not acknowledged and not draining:
                         acknowledged = release_observed_fixture(
                             child_root, owned, include_grandchild=mode == "success-session-tree")
+                        if acknowledged and interrupt and timer is None:
+                            timer = threading.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGINT))
+                            timer.start()
                     return owned
                 def drain(ownership, process):
                     nonlocal draining
@@ -1504,10 +1504,186 @@ int main(int argc, char **argv) {
                         process.wait(timeout=2)
 
 
+_SLOW_TEST_WEIGHTS = {
+    "ProcessCleanupTests.test_timeout_escalates_for_term_ignoring_child": 5.5,
+    "ReviewRegressionTests.test_initial_missing_metadata_times_out_and_reaps_term_ignoring_child": 5.2,
+    "LinuxThreadGroupTests.test_native_zombie_leader_with_live_worker_is_killed_and_reaped": (
+        4.5 if sys.platform.startswith("linux") else 0.0
+    ),
+    "ReviewRegressionTests.test_initial_keyboard_interrupt_reaps_direct_child": 3.7,
+    "ReviewRegressionTests.test_initial_metadata_exception_reaps_direct_child": 3.3,
+    "ProcessCleanupTests.test_success_after_delayed_readiness_drains_observed_children": 3.2,
+    "ProcessCleanupTests.test_timeout_retains_observed_child_after_it_starts_a_separate_session": 2.4,
+    "ProcessCleanupTests.test_timeout_drains_separate_child_group_after_parent_exits_on_term": 2.3,
+    "ProcessCleanupTests.test_failure_drains_lingering_child_and_preserves_exit_code": 1.5,
+    "NestedProcessCleanupTests.test_outer_observation_defers_unknown_orphan_until_inner_owner_drains": 1.3,
+    "ProcessCleanupTests.test_success_drains_lingering_child_without_touching_sentinel": 1.0,
+    "ProcessCleanupTests.test_success_drains_observed_child_session_and_its_grandchild": 1.0,
+    "ProcessCleanupTests.test_success_allows_and_drains_a_separate_session": 1.0,
+    "ProcessCleanupTests.test_sigint_drains_children_and_preserves_exit_status": 0.9,
+    "DarwinNativeSignalTests.test_wrong_generation_survives_then_matching_identity_kills_and_reaps": (
+        0.5 if sys.platform == "darwin" else 0.0
+    ),
+    "DarwinNativeSignalTests.test_wrong_generation_survives_then_matching_identity_terms_and_reaps": (
+        0.5 if sys.platform == "darwin" else 0.0
+    ),
+    "AnchorSemanticsTests.test_waitid_observes_exit_repeatedly_without_reaping_session_anchor": 0.4,
+}
+
+
+def _iter_test_ids(suite):
+    prefix = f"{__name__}."
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from _iter_test_ids(item)
+        else:
+            test_id = item.id()
+            yield test_id[len(prefix):] if test_id.startswith(prefix) else test_id
+
+
+def _run_worker(summary_path: str, test_ids: list[str]) -> int:
+    suite = unittest.defaultTestLoader.loadTestsFromNames(test_ids, module=sys.modules[__name__])
+    result = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
+    payload = {
+        "testsRun": result.testsRun,
+        "skipped": len(result.skipped),
+        "failures": len(result.failures),
+        "errors": len(result.errors),
+        "ok": result.wasSuccessful(),
+    }
+    target = Path(summary_path)
+    pending = target.with_suffix(".tmp")
+    pending.write_text(json.dumps(payload), encoding="utf-8")
+    pending.replace(target)
+    return 0 if result.wasSuccessful() else 1
+
+
+def _terminate_workers(processes: list[subprocess.Popen]) -> None:
+    for proc in processes:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+    deadline = time.monotonic() + 3
+    for proc in processes:
+        if proc.poll() is None:
+            remaining = max(0.0, deadline - time.monotonic())
+            try:
+                proc.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=2)
+
+
+def _run_parallel_suite() -> int:
+    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
+    all_ids = list(_iter_test_ids(suite))
+    worker_count = min(6, len(all_ids))
+    buckets: list[list[str]] = [[] for _ in range(worker_count)]
+    loads = [0.0] * worker_count
+    ordered = sorted(all_ids, key=lambda tid: (-_SLOW_TEST_WEIGHTS.get(tid, 0.01), tid))
+    for tid in ordered:
+        idx = min(range(worker_count), key=loads.__getitem__)
+        buckets[idx].append(tid)
+        loads[idx] += _SLOW_TEST_WEIGHTS.get(tid, 0.01)
+
+    started = time.monotonic()
+    cancelled: list[int] = []
+    processes: list[subprocess.Popen] = []
+
+    def on_signal(signum, _frame):
+        cancelled.append(signum)
+        raise KeyboardInterrupt
+
+    previous_handlers = {sig: signal.signal(sig, on_signal) for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)}
+    try:
+        with tempfile.TemporaryDirectory(prefix="codexbar-cleanup-workers-") as scratch:
+            scratch_root = Path(scratch)
+            workers = []
+            handles = []
+            py_flags = ["-B"] if sys.flags.dont_write_bytecode else []
+            try:
+                for idx, bucket in enumerate(buckets):
+                    if not bucket:
+                        continue
+                    summary_file = scratch_root / f"worker-{idx}.json"
+                    out_path = scratch_root / f"worker-{idx}.stdout"
+                    err_path = scratch_root / f"worker-{idx}.stderr"
+                    out_fh = out_path.open("w", encoding="utf-8")
+                    err_fh = err_path.open("w", encoding="utf-8")
+                    handles.extend((out_fh, err_fh))
+                    proc = subprocess.Popen(
+                        [sys.executable, *py_flags, __file__, "--worker", str(summary_file), *bucket],
+                        stdout=out_fh,
+                        stderr=err_fh,
+                        start_new_session=True,
+                    )
+                    processes.append(proc)
+                    workers.append((proc, summary_file, out_path, err_path, len(bucket)))
+                for proc, *_ in workers:
+                    proc.wait()
+            finally:
+                _terminate_workers(processes)
+                for fh in handles:
+                    fh.close()
+
+            total_ran = 0
+            total_skipped = 0
+            failed = False
+            for proc, summary_file, out_path, err_path, expected_count in workers:
+                out_text = out_path.read_text(encoding="utf-8")
+                if out_text:
+                    sys.stdout.write(out_text)
+                    sys.stdout.flush()
+                worker_failed = proc.returncode != 0 or not summary_file.exists()
+                if not worker_failed:
+                    summary = json.loads(summary_file.read_text(encoding="utf-8"))
+                    total_ran += summary["testsRun"]
+                    total_skipped += summary["skipped"]
+                    if not summary["ok"] or summary["testsRun"] != expected_count:
+                        worker_failed = True
+                if worker_failed:
+                    failed = True
+                    err_text = err_path.read_text(encoding="utf-8")
+                    if err_text:
+                        sys.stderr.write(err_text)
+                        sys.stderr.flush()
+            elapsed = time.monotonic() - started
+            if total_ran != len(all_ids):
+                failed = True
+                print(
+                    f"Expected {len(all_ids)} tests, but workers reported {total_ran}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            print(f"\n----------------------------------------------------------------------", file=sys.stderr)
+            print(f"Ran {total_ran} tests in {elapsed:.3f}s\n", file=sys.stderr)
+            if failed:
+                print("FAILED", file=sys.stderr, flush=True)
+                return 1
+            suffix = f" (skipped={total_skipped})" if total_skipped else ""
+            print(f"OK{suffix}", file=sys.stderr, flush=True)
+            return 0
+    except KeyboardInterrupt:
+        _terminate_workers(processes)
+        return 128 + (cancelled[-1] if cancelled else signal.SIGINT)
+    finally:
+        for sig, handler in previous_handlers.items():
+            signal.signal(sig, handler)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--fixture":
         fixture(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 0)
     elif len(sys.argv) > 1 and sys.argv[1] == "--nested-fixture":
         nested_fixture(sys.argv[2])
+    elif len(sys.argv) > 1 and sys.argv[1] == "--worker":
+        raise SystemExit(_run_worker(sys.argv[2], sys.argv[3:]))
+    elif len(sys.argv) == 1 and os.environ.get("CODEXBAR_SERIAL_TESTS") != "1":
+        raise SystemExit(_run_parallel_suite())
     else:
         unittest.main()
