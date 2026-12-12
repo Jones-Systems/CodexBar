@@ -957,7 +957,7 @@ struct SettingsStoreTests {
     }
 
     @Test
-    func `codex spark usage visibility defaults on persists and refreshes only menus`() async throws {
+    func `codex spark usage visibility defaults on persists and refreshes only menus`() throws {
         let suite = "SettingsStoreTests-codex-spark-usage-visible"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -975,7 +975,6 @@ struct SettingsStoreTests {
             menuDidChange.set()
         }
         store.codexSparkUsageVisible = false
-        try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(store.backgroundWorkSettingsRevision == backgroundRevision)
         #expect(menuDidChange.get())
 
@@ -986,7 +985,7 @@ struct SettingsStoreTests {
     }
 
     @Test
-    func `menu observation token updates on defaults change`() async throws {
+    func `menu observation token updates on defaults change`() throws {
         let suite = "SettingsStoreTests-observation-defaults"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1005,13 +1004,12 @@ struct SettingsStoreTests {
         }
 
         store.statusChecksEnabled.toggle()
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == true)
     }
 
     @Test
-    func `menu observation token updates on cost summary display style changes`() async throws {
+    func `menu observation token updates on cost summary display style changes`() throws {
         let suite = "SettingsStoreTests-observation-cost-summary-display-style"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1030,13 +1028,12 @@ struct SettingsStoreTests {
         }
 
         store.costSummaryDisplayStyle = .costSubmenu
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == true)
     }
 
     @Test
-    func `menu observation token ignores merged switcher selection churn`() async throws {
+    func `menu observation token ignores merged switcher selection churn`() throws {
         let suite = "SettingsStoreTests-observation-switcher-selection"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1056,13 +1053,12 @@ struct SettingsStoreTests {
 
         store.selectedMenuProvider = .claude
         store.mergedMenuLastSelectedWasOverview.toggle()
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == false)
     }
 
     @Test
-    func `menu observation token updates on per-window quota threshold changes`() async throws {
+    func `menu observation token updates on per-window quota threshold changes`() throws {
         let suite = "SettingsStoreTests-observation-quota-threshold-windows"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1072,10 +1068,7 @@ struct SettingsStoreTests {
             userDefaults: defaults,
             configStore: configStore)
 
-        func expectObservation(
-            for window: QuotaWarningWindow,
-            thresholds: [Int]) async
-        {
+        func expectObservation(for window: QuotaWarningWindow, thresholds: [Int]) {
             let didChange = ObservationFlag()
             withObservationTracking {
                 _ = store.menuObservationToken
@@ -1084,17 +1077,16 @@ struct SettingsStoreTests {
             }
 
             store.setQuotaWarningThresholds(window, thresholds: thresholds)
-            try? await Task.sleep(nanoseconds: 50_000_000)
 
             #expect(didChange.get() == true)
         }
 
-        await expectObservation(for: .session, thresholds: [70, 30])
-        await expectObservation(for: .weekly, thresholds: [80, 40])
+        expectObservation(for: .session, thresholds: [70, 30])
+        expectObservation(for: .weekly, thresholds: [80, 40])
     }
 
     @Test
-    func `quota warning threshold setters ignore unchanged values`() async throws {
+    func `quota warning threshold setters ignore unchanged values`() throws {
         let suite = "SettingsStoreTests-observation-quota-threshold-noop"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1113,13 +1105,12 @@ struct SettingsStoreTests {
         }
 
         store.setQuotaWarningThresholds(.session, thresholds: [70, 30])
-        try await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == false)
     }
 
     @Test
-    func `menu observation token updates on workday display changes`() async throws {
+    func `menu observation token updates on workday display changes`() throws {
         let suite = "SettingsStoreTests-observation-weekly-progress-work-days"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1129,7 +1120,7 @@ struct SettingsStoreTests {
             userDefaults: defaults,
             configStore: configStore)
 
-        func expectObservation(_ update: () -> Void) async {
+        func expectObservation(_ update: () -> Void) {
             let didChange = ObservationFlag()
             withObservationTracking {
                 _ = store.menuObservationToken
@@ -1137,16 +1128,15 @@ struct SettingsStoreTests {
                 didChange.set()
             }
             update()
-            try? await Task.sleep(nanoseconds: 50_000_000)
             #expect(didChange.get() == true)
         }
 
-        await expectObservation { store.weeklyProgressWorkDays = 5 }
-        await expectObservation { store.workdayTickAppearance = .highContrast }
+        expectObservation { store.weeklyProgressWorkDays = 5 }
+        expectObservation { store.workdayTickAppearance = .highContrast }
     }
 
     @Test
-    func `config backed settings trigger observation`() async throws {
+    func `config backed settings trigger observation`() throws {
         let suite = "SettingsStoreTests-observation-config"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1165,13 +1155,12 @@ struct SettingsStoreTests {
         }
 
         store.codexCookieSource = .manual
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == true)
     }
 
     @Test
-    func `menu observation token updates on codex active source change`() async throws {
+    func `menu observation token updates on codex active source change`() throws {
         let suite = "SettingsStoreTests-observation-codex-active-source"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -1190,7 +1179,6 @@ struct SettingsStoreTests {
         }
 
         store.codexActiveSource = .liveSystem
-        try? await Task.sleep(nanoseconds: 50_000_000)
 
         #expect(didChange.get() == true)
     }
