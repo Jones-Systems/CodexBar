@@ -186,7 +186,6 @@ extension CostUsageStore {
                     rowCount: previous.rowCounts[path] ?? 0,
                     canReuseRows: canReuseStoredRows),
                 calendar: calendar,
-                encoder: encoder,
                 recorder: recorder)
             persistedFiles += 1
             Self.saveCycleCheckpointForTesting?(persistedFiles)
@@ -892,9 +891,9 @@ extension CostUsageStore {
         usage: CostUsageFileUsage,
         baseline: PersistedFileBaseline,
         calendar: Calendar,
-        encoder: JSONEncoder,
         recorder: CostUsageStoreReadWorkRecorder?) -> [CostUsageStoreDayAggregate]
     {
+        let encoder = self.jsonEncoder
         let sourceSnapshots = usage.codexTokenSnapshots ?? []
         let sourceRows = usage.codexRows ?? []
         let snapshotCount = sourceSnapshots.count
