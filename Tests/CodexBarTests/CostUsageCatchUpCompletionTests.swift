@@ -168,9 +168,9 @@ struct CostUsageCatchUpCompletionTests {
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let iso = env.isoString(for: day)
         let corpusSize = 600
+        let directory = try env.codexSessionDirectory(day: day)
         for index in 0..<corpusSize {
-            _ = try env.writeCodexSessionFile(
-                day: day,
+            _ = try directory.seed(
                 filename: String(format: "identity-%04d.jsonl", index),
                 contents: [
                     #"{"type":"session_meta","timestamp":"\#(iso)","payload":{"session_id":"identity-\#(index)"}}"#,
@@ -352,11 +352,9 @@ struct CostUsageCatchUpCompletionTests {
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
             .sorted()
+        let directory = try env.codexSessionDirectory(day: day)
         let pendingPaths = try (0..<600).map { index in
-            try env.writeCodexSessionFile(
-                day: day,
-                filename: "queued-\(index).jsonl",
-                contents: "").standardizedFileURL.path
+            try directory.seed(filename: "queued-\(index).jsonl", contents: "").standardizedFileURL.path
         }
         let store = CostUsageStore(cacheRoot: env.cacheRoot)
         var metadata = await store.fetchMetadata()

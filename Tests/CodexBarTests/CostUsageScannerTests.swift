@@ -1260,31 +1260,16 @@ struct CostUsageTestEnvironment {
     }
 
     func writeCodexSessionFile(day: Date, filename: String, contents: String) throws -> URL {
-        let url = try self.codexSessionFileURL(day: day, filename: filename)
+        let url = try self.codexSessionDirectory(day: day).fileURL(filename)
         try contents.write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 
     func seedCodexSessionFile(day: Date, filename: String, contents: String) throws -> URL {
-        let url = try self.codexSessionFileURL(day: day, filename: filename)
-        // Initial corpus files have no readers until setup returns; no atomic publication or fsync is needed.
-        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)
-        guard descriptor >= 0 else {
-            let code = errno
-            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
-        }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        do {
-            try handle.write(contentsOf: Data(contents.utf8))
-            try handle.close()
-        } catch {
-            try? handle.close()
-            throw error
-        }
-        return url
+        try self.codexSessionDirectory(day: day).seed(filename: filename, contents: contents)
     }
 
-    private func codexSessionFileURL(day: Date, filename: String) throws -> URL {
+    func codexSessionDirectory(day: Date) throws -> CodexSessionDirectory {
         let comps = Calendar.current.dateComponents([.year, .month, .day], from: day)
         let y = String(format: "%04d", comps.year ?? 1970)
         let m = String(format: "%02d", comps.month ?? 1)
@@ -1295,8 +1280,34 @@ struct CostUsageTestEnvironment {
             .appendingPathComponent(m, isDirectory: true)
             .appendingPathComponent(d, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return CodexSessionDirectory(root: dir)
+    }
 
-        return dir.appendingPathComponent(filename, isDirectory: false)
+    struct CodexSessionDirectory {
+        fileprivate let root: URL
+
+        fileprivate func fileURL(_ filename: String) -> URL {
+            self.root.appendingPathComponent(filename, isDirectory: false)
+        }
+
+        func seed(filename: String, contents: String) throws -> URL {
+            let url = self.fileURL(filename)
+            // Initial corpus files have no readers until setup returns; no atomic publication or fsync is needed.
+            let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)
+            guard descriptor >= 0 else {
+                let code = errno
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            }
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            do {
+                try handle.write(contentsOf: Data(contents.utf8))
+                try handle.close()
+            } catch {
+                try? handle.close()
+                throw error
+            }
+            return url
+        }
     }
 
     func writeClaudeProjectFile(relativePath: String, contents: String) throws -> URL {
