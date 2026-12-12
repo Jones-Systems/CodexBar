@@ -86,7 +86,7 @@ struct ShellCommandLocatorProcessTests {
                     if allReady {
                         break
                     }
-                    usleep(10_000)
+                    usleep(10000)
                 }
             })
         let elapsed = Date().timeIntervalSince(start)

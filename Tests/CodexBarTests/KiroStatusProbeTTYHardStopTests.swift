@@ -51,7 +51,7 @@ extension KiroStatusProbeTests {
                         try? KiroProcessTestSupport.touch(preKillSnapshotTriggerFile)
                         let deadline = Date().addingTimeInterval(5)
                         while KiroProcessTestSupport.readPID(from: lateChildPIDFile) == nil, Date() < deadline {
-                            usleep(10_000)
+                            usleep(10000)
                         }
                     } operation: {
                         try TTYCommandRunner().run(
