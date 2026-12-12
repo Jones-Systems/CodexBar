@@ -40,17 +40,18 @@ struct KeychainPromptSafetyAuditTests {
     @Test
     func `interactive keychain prompt test paths use test doubles`() throws {
         let promptLiteral = "allowKeychainPrompt: true"
+        let promptNeedle = Data(promptLiteral.utf8)
         let testFiles = try Self.swiftTestFiles(excludingSelf: true)
-        let promptCallSites = try testFiles.flatMap { file in
-            try Self.lines(in: file)
-                .enumerated()
-                .filter { _, line in line.contains(promptLiteral) }
-                .map { lineNumber, _ in PromptCallSite(file: file, lineNumber: lineNumber + 1) }
+        var promptCallSites: [(callSite: PromptCallSite, lines: [Substring])] = []
+        for file in testFiles where file.data.range(of: promptNeedle) != nil {
+            let lines = try Self.decodeUTF8(file.data).split(separator: "\n", omittingEmptySubsequences: false)
+            for (lineNumber, line) in lines.enumerated() where line.contains(promptLiteral) {
+                promptCallSites.append((PromptCallSite(file: file.url, lineNumber: lineNumber + 1), lines))
+            }
         }
 
         #expect(promptCallSites.isEmpty == false)
-        for callSite in promptCallSites {
-            let lines = try Self.lines(in: callSite.file)
+        for (callSite, lines) in promptCallSites {
             let usesScopedKeychainDouble = Self.hasOpenKeychainTestDouble(lines: lines, before: callSite.lineNumber)
             let failureMessage = "\(callSite.file.path):\(callSite.lineNumber) has \(promptLiteral) "
                 + "without an enclosing keychain test double"
@@ -126,27 +127,29 @@ struct KeychainPromptSafetyAuditTests {
 
     @Test
     func `tests do not call Security item APIs outside this source audit`() throws {
+        let sharedPrefix = Data("SecItem".utf8)
         let securityItemCalls = ["SecItemCopyMatching", "SecItemUpdate", "SecItemAdd", "SecItemDelete"]
         let offenders = try Self.swiftTestFiles(excludingSelf: true).filter { file in
-            let text = try Self.readFile(file)
+            guard file.data.range(of: sharedPrefix) != nil else { return false }
+            let text = try Self.decodeUTF8(file.data)
             return securityItemCalls.contains(where: text.contains)
         }
 
-        #expect(offenders.isEmpty, "Unexpected direct Security item access in tests: \(offenders.map(\.path))")
+        #expect(offenders.isEmpty, "Unexpected direct Security item access in tests: \(offenders.map(\.url.path))")
     }
 
     @Test
     func `production source routes Security item APIs through the test safety gateway`() throws {
+        let sharedPrefix = Data("SecItem".utf8)
         let securityItemCalls = ["SecItemCopyMatching", "SecItemUpdate", "SecItemAdd", "SecItemDelete"]
-        let offenders = try Self.swiftFiles(
-            under: Self.repoRoot().appendingPathComponent("Sources", isDirectory: true))
-            .filter { file in
-                guard !file.path.hasSuffix("Sources/CodexBarCore/KeychainSecurity.swift") else { return false }
-                let text = try Self.readFile(file)
-                return securityItemCalls.contains(where: text.contains)
-            }
+        let offenders = try Self.sourceSwiftFiles().filter { file in
+            guard !file.url.path.hasSuffix("Sources/CodexBarCore/KeychainSecurity.swift") else { return false }
+            guard file.data.range(of: sharedPrefix) != nil else { return false }
+            let text = try Self.decodeUTF8(file.data)
+            return securityItemCalls.contains(where: text.contains)
+        }
 
-        #expect(offenders.isEmpty, "Security item access bypasses KeychainSecurity: \(offenders.map(\.path))")
+        #expect(offenders.isEmpty, "Security item access bypasses KeychainSecurity: \(offenders.map(\.url.path))")
     }
 
     @Test
@@ -183,16 +186,32 @@ struct KeychainPromptSafetyAuditTests {
             "Sources/CodexBarCore/KeychainNoUIQuery.swift",
             "Sources/CodexBarCore/KeychainSecurity.swift",
         ]
-        let offenders = try Self.swiftFiles(
-            under: Self.repoRoot().appendingPathComponent("Sources", isDirectory: true))
-            .filter { file in
-                guard !allowedFiles.contains(where: file.path.hasSuffix) else { return false }
-                let text = try Self.readFile(file)
-                guard text.contains("dlsym") else { return false }
-                return text.contains("\"Sec") || text.contains("Security.framework")
+        let dlsymNeedle = Data("dlsym".utf8)
+        let secLiteralNeedle = Data("\"Sec".utf8)
+        let securityFrameworkNeedle = Data("Security.framework".utf8)
+        let offenders = try Self.sourceSwiftFiles().filter { file in
+            guard !allowedFiles.contains(where: file.url.path.hasSuffix) else { return false }
+            guard file.data.range(of: dlsymNeedle) != nil else { return false }
+            guard file.data.range(of: secLiteralNeedle) != nil
+                || file.data.range(of: securityFrameworkNeedle) != nil
+            else {
+                return false
             }
+            let text = try Self.decodeUTF8(file.data)
+            guard text.contains("dlsym") else { return false }
+            return text.contains("\"Sec") || text.contains("Security.framework")
+        }
 
-        #expect(offenders.isEmpty, "Unaudited dlsym-resolved Security access: \(offenders.map(\.path))")
+        #expect(offenders.isEmpty, "Unaudited dlsym-resolved Security access: \(offenders.map(\.url.path))")
+    }
+
+    private static let cachedSourceSwiftFiles: Result<[CachedSwiftFile], any Error> = Result {
+        try Self.loadSwiftFiles(under: Self.repoRoot().appendingPathComponent("Sources", isDirectory: true))
+    }
+
+    private static let cachedTestSwiftFiles: Result<[CachedSwiftFile], any Error> = Result {
+        try Self.loadSwiftFiles(
+            under: Self.repoRoot().appendingPathComponent("Tests/CodexBarTests", isDirectory: true))
     }
 
     private static func repoRoot() -> URL {
@@ -210,29 +229,39 @@ struct KeychainPromptSafetyAuditTests {
         try String(contentsOf: url, encoding: .utf8)
     }
 
+    private static func decodeUTF8(_ data: Data) throws -> String {
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return text
+    }
+
     private static func lines(in url: URL) throws -> [Substring] {
         try self.readFile(url).split(separator: "\n", omittingEmptySubsequences: false)
     }
 
-    private static func swiftTestFiles(excludingSelf: Bool = false) throws -> [URL] {
-        let testsRoot = self.repoRoot().appendingPathComponent("Tests/CodexBarTests", isDirectory: true)
-        return try self.swiftFiles(under: testsRoot).filter { file in
-            !(excludingSelf && file.path.hasSuffix("Tests/CodexBarTests/KeychainPromptSafetyAuditTests.swift"))
+    private static func sourceSwiftFiles() throws -> [CachedSwiftFile] {
+        try self.cachedSourceSwiftFiles.get()
+    }
+
+    private static func swiftTestFiles(excludingSelf: Bool = false) throws -> [CachedSwiftFile] {
+        try self.cachedTestSwiftFiles.get().filter { file in
+            !(excludingSelf && file.url.path.hasSuffix("Tests/CodexBarTests/KeychainPromptSafetyAuditTests.swift"))
         }
     }
 
-    private static func swiftFiles(under root: URL) throws -> [URL] {
+    private static func loadSwiftFiles(under root: URL) throws -> [CachedSwiftFile] {
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles])
         else { return [] }
 
-        var files: [URL] = []
+        var files: [CachedSwiftFile] = []
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             let values = try file.resourceValues(forKeys: [.isRegularFileKey])
             if values.isRegularFile == true {
-                files.append(file)
+                files.append(CachedSwiftFile(url: file, data: try Data(contentsOf: file)))
             }
         }
         return files
@@ -305,6 +334,11 @@ struct KeychainPromptSafetyAuditTests {
             }
         }
         return sawOpeningBrace && balance > 0
+    }
+
+    private struct CachedSwiftFile: Sendable {
+        let url: URL
+        let data: Data
     }
 
     private struct PromptCallSite {

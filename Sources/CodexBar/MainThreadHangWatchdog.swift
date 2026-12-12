@@ -48,9 +48,11 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
 
     private let logger = CodexBarLog.logger(LogCategories.app)
     private let pingInterval: TimeInterval
+    private let tracePollInterval: TimeInterval
     private let hangThreshold: TimeInterval
     private let sampleThreshold: TimeInterval
     private let sampleCooldown: TimeInterval
+    private let now: @Sendable () -> Date
     private let sampleCaptureOverride: (@Sendable () -> String?)?
     private let schedulePing: @Sendable (@escaping @Sendable () -> Void) -> Void
     private let lock = NSLock()
@@ -70,18 +72,22 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
 
     init(
         pingInterval: TimeInterval = 0.025,
+        tracePollInterval: TimeInterval = 0.025,
         hangThreshold: TimeInterval = 0.15,
         sampleThreshold: TimeInterval = 2.0,
         sampleCooldown: TimeInterval = 300,
+        now: @escaping @Sendable () -> Date = Date.init,
         sampleCaptureOverride: (@Sendable () -> String?)? = nil,
         schedulePing: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = { response in
             DispatchQueue.main.async(execute: response)
         })
     {
         self.pingInterval = pingInterval
+        self.tracePollInterval = tracePollInterval
         self.hangThreshold = hangThreshold
         self.sampleThreshold = sampleThreshold
         self.sampleCooldown = sampleCooldown
+        self.now = now
         self.sampleCaptureOverride = sampleCaptureOverride
         self.schedulePing = schedulePing
     }
@@ -174,7 +180,7 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
                     sampleFile = file
                 }
             }
-            Thread.sleep(forTimeInterval: 0.025)
+            Thread.sleep(forTimeInterval: self.tracePollInterval)
         }
         guard let respondedAt = box.respondedAt else { return }
         let duration = self.elapsedSeconds(from: pingSentAt, to: respondedAt)
@@ -198,7 +204,7 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
     }
 
     private func captureSampleIfAllowed() -> SampleCaptureResult {
-        let now = Date()
+        let now = self.now()
         let shouldCapture = self.lock.withLock {
             if self.lastSampleAt.map({ now.timeIntervalSince($0) < self.sampleCooldown }) ?? false {
                 return false
@@ -232,7 +238,7 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
 
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withFullDate, .withTime]
-        let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let stamp = formatter.string(from: self.now()).replacingOccurrences(of: ":", with: "-")
         let file = directory.appendingPathComponent("hang-sample-\(stamp).txt")
 
         let process = Process()
@@ -278,9 +284,10 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
 
     #if DEBUG
     func traceHangForTesting(
-        responseDelay: TimeInterval,
+        responseDelay: TimeInterval = 0,
         waitForSampleAttempt: Bool = false,
-        responseBeforeTrace: Bool = false)
+        responseBeforeTrace: Bool = false,
+        waitForResponseSignal: DispatchSemaphore? = nil)
     {
         self.lock.withLock {
             self.isRunning = true
@@ -299,7 +306,12 @@ final class MainThreadHangWatchdog: @unchecked Sendable {
                 box.markResponded()
             }
         }
-        if responseBeforeTrace {
+        if let waitForResponseSignal {
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = waitForResponseSignal.wait(timeout: .now() + 5)
+                box.markResponded()
+            }
+        } else if responseBeforeTrace {
             Thread.sleep(forTimeInterval: responseDelay)
             box.markResponded()
         } else if waitForSampleAttempt {

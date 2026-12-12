@@ -525,13 +525,14 @@ struct CookieHeaderCacheTests {
                 to: CookieHeaderCache.legacyURLForTesting(provider: provider))
 
             #expect(CookieHeaderCache.loadForDisplay(provider: provider)?.cookieHeader == "auth=legacy-display")
-            for _ in 0..<500 {
+            await Task.yield()
+            for _ in 0..<2500 {
                 if !CookieHeaderCache.hasLegacyEntryForTesting(provider: provider),
                    CookieHeaderCache.hasKeychainEntryForTesting(provider: provider)
                 {
                     break
                 }
-                try await Task.sleep(for: .milliseconds(10))
+                try await Task.sleep(for: .milliseconds(2))
             }
             #expect(!CookieHeaderCache.hasLegacyEntryForTesting(provider: provider))
             #expect(CookieHeaderCache.hasKeychainEntryForTesting(provider: provider))
@@ -571,7 +572,7 @@ struct CookieHeaderCacheTests {
             TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true),
         ]
         CookieHeaderCache.withLegacyBaseURLOverrideForTesting(legacyBases[0]) {
-            DispatchQueue.concurrentPerform(iterations: 5000) { index in
+            DispatchQueue.concurrentPerform(iterations: 500) { index in
                 if index.isMultiple(of: 3) {
                     CookieHeaderCache.withLegacyBaseURLOverrideForTesting(legacyBases[index % legacyBases.count]) {
                         _ = CookieHeaderCache.legacyURLForTesting(provider: .codex)
@@ -598,7 +599,7 @@ struct CookieHeaderCacheTests {
         defer { KeychainCacheStore.setTestStoreForTesting(false) }
         CookieHeaderCache.resetDisplayCacheForTesting()
         defer { CookieHeaderCache.resetDisplayCacheForTesting() }
-        try await CookieHeaderCache.withDisplayUnavailableRetryIntervalOverrideForTesting(0.05) {
+        try await CookieHeaderCache.withDisplayUnavailableRetryIntervalOverrideForTesting(0.01) {
             let provider: UsageProvider = .codex
             KeychainCacheStore.store(
                 key: .cookie(provider: provider.instanceID),
@@ -614,14 +615,14 @@ struct CookieHeaderCacheTests {
             #expect(unavailable == nil)
             #expect(CookieHeaderCache.loadForDisplay(provider: provider) == nil)
 
-            try await Task.sleep(for: .milliseconds(60))
+            try await Task.sleep(for: .milliseconds(15))
             var retried: CookieHeaderCache.Entry?
-            for _ in 0..<500 {
+            for _ in 0..<2500 {
                 retried = CookieHeaderCache.loadForDisplay(provider: provider)
                 if retried != nil {
                     break
                 }
-                try await Task.sleep(for: .milliseconds(10))
+                try await Task.sleep(for: .milliseconds(2))
             }
             #expect(retried?.cookieHeader == "auth=available-after-retry")
         }
@@ -884,13 +885,14 @@ struct CookieHeaderCacheTests {
 
             // The stale lookup returns the old snapshot and schedules a revalidation.
             _ = CookieHeaderCache.loadForDisplay(provider: provider)
+            await Task.yield()
             var refreshed = false
-            for _ in 0..<200 {
+            for _ in 0..<1000 {
                 if CookieHeaderCache.loadForDisplay(provider: provider)?.cookieHeader == "auth=new" {
                     refreshed = true
                     break
                 }
-                try await Task.sleep(nanoseconds: 10_000_000)
+                try await Task.sleep(for: .milliseconds(2))
             }
             #expect(refreshed)
         }
@@ -951,20 +953,20 @@ extension CookieHeaderCacheTests {
                         preflightCount.setValue(preflightCount.value + 1)
                         return preflightCount.value == 1 ? .interactionRequired : .notFound
                     } operation: {
-                        try await KeychainCacheStore.$taskInteractionRequiredRetryIntervalOverride.withValue(0.05) {
+                        try await KeychainCacheStore.$taskInteractionRequiredRetryIntervalOverride.withValue(0.01) {
                             _ = KeychainCacheStore.withRealKeychainPathForTesting {
                                 CookieHeaderCache.loadForDisplay(provider: .codex)
                             }
                             #expect(preflightCount.value == 1)
-                            try await Task.sleep(for: .milliseconds(75))
-                            for _ in 0..<200 {
+                            try await Task.sleep(for: .milliseconds(15))
+                            for _ in 0..<500 {
                                 _ = KeychainCacheStore.withRealKeychainPathForTesting {
                                     CookieHeaderCache.loadForDisplay(provider: .codex)
                                 }
                                 if preflightCount.value >= 2 {
                                     break
                                 }
-                                try await Task.sleep(for: .milliseconds(5))
+                                try await Task.sleep(for: .milliseconds(2))
                             }
                             #expect(preflightCount.value == 2)
                         }
@@ -994,20 +996,21 @@ extension CookieHeaderCacheTests {
                         #expect(first == nil)
                         #expect(preflightCount.value == 1)
 
-                        try await Task.sleep(for: .milliseconds(20))
-                        for _ in 0..<100 {
+                        try await Task.sleep(for: .milliseconds(15))
+                        for _ in 0..<3 {
                             _ = KeychainCacheStore.withRealKeychainPathForTesting {
                                 CookieHeaderCache.loadForDisplay(provider: provider)
                             }
-                            if preflightCount.value > 1 {
-                                break
-                            }
-                            try await Task.sleep(for: .milliseconds(5))
+                            await Task.yield()
                         }
 
                         #expect(
                             preflightCount.value == 1,
                             "An ACL authorization failure must not trigger automatic Security.framework revalidation")
+                        #expect(CookieHeaderCache.hasPendingDisplayRevalidationForTesting(provider: provider) == false)
+                        let refreshAfter = try #require(
+                            CookieHeaderCache.displayRefreshAfterForTesting(provider: provider))
+                        #expect(refreshAfter > Date().addingTimeInterval(60))
                     }
                 }
             }

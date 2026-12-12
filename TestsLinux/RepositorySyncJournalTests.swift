@@ -112,26 +112,43 @@ struct RepositorySyncJournalTests {
 
     @Test
     func `unknown records and tombstones are retained at capacity`() async throws {
+        struct SeededJournalContents: Encodable {
+            let version: Int
+            let records: [RepositorySyncRecord]
+        }
+
         let directory = try repositorySyncDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let journal = try RepositorySyncJournal(directory: directory, createNew: true)
-        var original: RepositorySyncPlan?
-        for index in 0..<256 {
-            let plan = try self.plan(environment: "fixture-\(index)")
-            #expect(try await journal.reserve(plan))
-            if index == 0 {
-                original = plan
-                _ = try await journal.setState(.unknown, for: plan.operationID)
-            } else {
-                _ = try await journal.setState(.notApplied, for: plan.operationID)
-            }
+        _ = try RepositorySyncJournal(directory: directory, createNew: true)
+
+        var seededRecords: [RepositorySyncRecord] = []
+        seededRecords.reserveCapacity(254)
+        for index in 2..<256 {
+            var record = try RepositorySyncRecord(plan: self.plan(environment: "fixture-\(index)"))
+            record.state = .notApplied
+            seededRecords.append(record)
         }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let seededData = try encoder.encode(SeededJournalContents(version: 1, records: seededRecords))
+        let journalURL = directory.appendingPathComponent("operations.json")
+        try seededData.write(to: journalURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: journalURL.path)
+
+        let journal = try RepositorySyncJournal(directory: directory)
+        let original = try self.plan(environment: "fixture-0")
+        #expect(try await journal.reserve(original))
+        _ = try await journal.setState(.unknown, for: original.operationID)
+
+        let finalPlan = try self.plan(environment: "fixture-1")
+        #expect(try await journal.reserve(finalPlan))
+        _ = try await journal.setState(.notApplied, for: finalPlan.operationID)
+
         await #expect(throws: RepositorySyncError.journalCapacity) {
             try await journal.reserve(self.plan(environment: "overflow"))
         }
-        let retained = try #require(original)
-        #expect(try await journal.record(retained.operationID)?.state == .unknown)
-        #expect(try await !journal.reserve(retained))
+        #expect(try await journal.record(original.operationID)?.state == .unknown)
+        #expect(try await !journal.reserve(original))
     }
 
     @Test

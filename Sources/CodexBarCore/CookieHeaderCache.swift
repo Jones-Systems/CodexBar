@@ -981,6 +981,22 @@ extension CookieHeaderCache {
         DisplaySnapshot(entry: entry, refreshAfter: KeychainCacheStore.interactionRequiredRetryDate(for: key) ?? Date())
     }
 
+    #if DEBUG
+    static func displayRefreshAfterForTesting(provider: UsageProvider, scope: Scope? = nil) -> Date? {
+        let key = self.key(for: provider, scope: scope)
+        self.displayCacheLock.lock()
+        defer { self.displayCacheLock.unlock() }
+        return self.displayCache[key]?.refreshAfter
+    }
+
+    static func hasPendingDisplayRevalidationForTesting(provider: UsageProvider, scope: Scope? = nil) -> Bool {
+        let key = self.key(for: provider, scope: scope)
+        self.displayCacheLock.lock()
+        defer { self.displayCacheLock.unlock() }
+        return self.displayRevalidationsInFlight.contains(key)
+    }
+    #endif
+
     private static func currentEntryMatches(
         _ expected: Entry?,
         provider: UsageProvider,

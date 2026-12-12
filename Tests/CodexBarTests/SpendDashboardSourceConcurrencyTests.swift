@@ -11,7 +11,8 @@ struct SpendDashboardSourceConcurrencyTests {
         let gate = SpendDashboardPendingLoads<CostUsageTokenSnapshot>()
         defer { gate.close() }
         let producer = Task {
-            try await Task.sleep(for: .seconds(2))
+            try await Self.waitUntil { gate.readinessWaiterCount == 1 }
+            try await Task.sleep(for: .milliseconds(25))
             return try await gate.load()
         }
 

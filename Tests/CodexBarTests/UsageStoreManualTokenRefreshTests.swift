@@ -74,20 +74,55 @@ private actor CompletionFlag {
 
 private actor TokenRefreshRecorder {
     private(set) var calls: [(provider: UsageProvider, force: Bool)] = []
+    private var waiters: [UUID: (targetCount: Int, continuation: CheckedContinuation<Bool, Never>)] = [:]
 
     func record(provider: UsageProvider, force: Bool) {
         self.calls.append((provider, force))
+        self.resumeSatisfiedWaiters()
     }
 
     func waitForCallCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.calls.count < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
+        if self.calls.count >= count {
+            return true
         }
-        return true
+        let waiterID = UUID()
+        let timeoutTask = Task {
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            self.timeoutWaiter(id: waiterID)
+        }
+        let matched = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if self.calls.count >= count {
+                    continuation.resume(returning: true)
+                } else if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else {
+                    self.waiters[waiterID] = (count, continuation)
+                }
+            }
+        } onCancel: {
+            Task { await self.timeoutWaiter(id: waiterID) }
+        }
+        timeoutTask.cancel()
+        return matched
+    }
+
+    private func resumeSatisfiedWaiters() {
+        let readyIDs = self.waiters.compactMap { id, waiter in
+            self.calls.count >= waiter.targetCount ? id : nil
+        }
+        for id in readyIDs {
+            if let waiter = self.waiters.removeValue(forKey: id) {
+                waiter.continuation.resume(returning: true)
+            }
+        }
+    }
+
+    private func timeoutWaiter(id: UUID) {
+        if let waiter = self.waiters.removeValue(forKey: id) {
+            waiter.continuation.resume(returning: false)
+        }
     }
 }
 
@@ -153,7 +188,7 @@ struct UsageStoreManualTokenRefreshTests {
             await completion.markCompleted()
         }
 
-        try? await Task.sleep(for: .milliseconds(50))
+        try? await Task.sleep(for: .milliseconds(10))
         #expect(await completion.isCompleted() == false)
 
         await scheduledGate.release()
@@ -199,7 +234,7 @@ struct UsageStoreManualTokenRefreshTests {
             await completion.markCompleted()
         }
 
-        try? await Task.sleep(for: .milliseconds(50))
+        try? await Task.sleep(for: .milliseconds(10))
         #expect(await completion.isCompleted() == false)
 
         await scheduledGate.release()
@@ -349,7 +384,7 @@ struct UsageStoreManualTokenRefreshTests {
         let didRunForcedFollowUp = await recorder.waitForCallCount(2)
         #expect(didRunForcedFollowUp)
         await store.tokenRefreshSequenceTask?.value
-        try? await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
 
         #expect(await recorder.calls.map(\.force) == [false, true])
         #expect(await recorder.calls.map(\.provider) == [.codex, .codex])
@@ -371,7 +406,7 @@ struct UsageStoreManualTokenRefreshTests {
 
         await gate.release()
         await store.tokenRefreshSequenceTask?.value
-        try? await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
 
         #expect(await gate.calls.count == 1)
         #expect(await gate.calls.map(\.force) == [true])
@@ -392,7 +427,7 @@ struct UsageStoreManualTokenRefreshTests {
 
         // Reopening the menu right after a forced scan must not start another one.
         store.scheduleForcedTokenRefresh()
-        try? await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         #expect(store.tokenRefreshSequenceTask == nil)
         #expect(store.pendingForcedTokenRefresh == false)
         #expect(await recorder.calls.count == 1)
@@ -449,7 +484,7 @@ struct UsageStoreManualTokenRefreshTests {
 
         await gate.release()
         await store.tokenRefreshSequenceTask?.value
-        try? await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
 
         #expect(await recorder.calls.map(\.force) == [true, false])
     }
@@ -486,22 +521,18 @@ struct UsageStoreManualTokenRefreshTests {
     }
 
     private static func makeStore(enabledProviders: Set<UsageProvider> = [.codex]) -> UsageStore {
-        let settings = testSettingsStore(suiteName: "UsageStoreManualTokenRefreshTests")
+        var config = testConfigWithAllProvidersDisabled()
+        for index in config.providers.indices {
+            guard let provider = config.providers[index].id.firstPartyProvider else { continue }
+            config.providers[index].enabled = enabledProviders.contains(provider)
+        }
+        let settings = testSettingsStore(suiteName: "UsageStoreManualTokenRefreshTests", config: config)
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
         settings.codexCookieSource = .off
         settings.providerDetectionCompleted = true
-
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: metadata,
-                enabled: enabledProviders.contains(provider))
-        }
 
         let root = TestFixtureScratch.root
             .appendingPathComponent("codexbar-tests", isDirectory: true)
@@ -511,11 +542,24 @@ struct UsageStoreManualTokenRefreshTests {
             "CODEX_HOME": root.appendingPathComponent(".codex", isDirectory: true).path,
             "XDG_CONFIG_HOME": root.appendingPathComponent(".config", isDirectory: true).path,
         ]
-        return UsageStore(
+        let store = UsageStore(
             fetcher: UsageFetcher(environment: environment),
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
             startupBehavior: .testing,
             environmentBase: environment)
+        store._test_codexCreditsLoaderOverride = {
+            CreditsSnapshot(remaining: 25, events: [], updatedAt: Date())
+        }
+        store._test_widgetSnapshotSaveOverride = { _ in }
+        if enabledProviders.contains(.codex) {
+            // Avoid the 250ms+ live-system Codex snapshot grace wait during credits enrichment
+            // while keeping Codex account identity unresolved so no remote credits fetch runs.
+            store.snapshots[.codex] = UsageSnapshot(
+                primary: nil,
+                secondary: nil,
+                updatedAt: Date(timeIntervalSinceNow: 3600))
+        }
+        return store
     }
 }
