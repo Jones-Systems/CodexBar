@@ -424,7 +424,7 @@ struct CodexUsageFetcherFallbackTests {
         throws -> String
     {
         let errorData = try JSONSerialization.data(withJSONObject: ["message": message])
-        let errorJSON = String(decoding: errorData, as: UTF8.self)
+        let errorJSON = String(bytes: errorData, encoding: .utf8) ?? "{}"
         let accountJSON =
             "\"result\":{\"account\":{\"type\":\"chatgpt\",\"email\":\"stub@example.com\"," +
             "\"planType\":\"prolite\"},\"requiresOpenaiAuth\":false}"
