@@ -29,9 +29,12 @@ struct CostUsageStoreScaleProofTests {
         }
 
         let bulkStarted = ContinuousClock.now
+        _ = await store.fetchMetadata()
+        try #require(await store.beginSaveTransaction())
         for fileIndex in 0..<1500 {
             let age = fileIndex % Self.windowDays
             guard let day = Self.dayString(daysAgo: age, calendar: calendar, reference: reference) else {
+                _ = await store.rollbackSaveTransaction()
                 Issue.record("failed to build day string")
                 return
             }
@@ -48,6 +51,7 @@ struct CostUsageStoreScaleProofTests {
                 aggregates: [aggregate]))
             #expect(await store.mergeDayAggregates([aggregate]))
         }
+        try #require(await store.endSaveTransaction())
         let bulkElapsed = ContinuousClock.now - bulkStarted
 
         let bulkFileBytes = await store.fileSizeBytes()
@@ -101,9 +105,12 @@ struct CostUsageStoreScaleProofTests {
             return
         }
 
+        _ = await store.fetchMetadata()
+        try #require(await store.beginSaveTransaction())
         for fileIndex in 0..<500 {
             let age = fileIndex % 30
             guard let day = Self.dayString(daysAgo: age, calendar: calendar, reference: reference) else {
+                _ = await store.rollbackSaveTransaction()
                 Issue.record("failed to build day string")
                 return
             }
@@ -117,6 +124,7 @@ struct CostUsageStoreScaleProofTests {
             #expect(await store.replaceFileDayAggregates(path: path, aggregates: [aggregate]))
             #expect(await store.mergeDayAggregates([aggregate]))
         }
+        try #require(await store.endSaveTransaction())
         let beforeBytes = await store.fileSizeBytes()
 
         let pruneStarted = ContinuousClock.now

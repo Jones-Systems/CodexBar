@@ -6,7 +6,10 @@ import Testing
 struct CostUsageStoreReadWorkTests {
     @Test(arguments: [2, 16])
     func `characterize valid store and caller reads`(fileCount: Int) async throws {
-        let fixture = try ReadWorkFixture(fileCount: fileCount, rowsPerFile: fileCount == 2 ? 4 : 64)
+        let fixture = try ReadWorkFixture(
+            fileCount: fileCount,
+            rowsPerFile: fileCount == 2 ? 4 : 64,
+            reuseSharedImmutableCorpus: fileCount == 2)
         defer { fixture.remove() }
         let persisted = await fixture.store.readSnapshot()
         let configuration = try #require(await fixture.store.configuration())
@@ -92,9 +95,9 @@ struct CostUsageStoreReadWorkTests {
 
     @Test
     func `recorder excludes other database paths and preserves read results`() async throws {
-        let observed = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let observed = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { observed.remove() }
-        let other = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let other = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { other.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: observed.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -124,7 +127,11 @@ struct CostUsageStoreReadWorkTests {
 
     @Test(arguments: [false, true])
     func `complete and incomplete controls retain totals and reject other scopes`(incomplete: Bool) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: incomplete)
+        let fixture = try ReadWorkFixture(
+            fileCount: 2,
+            rowsPerFile: 4,
+            incomplete: incomplete,
+            reuseSharedImmutableCorpus: !incomplete)
         defer { fixture.remove() }
         let status = await CostUsageFetcher(scannerOptions: fixture.options).codexScanCatchUpStatus()
         fixture.expectStatus(status)
@@ -144,7 +151,11 @@ struct CostUsageStoreReadWorkTests {
 
     @Test(arguments: [false, true])
     func `status reads progress without historical usage payloads`(incomplete: Bool) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: incomplete)
+        let fixture = try ReadWorkFixture(
+            fileCount: 2,
+            rowsPerFile: 4,
+            incomplete: incomplete,
+            reuseSharedImmutableCorpus: !incomplete)
         defer { fixture.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -169,7 +180,11 @@ struct CostUsageStoreReadWorkTests {
 
     @Test(arguments: [false, true])
     func `cached totals exclude raw token and replay details`(incomplete: Bool) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: incomplete)
+        let fixture = try ReadWorkFixture(
+            fileCount: 2,
+            rowsPerFile: 4,
+            incomplete: incomplete,
+            reuseSharedImmutableCorpus: !incomplete)
         defer { fixture.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -225,7 +240,39 @@ struct ReadWorkFixture {
     let rowCount: Int
     let incomplete: Bool
 
-    init(fileCount: Int, rowsPerFile: Int, incomplete: Bool = false) throws {
+    init(
+        fileCount: Int,
+        rowsPerFile: Int,
+        incomplete: Bool = false,
+        reuseSharedImmutableCorpus: Bool = false) throws
+    {
+        if reuseSharedImmutableCorpus, fileCount == 2, rowsPerFile == 4, !incomplete {
+            let shared = try SharedImmutableTemplate.load()
+            let env = try CostUsageTestEnvironment()
+            do {
+                try env.installTemplateDatabase(from: shared.databaseURL)
+                let options = CostUsageScanner.Options(
+                    codexSessionsRoot: shared.codexSessionsRoot,
+                    claudeProjectsRoots: [shared.claudeProjectsRoot],
+                    cacheRoot: env.cacheRoot,
+                    codexTraceDatabaseURL: shared.traceDatabaseURL,
+                    calendar: shared.calendar)
+                let store = CostUsageStore(cacheRoot: env.cacheRoot)
+                self.env = env
+                self.calendar = shared.calendar
+                self.now = shared.now
+                self.options = options
+                self.store = store
+                self.canonical = shared.canonical
+                self.fileCount = fileCount
+                self.rowCount = fileCount * rowsPerFile
+                self.incomplete = incomplete
+                return
+            } catch {
+                env.cleanup()
+                throw error
+            }
+        }
         let env = try CostUsageTestEnvironment()
         do {
             var calendar = Calendar(identifier: .gregorian)
@@ -285,6 +332,43 @@ struct ReadWorkFixture {
         } catch {
             env.cleanup()
             throw error
+        }
+    }
+
+    private enum SharedImmutableTemplate {
+        struct Fixture: Sendable {
+            let codexSessionsRoot: URL
+            let claudeProjectsRoot: URL
+            let traceDatabaseURL: URL
+            let databaseURL: URL
+            let calendar: Calendar
+            let now: Date
+            let canonical: CostUsageCache
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let built: Fixture = try {
+                    let source = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: false)
+                    return Fixture(
+                        codexSessionsRoot: source.env.codexSessionsRoot,
+                        claudeProjectsRoot: source.env.claudeProjectsRoot,
+                        traceDatabaseURL: source.env.root.appendingPathComponent("missing-trace.sqlite"),
+                        databaseURL: source.store.databaseURL,
+                        calendar: source.calendar,
+                        now: source.now,
+                        canonical: source.canonical)
+                }()
+                try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: built.databaseURL)
+                self.cached = built
+                return built
+            }
         }
     }
 

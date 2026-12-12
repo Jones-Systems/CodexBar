@@ -195,12 +195,19 @@ struct CostUsageCatchUpCompletionTests {
         let store = CostUsageStore(cacheRoot: env.cacheRoot)
         let snapshot = await store.readSnapshot()
         #expect(snapshot.files.count == corpusSize)
-        for var file in snapshot.files {
-            let identity = try #require(file.scanState.fileIdentity)
-            let inode = try #require(identity.split(separator: ":").last)
-            file.scanState.fileIdentity = "0:\(inode)"
-            #expect(await store.upsertFile(file))
+        try #require(await store.beginSaveTransaction())
+        do {
+            for var file in snapshot.files {
+                let identity = try #require(file.scanState.fileIdentity)
+                let inode = try #require(identity.split(separator: ":").last)
+                file.scanState.fileIdentity = "0:\(inode)"
+                #expect(await store.upsertFile(file))
+            }
+        } catch {
+            _ = await store.rollbackSaveTransaction()
+            throw error
         }
+        try #require(await store.endSaveTransaction())
 
         let waitingPaths = Array(snapshot.files.suffix(2).map(\.path).reversed())
         let rootPaths = Array((snapshot.metadata.rootMtimes ?? [:]).keys).sorted()

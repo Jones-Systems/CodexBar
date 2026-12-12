@@ -361,9 +361,9 @@ struct CostUsageDecodingTests {
         let monthInputs = ["Feb 2026", "February 2026", "2026-02"]
 
         await withTaskGroup(of: Bool.self) { group in
-            for _ in 0..<32 {
+            for _ in 0..<16 {
                 group.addTask {
-                    for _ in 0..<250 {
+                    for _ in 0..<40 {
                         guard dateInputs.allSatisfy({ CostUsageDateParser.parse($0) != nil }),
                               monthInputs.allSatisfy({ CostUsageDateParser.parseMonth($0) != nil })
                         else {

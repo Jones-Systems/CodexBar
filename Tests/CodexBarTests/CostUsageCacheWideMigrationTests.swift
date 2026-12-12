@@ -11,14 +11,13 @@ struct CostUsageCacheWideMigrationTests {
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let fileURLs = try Self.writeSyntheticCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            mtimeForIndex: { day.addingTimeInterval(TimeInterval($0)) })
         let oldestURL = try #require(fileURLs.first)
         let newestURL = try #require(fileURLs.last)
-        for (index, fileURL) in fileURLs.enumerated() {
-            try FileManager.default.setAttributes(
-                [.modificationDate: day.addingTimeInterval(TimeInterval(index))],
-                ofItemAtPath: fileURL.path)
-        }
 
         var options = Self.boundedOptions(env: env)
         options.maxCodexScanDurationPerRefresh = nil
@@ -56,14 +55,13 @@ struct CostUsageCacheWideMigrationTests {
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let corpusSize = 600
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
+        let fileURLs = try Self.writeSyntheticCorpus(
+            env: env,
+            day: day,
+            fileCount: corpusSize,
+            mtimeForIndex: { day.addingTimeInterval(TimeInterval($0)) })
         let oldestURL = try #require(fileURLs.first)
         let newestURL = try #require(fileURLs.last)
-        for (index, fileURL) in fileURLs.enumerated() {
-            try FileManager.default.setAttributes(
-                [.modificationDate: day.addingTimeInterval(TimeInterval(index))],
-                ofItemAtPath: fileURL.path)
-        }
 
         var options = Self.boundedOptions(env: env)
         _ = CostUsageScanner.loadDailyReport(
@@ -102,25 +100,35 @@ struct CostUsageCacheWideMigrationTests {
     {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = 600
-        let fileURLs = try Self.writeSyntheticCorpus(env: env, day: day, fileCount: corpusSize)
-        let targetURL = try #require(fileURLs.last)
-        let traceDatabaseURL = env.root.appendingPathComponent("migration-traces.sqlite")
-        if migration != .priorityMetadata {
-            try CostUsageScannerCodexPriorityTests.createTestLogsDatabase(at: traceDatabaseURL)
-        }
+        let shared = try SharedCorpus.load()
+        let day = shared.day
+        let corpusSize = shared.corpusSize
+        let targetURL = shared.targetURL
 
         var options = Self.boundedOptions(env: env)
-        options.codexTraceDatabaseURL = traceDatabaseURL
+        options.codexSessionsRoot = shared.codexSessionsRoot
         options.maxCodexScanDurationPerRefresh = nil
         options.preferNewestCodexSessionsFirst = false
-        _ = CostUsageScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: options)
+
+        let traceDatabaseURL: URL
+        switch migration {
+        case .pricingMetadata, .pricingKey, .projectMetadata, .turnIDCache:
+            traceDatabaseURL = shared.emptyTraceDatabaseURL
+            options.codexTraceDatabaseURL = traceDatabaseURL
+            try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
+        case .priorityMetadata, .priorityTurns:
+            traceDatabaseURL = env.root.appendingPathComponent("migration-traces.sqlite")
+            if migration != .priorityMetadata {
+                try CostUsageScannerCodexPriorityTests.createTestLogsDatabase(at: traceDatabaseURL)
+            }
+            options.codexTraceDatabaseURL = traceDatabaseURL
+            _ = CostUsageScanner.loadDailyReport(
+                provider: .codex,
+                since: day,
+                until: day,
+                now: day,
+                options: options)
+        }
 
         var migrationCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
         #expect(migrationCache.codexActiveLookbackState == nil)
@@ -278,7 +286,8 @@ struct CostUsageCacheWideMigrationTests {
     private static func writeSyntheticCorpus(
         env: CostUsageTestEnvironment,
         day: Date,
-        fileCount: Int) throws -> [URL]
+        fileCount: Int,
+        mtimeForIndex: ((Int) -> Date)? = nil) throws -> [URL]
     {
         let directory = try env.codexSessionDirectory(day: day)
         let iso = env.isoString(for: day)
@@ -292,7 +301,66 @@ struct CostUsageCacheWideMigrationTests {
             ]
             return try directory.seed(
                 filename: String(format: "migration-%04d.jsonl", index),
-                contents: lines.joined(separator: "\n") + "\n")
+                contents: lines.joined(separator: "\n") + "\n",
+                mtime: mtimeForIndex?(index))
+        }
+    }
+
+    private enum SharedCorpus {
+        struct Fixture: Sendable {
+            let day: Date
+            let corpusSize: Int
+            let codexSessionsRoot: URL
+            let targetURL: URL
+            let emptyTraceDatabaseURL: URL
+            let baselineDatabaseURL: URL
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    let corpusSize = 600
+                    let fileURLs = try CostUsageCacheWideMigrationTests.writeSyntheticCorpus(
+                        env: env,
+                        day: day,
+                        fileCount: corpusSize)
+                    let targetURL = try #require(fileURLs.last)
+                    let traceDatabaseURL = env.root.appendingPathComponent("shared-empty-traces.sqlite")
+                    try CostUsageScannerCodexPriorityTests.createTestLogsDatabase(at: traceDatabaseURL)
+                    var options = CostUsageCacheWideMigrationTests.boundedOptions(env: env)
+                    options.codexTraceDatabaseURL = traceDatabaseURL
+                    options.maxCodexScanDurationPerRefresh = nil
+                    options.preferNewestCodexSessionsFirst = false
+                    _ = CostUsageScanner.loadDailyReport(
+                        provider: .codex,
+                        since: day,
+                        until: day,
+                        now: day,
+                        options: options)
+                    let baselineDatabaseURL = CostUsageStore(cacheRoot: env.cacheRoot).databaseURL
+                    try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: baselineDatabaseURL)
+                    let fixture = Fixture(
+                        day: day,
+                        corpusSize: corpusSize,
+                        codexSessionsRoot: env.codexSessionsRoot,
+                        targetURL: targetURL,
+                        emptyTraceDatabaseURL: traceDatabaseURL,
+                        baselineDatabaseURL: baselineDatabaseURL)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    throw error
+                }
+            }
         }
     }
 }
