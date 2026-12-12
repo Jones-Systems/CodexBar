@@ -1085,7 +1085,6 @@ extension ClaudeStatusProbe {
         calendar.timeZone = targetTimeZone
         // Parse yearless Feb 29 independently of the current year, then resolve validated calendar occurrences.
         let defaultDate = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))
-        let hasColon = raw.contains(":")
 
         if startsWithLetter {
             return self.parseResetDateWithMonth(
@@ -1095,10 +1094,11 @@ extension ClaudeStatusProbe {
                 calendar: calendar,
                 defaultDate: defaultDate)
         }
-        let formats = hasColon ? Self.resetTimeWithMinutes : Self.resetTimeHourOnly
+        let hasMinutes = self.hasMinuteSeparator(raw)
+        let formats = hasMinutes ? Self.resetTimeWithMinutes : Self.resetTimeHourOnly
         guard let time = self.parseDate(raw, formats: formats, timeZone: targetTimeZone, defaultDate: defaultDate)
         else { return nil }
-        let comps = calendar.dateComponents(hasColon ? [.hour, .minute] : [.hour], from: time)
+        let comps = calendar.dateComponents(hasMinutes ? [.hour, .minute] : [.hour], from: time)
         return self.resolveOccurrence(
             self.dailyOccurrences(for: comps, now: now, calendar: calendar),
             now: now,
@@ -1113,9 +1113,9 @@ extension ClaudeStatusProbe {
         defaultDate: Date?) -> Date?
     {
         let tz = calendar.timeZone
-        let hasColon = raw.contains(":")
+        let hasMinutes = self.hasMinuteSeparator(raw)
         if self.hasFourConsecutiveASCIIDigits(raw) {
-            let formats = hasColon
+            let formats = hasMinutes
                 ? Self.resetDateTimeWithExplicitYearWithMinutes
                 : Self.resetDateTimeWithExplicitYearHourOnly
             if let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) {
@@ -1125,12 +1125,12 @@ extension ClaudeStatusProbe {
                     expectedWindow: expectedWindow)
             }
         }
-        let formats = hasColon ? Self.resetDateTimeWithMinutes : Self.resetDateTimeHourOnly
+        let formats = hasMinutes ? Self.resetDateTimeWithMinutes : Self.resetDateTimeHourOnly
         guard let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) else {
             return nil
         }
         let comps = calendar.dateComponents(
-            hasColon ? [.month, .day, .hour, .minute] : [.month, .day, .hour],
+            hasMinutes ? [.month, .day, .hour, .minute] : [.month, .day, .hour],
             from: date)
         return self.resolveOccurrence(
             self.yearlyOccurrences(for: comps, now: now, calendar: calendar),
@@ -1278,47 +1278,33 @@ extension ClaudeStatusProbe {
     private static let resetTimeHourOnly = ["ha", "h a"]
 
     private static let resetDateTimeWithExplicitYearWithMinutes = [
-        "MMM d, yyyy, h:mma",
-        "MMM d, yyyy, h:mm a",
-        "MMM d, yyyy, HH:mm",
-        "MMM d, yyyy h:mma",
-        "MMM d, yyyy h:mm a",
-        "MMM d, yyyy HH:mm",
-        "MMM d yyyy h:mma",
-        "MMM d yyyy h:mm a",
-        "MMM d yyyy HH:mm",
+        "MMM d, yyyy, h:mma", "MMM d, yyyy, h:mm a", "MMM d, yyyy, HH:mm",
+        "MMM d, yyyy h:mma", "MMM d, yyyy h:mm a", "MMM d, yyyy HH:mm",
+        "MMM d yyyy h:mma", "MMM d yyyy h:mm a", "MMM d yyyy HH:mm",
     ]
 
     private static let resetDateTimeWithExplicitYearHourOnly = [
-        "MMM d, yyyy, ha",
-        "MMM d, yyyy, h a",
-        "MMM d, yyyy, HH",
-        "MMM d, yyyy ha",
-        "MMM d, yyyy h a",
-        "MMM d, yyyy HH",
-        "MMM d yyyy ha",
-        "MMM d yyyy h a",
-        "MMM d yyyy HH",
+        "MMM d, yyyy, ha", "MMM d, yyyy, h a", "MMM d, yyyy, HH",
+        "MMM d, yyyy ha", "MMM d, yyyy h a", "MMM d, yyyy HH",
+        "MMM d yyyy ha", "MMM d yyyy h a", "MMM d yyyy HH",
     ]
 
     private static let resetDateTimeWithMinutes = [
-        "MMM d, h:mma",
-        "MMM d, h:mm a",
-        "MMM d h:mma",
-        "MMM d h:mm a",
-        "MMM d, HH:mm",
-        "MMM d HH:mm",
+        "MMM d, h:mma", "MMM d, h:mm a", "MMM d h:mma", "MMM d h:mm a", "MMM d, HH:mm", "MMM d HH:mm",
     ]
 
-    private static let resetDateTimeHourOnly = [
-        "MMM d, ha",
-        "MMM d, h a",
-        "MMM d ha",
-        "MMM d h a",
-    ]
+    private static let resetDateTimeHourOnly = ["MMM d, ha", "MMM d, h a", "MMM d ha", "MMM d h a"]
 
     private static func hasASCIIDigit(_ text: String) -> Bool {
         text.utf8.contains { (0x30...0x39).contains($0) }
+    }
+
+    private static func hasMinuteSeparator(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        return bytes.contains(0x3A) || bytes.indices.contains { idx in
+            bytes[idx] == 0x2E && idx > 0 && idx + 1 < bytes.count
+                && (0x30...0x39).contains(bytes[idx - 1]) && (0x30...0x39).contains(bytes[idx + 1])
+        }
     }
 
     private static func hasFourConsecutiveASCIIDigits(_ text: String) -> Bool {
