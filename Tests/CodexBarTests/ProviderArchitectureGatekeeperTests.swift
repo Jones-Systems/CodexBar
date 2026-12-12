@@ -3121,7 +3121,7 @@ struct ProviderArchitectureGatekeeperTests {
         suppressedReferences: [SuppressedProviderReference] = []) -> [String]
     {
         let lines = file.source.components(separatedBy: .newlines)
-        var references = self.providerReferences(in: file.source, providerIDs: providerIDs)
+        var references = self.providerReferences(in: lines, providerIDs: providerIDs)
         var failures: [String] = []
         var usedSuppressions: Set<String> = []
         for suppression in suppressedReferences {
@@ -3276,18 +3276,24 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     private static func providerReferences(in source: String, providerIDs: Set<String>) -> [ProviderReference] {
-        let lines = source.components(separatedBy: .newlines)
-        let statementContexts = self.statementContexts(for: lines)
+        self.providerReferences(in: source.components(separatedBy: .newlines), providerIDs: providerIDs)
+    }
+
+    private static func providerReferences(in lines: [String], providerIDs: Set<String>) -> [ProviderReference] {
+        let codeLines = lines.map { self.codeBeforeLineComment($0) }
+        let statementContexts = self.statementContexts(for: codeLines)
         let exactDottedCandidates = self.exactDottedProviderIDCandidates(providerIDs)
-        return lines.enumerated().flatMap { index, line -> [ProviderReference] in
-            let code = self.codeBeforeLineComment(line)
-            guard !code.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-            let quotedLiterals = self.quotedStringLiterals(in: code)
+        return codeLines.enumerated().compactMap { index, code -> ProviderReference? in
+            // Every line contributes to statement context, but only dotted or quoted IDs can match.
+            let hasQuotes = code.utf8.contains(UInt8(ascii: "\""))
+            guard hasQuotes || code.utf8.contains(UInt8(ascii: ".")) else { return nil }
+            let quotedLiterals = hasQuotes ? self.quotedStringLiterals(in: code) : []
             let providerIDCandidates = self.providerIDCandidates(
                 in: code,
                 quotedLiterals: quotedLiterals,
                 providerIDs: providerIDs,
                 exactDottedCandidates: exactDottedCandidates)
+            guard !providerIDCandidates.isEmpty else { return nil }
             let plainStringRanges = quotedLiterals.compactMap { literal -> Range<String.Index>? in
                 code[literal.range].contains("\\(") ? nil : literal.range
             }
@@ -3319,11 +3325,11 @@ struct ProviderArchitectureGatekeeperTests {
                 else { continue }
                 matches.append(normalizedLiteral)
             }
-            guard !matches.isEmpty else { return [] }
-            return [ProviderReference(
+            guard !matches.isEmpty else { return nil }
+            return ProviderReference(
                 line: index,
                 providerOccurrences: matches,
-                newlyRecognizedProviderOccurrences: newlyRecognizedMatches)]
+                newlyRecognizedProviderOccurrences: newlyRecognizedMatches)
         }
     }
 
@@ -3648,41 +3654,22 @@ struct ProviderArchitectureGatekeeperTests {
         return label.allSatisfy(self.isIdentifierCharacter) ? label : nil
     }
 
-    private static func statementContexts(for lines: [String]) -> [StatementContext] {
-        var contexts = Array(
-            repeating: StatementContext(prefixBeforeLine: ""),
-            count: lines.count)
-        var statementLines: [Int] = []
-        var fragments: [String] = []
+    private static func statementContexts(for codeLines: [String]) -> [StatementContext] {
+        var prefix = ""
         var delimiterDepth = 0
-
-        func finishStatement() {
-            guard !fragments.isEmpty else { return }
-            var prefix = ""
-            for (offset, line) in statementLines.enumerated() {
-                contexts[line] = StatementContext(prefixBeforeLine: prefix)
-                prefix += fragments[offset] + "\n"
-            }
-            statementLines.removeAll(keepingCapacity: true)
-            fragments.removeAll(keepingCapacity: true)
-        }
-
-        for (index, line) in lines.enumerated() {
-            let code = self.codeBeforeLineComment(line)
-            statementLines.append(index)
-            fragments.append(code)
+        return codeLines.map { code in
+            let context = StatementContext(prefixBeforeLine: prefix)
             delimiterDepth += self.statementDelimiterDelta(in: code)
             let trimmed = code.trimmingCharacters(in: .whitespaces)
             let explicitlyContinued = trimmed.hasSuffix("=") || trimmed.hasSuffix("->")
             if delimiterDepth <= 0, !explicitlyContinued {
-                finishStatement()
+                prefix = ""
                 delimiterDepth = 0
+            } else {
+                prefix += code + "\n"
             }
+            return context
         }
-        if !statementLines.isEmpty {
-            finishStatement()
-        }
-        return contexts
     }
 
     private static func statementDelimiterDelta(in line: String) -> Int {
@@ -3714,6 +3701,7 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     private static func lineComment(in line: String) -> String? {
+        guard line.utf8.contains(UInt8(ascii: "/")) else { return nil }
         var previous: Character?
         var isInsideString = false
         var index = line.startIndex
@@ -3805,6 +3793,7 @@ struct ProviderArchitectureGatekeeperTests {
     }
 
     private static func codeBeforeLineComment(_ line: String) -> String {
+        guard line.utf8.contains(UInt8(ascii: "/")) else { return line }
         var previous: Character?
         var isInsideString = false
         var characters = Array(line)
