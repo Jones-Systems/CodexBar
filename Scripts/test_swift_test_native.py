@@ -1852,6 +1852,76 @@ class NativeTests(unittest.TestCase):
                 self.assertRaisesRegex(native.UnsupportedRuntime, "platform-unavailable"):
             native.SystemCache()
 
+    def test_parallel_host_probes_match_sequential_context_exactly(self):
+        dev = Path("/Applications/SyntheticXcode.app/Contents/Developer")
+        # Use a synthetic layout under self.root by validating Host's probe/hash equivalence.
+        fake_xcode = self.root / "Xcode.app/Contents"
+        fake_dev = fake_xcode / "Developer"
+        tc_usr = fake_dev / "Toolchains/XcodeDefault.xctoolchain/usr"
+        sdk = fake_dev / "Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+        sdk.mkdir(parents=True)
+        (sdk / "SDKSettings.json").write_text('{"Version":"26.0"}')
+        tool_bin = self.write(str((tc_usr / "bin/swift-frontend").relative_to(self.root)), image() + b"frontend")
+        pkg_bin = self.write(str((tc_usr / "bin/swift-package").relative_to(self.root)), image() + b"package")
+        xctest_bin = self.write(str((fake_dev / "Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest").relative_to(self.root)), image())
+        helper_x = self.write(str((tc_usr / "libexec/swift/pm/swiftpm-xctest-helper").relative_to(self.root)), image())
+        helper_t = self.write(str((tc_usr / "libexec/swift/pm/swiftpm-testing-helper").relative_to(self.root)), image())
+        helper_t.chmod(0o755)
+        self.write(str((tc_usr / "lib/swift/pm/ManifestAPI/libPackageDescription.dylib").relative_to(self.root)), image(kind=6))
+        self.write(str((tc_usr / "share/pm/config.json").relative_to(self.root)), b'{"version":1}')
+
+        responses = {
+            ("/usr/bin/xcrun", "--find", "swift"): str(tool_bin),
+            ("/usr/bin/xcrun", "--find", "swift-build"): str(pkg_bin),
+            ("/usr/bin/xcrun", "--find", "swift-package"): str(pkg_bin),
+            ("/usr/bin/xcrun", "--find", "swift-frontend"): str(tool_bin),
+            ("/usr/bin/xcrun", "--sdk", "macosx", "--find", "xctest"): str(xctest_bin),
+            ("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"): str(sdk),
+            ("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-platform-path"): str(sdk.parent.parent.parent),
+            ("/usr/bin/sw_vers", "-productVersion"): "26.6.2",
+            ("/usr/bin/sw_vers", "-buildVersion"): "25G83",
+            ("/usr/bin/xcodebuild", "-version"): "Xcode 26.3\nBuild version 17C529",
+            ("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version"): "26.3",
+            ("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-build-version"): "25G83",
+        }
+        def capture(cmd, timeout=30):
+            return SimpleNamespace(stdout=responses[tuple(cmd)] + "\n", check_returncode=lambda: None)
+        system = SimpleNamespace(uuid="a" * 32, contains=lambda _p: False)
+        env = {"DEVELOPER_DIR": str(fake_dev), "PATH": str(tool_bin.parent)}
+        orig_parent = Path.parent
+        with patch.object(native.shutil, "which", return_value=str(tool_bin)), \
+                patch.object(native, "safe_absolute", side_effect=lambda raw: Path(raw)):
+            # Patch only the /Applications parent check by running under a synthetic parent check.
+            fake_app_parent = fake_xcode.parent.parent
+            with patch.object(native, "Path", side_effect=lambda *a: fake_app_parent if a == ("/Applications",) else Path(*a)):
+                seq = native.Host(self.workspace, self.build, env, capture, system=system)
+                capture._thread_safe = True
+                par = native.Host(self.workspace, self.build, env, capture, system=system)
+        self.assertEqual(seq.context, par.context)
+        self.assertEqual(seq.tools, par.tools)
+        self.assertEqual(seq.budget.hash_bytes, par.budget.hash_bytes)
+        _ = dev, helper_x, orig_parent
+
+    def test_cached_location_and_missing_proofs_preserve_exact_fingerprint(self):
+        self.products()
+        self.write("workspace/.build/OptionalA.dylib", image(kind=6,
+            dependencies=[(native.WEAK, "@rpath/Absent.dylib"), (0xC, "@rpath/Testing.framework/Versions/A/Testing")],
+            rpaths=["@loader_path/missing1", "@loader_path/missing2", str(self.frameworks)]))
+        self.write("workspace/.build/OptionalB.dylib", image(kind=6,
+            dependencies=[(native.WEAK, "@rpath/Absent.dylib"), (0xC, "@rpath/Testing.framework/Versions/A/Testing")],
+            rpaths=["@loader_path/missing1", "@loader_path/missing2", str(self.frameworks)]))
+        host = self.host()
+        cached_fp = host.closure()
+        # Compare against a collector with caching disabled.
+        collector = native.RuntimeClosure(self.host())
+        class NoCacheDict(dict):
+            def __setitem__(self, key, value):
+                pass
+        collector._location_cache = NoCacheDict()
+        collector._missing_cache = NoCacheDict()
+        uncached_fp = collector.collect(include_build=True)
+        native.same_native_fingerprint(cached_fp, uncached_fp)
+
 
 if __name__ == "__main__":
     unittest.main()

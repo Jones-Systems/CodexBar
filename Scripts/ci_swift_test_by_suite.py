@@ -671,6 +671,33 @@ def _run_command(command: list[str], timeout: int | None = None, *, stdout=None,
                 signal.signal(sig, handler)
 
 
+def run_probe_command(command: list[str], timeout: int | None = None) -> subprocess.CompletedProcess[str]:
+    """Thread-safe capture for short read-only host/toolchain probes without OS-wide PID polling."""
+    process = subprocess.Popen(
+        command, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+        raise
+
+
+run_probe_command._thread_safe = True
+
+
 def run_captured_command(command: list[str], timeout: int | None = None) -> subprocess.CompletedProcess[str]:
     parent = fixture_scratch_parent(dict(os.environ))
     # Regular files cannot deadlock on a full pipe or a descendant-held output descriptor.
@@ -1057,11 +1084,12 @@ def run_suites() -> int:
                 raise ValueError("--export-build cannot select test execution, shards, limits or a campaign")
         current = None
         restored = None
+        probe_capture = run_probe_command if _campaign is None else run_captured_command
         if args.export_build is not None or args.use_build is not None:
-            current = build_artifact.identity(Path.cwd(), dict(os.environ), swift_command, run_captured_command)
+            current = build_artifact.identity(Path.cwd(), dict(os.environ), swift_command, probe_capture)
         if args.use_build is not None:
             artifact_started = time.monotonic()
-            native_state = build_artifact.native_precheck(Path.cwd(), run_captured_command, swift_command)
+            native_state = build_artifact.native_precheck(Path.cwd(), probe_capture, swift_command)
             if native_state is not None:
                 emit_evidence("native-host-precheck", status="complete" if native_state["host"] else "unavailable",
                               reason=native_state["reason"], host_seconds=native_state["host_seconds"],
@@ -1084,7 +1112,7 @@ def run_suites() -> int:
             result = 2
             return result
         if args.export_build is not None:
-            preflight = build_artifact.native_precheck(Path.cwd(), run_captured_command, swift_command)
+            preflight = build_artifact.native_precheck(Path.cwd(), probe_capture, swift_command)
             if preflight is not None:
                 tool_runtime, tool_seconds = build_artifact.native_finish(
                     preflight, Path.cwd() / ".build", include_build=False)
@@ -1108,7 +1136,7 @@ def run_suites() -> int:
         if args.export_build is not None:
             # Recollect after compilation: the bounded native budget never spans
             # the build, and the final manifest binds fresh host/runtime evidence.
-            native_state = build_artifact.native_precheck(Path.cwd(), run_captured_command, swift_command)
+            native_state = build_artifact.native_precheck(Path.cwd(), probe_capture, swift_command)
 
             def collect_native_runtime():
                 native_runtime, native_seconds = build_artifact.native_finish(native_state, Path.cwd() / ".build")

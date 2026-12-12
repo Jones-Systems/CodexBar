@@ -120,6 +120,76 @@ class BuildArtifactTests(unittest.TestCase):
         self.assert_no_restore()
         self.assertTrue((self.root / artifact.ARCHIVE).is_file())
 
+    def test_parallel_multimember_export_and_streaming_extract_match_exact_integrity(self):
+        self.runtime()
+        debug = self.workspace / ".build/arm64-apple-macosx/debug"
+        large_payload = (b"CodexBarSyntheticPayload-0123456789" * 600)
+        (debug / "large.bin").write_bytes(large_payload)
+        (debug / "large.bin").chmod(0o750)
+        (debug / "empty.bin").write_bytes(b"")
+        (debug / "empty.bin").chmod(0o640)
+        with patch.object(artifact, "COMPRESS_BLOCK_BYTES", 2048), \
+                patch.object(artifact, "EXTRACT_INLINE_MAX_BYTES", 64):
+            manifest, digest = artifact.export_build(self.workspace, self.root, self.current, TEST_IDS)
+            archive_path = self.root / artifact.ARCHIVE
+            self.assertEqual(manifest["archive_sha256"], artifact.sha256(archive_path))
+            self.assertEqual(manifest["archive_bytes"], archive_path.stat().st_size)
+            self.assertEqual(digest, artifact.sha256(self.root / artifact.MANIFEST))
+            with tarfile.open(archive_path, "r:gz") as standard_tar:
+                names = [info.name for info in standard_tar]
+            self.assertIn(".build/arm64-apple-macosx/debug/large.bin", names)
+            shutil.rmtree(self.workspace / ".build")
+            restored = artifact.restore_build(self.workspace, self.root, digest, self.current)
+        self.assertEqual(restored, manifest)
+        self.assertEqual((debug / "large.bin").read_bytes(), large_payload)
+        self.assertEqual((debug / "large.bin").stat().st_mode & 0o777, 0o750)
+        self.assertEqual((debug / "empty.bin").read_bytes(), b"")
+        self.assertEqual((debug / "empty.bin").stat().st_mode & 0o777, 0o640)
+
+    def test_export_enforces_compressed_budget_mid_stream_and_cleans_up(self):
+        self.runtime()
+        (self.workspace / ".build/arm64-apple-macosx/debug/blob.bin").write_bytes(os.urandom(16384))
+        with patch.object(artifact, "COMPRESS_BLOCK_BYTES", 2048), \
+                patch.object(artifact, "MAX_ARCHIVE_BYTES", 1024), \
+                self.assertRaisesRegex(ValueError, "compressed build budget exceeded"):
+            artifact.export_build(self.workspace, self.root, self.current, TEST_IDS)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_parallel_thread_safe_identity_matches_sequential_exactly(self):
+        (self.workspace / "Scripts").mkdir()
+        (self.workspace / "Scripts/test_profiles.json").write_text("{}")
+        for name in ("Package.swift", "Package.resolved"):
+            (self.workspace / name).write_text(name)
+        versions = ["Xcode 26.3\nBuild version synthetic", "Swift version synthetic", "SwiftPM synthetic"]
+        toolchain = artifact.hashlib.sha256(("\n".join(versions) + "\n").encode()).hexdigest()
+        environment = {
+            "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "macOS",
+            "RUNNER_ARCH": "ARM64", "GITHUB_REPOSITORY": "Jones-Systems/CodexBar",
+            "GITHUB_WORKSPACE": str(self.workspace), "GITHUB_SHA": "a" * 40,
+            "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_WORKFLOW_REF": "repo/ci@ref",
+            "ImageOS": "macos26", "ImageVersion": "synthetic", "CODEXBAR_TEST_TOOLCHAIN_ID": toolchain,
+        }
+        def capture(command, **_):
+            output = {("git", "--no-optional-locks", "rev-parse", "HEAD"): "a" * 40,
+                      ("git", "--no-optional-locks", "diff", "--quiet", "HEAD", "--"): "",
+                      ("/usr/bin/xcodebuild", "-version"): versions[0],
+                      ("swift", "--version"): versions[1], ("swift", "package", "--version"): versions[2]}[tuple(command)]
+            return subprocess.CompletedProcess(command, 0, output + "\n", "")
+        with patch.object(artifact.platform, "system", return_value="Darwin"), \
+                patch.object(artifact.platform, "machine", return_value="arm64"):
+            seq = artifact.identity(self.workspace, environment, ["swift"], capture)
+            capture._thread_safe = True
+            par = artifact.identity(self.workspace, environment, ["swift"], capture)
+        self.assertEqual(seq, par)
+
+    def test_run_probe_command_captures_output_and_terminates_timed_out_group(self):
+        ok = runner.run_probe_command([sys.executable, "-c", "print('probe-ok')"], timeout=5)
+        self.assertEqual(ok.returncode, 0)
+        self.assertEqual(ok.stdout.strip(), "probe-ok")
+        self.assertTrue(getattr(runner.run_probe_command, "_thread_safe", False))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            runner.run_probe_command([sys.executable, "-c", "import time; time.sleep(10)"], timeout=0.1)
+
     def test_identity_mismatch_and_missing_producer_hash_fail_before_restore(self):
         _, digest = self.export()
         for key in self.current:
@@ -517,6 +587,10 @@ class BuildArtifactTests(unittest.TestCase):
             "setuid": [member(".build/file", mode=0o4755)],
             "symlink ancestor": [member(".build/real", tarfile.DIRTYPE),
                                  member(".build/link", tarfile.SYMTYPE, "real"), member(".build/link/file")],
+            "late symlink ancestor": [member(".build/real", tarfile.DIRTYPE),
+                                      member(".build/link/file"), member(".build/link", tarfile.SYMTYPE, "real")],
+            "file ancestor": [member(".build/file"), member(".build/file/child")],
+            "late file ancestor": [member(".build/file/child"), member(".build/file")],
             "missing link target": [member(".build/link", tarfile.SYMTYPE, "missing")],
             "link cycle": [member(".build/a", tarfile.SYMTYPE, "b"),
                            member(".build/b", tarfile.SYMTYPE, "a")],
@@ -634,13 +708,12 @@ class BuildArtifactTests(unittest.TestCase):
         order = []
         collecting = threading.Event()
         archived = threading.Event()
-        sha256 = artifact.sha256
+        write_archive = artifact._write_archive
 
-        def digest(path):
-            result = sha256(path)
-            if path.name == artifact.ARCHIVE:
-                self.assertTrue(collecting.wait(5), "post-build collection did not overlap export")
-                archived.set()
+        def tracked_write_archive(workspace, archive_path, entries):
+            result = write_archive(workspace, archive_path, entries)
+            self.assertTrue(collecting.wait(5), "post-build collection did not overlap export")
+            archived.set()
             return result
 
         def precheck(*_args):
@@ -657,7 +730,7 @@ class BuildArtifactTests(unittest.TestCase):
         import ci_swift_test_native as artifact_native
         with self.harness(["--export-build", str(self.root)]) as (captured, execute), \
                 patch.object(artifact, "native_precheck", side_effect=precheck), \
-                patch.object(artifact, "sha256", side_effect=digest), \
+                patch.object(artifact, "_write_archive", side_effect=tracked_write_archive), \
                 patch.object(runner, "emit_evidence") as evidence:
             result = captured.return_value
             def capture(command, **_kwargs):

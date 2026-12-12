@@ -7,6 +7,7 @@ include/mach-o/{dyld,dyld_priv}.h. No artifact-provided command or code is run.
 
 from __future__ import annotations
 
+import concurrent.futures
 import ctypes
 import errno
 import hashlib
@@ -19,6 +20,7 @@ import re
 import shutil
 import stat
 import struct
+import threading
 import time
 
 
@@ -64,6 +66,23 @@ APPLE_FRAMEWORK_ALIASES = ((Path("/System/Library/PrivateFrameworks/MobileDevice
                             "../../../Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework",
                             Path("/Library/Apple/System/Library/PrivateFrameworks/MobileDevice.framework")),)
 TEST_LAUNCHERS = ("xctest", "swiftpm-xctest-helper", "swiftpm-testing-helper")
+_MACHO_MAGICS = frozenset({
+    b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf",
+    b"\xbe\xba\xfe\xca", b"\xbf\xba\xfe\xca", b"\xfe\xed\xfa\xcf",
+    b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce",
+})
+
+
+def _is_under(path_str, root_str):
+    """Fast normalized POSIX containment check matching Path(path_str).is_relative_to(Path(root_str))."""
+    return path_str == root_str or (root_str == "/" and path_str.startswith("/")) or path_str.startswith(root_str + "/")
+
+
+def _is_under_any(path_str, roots):
+    for root in roots:
+        if _is_under(path_str, str(root)):
+            return True
+    return False
 
 
 def framework_alias_record(source, raw_target, target):
@@ -87,6 +106,7 @@ class Budget:
         self.scan_entries = 0
         self.queries = 0
         self.hashes = {}
+        self._lock = threading.Lock()
 
     def tick(self):
         need(time.monotonic() - self.started < MAX_SECONDS, "native-identity-time-budget")
@@ -97,21 +117,28 @@ class Budget:
         need(stat.S_ISREG(info.st_mode) and info.st_size <= MAX_FILE_BYTES, "native-file-budget")
         identity = (str(path.resolve(strict=True)), info.st_dev, info.st_ino, info.st_size,
                     info.st_mtime_ns, info.st_ctime_ns)
-        if identity in self.hashes:
-            return self.hashes[identity]
-        self.hash_bytes += info.st_size
-        need(self.hash_bytes <= MAX_HASH_BYTES, "native-hash-byte-budget")
+        with self._lock:
+            cached = self.hashes.get(identity)
+            if cached is not None:
+                return cached
         digest = hashlib.sha256()
         with path.open("rb") as stream:
-            while chunk := stream.read(1024 ** 2):
+            while chunk := stream.read(4 * 1024 ** 2):
                 self.tick()
                 digest.update(chunk)
         after = path.stat()
         need((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
              == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns),
              "native-file-changed")
-        self.hashes[identity] = digest.hexdigest()
-        return self.hashes[identity]
+        value = digest.hexdigest()
+        with self._lock:
+            cached = self.hashes.get(identity)
+            if cached is not None:
+                return cached
+            self.hash_bytes += info.st_size
+            need(self.hash_bytes <= MAX_HASH_BYTES, "native-hash-byte-budget")
+            self.hashes[identity] = value
+            return value
 
 
 def safe_absolute(raw):
@@ -266,110 +293,124 @@ def validate_diagnostic(value):
 
 def macho(path):
     """Cover every supported ARM64 variant, rather than guess launch/load grading."""
-    diagnostic = {"path": str(path)[:512], "file_bytes": 0,
-                  "header_sha256": hashlib.sha256(b"").hexdigest(), "fat_slices": []}
-    try:
-        return _macho(path, diagnostic)
-    except UnsupportedRuntime as error:
-        error.diagnostic = validate_diagnostic(diagnostic)
-        raise
-
-
-def _macho(path, diagnostic):
-    size = path.stat().st_size
-    diagnostic["file_bytes"] = size
     with path.open("rb") as stream:
         header = stream.read(32)
-        diagnostic["header_sha256"] = hashlib.sha256(header).hexdigest()
-        if len(header) < 4:
+        if len(header) < 4 or header[:4] not in _MACHO_MAGICS:
             return None
-        slices = []
-        if header[:4] in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
-            wide = header[:4] == b"\xca\xfe\xba\xbf"
-            need(len(header) >= 8, "truncated-fat-header")
-            count = struct.unpack_from(">I", header, 4)[0]
-            need(0 < count <= 32, "fat-architecture-budget")
-            stream.seek(8)
-            entry_size = 32 if wide else 20
-            table_end = 8 + count * entry_size
-            encoded = header[:8]
-            for _ in range(count):
-                data = stream.read(entry_size)
-                need(len(data) == entry_size, "truncated-fat-table")
-                encoded += data
-                cpu, subtype = struct.unpack_from(">II", data)
-                offset, length = struct.unpack_from(">QQ" if wide else ">II", data, 8)
-                alignment = struct.unpack_from(">I", data, 24 if wide else 16)[0]
+        # Fast-path thin nonloadable Mach-O files (e.g. .o objects) without stat/sha256 overhead.
+        if header[:4] == b"\xcf\xfa\xed\xfe" and len(header) == 32:
+            if struct.unpack_from("<I", header, 12)[0] in NONLOADABLE_KINDS:
+                return None
+        state = {"bytes": header, "file_bytes": 0, "fat_slices": []}
+        try:
+            return _macho(path, stream, header, state)
+        except UnsupportedRuntime as error:
+            diagnostic = {
+                "path": str(path)[:512], "file_bytes": state["file_bytes"],
+                "header_sha256": hashlib.sha256(state["bytes"]).hexdigest(),
+                "fat_slices": state["fat_slices"],
+            }
+            error.diagnostic = validate_diagnostic(diagnostic)
+            raise
+
+
+def _macho(path, stream, header, state):
+    try:
+        size = os.fstat(stream.fileno()).st_size
+    except (AttributeError, OSError):
+        size = path.stat().st_size
+    state["file_bytes"] = size
+    slices = []
+    if header[:4] in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+        wide = header[:4] == b"\xca\xfe\xba\xbf"
+        need(len(header) >= 8, "truncated-fat-header")
+        count = struct.unpack_from(">I", header, 4)[0]
+        need(0 < count <= 32, "fat-architecture-budget")
+        stream.seek(8)
+        entry_size = 32 if wide else 20
+        table_end = 8 + count * entry_size
+        encoded = header[:8]
+        for _ in range(count):
+            data = stream.read(entry_size)
+            need(len(data) == entry_size, "truncated-fat-table")
+            encoded += data
+            cpu, subtype = struct.unpack_from(">II", data)
+            offset, length = struct.unpack_from(">QQ" if wide else ">II", data, 8)
+            alignment = struct.unpack_from(">I", data, 24 if wide else 16)[0]
+            slices.append({"cpu":cpu, "subtype":subtype, "offset":offset, "bytes":length,
+                           "alignment":alignment, "hidden":False})
+            state["fat_slices"] = slices
+            need(not wide or struct.unpack_from(">I", data, 28)[0] == 0, "invalid-fat-reserved-field")
+        # Apple's Universal::forEachSlice recognizes exactly one legacy extra
+        # generic ARM64 descriptor after a fat32 table. It must fit entirely
+        # before every payload, and receives the same containment checks.
+        if not wide and table_end + 20 <= size:
+            extra = stream.read(20)
+            if len(extra) == 20 and struct.unpack_from(">II", extra) == (ARM64, 0):
+                cpu, subtype, offset, length, alignment = struct.unpack(">IIIII", extra)
                 slices.append({"cpu":cpu, "subtype":subtype, "offset":offset, "bytes":length,
-                               "alignment":alignment, "hidden":False})
-                diagnostic["fat_slices"] = slices
-                need(not wide or struct.unpack_from(">I", data, 28)[0] == 0, "invalid-fat-reserved-field")
-            # Apple's Universal::forEachSlice recognizes exactly one legacy extra
-            # generic ARM64 descriptor after a fat32 table. It must fit entirely
-            # before every payload, and receives the same containment checks.
-            if not wide and table_end + 20 <= size:
-                extra = stream.read(20)
-                if len(extra) == 20 and struct.unpack_from(">II", extra) == (ARM64, 0):
-                    cpu, subtype, offset, length, alignment = struct.unpack(">IIIII", extra)
-                    slices.append({"cpu":cpu, "subtype":subtype, "offset":offset, "bytes":length,
-                                   "alignment":alignment, "hidden":True})
-                    encoded += extra
-                    table_end += 20
-            diagnostic["header_sha256"] = hashlib.sha256(encoded).hexdigest()
-            need(len(slices) <= 32, "fat-architecture-budget")
-            for item in slices:
-                need(item["offset"] >= table_end and item["bytes"] >= 8
-                     and item["offset"] + item["bytes"] <= size and item["alignment"] <= 63
-                     and item["offset"] % (1 << item["alignment"]) == 0, "invalid-fat-slice")
-            pairs = [(item["cpu"], (0x80000002 if not wide and item["subtype"] == 2 else item["subtype"])
-                      if item["cpu"] == ARM64 else item["subtype"] & 0xFFFFFF) for item in slices]
-            need(len(pairs) == len(set(pairs)), "duplicate-fat-architecture")
-            ordered = sorted((item["offset"], item["offset"] + item["bytes"]) for item in slices)
-            need(all(left[1] <= right[0] for left, right in zip(ordered, ordered[1:])),
-                 "overlapping-fat-slices")
-        elif header[:4] in (b"\xbe\xba\xfe\xca", b"\xbf\xba\xfe\xca",
-                            b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce"):
-            raise UnsupportedRuntime("unsupported-macho-byte-order-or-width")
-        elif header[:4] != b"\xcf\xfa\xed\xfe":
-            return None
-        else:
-            slices = [{"offset":0, "bytes":size}]
-        images, categories, kinds, command_total, count_total = [], set(), set(), 0, 0
+                               "alignment":alignment, "hidden":True})
+                encoded += extra
+                table_end += 20
+        state["bytes"] = encoded
+        need(len(slices) <= 32, "fat-architecture-budget")
         for item in slices:
+            need(item["offset"] >= table_end and item["bytes"] >= 8
+                 and item["offset"] + item["bytes"] <= size and item["alignment"] <= 63
+                 and item["offset"] % (1 << item["alignment"]) == 0, "invalid-fat-slice")
+        pairs = [(item["cpu"], (0x80000002 if not wide and item["subtype"] == 2 else item["subtype"])
+                  if item["cpu"] == ARM64 else item["subtype"] & 0xFFFFFF) for item in slices]
+        need(len(pairs) == len(set(pairs)), "duplicate-fat-architecture")
+        ordered = sorted((item["offset"], item["offset"] + item["bytes"]) for item in slices)
+        need(all(left[1] <= right[0] for left, right in zip(ordered, ordered[1:])),
+             "overlapping-fat-slices")
+    elif header[:4] in (b"\xbe\xba\xfe\xca", b"\xbf\xba\xfe\xca",
+                        b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce"):
+        raise UnsupportedRuntime("unsupported-macho-byte-order-or-width")
+    elif header[:4] != b"\xcf\xfa\xed\xfe":
+        return None
+    else:
+        slices = [{"offset":0, "bytes":size}]
+    images, categories, kinds, command_total, count_total = [], set(), set(), 0, 0
+    for item in slices:
+        if item["offset"] == 0 and len(slices) == 1:
+            slice_header = header[:min(32, item["bytes"])]
+        else:
             stream.seek(item["offset"])
-            header = stream.read(min(32, item["bytes"]))
-            if header.startswith(b"!<arch>\n"):
-                categories.add("archive")
-                continue
-            need(header[:4] == b"\xcf\xfa\xed\xfe" and len(header) == 32, "unsupported-or-truncated-fat-payload")
-            _, cpu, subtype, kind, count, command_bytes, flags, _ = struct.unpack("<8I", header)
-            if "cpu" in item:
-                historical_arm64e = (not wide and cpu == item["cpu"] == ARM64 and item["subtype"] == 2
-                                     and subtype == 0x80000002)
-                need((cpu, subtype) == (item["cpu"], item["subtype"]) or historical_arm64e,
-                     "fat-header-architecture-mismatch")
-            need(kind in LOADABLE_KINDS | NONLOADABLE_KINDS, "unsupported-macho-filetype")
-            categories.add("nonloadable" if kind in NONLOADABLE_KINDS else "loadable")
-            if kind in NONLOADABLE_KINDS:
-                continue
-            kinds.add(kind)
-            need(count <= MAX_COMMANDS and command_bytes <= MAX_COMMAND_BYTES
-                 and 32 + command_bytes <= item["bytes"], "macho-load-command-budget")
-            if cpu != ARM64:
-                continue  # Another architecture's alternative in a fat file; never native ARM64 fallback.
-            need(subtype in ARM64_SUBTYPES, "unsupported-arm64-subtype-abi")
-            count_total += count
-            command_total += command_bytes
-            need(count_total <= MAX_COMMANDS and command_total <= MAX_COMMAND_BYTES, "macho-load-command-budget")
-            data = stream.read(command_bytes)
-            need(len(data) == command_bytes, "truncated-load-commands")
-            images.append({"kind":kind, "subtype":subtype, **load_commands(data, count)})
-        need(len(categories) == 1, "mixed-fat-payload-types")
-        if categories != {"loadable"}:
-            return None
-        need(images, "loadable-file-has-no-arm64-slice")
-        need(len(kinds) == 1 and len({image["subtype"] for image in images}) == len(images),
-             "ambiguous-fat-arm64-variants")
+            slice_header = stream.read(min(32, item["bytes"]))
+        if slice_header.startswith(b"!<arch>\n"):
+            categories.add("archive")
+            continue
+        need(slice_header[:4] == b"\xcf\xfa\xed\xfe" and len(slice_header) == 32,
+             "unsupported-or-truncated-fat-payload")
+        _, cpu, subtype, kind, count, command_bytes, flags, _ = struct.unpack("<8I", slice_header)
+        if "cpu" in item:
+            historical_arm64e = (not wide and cpu == item["cpu"] == ARM64 and item["subtype"] == 2
+                                 and subtype == 0x80000002)
+            need((cpu, subtype) == (item["cpu"], item["subtype"]) or historical_arm64e,
+                 "fat-header-architecture-mismatch")
+        need(kind in LOADABLE_KINDS | NONLOADABLE_KINDS, "unsupported-macho-filetype")
+        categories.add("nonloadable" if kind in NONLOADABLE_KINDS else "loadable")
+        if kind in NONLOADABLE_KINDS:
+            continue
+        kinds.add(kind)
+        need(count <= MAX_COMMANDS and command_bytes <= MAX_COMMAND_BYTES
+             and 32 + command_bytes <= item["bytes"], "macho-load-command-budget")
+        if cpu != ARM64:
+            continue  # Another architecture's alternative in a fat file; never native ARM64 fallback.
+        need(subtype in ARM64_SUBTYPES, "unsupported-arm64-subtype-abi")
+        count_total += count
+        command_total += command_bytes
+        need(count_total <= MAX_COMMANDS and command_total <= MAX_COMMAND_BYTES, "macho-load-command-budget")
+        data = stream.read(command_bytes)
+        need(len(data) == command_bytes, "truncated-load-commands")
+        images.append({"kind":kind, "subtype":subtype, **load_commands(data, count)})
+    need(len(categories) == 1, "mixed-fat-payload-types")
+    if categories != {"loadable"}:
+        return None
+    need(images, "loadable-file-has-no-arm64-slice")
+    need(len(kinds) == 1 and len({image["subtype"] for image in images}) == len(images),
+         "ambiguous-fat-arm64-variants")
     dependencies = {}
     for image in images:
         for dependency in image["dependencies"]:
@@ -482,92 +523,139 @@ class Host:
             need(value and len(value) < 4096 and "\0" not in value, "invalid-native-tool-output")
             return value
 
-        self.tools = {}
-        for name in ("swift", "swift-build", "swift-package", "swift-frontend", "xctest"):
-            arguments = ["/usr/bin/xcrun", *(["--sdk", "macosx"] if name == "xctest" else []), "--find", name]
-            path = safe_absolute(output(arguments))
-            need(path.resolve(strict=True).is_relative_to(self.xcode), "native-tool-outside-selected-xcode")
-            self.tools[name] = path.resolve(strict=True)
-        command = swift_command or ["swift"]
-        if len(command) != 1:
-            raise ValueError("native-custom-swift-command-override")
-        entrypoint = shutil.which(command[0], path=environment.get("PATH", ""))
-        need(entrypoint is not None, "native-swift-entrypoint-unavailable")
-        self.entrypoint = safe_absolute(entrypoint).resolve(strict=True)
-        if self.entrypoint not in (Path("/usr/bin/swift"), self.tools["swift"]):
-            raise ValueError("native-swift-entrypoint-outside-selected-toolchain")
-        self.tools["swift-entrypoint"] = self.entrypoint
-        toolchain_usr = self.tools["swift-build"].parent.parent
-        helper = toolchain_usr / "libexec/swift/pm/swiftpm-xctest-helper"
-        need(helper.is_file() and helper.resolve(strict=True).is_relative_to(self.xcode),
-             "native-xctest-helper-unavailable")
-        self.tools["swiftpm-xctest-helper"] = helper.resolve(strict=True)
-        self.tools["swiftpm-testing-helper"] = swift_testing_helper(toolchain_usr, self.xcode)
-        manifest_library = toolchain_usr / "lib/swift/pm/ManifestAPI/libPackageDescription.dylib"
-        need(manifest_library.is_file() and manifest_library.resolve(strict=True).is_relative_to(self.xcode),
-             "native-manifest-runtime-unavailable")
-        self.tools["swiftpm-manifest-runtime"] = manifest_library.resolve(strict=True)
-        configuration = toolchain_usr / "share/pm/config.json"
-        configuration_sha256 = None
-        if configuration.exists():
-            need(configuration.resolve(strict=True).is_relative_to(self.xcode),
-                 "native-swiftpm-config-outside-selected-xcode")
-            configuration_sha256 = self.budget.digest(configuration)
-        sdk = safe_absolute(output(["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"]))
-        need(sdk.resolve(strict=True).is_relative_to(self.developer), "native-sdk-outside-selected-xcode")
-        sdk = sdk.resolve(strict=True)
-        settings = sdk / "SDKSettings.json"
-        need(settings.resolve(strict=True).is_relative_to(sdk), "native-sdk-settings-outside-sdk")
-        platform_developer = sdk.parent.parent
-        platform_path = safe_absolute(output(["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-platform-path"]))
-        need(platform_path.resolve(strict=True) == platform_developer.parent,
-             "native-sdk-platform-layout-unavailable")
-        # SwiftPM 6.2 TestingSupport + SwiftSDK.sdkPlatformPaths order. These
-        # overrides belong only to test subprocesses, never the ordinary tools.
-        self.test_framework_roots = (platform_developer / "Library/Frameworks",
-                                     platform_developer / "Library/PrivateFrameworks")
-        self.test_library_roots = (platform_developer / "usr/lib",)
-        testing_frameworks = toolchain_usr.parent / "Library/Developer/Frameworks"
-        testing_libraries = toolchain_usr / "lib/swift/macosx/testing"
-        if (testing_frameworks / "Testing.framework").exists():
-            testing_path = testing_frameworks
-        else:
-            testing_path = testing_libraries if testing_libraries.exists() else None
-        if testing_path is not None:
-            need(testing_path.resolve(strict=True).is_relative_to(self.xcode),
-                 "native-testing-path-outside-selected-xcode")
-            # Match SwiftPM's extension test exactly, including a directory
-            # named Frameworks being a library-path override rather than .framework.
-            if testing_path.suffix == ".framework":
-                self.test_framework_roots = (testing_path, *self.test_framework_roots)
-            else:
-                self.test_library_roots = (testing_path, *self.test_library_roots)
-        self.context = {
-            "schema": SCHEMA, "arch": "arm64", "os_version": output(["/usr/bin/sw_vers", "-productVersion"]),
-            "os_build": output(["/usr/bin/sw_vers", "-buildVersion"]), "developer_dir": str(self.developer),
-            "xcode_version": output(["/usr/bin/xcodebuild", "-version"]), "sdk_path": str(sdk),
-            "sdk_version": output(["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version"]),
-            "sdk_build": output(["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-build-version"]),
-            "sdk_settings_sha256": self.budget.digest(settings), "system_cache_uuid": self.system.uuid,
-            "swiftpm_config_sha256": configuration_sha256,
-            "test_framework_roots": [str(path) for path in self.test_framework_roots],
-            "test_library_roots": [str(path) for path in self.test_library_roots],
-            "developer_framework_roots": [str(path) for path in APPLE_RUNTIME_FRAMEWORKS],
-            "apple_runtime_files": [str(path) for path in APPLE_RUNTIME_FILES],
-            "framework_aliases": [framework_alias_record(*mapping) for mapping in APPLE_FRAMEWORK_ALIASES],
-            "tools": {name: {"path": str(path), "sha256": self.budget.digest(path)}
-                      for name, path in sorted(self.tools.items())},
+        tool_names = ("swift", "swift-build", "swift-package", "swift-frontend", "xctest")
+        probe_commands = {
+            **{name: ["/usr/bin/xcrun", *(["--sdk", "macosx"] if name == "xctest" else []), "--find", name]
+               for name in tool_names},
+            "sdk_path": ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"],
+            "sdk_platform_path": ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-platform-path"],
+            "os_version": ["/usr/bin/sw_vers", "-productVersion"],
+            "os_build": ["/usr/bin/sw_vers", "-buildVersion"],
+            "xcode_version": ["/usr/bin/xcodebuild", "-version"],
+            "sdk_version": ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-version"],
+            "sdk_build": ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-build-version"],
         }
+        parallel = bool(getattr(capture, "_thread_safe", False))
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=6) if parallel else None
+        try:
+            if pool is not None:
+                # Start all independent read-only probes together so slow xcodebuild overlaps
+                # with xcrun/sw_vers probes and subsequent tool binary hashing.
+                probe_futures = {key: pool.submit(output, args) for key, args in probe_commands.items()}
+                probe_value = lambda key: probe_futures[key].result()
+            else:
+                probe_value = lambda key: output(probe_commands[key])
+
+            self.tools = {}
+            for name in tool_names:
+                path = safe_absolute(probe_value(name))
+                resolved_tool = path.resolve(strict=True)
+                need(_is_under(str(resolved_tool), str(self.xcode)), "native-tool-outside-selected-xcode")
+                self.tools[name] = resolved_tool
+            command = swift_command or ["swift"]
+            if len(command) != 1:
+                raise ValueError("native-custom-swift-command-override")
+            entrypoint = shutil.which(command[0], path=environment.get("PATH", ""))
+            need(entrypoint is not None, "native-swift-entrypoint-unavailable")
+            self.entrypoint = safe_absolute(entrypoint).resolve(strict=True)
+            if self.entrypoint not in (Path("/usr/bin/swift"), self.tools["swift"]):
+                raise ValueError("native-swift-entrypoint-outside-selected-toolchain")
+            self.tools["swift-entrypoint"] = self.entrypoint
+            toolchain_usr = self.tools["swift-build"].parent.parent
+            helper = toolchain_usr / "libexec/swift/pm/swiftpm-xctest-helper"
+            need(helper.is_file() and _is_under(str(helper.resolve(strict=True)), str(self.xcode)),
+                 "native-xctest-helper-unavailable")
+            self.tools["swiftpm-xctest-helper"] = helper.resolve(strict=True)
+            self.tools["swiftpm-testing-helper"] = swift_testing_helper(toolchain_usr, self.xcode)
+            manifest_library = toolchain_usr / "lib/swift/pm/ManifestAPI/libPackageDescription.dylib"
+            need(manifest_library.is_file() and _is_under(str(manifest_library.resolve(strict=True)), str(self.xcode)),
+                 "native-manifest-runtime-unavailable")
+            self.tools["swiftpm-manifest-runtime"] = manifest_library.resolve(strict=True)
+            configuration = toolchain_usr / "share/pm/config.json"
+            configuration_path = None
+            if configuration.exists():
+                need(_is_under(str(configuration.resolve(strict=True)), str(self.xcode)),
+                     "native-swiftpm-config-outside-selected-xcode")
+                configuration_path = configuration
+
+            # Overlap hashing of large tool binaries (e.g. swift-frontend) with xcodebuild -version.
+            unique_tool_paths = sorted(set(self.tools.values()))
+            tool_digest_futures = ({path: pool.submit(self.budget.digest, path) for path in unique_tool_paths}
+                                   if pool is not None else None)
+            config_future = (pool.submit(self.budget.digest, configuration_path)
+                             if pool is not None and configuration_path is not None else None)
+
+            sdk = safe_absolute(probe_value("sdk_path"))
+            need(_is_under(str(sdk.resolve(strict=True)), str(self.developer)), "native-sdk-outside-selected-xcode")
+            sdk = sdk.resolve(strict=True)
+            settings = sdk / "SDKSettings.json"
+            need(_is_under(str(settings.resolve(strict=True)), str(sdk)), "native-sdk-settings-outside-sdk")
+            settings_future = pool.submit(self.budget.digest, settings) if pool is not None else None
+            platform_developer = sdk.parent.parent
+            platform_path = safe_absolute(probe_value("sdk_platform_path"))
+            need(platform_path.resolve(strict=True) == platform_developer.parent,
+                 "native-sdk-platform-layout-unavailable")
+            # SwiftPM 6.2 TestingSupport + SwiftSDK.sdkPlatformPaths order. These
+            # overrides belong only to test subprocesses, never the ordinary tools.
+            self.test_framework_roots = (platform_developer / "Library/Frameworks",
+                                         platform_developer / "Library/PrivateFrameworks")
+            self.test_library_roots = (platform_developer / "usr/lib",)
+            testing_frameworks = toolchain_usr.parent / "Library/Developer/Frameworks"
+            testing_libraries = toolchain_usr / "lib/swift/macosx/testing"
+            if (testing_frameworks / "Testing.framework").exists():
+                testing_path = testing_frameworks
+            else:
+                testing_path = testing_libraries if testing_libraries.exists() else None
+            if testing_path is not None:
+                need(_is_under(str(testing_path.resolve(strict=True)), str(self.xcode)),
+                     "native-testing-path-outside-selected-xcode")
+                # Match SwiftPM's extension test exactly, including a directory
+                # named Frameworks being a library-path override rather than .framework.
+                if testing_path.suffix == ".framework":
+                    self.test_framework_roots = (testing_path, *self.test_framework_roots)
+                else:
+                    self.test_library_roots = (testing_path, *self.test_library_roots)
+            configuration_sha256 = (config_future.result() if config_future is not None
+                                    else (self.budget.digest(configuration_path)
+                                          if configuration_path is not None else None))
+            sdk_settings_sha256 = (settings_future.result() if settings_future is not None
+                                   else self.budget.digest(settings))
+            if tool_digest_futures is not None:
+                tool_digests = {path: tool_digest_futures[path].result() for path in unique_tool_paths}
+            else:
+                tool_digests = {path: self.budget.digest(path) for path in unique_tool_paths}
+            self.context = {
+                "schema": SCHEMA, "arch": "arm64", "os_version": probe_value("os_version"),
+                "os_build": probe_value("os_build"), "developer_dir": str(self.developer),
+                "xcode_version": probe_value("xcode_version"), "sdk_path": str(sdk),
+                "sdk_version": probe_value("sdk_version"),
+                "sdk_build": probe_value("sdk_build"),
+                "sdk_settings_sha256": sdk_settings_sha256, "system_cache_uuid": self.system.uuid,
+                "swiftpm_config_sha256": configuration_sha256,
+                "test_framework_roots": [str(path) for path in self.test_framework_roots],
+                "test_library_roots": [str(path) for path in self.test_library_roots],
+                "developer_framework_roots": [str(path) for path in APPLE_RUNTIME_FRAMEWORKS],
+                "apple_runtime_files": [str(path) for path in APPLE_RUNTIME_FILES],
+                "framework_aliases": [framework_alias_record(*mapping) for mapping in APPLE_FRAMEWORK_ALIASES],
+                "tools": {name: {"path": str(path), "sha256": tool_digests[path]}
+                          for name, path in sorted(self.tools.items())},
+            }
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=True)
 
     def path_policy(self, logical):
         """Source-defined routing; no candidate bytes or directory inventory are read."""
         logical = safe_absolute(str(logical))
+        logical_str = str(logical)
         alias_record = None
-        mapping = next((item for item in APPLE_FRAMEWORK_ALIASES if logical.is_relative_to(item[0])), None)
-        if logical.is_relative_to(self.logical_build):
-            physical = self.build / logical.relative_to(self.logical_build)
+        mapping = next((item for item in APPLE_FRAMEWORK_ALIASES if _is_under(logical_str, str(item[0]))), None)
+        logical_build_str = str(self.logical_build)
+        if _is_under(logical_str, logical_build_str):
+            suffix = logical_str[len(logical_build_str):].lstrip("/")
+            physical = self.build / suffix if suffix else self.build
             root, kind = self.build, "bundled"
-        elif logical.is_relative_to(self.xcode):
+        elif _is_under(logical_str, str(self.xcode)):
             physical, root, kind = logical, self.xcode, "xcode"
         elif mapping is not None:
             source, expected_raw, root = mapping
@@ -581,19 +669,21 @@ class Host:
                  "runtime-framework-alias-target-differs")
             self.budget.tick()
             need(root in APPLE_RUNTIME_FRAMEWORKS, "noncanonical-developer-framework-root")
-            physical, kind = root / logical.relative_to(source), "developer-framework"
+            suffix = logical_str[len(str(source)):].lstrip("/")
+            physical, kind = (root / suffix if suffix else root), "developer-framework"
             alias_record = framework_alias_record(source, raw, root)
-        elif any(logical.is_relative_to(root) for root in APPLE_RUNTIME_FRAMEWORKS):
-            root = next(root for root in APPLE_RUNTIME_FRAMEWORKS if logical.is_relative_to(root))
+        elif (framework_root := next((root for root in APPLE_RUNTIME_FRAMEWORKS
+                                      if _is_under(logical_str, str(root))), None)) is not None:
+            root = framework_root
             physical, kind = logical, "developer-framework"
         elif logical in APPLE_RUNTIME_FILES:
             physical, root, kind = logical, logical.parent, "apple-runtime-file"
         elif logical == getattr(self, "entrypoint", None) == Path("/usr/bin/swift"):
             physical, root, kind = logical, Path("/usr/bin"), "system-swift-shim"
         else:
-            roots = [root for root in SYSTEM_ROOTS if logical.is_relative_to(root)]
-            need(roots, "runtime-path-outside-approved-roots")
-            physical, root, kind = logical, roots[0], "system-file"
+            system_root = next((root for root in SYSTEM_ROOTS if _is_under(logical_str, str(root))), None)
+            need(system_root is not None, "runtime-path-outside-approved-roots")
+            physical, root, kind = logical, system_root, "system-file"
         return physical, root, kind, alias_record
 
     def location(self, logical):
@@ -605,16 +695,21 @@ class Host:
         # Only the validated fixed alias may cross its source root. Other escapes reject.
         resolved = physical.resolve(strict=True)
         canonical_root = root.resolve(strict=True)
-        if not resolved.is_relative_to(canonical_root):
+        if not _is_under(str(resolved), str(canonical_root)):
             failure = UnsupportedRuntime("runtime-symlink-escapes-root")
             failure.location = self.alias_metadata(logical, physical, root, resolved, canonical_root)
             raise failure
         if kind == "apple-runtime-file":
             need(resolved == physical, "noncanonical-apple-runtime-file")
         need(stat.S_ISREG(resolved.stat().st_mode), "runtime-path-is-not-regular")
-        canonical = (self.logical_build / resolved.relative_to(self.build.resolve(strict=True))
-                     if kind == "bundled" else resolved)
-        return physical, str(canonical), kind, alias_record
+        if kind == "bundled":
+            resolved_str = str(resolved)
+            build_canonical_str = str(self.build.resolve(strict=True))
+            suffix = resolved_str[len(build_canonical_str):].lstrip("/")
+            canonical = str(self.logical_build / suffix if suffix else self.logical_build)
+        else:
+            canonical = str(resolved)
+        return physical, canonical, kind, alias_record
 
     def alias_metadata(self, logical, physical, root, resolved, canonical_root):
         """Failure data only: stop at the first source symlink, never inspect its target."""
@@ -649,9 +744,10 @@ class Host:
 
     def cached(self, logical):
         # A cache answer must never bypass the fixed alias or its full-file identity.
-        if any(logical.is_relative_to(source) for source, _, _ in APPLE_FRAMEWORK_ALIASES):
+        logical_str = str(logical)
+        if any(_is_under(logical_str, str(source)) for source, _, _ in APPLE_FRAMEWORK_ALIASES):
             return False
-        if not any(logical.is_relative_to(root) for root in SYSTEM_ROOTS):
+        if not _is_under_any(logical_str, SYSTEM_ROOTS):
             return False
         return self.cache_contains(logical)
 
@@ -686,7 +782,8 @@ class Host:
         need(canonical_root == root, "runtime-missing-root-noncanonical")
         canonical = physical.resolve(strict=False)
         self.budget.tick()
-        need(canonical.is_relative_to(canonical_root), "runtime-missing-symlink-escapes-root")
+        root_str = str(root)
+        need(_is_under(str(canonical), str(canonical_root)), "runtime-missing-symlink-escapes-root")
         if kind == "apple-runtime-file":
             need(canonical == physical, "noncanonical-apple-runtime-file")
 
@@ -707,7 +804,7 @@ class Host:
                 raise UnsupportedRuntime("runtime-missing-ancestor-unproven") from error
             # Existing ancestors within the root may use contained version links.
             # If the root itself is absent, its existing parent must be canonical.
-            need(resolved.is_relative_to(root) if ancestor.is_relative_to(root) else resolved == ancestor,
+            need(_is_under(str(resolved), root_str) if _is_under(str(ancestor), root_str) else resolved == ancestor,
                  "runtime-missing-ancestor-escapes-root")
             need(stat.S_ISDIR(resolved.stat().st_mode), "runtime-missing-ancestor-is-not-directory")
             break
@@ -722,7 +819,8 @@ class Host:
         for path in dict.fromkeys((logical, canonical)):
             need(not self.cache_contains(path), "runtime-cache-only-dependency-unproven")
         if kind == "bundled":
-            canonical = self.logical_build / canonical.relative_to(root)
+            suffix = str(canonical)[len(root_str):].lstrip("/")
+            canonical = self.logical_build / suffix if suffix else self.logical_build
         return {"path":str(logical), "canonical":str(canonical), "alias":alias, "cache_absent":True}
 
     def rpath_join(self, base, suffix):
@@ -814,24 +912,31 @@ class Host:
         """All transferred loadable images, including tools and dependency helpers."""
         pending = [self.build]
         found = []
+        build_str = str(self.build)
+        logical_str = str(self.logical_build)
+        canonical_build_str = str(self.build.resolve(strict=True))
         while pending:
             directory = pending.pop()
-            for path in sorted(directory.iterdir()):
-                self.inspected_path = self.logical_build / path.relative_to(self.build)
+            with os.scandir(directory) as listing:
+                children = sorted(listing, key=lambda item: item.name)
+            for child in children:
+                logical_path = Path(logical_str + child.path[len(build_str):])
+                self.inspected_path = logical_path
                 self.budget.tick()
                 self.budget.scan_entries += 1
                 need(self.budget.scan_entries <= MAX_SCAN_ENTRIES, "native-scan-entry-budget")
-                info = path.lstat()
-                if stat.S_ISDIR(info.st_mode):
-                    pending.append(path)
-                elif stat.S_ISREG(info.st_mode):
-                    image = macho(path)
+                info = child.stat(follow_symlinks=False)
+                mode = info.st_mode
+                if stat.S_ISDIR(mode):
+                    pending.append(Path(child.path))
+                elif stat.S_ISREG(mode):
+                    image = macho(Path(child.path))
                     if image is not None:
-                        found.append((self.logical_build / path.relative_to(self.build), image))
+                        found.append((logical_path, image))
                         need(len(found) <= MAX_IMAGES, "native-image-budget")
                 else:
-                    need(stat.S_ISLNK(info.st_mode)
-                         and path.resolve(strict=True).is_relative_to(self.build.resolve(strict=True)),
+                    need(stat.S_ISLNK(mode)
+                         and _is_under(str(Path(child.path).resolve(strict=True)), canonical_build_str),
                          "unsupported-or-escaping-build-entry")
         need(any(path.name.endswith("Tests") and ".xctest/" in str(path) for path, _ in found),
              "native-test-image-unavailable")
@@ -854,13 +959,19 @@ class RuntimeClosure:
     """
     def __init__(self, host):
         self.host = host
-        self.images, self.entries, self.edges = {}, {}, {}
+        self.images, self.entries = {}, {}
         self.covered = set()
         self.edge_keys = {}
         self.edge_count = 0
         self.attempted_edges = self.memo_hits = self.memo_misses = self.processes = 0
         self.loader_key = None
         self._labels = {}
+        self._location_cache = {}
+        self._missing_cache = {}
+        self._state_args = None
+        self._raw_rpaths = []
+        self._raw_candidates = []
+        self._raw_truncated = False
         self.diagnostic = {"type":"resolver", "loader":"<inventory>", "install_name":None,
                            "executable":None, "mode":"audit", "chain":[], "rpaths":[],
                            "candidates":[], "truncated":False}
@@ -885,25 +996,27 @@ class RuntimeClosure:
 
     def _render_label(self, raw):
         if raw.startswith("/"):
-            path = Path(posixpath.normpath(raw))
+            norm = posixpath.normpath(raw)
             for root, token in ((self.host.logical_build, "<build>"), (self.host.build, "<build>"),
                                 (self.host.xcode, "<xcode>")):
-                if path.is_relative_to(root):
-                    raw = token + "/" + str(path.relative_to(root))
+                root_str = str(root)
+                if _is_under(norm, root_str):
+                    suffix = norm[len(root_str):].lstrip("/")
+                    raw = token + "/" + (suffix or ".")
                     break
             else:
-                if not (any(path.is_relative_to(root) for root in (*SYSTEM_ROOTS, *APPLE_RUNTIME_FRAMEWORKS))
-                        or path in APPLE_RUNTIME_FILES or path == Path("/usr/bin/swift")):
+                if not (_is_under_any(norm, SYSTEM_ROOTS) or _is_under_any(norm, APPLE_RUNTIME_FRAMEWORKS)
+                        or Path(norm) in APPLE_RUNTIME_FILES or norm == "/usr/bin/swift"):
                     raw = "<outside-approved-roots:" + hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest() + ">"
         elif not raw.startswith(("@rpath/", "@loader_path", "@executable_path", "<")):
             raw = "<unsupported-path:" + hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest() + ">"
         return raw.encode("unicode_escape").decode("ascii")[:512]
 
-    def note(self, field, value):
-        if len(self.diagnostic[field]) < MAX_DIAGNOSTIC_ITEMS:
-            self.diagnostic[field].append(value)
+    def _note_raw(self, target, value):
+        if len(target) < MAX_DIAGNOSTIC_ITEMS:
+            target.append(value)
         else:
-            self.diagnostic["truncated"] = True
+            self._raw_truncated = True
 
     def join_label(self, raw):
         path = Path(raw)
@@ -914,11 +1027,31 @@ class RuntimeClosure:
     def state(self, key, executable=None, mode="audit", chain=(), raw=None):
         self.loader_key = key
         self.host.rpath_join_evidence = None
-        self.diagnostic = {"type":"resolver", "loader":self.label(key), "install_name":self.label(raw),
-                           "executable":self.label(executable), "mode":mode,
-                           "chain":[{"path":self.label(path), "subtype":variant["subtype"]}
-                                    for path, variant in chain[:MAX_DIAGNOSTIC_ITEMS]],
-                           "rpaths":[], "candidates":[], "truncated":len(chain) > MAX_DIAGNOSTIC_ITEMS}
+        self._state_args = (key, executable, mode, chain, raw)
+        self._raw_rpaths = []
+        self._raw_candidates = []
+        self._raw_truncated = len(chain) > MAX_DIAGNOSTIC_ITEMS
+
+    def _materialize_diagnostic(self):
+        if self._state_args is None:
+            return
+        key, executable, mode, chain, raw = self._state_args
+        rpaths = [
+            {"loader":self.label(loader), "raw":self.label(rpath), "expanded":self.label(expanded)}
+            for loader, rpath, expanded in self._raw_rpaths
+        ]
+        candidates = [
+            {"path":self.join_label(logical) if joined else self.label(logical),
+             "canonical":self.label(canonical), "kind":kind, "sha256":digest}
+            for logical, joined, canonical, kind, digest in self._raw_candidates
+        ]
+        self.diagnostic = {
+            "type":"resolver", "loader":self.label(key), "install_name":self.label(raw),
+            "executable":self.label(executable), "mode":mode,
+            "chain":[{"path":self.label(path), "subtype":variant["subtype"]}
+                     for path, variant in chain[:MAX_DIAGNOSTIC_ITEMS]],
+            "rpaths":rpaths, "candidates":candidates, "truncated":self._raw_truncated,
+        }
 
     def unapproved_declarations(self):
         """Data-only inventory of already parsed/hashed images; no target resolution or I/O.
@@ -929,8 +1062,7 @@ class RuntimeClosure:
         items, seen = [], set()
         inspected = 0
         recent = list(reversed(self.images))
-        framework_keys = [key for key in recent if any(
-            Path(key).is_relative_to(root) for root in APPLE_RUNTIME_FRAMEWORKS)]
+        framework_keys = [key for key in recent if _is_under_any(key, APPLE_RUNTIME_FRAMEWORKS)]
         try:
             for key in dict.fromkeys([self.loader_key, *framework_keys, *recent]):
                 if key not in self.images:
@@ -962,38 +1094,47 @@ class RuntimeClosure:
         return items
 
     def permitted(self, path):
-        return (path.is_relative_to(self.host.logical_build) or path.is_relative_to(self.host.xcode)
-                or any(path.is_relative_to(root) for root in (*SYSTEM_ROOTS, *APPLE_RUNTIME_FRAMEWORKS))
-                or path in APPLE_RUNTIME_FILES
-                or path == getattr(self.host, "entrypoint", None))
+        path_str = str(path)
+        if _is_under(path_str, str(self.host.logical_build)) or _is_under(path_str, str(self.host.xcode)):
+            return True
+        if _is_under_any(path_str, SYSTEM_ROOTS) or _is_under_any(path_str, APPLE_RUNTIME_FRAMEWORKS):
+            return True
+        return path in APPLE_RUNTIME_FILES or path == getattr(self.host, "entrypoint", None)
 
-    def add(self, logical, image=None, candidate=None):
+    def add(self, logical, image=None, candidate=None, *, use_location_cache=True):
         if candidate is None:
-            candidate = {"path":self.label(logical), "canonical":None, "kind":"uninspected", "sha256":None}
-            self.note("candidates", candidate)
+            candidate = [logical, False, None, "uninspected", None]
+            self._note_raw(self._raw_candidates, candidate)
         self.host.budget.tick()
         need(self.permitted(logical), "runtime-path-outside-approved-roots")
         if self.host.cached(logical):
             key = str(logical)
             self.entries[key] = {"kind":"system-cache"}
-            candidate.update(canonical=self.label(key), kind="system-cache")
+            candidate[2], candidate[3] = key, "system-cache"
             return key
-        try:
-            physical, key, kind, alias = self.host.location(logical)
-        except UnsupportedRuntime as error:
-            if hasattr(error, "location"):
-                candidate["canonical"] = self.label(error.location["canonical"])
-            raise
-        candidate.update(canonical=self.label(key), kind=kind)
+        logical_key = str(logical)
+        cached_location = self._location_cache.get(logical_key) if use_location_cache else None
+        if cached_location is not None:
+            physical, key, kind, alias = cached_location
+        else:
+            try:
+                physical, key, kind, alias = self.host.location(logical)
+            except UnsupportedRuntime as error:
+                if hasattr(error, "location"):
+                    candidate[2] = error.location["canonical"]
+                raise
+            if use_location_cache:
+                self._location_cache[logical_key] = (physical, key, kind, alias)
+        candidate[2], candidate[3] = key, kind
         if key not in self.entries:
             need(len(self.images) < MAX_IMAGES, "native-image-budget")
             digest = self.host.budget.digest(physical)
-            candidate["sha256"] = digest
+            candidate[4] = digest
             image = image if image is not None else macho(physical)
             need(image is not None, "runtime-dependency-is-not-supported-macho")
             self.entries[key] = {"kind":kind, "sha256":digest, "subtypes":image["subtypes"]}
             self.images[key] = image
-        candidate["sha256"] = self.entries[key].get("sha256")
+        candidate[4] = self.entries[key].get("sha256")
         if alias is not None:
             aliases = self.entries[key].setdefault("aliases", [])
             if alias not in aliases:
@@ -1003,10 +1144,10 @@ class RuntimeClosure:
 
     def expanded(self, raw, loader, executable):
         if raw == "@loader_path" or raw.startswith("@loader_path/"):
-            value = str(Path(loader).parent) + raw[len("@loader_path"):]
+            value = posixpath.dirname(loader) + raw[len("@loader_path"):]
         elif raw == "@executable_path" or raw.startswith("@executable_path/"):
             need(executable is not None, "runtime-executable-context-unavailable")
-            value = str(Path(executable).parent) + raw[len("@executable_path"):]
+            value = posixpath.dirname(executable) + raw[len("@executable_path"):]
         elif raw.startswith("/"):
             value = raw
             if Path(posixpath.normpath(raw)) in APPLE_RUNTIME_FILES:
@@ -1043,15 +1184,16 @@ class RuntimeClosure:
             # rpaths (including old compiler paths) never cause filesystem probes.
             for index, (loader, variant) in enumerate(chain):
                 for rpath in variant["rpaths"]:
-                    item = {"loader":self.label(loader), "raw":self.label(rpath), "expanded":None}
-                    self.note("rpaths", item)
+                    item = [loader, rpath, None]
+                    self._note_raw(self._raw_rpaths, item)
                     root = self.expanded(rpath, loader, executable)
-                    item["expanded"] = self.label(root)
+                    item[2] = root
                     need(self.permitted(root), "unsupported-required-rpath")
                     if usage is not None:
-                        usage["roots"].append(str(root))
+                        root_str = str(root)
+                        usage["roots"].append(root_str)
                         if index:
-                            usage["inherited"].append(str(root))
+                            usage["inherited"].append(root_str)
                     yield root / suffix
         else:
             yield self.expanded(raw, chain[0][0], executable)
@@ -1065,23 +1207,31 @@ class RuntimeClosure:
         usage = {"roots":[], "inherited":[], "exhausted":False, "joins":[]}
         for index, logical in enumerate(self.candidates(dependency, chain, executable, mode, usage)):
             need(index < MAX_CANDIDATES, "native-resolution-candidate-budget")
-            joined = ".." in logical.parts
+            logical_str = str(logical)
+            joined = "/../" in logical_str or logical_str.endswith("/..")
             base = logical.parents[2] if joined else None
-            candidate = {"path":self.join_label(logical) if joined else self.label(logical),
-                         "canonical":None, "kind":"uninspected", "sha256":None}
-            self.note("candidates", candidate)
+            candidate = [logical, joined, None, "uninspected", None]
+            self._note_raw(self._raw_candidates, candidate)
             if joined:
                 logical, proof = self.host.rpath_join(base, raw[len("@rpath/"):])
                 usage["joins"].append(proof)
                 if logical is None:
                     absences.append({"rpath_join":proof})
-                    candidate["kind"] = "missing"
+                    candidate[3] = "missing"
                     continue
+            elif logical_str in self._missing_cache:
+                self.host.budget.tick()
+                absences.append(self._missing_cache[logical_str])
+                candidate[3] = "missing"
+                continue
             try:
-                selected = self.add(logical, candidate=candidate)
+                selected = self.add(logical, candidate=candidate, use_location_cache=not joined)
             except FileNotFoundError:
-                absences.append(self.host.prove_missing(logical))
-                candidate["kind"] = "missing"
+                absence = self.host.prove_missing(logical)
+                if not joined:
+                    self._missing_cache[logical_str] = absence
+                absences.append(absence)
+                candidate[3] = "missing"
                 continue
             if joined:
                 need(selected == proof["canonical"], "runtime-rpath-candidate-changed")
@@ -1093,17 +1243,16 @@ class RuntimeClosure:
         if raw.startswith("@rpath/") and raw in bindings and bindings[raw]["target"] != selected:
             prior = bindings[raw]
             previous = prior["target"]
-            self.diagnostic["truncated"] |= prior["truncated"]
+            self._raw_truncated |= prior["truncated"]
             for item in prior["rpaths"]:
-                self.note("rpaths", item)
+                self._note_raw(self._raw_rpaths, item)
             if previous is not None:
                 entry = self.entries[previous]
-                self.note("candidates", {"path":self.label(previous), "canonical":self.label(previous),
-                                         "kind":entry["kind"], "sha256":entry.get("sha256")})
+                self._note_raw(self._raw_candidates, [previous, False, previous, entry["kind"], entry.get("sha256")])
             raise UnsupportedRuntime("runtime-binding-order-unproven")
         if raw.startswith("@rpath/"):
-            bindings[raw] = {"target":selected, "rpaths":list(self.diagnostic["rpaths"]),
-                             "truncated":self.diagnostic["truncated"]}
+            bindings[raw] = {"target":selected, "rpaths":[tuple(item) for item in self._raw_rpaths],
+                             "truncated":self._raw_truncated}
             usage["exhausted"] = selected is None
         return selected, absences, usage
 
@@ -1183,9 +1332,9 @@ class RuntimeClosure:
                 if usage["joins"]:
                     edge["rpath_joins"] = usage["joins"]
                 encoded = json.dumps(edge, sort_keys=True)
-                if encoded not in self.edge_keys.setdefault(key, set()):
-                    self.edge_keys[key].add(encoded)
-                    self.edges.setdefault(key, []).append(edge)
+                bucket = self.edge_keys.setdefault(key, {})
+                if encoded not in bucket:
+                    bucket[encoded] = edge
                 if target is not None:
                     child = self.walk(target, chain, executable, mode, bindings, memo, process)
                     # Child requirements start with this frame's own rpaths.
@@ -1247,14 +1396,18 @@ class RuntimeClosure:
                 if key not in self.covered:
                     for variant in self.images[key]["variants"]:
                         self.launch(key, None, "audit", variant)
-            fingerprint = {"schema":SCHEMA, "context":self.host.context, "entries":dict(sorted(self.entries.items())),
-                           "edges":{key:sorted(values, key=lambda item: json.dumps(item, sort_keys=True))
-                                    for key, values in sorted(self.edges.items())}}
+            fingerprint = {
+                "schema":SCHEMA, "context":self.host.context, "entries":dict(sorted(self.entries.items())),
+                "edges":{key:[edge for _, edge in sorted(items.items())]
+                         for key, items in sorted(self.edge_keys.items())},
+            }
             self.host.budget.tick()
             return fingerprint
         except (UnsupportedRuntime, OSError) as error:
+            self._materialize_diagnostic()
             if self.diagnostic["loader"] == "<inventory>" and hasattr(self.host, "inspected_path"):
                 self.state(self.host.inspected_path)
+                self._materialize_diagnostic()
             if isinstance(error, OSError):
                 failure = UnsupportedRuntime("native-runtime-file-unavailable")
             else:
