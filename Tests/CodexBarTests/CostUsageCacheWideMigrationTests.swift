@@ -280,6 +280,7 @@ struct CostUsageCacheWideMigrationTests {
         day: Date,
         fileCount: Int) throws -> [URL]
     {
+        let directory = try env.codexSessionDirectory(day: day)
         let iso = env.isoString(for: day)
         return try (0..<fileCount).map { index in
             let lines = [
@@ -289,8 +290,7 @@ struct CostUsageCacheWideMigrationTests {
                     + #"{"total_token_usage":{"input_tokens":100,"cached_input_tokens":20,"output_tokens":10},"#
                     + #""model":"openai/gpt-5.2-codex"}}}"#,
             ]
-            return try env.seedCodexSessionFile(
-                day: day,
+            return try directory.seed(
                 filename: String(format: "migration-%04d.jsonl", index),
                 contents: lines.joined(separator: "\n") + "\n")
         }

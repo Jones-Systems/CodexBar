@@ -882,6 +882,7 @@ struct CostUsageBoundedProgressTests {
         day: Date,
         fileCount: Int) throws -> [URL]
     {
+        let directory = try env.codexSessionDirectory(day: day)
         let iso = env.isoString(for: day)
         var fileURLs: [URL] = []
         fileURLs.reserveCapacity(fileCount)
@@ -893,8 +894,7 @@ struct CostUsageBoundedProgressTests {
                     + #"{"total_token_usage":{"input_tokens":100,"cached_input_tokens":20,"output_tokens":10},"#
                     + #""model":"openai/gpt-5.2-codex"}}}"#,
             ]
-            try fileURLs.append(env.seedCodexSessionFile(
-                day: day,
+            try fileURLs.append(directory.seed(
                 filename: String(format: "progress-%04d.jsonl", index),
                 contents: lines.joined(separator: "\n") + "\n"))
         }
