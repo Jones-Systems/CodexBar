@@ -14,7 +14,7 @@ public enum RepositorySyncError: Error, Equatable, Sendable {
     case rollbackUnavailable
 }
 
-/// A host-qualified mapping, not a shell command. Use the existing CAAM environment's stable id.
+/// A host-qualified mapping, not a shell command. Keep `environmentID` stable across configuration revisions.
 public struct RepositorySyncTarget: Codable, Equatable, Hashable, Sendable {
     public let environmentID: String
     public let configurationRevision: String
@@ -318,7 +318,7 @@ public enum RepositorySyncLookup: Sendable {
     case terminal(RepositorySyncReceipt)
 }
 
-/// Separate from CAAM account control. A conforming host must lock and revalidate the exact repository,
+/// Repository sync is separate from account control. A conforming host must lock and revalidate the exact repository,
 /// journal intent before Git mutation, suppress hooks/filters, bound all subprocesses, and deduplicate by full plan.
 /// No production implementation or live transport is implicitly selected by this protocol.
 public protocol RepositorySyncHost: Sendable {
