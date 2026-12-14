@@ -623,6 +623,10 @@ struct CodexAccountScopedRefreshTests {
         self.installImmediateCodexProvider(
             on: store,
             snapshot: self.codexSnapshot(email: "alpha@example.com", usedPercent: 18))
+        store._test_codexCreditsLoaderOverride = {
+            throw TestRefreshError(message: "credits disabled in dashboard test")
+        }
+        defer { store._test_codexCreditsLoaderOverride = nil }
         await store.refresh()
 
         let dashboardBlocker = BlockingOpenAIDashboardLoader()
@@ -873,6 +877,7 @@ struct CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: "CodexAccountScopedRefreshTests-refresh-credits")
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
+        settings.statusChecksEnabled = false
 
         let store = self.makeUsageStore(settings: settings)
         let blocker = BlockingCodexFetchStrategy()

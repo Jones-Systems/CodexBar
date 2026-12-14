@@ -278,7 +278,8 @@ final class SettingsStore {
             promptKind: .claudeCookie),
         tokenAccountStore: any ProviderTokenAccountStoring = FileTokenAccountStore(),
         keychainAccessPolicy: SettingsStoreKeychainAccessPolicy = .live,
-        performInitialProviderDetection: Bool = !SettingsStore.isRunningTests)
+        performInitialProviderDetection: Bool = !SettingsStore.isRunningTests,
+        startConfigFileWatcher: Bool = !SettingsStore.isRunningTests)
     {
         // Legacy credential migration must see the saved policy, including shared-defaults fallback.
         keychainAccessPolicy.setDisabled(Self.loadDebugDisableKeychainAccess(userDefaults: userDefaults))
@@ -358,7 +359,9 @@ final class SettingsStore {
             self.defaultsState.openAIWebAccessEnabled = resolvedOpenAIWebAccessEnabled
         }
         self.keychainAccessPolicy.setDisabled(self.debugDisableKeychainAccess)
-        self.startConfigFileWatcher()
+        if startConfigFileWatcher {
+            self.startConfigFileWatcher()
+        }
         self.observeSystemPowerStateChanges()
     }
 

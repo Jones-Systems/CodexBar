@@ -24,7 +24,7 @@ struct OverviewFleetAccountsTests {
             }
         }
         let configStore = CodexBarConfigStore(fileURL: root.appendingPathComponent("config.json"))
-        try configStore.save(testConfigWithAllProvidersDisabled())
+        try configStore.save(testConfig(enabledProviders: Set(providers)))
         let settings = SettingsStore(
             userDefaults: InMemoryUserDefaults(),
             configStore: configStore,
@@ -35,12 +35,6 @@ struct OverviewFleetAccountsTests {
                 setDisabled: { _ in }, isExplicitlyDisabled: { true }),
             performInitialProviderDetection: false)
         defer { settings.configFileWatcher?.stop() }
-        for provider in providers {
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: ProviderDescriptorRegistry.descriptor(for: provider).metadata,
-                enabled: true)
-        }
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = false
@@ -516,7 +510,6 @@ struct OverviewFleetAccountsTests {
             let switcherSelection = controller.lastMergedSwitcherSelection
             let active = controller.settings.codexVisibleAccountProjectionForMenuDisplay?.activeVisibleAccountID
             for provider in [UsageProvider.codex, .claude] {
-                controller.populateMenu(menu, provider: .codex)
                 let summaryID = "overviewRow-\(provider.rawValue)"
                 let summary = try #require(menu.items.first { $0.representedObject as? String == summaryID })
                 #expect(try #require(summary.view as? MenuRowContainerView)._test_simulateRuntimeClick())
@@ -536,7 +529,6 @@ struct OverviewFleetAccountsTests {
                 #expect(controller.lastMergedSwitcherSelection == switcherSelection)
                 controller.selectOverviewProvider(keyboardRow)
                 #expect(controller.overviewExpansionState.collapsedSummaryProviders.isEmpty)
-                controller.populateMenu(menu, provider: .codex)
                 let compact = try #require(menu.items.first {
                     ($0.representedObject as? String)?.hasPrefix("overviewAccount-\(provider.rawValue)-") == true
                 })

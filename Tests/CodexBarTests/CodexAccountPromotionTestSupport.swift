@@ -11,16 +11,45 @@ final class CodexAccountPromotionTestContainer {
     let managedStoreURL: URL
     let widgetSnapshotURL: URL
     let settings: SettingsStore
-    let usageStore: UsageStore
+    private var usageStoreStorage: UsageStore?
+    private(set) var recordedScopedRefreshAllowDisabledCalls: [Bool] = []
     let fileStore: FileManagedCodexAccountStore
     let homeFactory: ManagedCodexHomeFactory
     let identityReader: DefaultManagedCodexIdentityReader
     let workspaceResolver: any ManagedCodexWorkspaceResolving
     let baseEnvironment: [String: String]
 
+    var usageStore: UsageStore {
+        if let existing = self.usageStoreStorage {
+            return existing
+        }
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: self.settings,
+            startupBehavior: .testing,
+            widgetSnapshotURL: self.widgetSnapshotURL)
+        self.usageStoreStorage = store
+        self.installDynamicCodexUsageLoader(on: store)
+        store._test_codexCreditsLoaderOverride = {
+            CreditsSnapshot(remaining: 17, events: [], updatedAt: Date())
+        }
+        return store
+    }
+
+    var defaultAccountScopedRefresher: any CodexAccountScopedRefreshing {
+        if let usageStore = self.usageStoreStorage {
+            return UsageStoreCodexAccountScopedRefresher(usageStore: usageStore)
+        }
+        return ClosureCodexAccountScopedRefresher { [weak self] allowDisabled in
+            self?.recordedScopedRefreshAllowDisabledCalls.append(allowDisabled)
+        }
+    }
+
     init(
         suiteName: String,
-        workspaceIdentities: [String: CodexOpenAIWorkspaceIdentity] = [:]) throws
+        workspaceIdentities: [String: CodexOpenAIWorkspaceIdentity] = [:],
+        includeUsageStore: Bool = false) throws
     {
         self.suiteName = suiteName
         self.rootURL = CodexCredentialFixtures.root
@@ -45,31 +74,29 @@ final class CodexAccountPromotionTestContainer {
         defaults.set(true, forKey: "providerDetectionCompleted")
         self.settings = SettingsStore(
             userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suiteName))
+            configStore: testConfigStore(suiteName: suiteName),
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
         self.settings._test_activeManagedCodexAccount = nil
         self.settings._test_activeManagedCodexRemoteHomePath = nil
         self.settings._test_unreadableManagedCodexAccountStore = false
         self.settings._test_managedCodexAccountStoreURL = self.managedStoreURL
         self.settings._test_liveSystemCodexAccount = nil
         self.settings._test_codexReconciliationEnvironment = self.baseEnvironment
+        self.settings._test_codexFleetProfileDiscovery = .available([])
         self.settings.providerDetectionCompleted = true
         self.settings.refreshFrequency = .manual
         self.settings.codexCookieSource = .off
 
-        self.usageStore = UsageStore(
-            fetcher: UsageFetcher(environment: [:]),
-            browserDetection: BrowserDetection(cacheTTL: 0),
-            settings: self.settings,
-            startupBehavior: .testing,
-            widgetSnapshotURL: self.widgetSnapshotURL)
-        self.installDynamicCodexUsageLoader()
-        self.usageStore._test_codexCreditsLoaderOverride = {
-            CreditsSnapshot(remaining: 17, events: [], updatedAt: Date())
+        if includeUsageStore {
+            _ = self.usageStore
         }
     }
 
     func tearDown() {
-        self.usageStore._test_codexCreditsLoaderOverride = nil
+        self.usageStoreStorage?.cancelCodexPlanHistoryBackfill()
+        self.usageStoreStorage?._test_codexCreditsLoaderOverride = nil
         self.settings._test_activeManagedCodexAccount = nil
         self.settings._test_activeManagedCodexRemoteHomePath = nil
         self.settings._test_unreadableManagedCodexAccountStore = false
@@ -104,8 +131,7 @@ final class CodexAccountPromotionTestContainer {
             liveAuthSwapper: liveAuthSwapper ?? DefaultCodexLiveAuthSwapper(),
             activeSourceWriter: activeSourceWriter
                 ?? SettingsStoreCodexActiveSourceWriter(settingsStore: self.settings),
-            accountScopedRefresher: accountScopedRefresher
-                ?? UsageStoreCodexAccountScopedRefresher(usageStore: self.usageStore),
+            accountScopedRefresher: accountScopedRefresher ?? self.defaultAccountScopedRefresher,
             baseEnvironment: baseEnvironment ?? self.baseEnvironment,
             fileManager: .default,
             sharedAuthWriter: sharedAuthWriter,
@@ -132,10 +158,14 @@ final class CodexAccountPromotionTestContainer {
     }
 
     func installDynamicCodexUsageLoader(usedPercent: Double = 12) {
-        let baseSpec = self.usageStore.providerSpecs[.codex]!
+        self.installDynamicCodexUsageLoader(on: self.usageStore, usedPercent: usedPercent)
+    }
+
+    private func installDynamicCodexUsageLoader(on usageStore: UsageStore, usedPercent: Double = 12) {
+        let baseSpec = usageStore.providerSpecs[.codex]!
         let liveHomePath = self.liveHomeURL.path
         let identityReader = self.identityReader
-        self.usageStore
+        usageStore
             .providerSpecs[.codex] = makeCodexProviderSpec(baseSpec: baseSpec) {
                 let liveEmail = (try? identityReader.loadAccountIdentity(homePath: liveHomePath).email)
                     ?? "unknown@example.com"

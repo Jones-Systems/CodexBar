@@ -451,6 +451,8 @@ actor SequencedCodexSnapshotLoader {
     private var startedCallCount = 0
     private var releasedCalls: Set<Int> = []
     private var gateWaiters: [Int: CheckedContinuation<Void, Never>] = [:]
+    private let startedSignal = TestConditionSignal()
+    private let completedSignal = TestConditionSignal()
 
     init(steps: [SequencedCodexSnapshotLoadStep]) {
         self.steps = steps
@@ -463,6 +465,7 @@ actor SequencedCodexSnapshotLoader {
     func load() async throws -> UsageSnapshot {
         let call = self.startedCallCount + 1
         self.startedCallCount = call
+        self.startedSignal.advance(to: call)
 
         guard self.steps.indices.contains(call - 1) else {
             throw TestRefreshError(message: "Unexpected Codex fetch call \(call)")
@@ -474,17 +477,13 @@ actor SequencedCodexSnapshotLoader {
             }
         }
         self.completedCallCount += 1
+        self.completedSignal.advance(to: self.completedCallCount)
         return try step.result.get()
     }
 
     @discardableResult
     func waitUntilCallCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while self.startedCallCount < count {
-            guard startedAt.duration(to: .now) < timeout else { return false }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func release(call: Int) {
@@ -494,12 +493,7 @@ actor SequencedCodexSnapshotLoader {
 
     @discardableResult
     func waitUntilCompletedCallCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while self.completedCallCount < count {
-            guard startedAt.duration(to: .now) < timeout else { return false }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.completedSignal.wait(until: count, timeout: timeout)
     }
 }
 
@@ -659,11 +653,13 @@ actor BlockingWidgetSnapshotSaver {
     private var snapshots: [WidgetSnapshot] = []
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var startedWaiters: [CheckedContinuation<Void, Never>] = []
+    private let startedSignal = TestConditionSignal()
 
     func save(_ snapshot: WidgetSnapshot) async {
         self.snapshots.append(snapshot)
         self.startedWaiters.forEach { $0.resume() }
         self.startedWaiters.removeAll()
+        self.startedSignal.advance(to: self.snapshots.count)
         await withCheckedContinuation { continuation in
             self.waiters.append(continuation)
         }
@@ -679,14 +675,7 @@ actor BlockingWidgetSnapshotSaver {
     }
 
     func waitUntilStartedWithin(count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while self.snapshots.count < count {
-            if startedAt.duration(to: .now) >= timeout {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func startedCount() -> Int {
@@ -706,20 +695,15 @@ actor BlockingWidgetSnapshotSaver {
 
 actor RecordingWidgetSnapshotSaver {
     private var snapshots: [WidgetSnapshot] = []
+    private let savedSignal = TestConditionSignal()
 
     func save(_ snapshot: WidgetSnapshot) {
         self.snapshots.append(snapshot)
+        self.savedSignal.advance(to: self.snapshots.count)
     }
 
     func waitUntilSavedWithin(count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while self.snapshots.count < count {
-            if startedAt.duration(to: .now) >= timeout {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.savedSignal.wait(until: count, timeout: timeout)
     }
 
     func savedSnapshots() -> [WidgetSnapshot] {

@@ -9,8 +9,11 @@ import QuartzCore
 @MainActor
 @Observable
 final class DisplayLinkDriver {
+    static var runsSystemDisplayLink = !SettingsStore.isRunningTests
+
     // Published counter used to drive SwiftUI updates.
     var tick: Int = 0
+    private(set) var isRunning = false
     private var displayLink: CADisplayLink?
     private var cvDisplayLink: CVDisplayLink?
     private var targetInterval: CFTimeInterval = 1.0 / 60.0
@@ -22,10 +25,12 @@ final class DisplayLinkDriver {
     }
 
     func start(fps: Double = 12) {
-        guard self.displayLink == nil, self.cvDisplayLink == nil else { return }
+        guard !self.isRunning, self.displayLink == nil, self.cvDisplayLink == nil else { return }
         let clampedFps = max(fps, 1)
         self.targetInterval = 1.0 / clampedFps
         self.lastTickTimestamp = 0
+        self.isRunning = true
+        guard Self.runsSystemDisplayLink else { return }
         if #available(macOS 15, *), let screen = NSScreen.main {
             // NSScreen.displayLink is macOS 15+ only.
             let displayLink = screen.displayLink(target: self, selector: #selector(self.step))
@@ -42,6 +47,7 @@ final class DisplayLinkDriver {
     }
 
     func stop() {
+        self.isRunning = false
         self.displayLink?.invalidate()
         self.displayLink = nil
         if let cvDisplayLink = self.cvDisplayLink {

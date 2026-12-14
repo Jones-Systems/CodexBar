@@ -17,10 +17,14 @@ struct StatusMenuTests {
         .system
     }
 
-    func makeSettings() -> SettingsStore {
+    func makeSettings(enabledProviders: Set<UsageProvider>? = nil) -> SettingsStore {
         let suite = "StatusMenuTests-\(UUID().uuidString)"
         let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
+        if let enabledProviders {
+            defaults.set(false, forKey: "openAIWebAccessEnabled")
+            try? configStore.save(testConfig(enabledProviders: enabledProviders))
+        }
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: configStore,
@@ -31,10 +35,28 @@ struct StatusMenuTests {
         return settings
     }
 
+    func makeStore(settings: SettingsStore) -> UsageStore {
+        UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+    }
+
+    func makeController(store: UsageStore, settings: SettingsStore) -> StatusItemController {
+        StatusItemController(
+            store: store,
+            settings: settings,
+            account: AccountInfo(email: nil, plan: nil),
+            updater: DisabledUpdaterController(),
+            preferencesSelection: PreferencesSelection(),
+            statusBar: self.makeStatusBarForTesting())
+    }
+
     func makeCodexStore(settings: SettingsStore, dashboardAuthorized: Bool) -> UsageStore {
         let now = Date()
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         store._setSnapshotForTesting(
             UsageSnapshot(
                 primary: RateWindow(
@@ -82,17 +104,16 @@ struct StatusMenuTests {
 
     @Test
     func `claude subscription dashboard action opens usage page`() {
-        for plan in ["Claude Pro", "Claude Team"] {
-            self.disableMenuCardsForTesting()
-            let settings = self.makeSettings()
-            settings.statusChecksEnabled = false
-            settings.refreshFrequency = .manual
+        self.disableMenuCardsForTesting()
+        let settings = self.makeSettings()
+        settings.statusChecksEnabled = false
+        settings.refreshFrequency = .manual
 
-            let fetcher = UsageFetcher()
-            let store = UsageStore(
-                fetcher: fetcher,
-                browserDetection: BrowserDetection(cacheTTL: 0),
-                settings: settings)
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
+
+        for plan in ["Claude Pro", "Claude Team"] {
             store._setSnapshotForTesting(
                 UsageSnapshot(
                     primary: RateWindow(
@@ -109,13 +130,6 @@ struct StatusMenuTests {
                         accountOrganization: nil,
                         loginMethod: plan)),
                 provider: .claude)
-            let controller = StatusItemController(
-                store: store,
-                settings: settings,
-                account: fetcher.loadAccountInfo(),
-                updater: DisabledUpdaterController(),
-                preferencesSelection: PreferencesSelection(),
-                statusBar: self.makeStatusBarForTesting())
 
             #expect(controller.dashboardURL(for: .claude)?.absoluteString == "https://claude.ai/settings/usage")
         }
@@ -124,28 +138,14 @@ struct StatusMenuTests {
     @Test
     func `remembers provider when menu opens`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
 
         let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: false)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: true)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let claudeMenu = controller.makeMenu()
@@ -166,29 +166,14 @@ struct StatusMenuTests {
     @Test
     func `merged menu open does not persist resolved provider when selection is nil`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = nil
 
-        let registry = ProviderRegistry.shared
-        let selectedProviders: Set<UsageProvider> = [.codex, .claude]
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = selectedProviders.contains(provider)
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let expectedResolved = store.enabledProviders().first ?? .codex
@@ -209,15 +194,9 @@ struct StatusMenuTests {
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -240,13 +219,8 @@ struct StatusMenuTests {
         settings.mergeIcons = false
 
         let store = self.makeCodexStore(settings: settings, dashboardAuthorized: false)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: UsageFetcher().loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -311,8 +285,7 @@ struct StatusMenuTests {
             settings.setProviderEnabled(provider: .antigravity, metadata: antigravityMeta, enabled: true)
         }
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let event = CreditEvent(date: Date(), service: "CLI", creditsUsed: 1)
         let breakdown = OpenAIDashboardSnapshot.makeDailyBreakdown(from: [event], maxDays: 30)
         store.openAIDashboard = OpenAIDashboardSnapshot(
@@ -323,13 +296,7 @@ struct StatusMenuTests {
             usageBreakdown: breakdown,
             creditsPurchaseURL: nil,
             updatedAt: Date())
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let expectedResolved = store.enabledProviders().first ?? .codex
@@ -364,7 +331,7 @@ struct StatusMenuTests {
     func `delayed menu refresh skips when refresh disabled during delay`() async {
         StatusItemController.menuCardRenderingEnabled = false
         StatusItemController.setMenuRefreshEnabledForTesting(true)
-        StatusItemController.setMenuOpenRefreshDelayForTesting(.milliseconds(50))
+        StatusItemController.setMenuOpenRefreshDelayForTesting(.milliseconds(10))
         defer {
             StatusItemController.resetMenuOpenRefreshDelayForTesting()
             StatusItemController.resetMenuRefreshEnabledForTesting()
@@ -374,8 +341,8 @@ struct StatusMenuTests {
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let fetcher = UsageFetcher(environment: [:])
+        let store = self.makeStore(settings: settings)
         var delayedRefreshWakeCount = 0
 
         await withStatusItemControllerForTesting(
@@ -390,7 +357,7 @@ struct StatusMenuTests {
             let menu = controller.makeMenu()
             controller.menuWillOpen(menu)
             controller.menuRefreshEnabledOverrideForTesting = false
-            try? await Task.sleep(for: .milliseconds(180))
+            await controller.menuRefreshTasks[ObjectIdentifier(menu)]?.value
         }
 
         #expect(delayedRefreshWakeCount == 0)
@@ -404,15 +371,9 @@ struct StatusMenuTests {
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         controller.releaseStatusItemsForTesting()
         #expect(controller.statusItem.menu == nil)
@@ -436,15 +397,9 @@ struct StatusMenuTests {
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
 
-        let fetcher = UsageFetcher()
         let store = self.makeCodexStore(settings: settings, dashboardAuthorized: false)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let model = try #require(controller.menuCardModel(for: .codex))
         #expect(model.metrics.contains { $0.id == "code-review" } == false)
@@ -479,29 +434,16 @@ struct StatusMenuTests {
     @Test
     func `open merged menu rebuilds switcher when usage bars mode changes`() async {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.usageBarsShowUsed = false
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         #expect(store.enabledProviders().count == 2)
         #expect(controller.shouldMergeIcons == true)
@@ -540,29 +482,16 @@ struct StatusMenuTests {
     @Test
     func `merged switcher includes overview tab when multiple providers enabled`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = false
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -576,29 +505,16 @@ struct StatusMenuTests {
     @Test
     func `merged switcher overview selection persists without overwriting provider selection`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = false
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -621,19 +537,12 @@ struct StatusMenuTests {
     @Test
     func `open menu rebuilds switcher when overview availability changes`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.mergedMenuLastSelectedWasOverview = false
-
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
 
         let activeProviders: [UsageProvider] = [.codex, .claude]
         _ = settings.setMergedOverviewProviderSelection(
@@ -645,15 +554,9 @@ struct StatusMenuTests {
             isSelected: false,
             activeProviders: activeProviders)
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -678,29 +581,16 @@ struct StatusMenuTests {
     @Test
     func `overview tab omits contextual provider actions`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.mergedMenuLastSelectedWasOverview = true
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -738,32 +628,20 @@ extension StatusMenuTests {
     @Test
     func `status blurb uses wrapped view-backed menu item`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = true
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: provider == .codex)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let statusText = "An SSL error has occurred and a secure connection to the server cannot be made."
         store.statuses[.codex] = ProviderStatus(
             indicator: .critical,
             description: statusText,
             updatedAt: nil)
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
@@ -778,28 +656,14 @@ extension StatusMenuTests {
     @Test
     func `provider toggle updates status item visibility`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
 
         let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: true)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: true)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         #expect(controller.statusItems[.claude]?.isVisible == true)
@@ -814,27 +678,15 @@ extension StatusMenuTests {
     @Test
     func `provider config changes preserve status item instances`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
 
         let registry = ProviderRegistry.shared
-        try settings.setProviderEnabled(provider: .codex, metadata: #require(registry.metadata[.codex]), enabled: true)
-        try settings.setProviderEnabled(
-            provider: .claude,
-            metadata: #require(registry.metadata[.claude]),
-            enabled: false)
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let codexItem = try #require(controller.statusItems[.codex])
         #expect(controller.statusItem.autosaveName == "codexbar-merged")
@@ -854,22 +706,13 @@ extension StatusMenuTests {
     @Test
     func `hides open AI web submenus when no history`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
 
-        let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: true)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: false)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         store.openAIDashboard = OpenAIDashboardSnapshot(
             signedInEmail: "user@example.com",
             codeReviewRemainingPercent: 100,
@@ -879,13 +722,7 @@ extension StatusMenuTests {
             creditsPurchaseURL: nil,
             updatedAt: Date())
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
@@ -898,23 +735,14 @@ extension StatusMenuTests {
     @Test
     func `hides open AI web submenus when open AI web extras disabled`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.openAIWebAccessEnabled = false
 
-        let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: true)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: false)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let event = CreditEvent(date: Date(), service: "CLI", creditsUsed: 1)
         let breakdown = OpenAIDashboardSnapshot.makeDailyBreakdown(from: [event], maxDays: 30)
         store.openAIDashboard = OpenAIDashboardSnapshot(
@@ -926,13 +754,8 @@ extension StatusMenuTests {
             creditsPurchaseURL: nil,
             updatedAt: Date())
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -956,8 +779,7 @@ extension StatusMenuTests {
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let event = CreditEvent(date: Date(), service: "CLI", creditsUsed: 1)
         let breakdown = OpenAIDashboardSnapshot.makeDailyBreakdown(from: [event], maxDays: 30)
         store.openAIDashboard = OpenAIDashboardSnapshot(
@@ -969,13 +791,8 @@ extension StatusMenuTests {
             creditsPurchaseURL: nil,
             updatedAt: Date())
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let parentMenu = NSMenu()
         parentMenu.autoenablesItems = false
@@ -1014,8 +831,7 @@ extension StatusMenuTests {
         settings.refreshFrequency = .manual
         settings.providerStorageFootprintsEnabled = true
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let root = "/Users/test/.claude"
         store.providerStorageFootprints[.claude] = ProviderStorageFootprint(
             provider: .claude,
@@ -1037,13 +853,8 @@ extension StatusMenuTests {
             ],
             updatedAt: Date(timeIntervalSince1970: 0))
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let submenu = NSMenu()
         let didAppend = controller.appendStorageBreakdownItem(to: submenu, provider: .claude, width: 310)
@@ -1057,24 +868,14 @@ extension StatusMenuTests {
     @Test
     func `shows open AI web submenus when history exists`() throws {
         self.disableMenuCardsForTesting()
-        let settings = SettingsStore(
-            configStore: testConfigStore(suiteName: "StatusMenuTests-history"))
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.openAIWebAccessEnabled = true
 
-        let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: true)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: false)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
 
         let calendar = Calendar(identifier: .gregorian)
         var components = DateComponents()
@@ -1098,13 +899,7 @@ extension StatusMenuTests {
         store.openAIDashboardAttachmentAuthorized = true
         store.openAIDashboardRequiresLogin = false
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
@@ -1123,7 +918,7 @@ extension StatusMenuTests {
     @Test
     func `shows credits before cost in codex menu card sections`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -1131,13 +926,7 @@ extension StatusMenuTests {
         settings.costUsageEnabled = true
         settings.costSummaryDisplayStyle = .both
 
-        let registry = ProviderRegistry.shared
-        let metadata = registry.metadata
-        try settings.setProviderEnabled(provider: .codex, metadata: #require(metadata[.codex]), enabled: true)
-        try settings.setProviderEnabled(provider: .claude, metadata: #require(metadata[.claude]), enabled: false)
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         store.credits = CreditsSnapshot(remaining: 100, events: [], updatedAt: Date())
         store.openAIDashboard = OpenAIDashboardSnapshot(
             signedInEmail: "user@example.com",
@@ -1166,13 +955,7 @@ extension StatusMenuTests {
             ],
             updatedAt: Date()), provider: .codex)
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
@@ -1188,26 +971,15 @@ extension StatusMenuTests {
     @Test
     func `hosted cost submenu preserves provider context after empty hydration`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
         settings.costUsageEnabled = true
 
-        let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: true)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let submenu = controller.makeHostedSubviewPlaceholderMenu(
             chartID: StatusItemController.costHistoryChartID,
@@ -1247,7 +1019,7 @@ extension StatusMenuTests {
     @Test
     func `shows extra usage for claude when using menu card sections`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -1256,16 +1028,7 @@ extension StatusMenuTests {
         settings.costSummaryDisplayStyle = .both
         settings.claudeWebExtrasEnabled = true
 
-        let registry = ProviderRegistry.shared
-        if let codexMeta = registry.metadata[.codex] {
-            settings.setProviderEnabled(provider: .codex, metadata: codexMeta, enabled: false)
-        }
-        if let claudeMeta = registry.metadata[.claude] {
-            settings.setProviderEnabled(provider: .claude, metadata: claudeMeta, enabled: true)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         let identity = ProviderIdentitySnapshot(
             providerID: .claude,
             accountEmail: "user@example.com",
@@ -1302,13 +1065,7 @@ extension StatusMenuTests {
             ],
             updatedAt: Date()), provider: .claude)
 
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
         defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
@@ -1322,32 +1079,17 @@ extension StatusMenuTests {
     @Test
     func `overview tab renders overview rows for both retained providers`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let enabledProviders: Set<UsageProvider> = [.codex, .claude]
+        let settings = self.makeSettings(enabledProviders: enabledProviders)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = true
 
-        let enabledProviders: Set<UsageProvider> = [.codex, .claude]
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: metadata,
-                enabled: enabledProviders.contains(provider))
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -1360,33 +1102,20 @@ extension StatusMenuTests {
     @Test
     func `overview tab honors stored subset when within the provider limit`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .claude
         settings.mergedMenuLastSelectedWasOverview = true
-
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
         _ = settings.setMergedOverviewProviderSelection(
             provider: .claude,
             isSelected: false,
             activeProviders: [.codex, .claude])
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -1402,21 +1131,13 @@ extension StatusMenuTests {
     @Test
     func `overview tab with explicit empty selection is hidden and shows provider detail`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let enabledProviders: Set<UsageProvider> = [.codex, .claude]
+        let settings = self.makeSettings(enabledProviders: enabledProviders)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.mergedMenuLastSelectedWasOverview = true
-        let enabledProviders: Set<UsageProvider> = [.codex, .claude]
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: metadata,
-                enabled: enabledProviders.contains(provider))
-        }
 
         for provider in [UsageProvider.codex, .claude] {
             settings.setMergedOverviewProviderSelection(
@@ -1426,15 +1147,9 @@ extension StatusMenuTests {
         }
         #expect(settings.resolvedMergedOverviewProviders(activeProviders: [.codex, .claude]).isEmpty)
 
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let store = self.makeStore(settings: settings)
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
@@ -1456,32 +1171,19 @@ extension StatusMenuTests {
         StatusItemController.setMenuRefreshEnabledForTesting(false)
         defer { self.disableMenuCardsForTesting() }
 
-        let settings = self.makeSettings()
+        let settings = self.makeSettings(enabledProviders: [.codex, .claude])
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
         settings.selectedMenuProvider = .codex
         settings.mergedMenuLastSelectedWasOverview = true
 
-        let registry = ProviderRegistry.shared
-        for provider in UsageProvider.allCases {
-            guard let metadata = registry.metadata[provider] else { continue }
-            let shouldEnable = provider == .codex || provider == .claude
-            settings.setProviderEnabled(provider: provider, metadata: metadata, enabled: shouldEnable)
-        }
-
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let store = self.makeStore(settings: settings)
         store._setSnapshotForTesting(nil, provider: .claude)
         store.isRefreshing = true
         store.refreshingProviders.insert(.claude)
-        let controller = StatusItemController(
-            store: store,
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
+        let controller = self.makeController(store: store, settings: settings)
+        defer { controller.releaseStatusItemsForTesting() }
 
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)

@@ -695,20 +695,15 @@ private enum ManagedDashboardTestError: LocalizedError {
 
 actor RefreshCompletionProbe {
     private(set) var isCompleted = false
+    private let completedSignal = TestConditionSignal()
 
     func markCompleted() {
         self.isCompleted = true
+        self.completedSignal.advance(to: 1)
     }
 
     func waitUntilCompleted(timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while !self.isCompleted {
-            if startedAt.duration(to: .now) >= timeout {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.completedSignal.wait(until: 1, timeout: timeout)
     }
 }
 
@@ -717,6 +712,7 @@ actor BlockingManagedOpenAIDashboardLoader {
 
     private var continuations: [(id: UUID, continuation: ResultContinuation)] = []
     private var startWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private let startedSignal = TestConditionSignal()
     private var started: Int = 0
     private var cancelledIDs: Set<UUID> = []
     private var rejectsNewCalls = false
@@ -749,14 +745,7 @@ actor BlockingManagedOpenAIDashboardLoader {
     }
 
     func waitUntilStartedWithin(count: Int = 1, timeout: Duration = .seconds(5)) async -> Bool {
-        let startedAt = ContinuousClock.now
-        while self.started < count {
-            if startedAt.duration(to: .now) >= timeout {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func startedCount() -> Int {
@@ -779,6 +768,7 @@ actor BlockingManagedOpenAIDashboardLoader {
     }
 
     private func resumeReadyStartWaiters() {
+        self.startedSignal.advance(to: self.started)
         var remaining: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
         for waiter in self.startWaiters {
             if self.started >= waiter.count {
@@ -801,6 +791,8 @@ actor BlockingCreditsLoader {
 
     private var continuations: [(id: UUID, continuation: ResultContinuation)] = []
     private var startWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private let startedSignal = TestConditionSignal()
+    private let cancellationSignal = TestConditionSignal()
     private var started = 0
     private var cancellations = 0
     private var cancelledIDs: Set<UUID> = []
@@ -834,14 +826,7 @@ actor BlockingCreditsLoader {
     }
 
     func waitUntilStartedWithin(count: Int = 1, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.started < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.startedSignal.wait(until: count, timeout: timeout)
     }
 
     func startedCount() -> Int {
@@ -853,14 +838,7 @@ actor BlockingCreditsLoader {
     }
 
     func waitUntilCancellationCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.cancellations < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return true
+        await self.cancellationSignal.wait(until: count, timeout: timeout)
     }
 
     func resumeNext(with result: Result<CreditsSnapshot, Error>) {
@@ -886,6 +864,7 @@ actor BlockingCreditsLoader {
     }
 
     private func resumeReadyStartWaiters() {
+        self.startedSignal.advance(to: self.started)
         var remaining: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
         for waiter in self.startWaiters {
             if self.started >= waiter.count {
@@ -900,6 +879,7 @@ actor BlockingCreditsLoader {
     private func cancel(id: UUID) {
         guard self.continuations.contains(where: { $0.id == id }), self.cancelledIDs.insert(id).inserted else { return }
         self.cancellations += 1
+        self.cancellationSignal.advance(to: self.cancellations)
     }
 }
 
