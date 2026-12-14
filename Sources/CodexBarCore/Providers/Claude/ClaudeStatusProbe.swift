@@ -89,6 +89,14 @@ public struct ClaudeStatusProbe: Sendable {
     #if DEBUG
     public typealias FetchOverride = @Sendable (String, TimeInterval, Bool) async throws -> ClaudeStatusSnapshot
     @TaskLocal static var fetchOverride: FetchOverride?
+
+    struct CaptureTimingOverridesForTesting: Sendable {
+        var usageSettleAfterStop: TimeInterval?
+        var statusIdleTimeout: TimeInterval?
+        var statusSettleAfterStop: TimeInterval?
+    }
+
+    @TaskLocal private static var captureTimingOverridesForTesting: CaptureTimingOverridesForTesting?
     #endif
 
     public init(
@@ -123,6 +131,21 @@ public struct ClaudeStatusProbe: Sendable {
     {
         await self.$fetchOverride.withValue(override) {
             await operation()
+        }
+    }
+
+    static func withCaptureTimingOverridesForTesting<T>(
+        usageSettleAfterStop: TimeInterval? = nil,
+        statusIdleTimeout: TimeInterval? = nil,
+        statusSettleAfterStop: TimeInterval? = nil,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        let overrides = CaptureTimingOverridesForTesting(
+            usageSettleAfterStop: usageSettleAfterStop,
+            statusIdleTimeout: statusIdleTimeout,
+            statusSettleAfterStop: statusSettleAfterStop)
+        return try await self.$captureTimingOverridesForTesting.withValue(overrides) {
+            try await operation()
         }
     }
     #endif
@@ -541,6 +564,56 @@ extension ClaudeStatusProbe {
         return result.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
     }
 
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+    private static func makeRegex(
+        _ pattern: String,
+        _ options: NSRegularExpression.Options = []) -> NSRegularExpression?
+    {
+        try? NSRegularExpression(pattern: pattern, options: options)
+    }
+
+    private static func ciRegex(_ pattern: String) -> NSRegularExpression? {
+        self.makeRegex(pattern, [.caseInsensitive])
+    }
+
+    private static let percentRegex = Self.ciRegex(#"(?<![0-9.,])([0-9]{1,3}(?:\.[0-9]+)?)\p{Zs}*%"#)
+    private static let emailRegexes = [
+        #"(?i)Account:\s+([^\s@]+@[^\s@]+)"#,
+        #"(?i)Email:\s+([^\s@]+@[^\s@]+)"#,
+    ].compactMap(Self.ciRegex)
+    private static let looseEmailRegexes = [
+        #"(?i)Account:\s+(\S+)"#,
+        #"(?i)Email:\s+(\S+)"#,
+    ].compactMap(Self.ciRegex)
+    private static let bareEmailRegex = Self.ciRegex(#"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#)
+    private static let orgRegexes = [
+        #"(?i)Org:\s*(.+)"#,
+        #"(?i)Organization:\s*(.+)"#,
+    ].compactMap(Self.ciRegex)
+    private static let trustFolderRegex = Self.ciRegex(
+        #"Do you trust the files in this folder\?\s*(?:\r?\n)+\s*([^\r\n]+)"#)
+    private static let usageFailureLineRegex = Self.ciRegex(#"failed\s*to\s*load\s*usage\s*data[^\r\n]*"#)
+    private static let weeklyModelNameRegex = Self.ciRegex(#"current\s*week\s*\(([^)]+)\)"#)
+    private static let resetFromLineRegex = Self.makeRegex(
+        #"(?i)\bresets?(?=\b|\d|in\s*\d|"#
+            + #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)\s*\d)"#)
+    private static let allResetsRegex = Self.ciRegex(#"\bResets?\b[^\r\n]*"#)
+    private static let cleanResetMissingAtRegex = Self.ciRegex(#"\b([A-Za-z]{3}\s+\d{1,2})\s+t\s+(\d)"#)
+    private static let resetRelativeHoursRegex = Self.ciRegex(#"^in\s*(\d+)\s*h$"#)
+    private static let resetPrefixRegex = Self.ciRegex(#"^resets?:?\s*"#)
+    private static let resetMonthDigitGlueRegex = Self.ciRegex(#"\b([A-Za-z]{3})(\d)"#)
+    private static let resetCommaDigitGlueRegex = Self.makeRegex(#",(\d)"#)
+    private static let resetDigitAtDigitRegex = Self.ciRegex(#"(\d)at(?=\d)"#)
+    private static let resetDotMinuteRegex = Self.makeRegex(#"(?<=\d)\.(\d{2})\b"#)
+    private static let resetWhitespaceRegex = Self.makeRegex(#"\s+"#)
+    private static let resetTimeZoneRegex = Self.makeRegex(#"\(([^)]+)\)"#)
+    private static let explicitLoginMethodRegex = Self.ciRegex(#"(?i)login\s+method:\s*(.+)"#)
+    private static let planNameRegex = Self.makeRegex(#"(?i)(claude[ \t]+[a-z0-9][a-z0-9 \t._-]{0,24})"#)
+    private static let usageErrorJSONRegex = Self.makeRegex(
+        #"Failed\s*to\s*load\s*usage\s*data:\s*(\{.*\})"#,
+        [.dotMatchesLineSeparators])
+    private static let usageCapturePercentRegex = Self.makeRegex(#"[0-9]{1,3}(?:\.[0-9]+)?%"#)
+
     private static func percentFromLine(_ line: String, assumeRemainingWhenUnclear: Bool = false) -> Int? {
         if self.isLikelyStatusContextLine(line) {
             return nil
@@ -548,8 +621,7 @@ extension ClaudeStatusProbe {
 
         // Allow optional Unicode whitespace before % to handle CLI formatting changes. The lookbehind reads only a
         // complete number, never the `050` of `1050%` or the `5` of `1,5%`.
-        let pattern = #"(?<![0-9.,])([0-9]{1,3}(?:\.[0-9]+)?)\p{Zs}*%"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        guard line.contains("%"), let regex = percentRegex else { return nil }
         let range = NSRange(line.startIndex..<line.endIndex, in: line)
         guard let match = regex.firstMatch(in: line, options: [], range: range),
               match.numberOfRanges >= 2,
@@ -576,8 +648,8 @@ extension ClaudeStatusProbe {
         return modelTokens.contains(where: lower.contains)
     }
 
-    private static func extractFirst(pattern: String, text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+    private static func extractFirst(regex: NSRegularExpression?, text: String) -> String? {
+        guard let regex, !text.isEmpty else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range),
               match.numberOfRanges >= 2,
@@ -585,42 +657,36 @@ extension ClaudeStatusProbe {
         return String(text[r]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static func replacingMatches(
+        _ regex: NSRegularExpression?,
+        in text: String,
+        with template: String) -> String
+    {
+        guard let regex else { return text }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: template)
+    }
+
     private static func extractIdentity(usageText: String, statusText: String?) -> ClaudeAccountIdentity {
-        let emailPatterns = [
-            #"(?i)Account:\s+([^\s@]+@[^\s@]+)"#,
-            #"(?i)Email:\s+([^\s@]+@[^\s@]+)"#,
-        ]
-        let looseEmailPatterns = [
-            #"(?i)Account:\s+(\S+)"#,
-            #"(?i)Email:\s+(\S+)"#,
-        ]
-        let email = emailPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: usageText) }
+        let email = Self.emailRegexes
+            .compactMap { self.extractFirst(regex: $0, text: usageText) }
             .first
-            ?? emailPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: statusText ?? "") }
+            ?? Self.emailRegexes
+            .compactMap { self.extractFirst(regex: $0, text: statusText ?? "") }
             .first
-            ?? looseEmailPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: usageText) }
+            ?? Self.looseEmailRegexes
+            .compactMap { self.extractFirst(regex: $0, text: usageText) }
             .first
-            ?? looseEmailPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: statusText ?? "") }
+            ?? Self.looseEmailRegexes
+            .compactMap { self.extractFirst(regex: $0, text: statusText ?? "") }
             .first
-            ?? self.extractFirst(
-                pattern: #"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#,
-                text: usageText)
-            ?? self.extractFirst(
-                pattern: #"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#,
-                text: statusText ?? "")
-        let orgPatterns = [
-            #"(?i)Org:\s*(.+)"#,
-            #"(?i)Organization:\s*(.+)"#,
-        ]
-        let orgRaw = orgPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: usageText) }
+            ?? self.extractFirst(regex: Self.bareEmailRegex, text: usageText)
+            ?? self.extractFirst(regex: Self.bareEmailRegex, text: statusText ?? "")
+        let orgRaw = Self.orgRegexes
+            .compactMap { self.extractFirst(regex: $0, text: usageText) }
             .first
-            ?? orgPatterns
-            .compactMap { self.extractFirst(pattern: $0, text: statusText ?? "") }
+            ?? Self.orgRegexes
+            .compactMap { self.extractFirst(regex: $0, text: statusText ?? "") }
             .first
         let org: String? = {
             guard let orgText = orgRaw?.trimmingCharacters(in: .whitespacesAndNewlines), !orgText.isEmpty else {
@@ -645,9 +711,7 @@ extension ClaudeStatusProbe {
         let lower = text.lowercased()
         let compact = lower.filter { !$0.isWhitespace }
         if lower.contains("do you trust the files in this folder?"), !lower.contains("current session") {
-            let folder = self.extractFirst(
-                pattern: #"Do you trust the files in this folder\?\s*(?:\r?\n)+\s*([^\r\n]+)"#,
-                text: text)
+            let folder = self.extractFirst(regex: Self.trustFolderRegex, text: text)
             let folderHint = folder.flatMap { value in
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 return trimmed.isEmpty ? nil : trimmed
@@ -690,8 +754,7 @@ extension ClaudeStatusProbe {
     }
 
     private static func usageFailureLine(text: String) -> String? {
-        let pattern = #"failed\s*to\s*load\s*usage\s*data[^\r\n]*"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        guard let regex = usageFailureLineRegex else { return nil }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.matches(in: text, range: range).last,
               let matchRange = Range(match.range, in: text)
@@ -895,10 +958,7 @@ extension ClaudeStatusProbe {
     }
 
     private static func weeklyModelName(from line: String) -> String? {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"current\s*week\s*\(([^)]+)\)"#,
-            options: [.caseInsensitive])
-        else { return nil }
+        guard line.contains("("), let regex = weeklyModelNameRegex else { return nil }
         let range = NSRange(line.startIndex..<line.endIndex, in: line)
         guard let match = regex.firstMatch(in: line, options: [], range: range),
               match.numberOfRanges >= 2,
@@ -953,9 +1013,11 @@ extension ClaudeStatusProbe {
     }
 
     private static func resetFromLine(_ line: String) -> String? {
-        let datePrefix = #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)\s*\d"#
-        let pattern = #"(?i)\bresets?(?=\b|\d|in\s*\d|"# + datePrefix + ")"
-        guard let range = line.range(of: pattern, options: .regularExpression) else { return nil }
+        guard let regex = resetFromLineRegex else { return nil }
+        let nsRange = NSRange(line.startIndex..<line.endIndex, in: line)
+        guard let match = regex.firstMatch(in: line, options: [], range: nsRange),
+              let range = Range(match.range, in: line)
+        else { return nil }
         let raw = String(line[range.lowerBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
         return self.cleanResetLine(raw)
     }
@@ -966,8 +1028,7 @@ extension ClaudeStatusProbe {
 
     /// Capture all "Reset"/"Resets" strings to surface in the menu.
     private static func allResets(_ text: String) -> [String] {
-        let pat = #"\bResets?\b[^\r\n]*"#
-        guard let regex = try? NSRegularExpression(pattern: pat, options: [.caseInsensitive]) else { return [] }
+        guard let regex = allResetsRegex else { return [] }
         let nsrange = NSRange(text.startIndex..<text.endIndex, in: text)
         var results: [String] = []
         regex.enumerateMatches(in: text, options: [], range: nsrange) { match, _, _ in
@@ -984,10 +1045,7 @@ extension ClaudeStatusProbe {
         // A bordered panel row also ends in padding and the card's right border (`│`); drop both.
         var cleaned = TextParsing.textBeforeBoxBorder(raw)
         cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: " )"))
-        cleaned = cleaned.replacingOccurrences(
-            of: #"(?i)\b([A-Za-z]{3}\s+\d{1,2})\s+t\s+(\d)"#,
-            with: "$1 at $2",
-            options: .regularExpression)
+        cleaned = self.replacingMatches(Self.cleanResetMissingAtRegex, in: cleaned, with: "$1 at $2")
         let openCount = cleaned.count(where: { $0 == "(" })
         let closeCount = cleaned.count(where: { $0 == ")" })
         if openCount > closeCount {
@@ -1010,51 +1068,72 @@ extension ClaudeStatusProbe {
     {
         guard let normalized = self.normalizeResetInput(text) else { return nil }
         let (raw, timeZone) = normalized
-        if let value = self.extractFirst(pattern: #"^in\s*(\d+)\s*h$"#, text: raw), let hours = Int(value) {
+        if raw.first == "i" || raw.first == "I",
+           let value = self.extractFirst(regex: Self.resetRelativeHoursRegex, text: raw),
+           let hours = Int(value)
+        {
             return now.addingTimeInterval(Double(hours) * 3600)
         }
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone ?? TimeZone.current
+        guard let firstByte = raw.utf8.first else { return nil }
+        let startsWithLetter = (0x41...0x5A).contains(firstByte) || (0x61...0x7A).contains(firstByte)
+        let startsWithDigit = (0x30...0x39).contains(firstByte)
+        guard startsWithLetter || startsWithDigit else { return nil }
+
+        let targetTimeZone = timeZone ?? TimeZone.current
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = formatter.timeZone
+        calendar.timeZone = targetTimeZone
         // Parse yearless Feb 29 independently of the current year, then resolve validated calendar occurrences.
-        formatter.defaultDate = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))
+        let defaultDate = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))
 
-        if let date = self.parseDate(raw, formats: Self.resetDateTimeWithExplicitYear, formatter: formatter) {
-            return self.resolveOccurrence(
-                self.explicitOccurrences(for: date, calendar: calendar),
+        if startsWithLetter {
+            return self.parseResetDateWithMonth(
+                raw,
                 now: now,
-                expectedWindow: expectedWindow)
+                expectedWindow: expectedWindow,
+                calendar: calendar,
+                defaultDate: defaultDate)
         }
-        if let date = self.parseDate(raw, formats: Self.resetDateTimeWithMinutes, formatter: formatter) {
-            let comps = calendar.dateComponents([.month, .day, .hour, .minute], from: date)
-            return self.resolveOccurrence(
-                self.yearlyOccurrences(for: comps, now: now, calendar: calendar),
-                now: now,
-                expectedWindow: expectedWindow)
-        }
-        if let date = self.parseDate(raw, formats: Self.resetDateTimeHourOnly, formatter: formatter) {
-            let comps = calendar.dateComponents([.month, .day, .hour], from: date)
-            return self.resolveOccurrence(
-                self.yearlyOccurrences(for: comps, now: now, calendar: calendar),
-                now: now,
-                expectedWindow: expectedWindow)
-        }
-
-        if let time = self.parseDate(raw, formats: Self.resetTimeWithMinutes, formatter: formatter) {
-            let comps = calendar.dateComponents([.hour, .minute], from: time)
-            return self.resolveOccurrence(
-                self.dailyOccurrences(for: comps, now: now, calendar: calendar),
-                now: now,
-                expectedWindow: expectedWindow)
-        }
-
-        guard let time = self.parseDate(raw, formats: Self.resetTimeHourOnly, formatter: formatter) else { return nil }
-        let comps = calendar.dateComponents([.hour], from: time)
+        let hasMinutes = self.hasMinuteSeparator(raw)
+        let formats = hasMinutes ? Self.resetTimeWithMinutes : Self.resetTimeHourOnly
+        guard let time = self.parseDate(raw, formats: formats, timeZone: targetTimeZone, defaultDate: defaultDate)
+        else { return nil }
+        let comps = calendar.dateComponents(hasMinutes ? [.hour, .minute] : [.hour], from: time)
         return self.resolveOccurrence(
             self.dailyOccurrences(for: comps, now: now, calendar: calendar),
+            now: now,
+            expectedWindow: expectedWindow)
+    }
+
+    private static func parseResetDateWithMonth(
+        _ raw: String,
+        now: Date,
+        expectedWindow: TimeInterval?,
+        calendar: Calendar,
+        defaultDate: Date?) -> Date?
+    {
+        let tz = calendar.timeZone
+        let hasMinutes = self.hasMinuteSeparator(raw)
+        if self.hasFourConsecutiveASCIIDigits(raw) {
+            let formats = hasMinutes
+                ? Self.resetDateTimeWithExplicitYearWithMinutes
+                : Self.resetDateTimeWithExplicitYearHourOnly
+            if let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) {
+                return self.resolveOccurrence(
+                    self.explicitOccurrences(for: date, calendar: calendar),
+                    now: now,
+                    expectedWindow: expectedWindow)
+            }
+        }
+        let formats = hasMinutes ? Self.resetDateTimeWithMinutes : Self.resetDateTimeHourOnly
+        guard let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) else {
+            return nil
+        }
+        let comps = calendar.dateComponents(
+            hasMinutes ? [.month, .day, .hour, .minute] : [.month, .day, .hour],
+            from: date)
+        return self.resolveOccurrence(
+            self.yearlyOccurrences(for: comps, now: now, calendar: calendar),
             now: now,
             expectedWindow: expectedWindow)
     }
@@ -1198,72 +1277,108 @@ extension ClaudeStatusProbe {
     private static let resetTimeWithMinutes = ["h:mma", "h:mm a", "HH:mm", "H:mm"]
     private static let resetTimeHourOnly = ["ha", "h a"]
 
-    private static let resetDateTimeWithExplicitYear = [
-        "MMM d, yyyy, h:mma",
-        "MMM d, yyyy, h:mm a",
-        "MMM d, yyyy, HH:mm",
-        "MMM d, yyyy h:mma",
-        "MMM d, yyyy h:mm a",
-        "MMM d, yyyy HH:mm",
-        "MMM d yyyy h:mma",
-        "MMM d yyyy h:mm a",
-        "MMM d yyyy HH:mm",
-        "MMM d, yyyy, ha",
-        "MMM d, yyyy, h a",
-        "MMM d, yyyy, HH",
-        "MMM d, yyyy ha",
-        "MMM d, yyyy h a",
-        "MMM d, yyyy HH",
-        "MMM d yyyy ha",
-        "MMM d yyyy h a",
-        "MMM d yyyy HH",
+    private static let resetDateTimeWithExplicitYearWithMinutes = [
+        "MMM d, yyyy, h:mma", "MMM d, yyyy, h:mm a", "MMM d, yyyy, HH:mm",
+        "MMM d, yyyy h:mma", "MMM d, yyyy h:mm a", "MMM d, yyyy HH:mm",
+        "MMM d yyyy h:mma", "MMM d yyyy h:mm a", "MMM d yyyy HH:mm",
+    ]
+
+    private static let resetDateTimeWithExplicitYearHourOnly = [
+        "MMM d, yyyy, ha", "MMM d, yyyy, h a", "MMM d, yyyy, HH",
+        "MMM d, yyyy ha", "MMM d, yyyy h a", "MMM d, yyyy HH",
+        "MMM d yyyy ha", "MMM d yyyy h a", "MMM d yyyy HH",
     ]
 
     private static let resetDateTimeWithMinutes = [
-        "MMM d, h:mma",
-        "MMM d, h:mm a",
-        "MMM d h:mma",
-        "MMM d h:mm a",
-        "MMM d, HH:mm",
-        "MMM d HH:mm",
+        "MMM d, h:mma", "MMM d, h:mm a", "MMM d h:mma", "MMM d h:mm a", "MMM d, HH:mm", "MMM d HH:mm",
     ]
 
-    private static let resetDateTimeHourOnly = [
-        "MMM d, ha",
-        "MMM d, h a",
-        "MMM d ha",
-        "MMM d h a",
-    ]
+    private static let resetDateTimeHourOnly = ["MMM d, ha", "MMM d, h a", "MMM d ha", "MMM d h a"]
+
+    private static func hasASCIIDigit(_ text: String) -> Bool {
+        text.utf8.contains { (0x30...0x39).contains($0) }
+    }
+
+    private static func hasMinuteSeparator(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        return bytes.contains(0x3A) || bytes.indices.contains { idx in
+            bytes[idx] == 0x2E && idx > 0 && idx + 1 < bytes.count
+                && (0x30...0x39).contains(bytes[idx - 1]) && (0x30...0x39).contains(bytes[idx + 1])
+        }
+    }
+
+    private static func hasFourConsecutiveASCIIDigits(_ text: String) -> Bool {
+        var run = 0
+        for byte in text.utf8 {
+            run = (0x30...0x39).contains(byte) ? run + 1 : 0
+            if run == 4 { return true }
+        }
+        return false
+    }
 
     private static func normalizeResetInput(_ text: String?) -> (String, TimeZone?)? {
-        guard var raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        raw = raw.replacingOccurrences(of: #"(?i)^resets?:?\s*"#, with: "", options: .regularExpression)
+        guard var raw = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              self.hasASCIIDigit(raw)
+        else { return nil }
+        raw = self.replacingMatches(Self.resetPrefixRegex, in: raw, with: "")
         raw = raw.replacingOccurrences(of: " at ", with: " ", options: .caseInsensitive)
-        raw = raw.replacingOccurrences(of: #"(?i)\b([A-Za-z]{3})(\d)"#, with: "$1 $2", options: .regularExpression)
-        raw = raw.replacingOccurrences(of: #",(\d)"#, with: ", $1", options: .regularExpression)
-        raw = raw.replacingOccurrences(of: #"(?i)(\d)at(?=\d)"#, with: "$1 ", options: .regularExpression)
-        raw = raw.replacingOccurrences(
-            of: #"(?<=\d)\.(\d{2})\b"#,
-            with: ":$1",
-            options: .regularExpression)
+        raw = self.replacingMatches(Self.resetMonthDigitGlueRegex, in: raw, with: "$1 $2")
+        if raw.contains(",") {
+            raw = self.replacingMatches(Self.resetCommaDigitGlueRegex, in: raw, with: ", $1")
+        }
+        raw = self.replacingMatches(Self.resetDigitAtDigitRegex, in: raw, with: "$1 ")
+        if raw.contains(".") {
+            raw = self.replacingMatches(Self.resetDotMinuteRegex, in: raw, with: ":$1")
+        }
 
         let timeZone = self.extractTimeZone(from: &raw)
-        raw = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        raw = self.replacingMatches(Self.resetWhitespaceRegex, in: raw, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return raw.isEmpty ? nil : (raw, timeZone)
+        guard !raw.isEmpty, self.hasASCIIDigit(raw) else { return nil }
+        return (raw, timeZone)
     }
 
     private static func extractTimeZone(from text: inout String) -> TimeZone? {
-        guard let tzRange = text.range(of: #"\(([^)]+)\)"#, options: .regularExpression) else { return nil }
+        guard text.contains("("), let regex = resetTimeZoneRegex else { return nil }
+        let nsRange = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = regex.firstMatch(in: text, options: [], range: nsRange),
+              let tzRange = Range(match.range, in: text)
+        else { return nil }
         let tzID = String(text[tzRange]).trimmingCharacters(in: CharacterSet(charactersIn: "() "))
         text.removeSubrange(tzRange)
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return TimeZone(identifier: tzID)
     }
 
-    private static func parseDate(_ text: String, formats: [String], formatter: DateFormatter) -> Date? {
+    private static func resetDateFormatter(
+        format: String,
+        timeZone: TimeZone,
+        defaultDate: Date?) -> DateFormatter
+    {
+        let key = "ClaudeStatusProbe.resetDateFormatter.\(format)"
+        let threadDict = Thread.current.threadDictionary
+        let formatter = threadDict[key] as? DateFormatter ?? {
+            let created = DateFormatter()
+            created.locale = Self.posixLocale
+            created.dateFormat = format
+            threadDict[key] = created
+            return created
+        }()
+        formatter.locale = Self.posixLocale
+        formatter.timeZone = timeZone
+        formatter.defaultDate = defaultDate
+        return formatter
+    }
+
+    private static func parseDate(
+        _ text: String,
+        formats: [String],
+        timeZone: TimeZone,
+        defaultDate: Date?) -> Date?
+    {
         for pattern in formats {
-            formatter.dateFormat = pattern
+            let formatter = self.resetDateFormatter(format: pattern, timeZone: timeZone, defaultDate: defaultDate)
             if let date = formatter.date(from: text) {
                 return date
             }
@@ -1274,7 +1389,7 @@ extension ClaudeStatusProbe {
     /// Extract login/plan string from CLI output.
     private static func extractLoginMethod(text: String) -> String? {
         guard !text.isEmpty else { return nil }
-        if let explicit = self.extractFirst(pattern: #"(?i)login\s+method:\s*(.+)"#, text: text) {
+        if let explicit = self.extractFirst(regex: explicitLoginMethodRegex, text: text) {
             return ClaudePlan.cliCompatibilityLoginMethod(self.cleanPlan(explicit))
         }
         // Capture any "Claude <...>" phrase (e.g., Max/Pro/Ultra/Team) to avoid future plan-name churn.
@@ -1282,9 +1397,8 @@ extension ClaudeStatusProbe {
         // Use horizontal whitespace ([ \t]) rather than \s so the match stays on a single rendered line:
         // \s spans newlines, which let "…use Claude" bridge into the /usage panel's "d → today" hint and
         // produced a bogus "Dtoday" plan label after ANSI stripping glued the lines together.
-        let planPattern = #"(?i)(claude[ \t]+[a-z0-9][a-z0-9 \t._-]{0,24})"#
         var candidates: [String] = []
-        if let regex = try? NSRegularExpression(pattern: planPattern, options: []) {
+        if let regex = Self.planNameRegex {
             let nsrange = NSRange(text.startIndex..<text.endIndex, in: text)
             regex.enumerateMatches(in: text, options: [], range: nsrange) { match, _, _ in
                 guard let match,
@@ -1358,8 +1472,7 @@ extension ClaudeStatusProbe {
     #endif
 
     private static func extractUsageErrorJSON(text: String) -> String? {
-        let pattern = #"Failed\s*to\s*load\s*usage\s*data:\s*(\{.*\})"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else {
+        guard let regex = usageErrorJSONRegex else {
             return nil
         }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -1509,7 +1622,17 @@ extension ClaudeStatusProbe {
                 "failedtoloadusagedata",
             ]
             : []
-        let idleTimeout: TimeInterval? = subcommand == "/usage" ? nil : 3.0
+        #if DEBUG
+        let timingOverrides = Self.captureTimingOverridesForTesting
+        let statusIdleTimeout = timingOverrides?.statusIdleTimeout ?? 3.0
+        let usageSettleAfterStop = timingOverrides?.usageSettleAfterStop ?? 2.0
+        let statusSettleAfterStop = timingOverrides?.statusSettleAfterStop ?? 0.25
+        #else
+        let statusIdleTimeout: TimeInterval = 3.0
+        let usageSettleAfterStop: TimeInterval = 2.0
+        let statusSettleAfterStop: TimeInterval = 0.25
+        #endif
+        let idleTimeout: TimeInterval? = subcommand == "/usage" ? nil : statusIdleTimeout
         let sendEnterEvery: TimeInterval? = subcommand == "/usage" ? 0.8 : nil
         let stopWhenNormalized: (@Sendable (String) -> Bool)? = subcommand == "/usage"
             ? { @Sendable normalizedScan in
@@ -1528,7 +1651,7 @@ extension ClaudeStatusProbe {
                 idleTimeout: idleTimeout,
                 stopOnSubstrings: stopOnSubstrings,
                 stopWhenNormalized: stopWhenNormalized,
-                settleAfterStop: subcommand == "/usage" ? 2.0 : 0.25,
+                settleAfterStop: subcommand == "/usage" ? usageSettleAfterStop : statusSettleAfterStop,
                 sendEnterEvery: sendEnterEvery)
         } catch ClaudeCLISession.SessionError.processExited {
             await ClaudeCLISession.current.reset()
@@ -1545,15 +1668,19 @@ extension ClaudeStatusProbe {
     }
 
     private static func usageCaptureHasSessionValue(_ normalizedText: String) -> Bool {
-        guard let labelRange = normalizedText.range(of: "currentsession") else { return false }
-        let tail = normalizedText[labelRange.upperBound...]
-        return tail.range(of: #"[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression) != nil
+        guard let labelRange = normalizedText.range(of: "currentsession"),
+              let regex = usageCapturePercentRegex
+        else { return false }
+        let nsRange = NSRange(labelRange.upperBound..<normalizedText.endIndex, in: normalizedText)
+        return regex.firstMatch(in: normalizedText, options: [], range: nsRange) != nil
     }
 
     private static func usageCaptureHasWeeklyValue(_ normalizedText: String) -> Bool {
-        guard let labelRange = normalizedText.range(of: "currentweek") else { return false }
-        let tail = normalizedText[labelRange.upperBound...]
-        return tail.range(of: #"[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression) != nil
+        guard let labelRange = normalizedText.range(of: "currentweek"),
+              let regex = usageCapturePercentRegex
+        else { return false }
+        let nsRange = NSRange(labelRange.upperBound..<normalizedText.endIndex, in: normalizedText)
+        return regex.firstMatch(in: normalizedText, options: [], range: nsRange) != nil
     }
 
     private static func usageCaptureHasSubscriptionNotice(_ normalizedText: String) -> Bool {

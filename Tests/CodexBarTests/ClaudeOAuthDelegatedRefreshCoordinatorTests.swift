@@ -51,43 +51,50 @@ struct ClaudeOAuthDelegatedRefreshCoordinatorTests {
         cliAvailable: Bool? = nil,
         promptMode: ClaudeOAuthKeychainPromptMode = .always,
         keychainAccessDisabled: Bool = false,
+        observationPollDelays: [TimeInterval]? = [0.001],
         touchAuthPath: (@Sendable (TimeInterval, [String: String]) async throws -> Void)? = nil,
         keychainFingerprint: (@Sendable () -> ClaudeOAuthCredentialsStore.ClaudeKeychainFingerprint?)? = nil,
         operation: () async throws -> T) async rethrows -> T
     {
         try await KeychainAccessGate.withTaskOverrideForTesting(keychainAccessDisabled) {
             try await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(promptMode) {
-                if isolateState {
-                    return try await ClaudeOAuthDelegatedRefreshCoordinator.withIsolatedStateForTesting {
-                        ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting()
-                        defer { ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting() }
-                        return try await ClaudeOAuthDelegatedRefreshCoordinator
-                            .withKeychainFingerprintOverrideForTesting(
-                                keychainFingerprint)
-                            {
-                                try await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(
-                                    cliAvailable)
-                                {
-                                    try await ClaudeOAuthDelegatedRefreshCoordinator
-                                        .withTouchAuthPathOverrideForTesting(
-                                            touchAuthPath)
-                                        {
-                                            try await operation()
-                                        }
-                                }
-                            }
-                    }
-                }
-                ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting()
-                defer { ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting() }
-                return try await ClaudeOAuthDelegatedRefreshCoordinator.withKeychainFingerprintOverrideForTesting(
-                    keychainFingerprint)
+                try await ClaudeOAuthDelegatedRefreshCoordinator.withObservationPollDelaysOverrideForTesting(
+                    observationPollDelays)
                 {
-                    try await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(cliAvailable) {
-                        try await ClaudeOAuthDelegatedRefreshCoordinator.withTouchAuthPathOverrideForTesting(
-                            touchAuthPath)
+                    if isolateState {
+                        return try await ClaudeOAuthDelegatedRefreshCoordinator.withIsolatedStateForTesting {
+                            ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting()
+                            defer { ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting() }
+                            return try await ClaudeOAuthDelegatedRefreshCoordinator
+                                .withKeychainFingerprintOverrideForTesting(
+                                    keychainFingerprint)
+                                {
+                                    try await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(
+                                        cliAvailable)
+                                    {
+                                        try await ClaudeOAuthDelegatedRefreshCoordinator
+                                            .withTouchAuthPathOverrideForTesting(
+                                                touchAuthPath)
+                                            {
+                                                try await operation()
+                                            }
+                                    }
+                                }
+                        }
+                    }
+                    ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting()
+                    defer { ClaudeOAuthDelegatedRefreshCoordinator.resetForTesting() }
+                    return try await ClaudeOAuthDelegatedRefreshCoordinator.withKeychainFingerprintOverrideForTesting(
+                        keychainFingerprint)
+                    {
+                        try await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(
+                            cliAvailable)
                         {
-                            try await operation()
+                            try await ClaudeOAuthDelegatedRefreshCoordinator.withTouchAuthPathOverrideForTesting(
+                                touchAuthPath)
+                            {
+                                try await operation()
+                            }
                         }
                     }
                 }

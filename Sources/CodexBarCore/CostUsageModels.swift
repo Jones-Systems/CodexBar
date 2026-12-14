@@ -1220,26 +1220,35 @@ enum CostUsageDateParser {
     static func parse(_ text: String?) -> Date? {
         guard let text, !text.isEmpty else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
 
-        if let d = self.isoFormatter(
-            key: self.isoWithFractionalSecondsKey,
-            options: [.withInternetDateTime, .withFractionalSeconds])
-            .date(from: trimmed)
-        {
-            return d
+        if trimmed.contains("T") {
+            if trimmed.contains(".") || trimmed.contains(",") {
+                if let d = self.isoFormatter(
+                    key: self.isoWithFractionalSecondsKey,
+                    options: [.withInternetDateTime, .withFractionalSeconds])
+                    .date(from: trimmed)
+                {
+                    return d
+                }
+            }
+            if let d = self.isoFormatter(key: self.isoInternetDateTimeKey, options: [.withInternetDateTime])
+                .date(from: trimmed)
+            {
+                return d
+            }
         }
-        if let d = self.isoFormatter(key: self.isoInternetDateTimeKey, options: [.withInternetDateTime])
-            .date(from: trimmed)
-        {
-            return d
+        if trimmed.count == 10, trimmed.first?.isASCII == true, trimmed.first?.isNumber == true {
+            if let d = self.dateFormatter(key: self.dayFormatterKey, format: "yyyy-MM-dd").date(from: trimmed) {
+                return d
+            }
         }
-        if let d = self.dateFormatter(key: self.dayFormatterKey, format: "yyyy-MM-dd").date(from: trimmed) {
-            return d
-        }
-        if let d = self.dateFormatter(key: self.monthDayYearFormatterKey, format: "MMM d, yyyy")
-            .date(from: trimmed)
-        {
-            return d
+        if trimmed.first?.isASCII == true, trimmed.first?.isLetter == true {
+            if let d = self.dateFormatter(key: self.monthDayYearFormatterKey, format: "MMM d, yyyy")
+                .date(from: trimmed)
+            {
+                return d
+            }
         }
 
         return nil
@@ -1248,15 +1257,23 @@ enum CostUsageDateParser {
     static func parseMonth(_ text: String?) -> Date? {
         guard let text, !text.isEmpty else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
 
-        if let d = self.dateFormatter(key: self.monthYearFormatterKey, format: "MMM yyyy").date(from: trimmed) {
-            return d
+        if trimmed.first?.isASCII == true, trimmed.first?.isNumber == true {
+            if let d = self.dateFormatter(key: self.yearMonthFormatterKey, format: "yyyy-MM").date(from: trimmed) {
+                return d
+            }
+            return nil
         }
-        if let d = self.dateFormatter(key: self.fullMonthYearFormatterKey, format: "MMMM yyyy").date(from: trimmed) {
-            return d
-        }
-        if let d = self.dateFormatter(key: self.yearMonthFormatterKey, format: "yyyy-MM").date(from: trimmed) {
-            return d
+        if trimmed.first?.isASCII == true, trimmed.first?.isLetter == true {
+            if let d = self.dateFormatter(key: self.monthYearFormatterKey, format: "MMM yyyy").date(from: trimmed) {
+                return d
+            }
+            if let d = self.dateFormatter(key: self.fullMonthYearFormatterKey, format: "MMMM yyyy")
+                .date(from: trimmed)
+            {
+                return d
+            }
         }
 
         return nil

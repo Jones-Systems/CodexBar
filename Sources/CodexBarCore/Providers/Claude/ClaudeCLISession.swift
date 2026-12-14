@@ -57,6 +57,7 @@ actor ClaudeCLISession {
     private static let fallbackProbeSessionID = UUID()
     #if DEBUG
     @TaskLocal private static var sessionOverrideForTesting: ClaudeCLISession?
+    @TaskLocal private static var startupDelayOverrideForTesting: TimeInterval?
 
     static var current: ClaudeCLISession {
         self.sessionOverrideForTesting ?? self.shared
@@ -69,11 +70,28 @@ actor ClaudeCLISession {
             try await operation()
         }
     }
+
+    static func withStartupDelayOverrideForTesting<T>(
+        _ delay: TimeInterval?,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        try await self.$startupDelayOverrideForTesting.withValue(delay) {
+            try await operation()
+        }
+    }
     #else
     static var current: ClaudeCLISession {
         self.shared
     }
     #endif
+
+    private static var resolvedStartupDelay: TimeInterval {
+        #if DEBUG
+        self.startupDelayOverrideForTesting ?? 2.0
+        #else
+        2.0
+        #endif
+    }
 
     enum SessionError: LocalizedError {
         case launchFailed(String)
@@ -236,10 +254,11 @@ actor ClaudeCLISession {
         try self.ensureStarted(binary: binary, accountScope: accountScope, environment: environment)
         if let startedAt {
             let sinceStart = Date().timeIntervalSince(startedAt)
+            let requiredStartupDelay = Self.resolvedStartupDelay
             // Claude's TUI can drop early keystrokes while it's still initializing. Wait a bit longer than the
             // original 0.4s to ensure slash commands reliably open their panels.
-            if sinceStart < 2.0 {
-                let delay = UInt64((2.0 - sinceStart) * 1_000_000_000)
+            if requiredStartupDelay > 0, sinceStart < requiredStartupDelay {
+                let delay = UInt64((requiredStartupDelay - sinceStart) * 1_000_000_000)
                 try await Task.sleep(nanoseconds: delay)
             }
         }
@@ -604,7 +623,7 @@ actor ClaudeCLISession {
         let waitDeadline = Date().addingTimeInterval(1.0)
         if let proc = self.process {
             while proc.isRunning, Date() < waitDeadline {
-                usleep(100_000)
+                usleep(20000)
             }
             if proc.isRunning {
                 TTYProcessTreeTerminator.terminateProcessTree(

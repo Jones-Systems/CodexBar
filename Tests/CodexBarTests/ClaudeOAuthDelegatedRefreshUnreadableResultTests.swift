@@ -67,10 +67,14 @@ struct ClaudeOAuthDelegatedRefreshUnreadableResultTests {
                                     try await ClaudeOAuthDelegatedRefreshCoordinator
                                         .withCLIAvailableOverrideForTesting(true) {
                                             try await ClaudeOAuthDelegatedRefreshCoordinator
-                                                .withTouchAuthPathOverrideForTesting(touchAuthPath) {
-                                                    await ClaudeOAuthDelegatedRefreshCoordinator.attemptDetailed(
-                                                        now: now,
-                                                        timeout: 0.1)
+                                                .withObservationPollDelaysOverrideForTesting([0.001]) {
+                                                    try await ClaudeOAuthDelegatedRefreshCoordinator
+                                                        .withTouchAuthPathOverrideForTesting(touchAuthPath) {
+                                                            await ClaudeOAuthDelegatedRefreshCoordinator
+                                                                .attemptDetailed(
+                                                                    now: now,
+                                                                    timeout: 0.1)
+                                                        }
                                                 }
                                         }
                                 }

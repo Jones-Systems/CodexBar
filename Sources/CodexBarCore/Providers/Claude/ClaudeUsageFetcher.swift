@@ -274,6 +274,16 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         TimeInterval,
         [String: String]) async -> ClaudeOAuthDelegatedRefreshCoordinator.Outcome)?
     @TaskLocal static var hasCachedCredentialsOverride: Bool?
+    @TaskLocal static var directCLIUsageTimeoutOverrideForTesting: TimeInterval?
+
+    static func withDirectCLIUsageTimeoutOverrideForTesting<T>(
+        _ timeout: TimeInterval?,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        try await self.$directCLIUsageTimeoutOverrideForTesting.withValue(timeout) {
+            try await operation()
+        }
+    }
     #endif
 
     /// Creates a new ClaudeUsageFetcher.
@@ -717,7 +727,12 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         }
 
         private static func directCLIUsageTimeout(for ptyTimeout: TimeInterval) -> TimeInterval {
-            min(max(ptyTimeout / 3, 6), 8)
+            #if DEBUG
+            if let override = ClaudeUsageFetcher.directCLIUsageTimeoutOverrideForTesting {
+                return override
+            }
+            #endif
+            return min(max(ptyTimeout / 3, 6), 8)
         }
 
         private static func directCLIErrorShouldReplacePTYError(_ error: Error) -> Bool {

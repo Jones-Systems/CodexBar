@@ -370,14 +370,38 @@ enum CLIInvariants {
             while start > 0, "0123456789.,".unicodeScalars.contains(scalars[start - 1]) {
                 start -= 1
             }
-            let token = String(String.UnicodeScalarView(scalars[start..<end]))
-            if token.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil,
-               let value = Double(token)
+            let slice = scalars[start..<end]
+            if Self.isUnsignedDecimalToken(slice),
+               let value = Double(String(String.UnicodeScalarView(slice)))
             {
                 values.insert(value)
             }
         }
         return values
+    }
+
+    private static func isUnsignedDecimalToken(_ scalars: ArraySlice<UnicodeScalar>) -> Bool {
+        guard let first = scalars.first,
+              let last = scalars.last,
+              isASCIIDigit(first),
+              isASCIIDigit(last)
+        else { return false }
+        var seenDot = false
+        for scalar in scalars {
+            if Self.isASCIIDigit(scalar) {
+                continue
+            }
+            if scalar == ".", !seenDot {
+                seenDot = true
+                continue
+            }
+            return false
+        }
+        return true
+    }
+
+    private static func isASCIIDigit(_ scalar: UnicodeScalar) -> Bool {
+        scalar.value >= 0x30 && scalar.value <= 0x39
     }
 
     static func checkTextParsing(_ text: String, _ context: String) {

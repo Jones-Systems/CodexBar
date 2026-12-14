@@ -21,6 +21,8 @@ struct ClaudeLoginRunnerTests {
             timeout: 10,
             binary: fixture.executable.path,
             environment: fixture.environment,
+            initialDelay: 0,
+            settleAfterStop: 0,
             onPhaseChange: { _ in })
 
         guard case .success = result.outcome else {
@@ -42,9 +44,11 @@ struct ClaudeLoginRunnerTests {
         defer { fixture.remove() }
 
         let result = await ClaudeLoginRunner.run(
-            timeout: 3,
+            timeout: 0.4,
             binary: fixture.executable.path,
             environment: fixture.environment,
+            initialDelay: 0,
+            settleAfterStop: 0,
             onPhaseChange: { _ in })
 
         guard case .timedOut = result.outcome else {
@@ -69,6 +73,8 @@ struct ClaudeLoginRunnerTests {
             timeout: 10,
             binary: fixture.executable.path,
             environment: fixture.environment,
+            initialDelay: 0,
+            settleAfterStop: 0,
             onPhaseChange: { _ in })
 
         guard case .failed(status: 7) = result.outcome else {

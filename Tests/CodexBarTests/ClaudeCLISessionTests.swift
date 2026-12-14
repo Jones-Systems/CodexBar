@@ -53,7 +53,7 @@ struct ClaudeCLISessionTests {
         #expect(missingFirst != missingSecond)
     }
 
-    @Test(arguments: [0.0, 0.5])
+    @Test(arguments: [0.0, 0.2])
     func `profile environment launches and identifies the reusable session`(responseDelay: TimeInterval) async throws {
         let directory = TestFixtureScratch.root
             .appendingPathComponent("codexbar-claude-environment-\(UUID().uuidString)", isDirectory: true)
@@ -86,30 +86,32 @@ struct ClaudeCLISessionTests {
         secondEnvironment["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = secondSecureStorage.path
         secondEnvironment["HOME"] = secondHome.path
 
-        do {
-            let first = try await Self.captureProfileStatus(
-                session: session,
-                binary: cliURL.path,
-                timeout: 2,
-                environment: firstEnvironment)
-            let second = try await Self.captureProfileStatus(
-                session: session,
-                binary: cliURL.path,
-                timeout: 2,
-                environment: secondEnvironment)
-            let reused = try await Self.captureProfileStatus(
-                session: session,
-                binary: cliURL.path,
-                timeout: 2,
-                environment: secondEnvironment)
-            await session.reset()
+        try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+            do {
+                let first = try await Self.captureProfileStatus(
+                    session: session,
+                    binary: cliURL.path,
+                    timeout: 2,
+                    environment: firstEnvironment)
+                let second = try await Self.captureProfileStatus(
+                    session: session,
+                    binary: cliURL.path,
+                    timeout: 2,
+                    environment: secondEnvironment)
+                let reused = try await Self.captureProfileStatus(
+                    session: session,
+                    binary: cliURL.path,
+                    timeout: 2,
+                    environment: secondEnvironment)
+                await session.reset()
 
-            #expect(first.contains("Account: \(firstConfig.path)"))
-            #expect(second.contains("Account: \(secondConfig.path)"))
-            #expect(reused.contains("Account: \(secondConfig.path)"))
-        } catch {
-            await session.reset()
-            throw error
+                #expect(first.contains("Account: \(firstConfig.path)"))
+                #expect(second.contains("Account: \(secondConfig.path)"))
+                #expect(reused.contains("Account: \(secondConfig.path)"))
+            } catch {
+                await session.reset()
+                throw error
+            }
         }
 
         let launches = try String(contentsOf: logURL, encoding: .utf8)
@@ -141,46 +143,50 @@ struct ClaudeCLISessionTests {
         firstEnvironment["CLAUDE_CONFIG_DIR"] = firstConfig.path
         var secondEnvironment = firstEnvironment
         secondEnvironment["CLAUDE_CONFIG_DIR"] = secondConfig.path
+        let capturedFirstEnvironment = firstEnvironment
+        let capturedSecondEnvironment = secondEnvironment
 
-        let firstTask = Task {
-            try await Self.captureProfileStatus(
-                session: session,
-                binary: cliURL.path,
-                timeout: 5,
-                environment: firstEnvironment)
-        }
-        do {
-            try await Self.waitForLaunchCount(1, at: logURL)
-        } catch {
-            firstTask.cancel()
-            _ = await firstTask.result
-            await session.reset()
-            throw error
-        }
+        try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+            let firstTask = Task {
+                try await Self.captureProfileStatus(
+                    session: session,
+                    binary: cliURL.path,
+                    timeout: 5,
+                    environment: capturedFirstEnvironment)
+            }
+            do {
+                try await Self.waitForLaunchCount(1, at: logURL)
+            } catch {
+                firstTask.cancel()
+                _ = await firstTask.result
+                await session.reset()
+                throw error
+            }
 
-        let secondTask = Task {
-            try await Self.captureProfileStatus(
-                session: session,
-                binary: cliURL.path,
-                timeout: 5,
-                environment: secondEnvironment)
-        }
+            let secondTask = Task {
+                try await Self.captureProfileStatus(
+                    session: session,
+                    binary: cliURL.path,
+                    timeout: 5,
+                    environment: capturedSecondEnvironment)
+            }
 
-        do {
-            let first = try await firstTask.value
-            let second = try await secondTask.value
-            await session.reset()
+            do {
+                let first = try await firstTask.value
+                let second = try await secondTask.value
+                await session.reset()
 
-            #expect(first.contains("Account: \(firstConfig.path)"))
-            #expect(!first.contains("Account: \(secondConfig.path)"))
-            #expect(second.contains("Account: \(secondConfig.path)"))
-        } catch {
-            firstTask.cancel()
-            secondTask.cancel()
-            _ = await firstTask.result
-            _ = await secondTask.result
-            await session.reset()
-            throw error
+                #expect(first.contains("Account: \(firstConfig.path)"))
+                #expect(!first.contains("Account: \(secondConfig.path)"))
+                #expect(second.contains("Account: \(secondConfig.path)"))
+            } catch {
+                firstTask.cancel()
+                secondTask.cancel()
+                _ = await firstTask.result
+                _ = await secondTask.result
+                await session.reset()
+                throw error
+            }
         }
 
         let launches = try String(contentsOf: logURL, encoding: .utf8)

@@ -127,6 +127,7 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
         let cliAvailableOverride: Bool?
         let touchAuthPathOverride: (@Sendable (TimeInterval, [String: String]) async throws -> Void)?
         let keychainFingerprintOverride: (@Sendable () -> ClaudeOAuthCredentialsStore.ClaudeKeychainFingerprint?)?
+        let observationPollDelaysOverride: [TimeInterval]?
         #endif
     }
 
@@ -175,7 +176,8 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
                 .hasSelectedProfileOAuthCredentialsFile(environment: environment),
             cliAvailableOverride: self.cliAvailableOverrideForTesting,
             touchAuthPathOverride: self.touchAuthPathOverrideForTesting,
-            keychainFingerprintOverride: self.keychainFingerprintOverrideForTesting)
+            keychainFingerprintOverride: self.keychainFingerprintOverrideForTesting,
+            observationPollDelaysOverride: self.observationPollDelaysOverrideForTesting)
         let securityCLIReadOverride = ClaudeOAuthCredentialsStore.currentSecurityCLIReadOverrideForTesting()
         #else
         let readStrategy = ClaudeOAuthKeychainReadStrategyPreference.current()
@@ -428,8 +430,18 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
         // Keep this short to avoid "prompt storms" on configurations where "no UI" queries can still surface UI.
         let clampedTimeout = max(0, min(timeout, 2))
         if clampedTimeout == 0 { return false }
+        if case let .securityCLI(dataBefore) = baseline, dataBefore == nil {
+            return false
+        }
 
-        let delays: [TimeInterval] = [0.2, 0.5, 0.8].filter { $0 <= clampedTimeout }
+        #if DEBUG
+        let configuredDelays = configuration?.observationPollDelaysOverride
+            ?? self.observationPollDelaysOverrideForTesting
+            ?? [0.2, 0.5, 0.8]
+        #else
+        let configuredDelays: [TimeInterval] = [0.2, 0.5, 0.8]
+        #endif
+        let delays: [TimeInterval] = configuredDelays.filter { $0 <= clampedTimeout }
         let deadline = Date().addingTimeInterval(clampedTimeout)
 
         func isObservedChange() -> Bool {
@@ -690,6 +702,16 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
         .ClaudeKeychainFingerprint?)?
     @TaskLocal static var userInitiatedBackgroundJoinObserverForTesting: (@Sendable () -> Void)?
     @TaskLocal static var differentProfileJoinObserverForTesting: (@Sendable () -> Void)?
+    @TaskLocal static var observationPollDelaysOverrideForTesting: [TimeInterval]?
+
+    static func withObservationPollDelaysOverrideForTesting<T>(
+        _ delays: [TimeInterval]?,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        try await self.$observationPollDelaysOverrideForTesting.withValue(delays) {
+            try await operation()
+        }
+    }
 
     static func withCLIAvailableOverrideForTesting<T>(
         _ override: Bool?,
