@@ -821,10 +821,12 @@ def check_native_evidence_support(swift_command: list[str]) -> None:
 
 def swift_test_list(
     swift_command: list[str], stats: RunStats | None = None, *, skip_build: bool = False,
+    enable_index_store: bool = False,
 ) -> list[TestSelection]:
     if not skip_build:
         build_started = time.monotonic()
-        build = run_captured_command([*swift_command, "build", "--build-tests", "--disable-index-store"])
+        index_flag = "--enable-index-store" if enable_index_store else "--disable-index-store"
+        build = run_captured_command([*swift_command, "build", "--build-tests", index_flag])
         if stats is not None:
             stats.build_seconds = time.monotonic() - build_started
         for output in (build.stdout, build.stderr):
@@ -1129,7 +1131,9 @@ def run_suites() -> int:
                                      + tool_runtime["reason"])
                 # Unavailable host/API evidence retains exact-image fallback.
                 # Complete tool preflight never replaces the post-build proof.
-        discovered = swift_test_list(swift_command, stats, skip_build=args.use_build is not None)
+        # Linux XCTest discovery reads index units when generating its test entrypoint.
+        discovered = swift_test_list(swift_command, stats, skip_build=args.use_build is not None,
+                                     enable_index_store=args.parallel)
         if restored is not None:
             build_artifact.require(stats.test_ids == restored["test_ids"],
                                    "worker discovery differs from compiled build manifest")
