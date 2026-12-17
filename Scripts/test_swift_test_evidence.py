@@ -791,8 +791,14 @@ class LinuxStorageObservationTests(unittest.TestCase):
                  "measure-linux --phase after-tests", "- name: Smoke test CodexBarCLI")
         positions = [linux.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(linux.count("uses: actions/cache@"), 1)
-        self.assertIn("path: ~/.local/share/swiftly", linux)
+        restore = linux.split("- name: Restore Swift toolchain cache\n", 1)[1].split("      - name:", 1)[0]
+        save = linux.split("- name: Save shared Swift toolchain cache\n", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("uses: actions/cache/restore@", restore)
+        self.assertIn("uses: actions/cache/save@", save)
+        self.assertIn("github.ref == 'refs/heads/main'", save)
+        self.assertIn("steps.swift-toolchain-cache.outputs.cache-primary-key", save)
+        for step in (restore, save):
+            self.assertIn("path: ~/.local/share/swiftly", step)
         for name in ("Observe Linux build storage after release", "Observe Linux build storage after tests"):
             step = linux.split(f"- name: {name}\n", 1)[1].split("      - name:", 1)[0]
             self.assertIn("if: ${{ always() }}", step)
@@ -1099,6 +1105,25 @@ class LinuxCacheTests(unittest.TestCase):
 
 
 class LinuxCacheFamilyTests(unittest.TestCase):
+    def test_ordinary_prs_restore_shared_builds_without_saving_branch_caches(self):
+        with linux_cache_fixture() as (workspace, env, main):
+            main["ref"] = "refs/heads/main"
+            passing = {**env, **{"LINUX_" + name + "_OUTCOME": "success" for name in ("RELEASE", "TESTS", "SMOKE")}}
+
+            pr = {**main, "event": "pull_request", "ref": "refs/pull/94/merge"}
+            shared_key = main["restore_prefix"] + "b" * 40
+            approved = campaign.linux_approve_restore(
+                pr, {**passing, "LINUX_LOOKUP_OUTCOME": "success", "LINUX_MATCHED_KEY": shared_key},
+                lambda *_: cache_metadata(main, shared_key))
+            self.assertTrue(approved["restore"])
+
+            (workspace / ".build").mkdir()
+            (workspace / ".build/object").write_text("compiled")
+            self.assertTrue(campaign.linux_before_save(copy.deepcopy(main), passing)["save"])
+            disposition = campaign.linux_before_save(approved, passing)
+            self.assertFalse(disposition["save"])
+            self.assertEqual(disposition["save_disposition"], "branch-cache-read-only")
+
     def test_ordinary_push_and_pull_request_keep_the_complete_profile_bound_key(self):
         with linux_cache_fixture() as (_, env, original):
             hashes = original["identity_hashes"]

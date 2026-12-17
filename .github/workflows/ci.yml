@@ -729,7 +729,7 @@ jobs:
 
       - name: Restore musl toolchain, SDK, and SQLite cache
         id: musl-env-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.local/share/swiftly
@@ -978,6 +978,18 @@ jobs:
           fi
           printf 'Musl CLI configuration: %s; static linkage verified\n' "$MUSL_BUILD_CONFIGURATION"
 
+      - name: Save shared musl toolchain, SDK, and SQLite cache
+        # A miss on a PR can install locally without publishing a ~1 GB duplicate.
+        if: ${{ github.ref == 'refs/heads/main' && steps.musl-env-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/swiftly
+            ~/.swiftpm/swift-sdks
+            ~/.config/swiftpm/swift-sdks
+            ~/.local/share/codexbar-musl-sqlite
+          key: ${{ steps.musl-env-cache.outputs.cache-primary-key }}
+
   build-linux-cli:
     needs: changes
     if: ${{ needs.changes.outputs.linux-tests == 'true' }}
@@ -1019,7 +1031,7 @@ jobs:
 
       - name: Restore Swift toolchain cache
         id: swift-toolchain-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/swiftly
           key: swift-${{ runner.os }}-${{ runner.arch }}-${{ env.SWIFT_VERSION }}-swiftly-${{ env.SWIFTLY_VERSION }}-v2
@@ -1286,6 +1298,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 Scripts/ci_swift_test_campaign.py linux-cache after-save
 
+      - name: Save shared Swift toolchain cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.swift-toolchain-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/swiftly
+          key: ${{ steps.swift-toolchain-cache.outputs.cache-primary-key }}
+
       - name: Summarize Linux CLI build
         if: ${{ always() }}
         shell: bash
@@ -1305,3 +1324,48 @@ jobs:
             printf '| CLI build configuration | `%s` |\n' "$LINUX_BUILD_CONFIGURATION"
             printf '| Swift toolchain cache hit | `%s` |\n' "${SWIFT_CACHE_HIT:-false}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  prune-build-caches:
+    # Advisory housekeeping. Let current producers finish before selecting old IDs.
+    needs: [swift-build-macos, build-linux-cli]
+    if: ${{ !cancelled() && github.repository == 'Jones-Systems/CodexBar' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: prune-build-caches
+    permissions:
+      actions: write
+    steps:
+      - name: Retain two main build snapshots per platform and architecture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/caches"
+          stale_ids="$(
+            gh api --paginate --slurp "$endpoint?ref=refs%2Fheads%2Fmain&sort=created_at&direction=asc&per_page=100" |
+              jq -r '
+                def snapshot:
+                  capture("^(?<family>swiftpm-macos26-v3-(ARM64|X64))-[0-9a-f]{64}-normal-([0-9a-f]{64}-){2}[0-9a-f]{40}$")
+                  // capture("^(?<family>codexbar-linux-glibc-build-v2-(ARM64|X64))-normal-([0-9a-f]{64}-){4}[0-9a-f]{40}$");
+                [.[] | .actions_caches[]
+                  | select(.ref == "refs/heads/main")
+                  | . + (.key | snapshot)]
+                | group_by(.family)[]
+                | unique_by(.id)
+                | sort_by(.created_at, .id) | reverse | .[2:][]
+                | .id
+              '
+          )"
+          while IFS= read -r cache_id; do
+            [[ -n "$cache_id" ]] || continue
+            [[ "$cache_id" =~ ^[1-9][0-9]*$ ]] || exit 1
+            if ! response="$(gh api --method DELETE "$endpoint/$cache_id" 2>&1)"; then
+              # GitHub eviction can remove the same ID between listing and deletion.
+              if [[ "$response" != *"(HTTP 404)"* ]]; then
+                printf '%s\n' "$response" >&2
+                exit 1
+              fi
+            fi
+            printf 'Pruned old build cache ID %s\n' "$cache_id"
+          done <<< "$stale_ids"

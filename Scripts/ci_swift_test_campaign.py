@@ -1281,6 +1281,11 @@ def linux_before_save(context, environment):
     context["command_windows"] = windows
     try:
         require(context["enabled"] and not context.get("fatal"), "cache disabled or prior restore failed")
+        default_ref = "refs/heads/" + environment.get("LINUX_DEFAULT_BRANCH", "")
+        shared_run = context["event"] in ("push", "schedule") and context["ref"] == default_ref
+        if context["event"] != "workflow_dispatch" and not shared_run:
+            context["save_disposition"] = "branch-cache-read-only"
+            return context
         require(all(value == "success" for value in context["command_outcomes"].values()),
                 "qualification command did not pass")
         workspace, staging = linux_directories(environment)

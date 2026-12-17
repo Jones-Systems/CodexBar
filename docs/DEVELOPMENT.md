@@ -672,6 +672,20 @@ and groups of four. Portable source/script integrity checks run in lint. Provide
 `Scripts/test_ci_path_gate.sh` checks platform partitions, malformed changes, rename/deletion behavior,
 result combinations and the workflow's explicit glibc gate/result arguments.
 
+### Shared CI cache retention
+
+Ordinary PRs restore compatible Linux build and toolchain caches from the base branch.
+The default branch refreshes these caches after qualification. macOS PRs likewise
+reuse a compatible shared SwiftPM build, while each macOS test shard still verifies
+its own run's compiled artifact. Manual campaign seeding and exact-hit checks
+continue to use commit-bound keys.
+
+After default-branch pushes and during nightly CI, an advisory job keeps the two
+newest normal build snapshots per platform and architecture on `main`. It deletes
+older macOS SwiftPM and Linux glibc snapshots by exact cache ID. Full-profile
+snapshots, Linux manual-campaign keys and toolchain caches are outside its scope.
+Existing PR-scoped caches age out under GitHub's normal eviction policy.
+
 ### Native and packaging tier
 
 Native UI, end-to-end and packaging checks are advisory and opt-in. Jones app candidates run by manual dispatch
