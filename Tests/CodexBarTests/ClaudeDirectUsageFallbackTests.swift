@@ -31,12 +31,12 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(environment["ANTHROPIC_API_KEY"] == nil)
     }
 
-    @Test
-    func `cli source falls back to direct usage when pty usage fails to load`() async throws {
+    @Test(arguments: [false, true])
+    func `cli source falls back to direct usage when pty usage fails to load`(returnsQuota: Bool) async throws {
         let cliLogURL = TestFixtureScratch.root
             .appendingPathComponent("claude-direct-fallback-log-\(UUID().uuidString).txt")
         let log = InvocationLog(url: cliLogURL)
-        let fakeCLI = try Self.makeDirectFallbackClaudeCLI(logURL: cliLogURL)
+        let fakeCLI = try Self.makeDirectFallbackClaudeCLI(logURL: cliLogURL, returnsQuota: returnsQuota)
         let fetcher = ClaudeUsageFetcher(
             browserDetection: BrowserDetection(cacheTTL: 0),
             environment: [
@@ -52,11 +52,19 @@ struct ClaudeDirectUsageFallbackTests {
                 try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0.05) {
                     try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
                         do {
-                            _ = try await fetcher.loadLatestUsage(model: "sonnet")
-                            #expect(Bool(false), "Subscription-only usage should fail parsing")
+                            let snapshot = try await fetcher.loadLatestUsage(model: "sonnet")
+                            #expect(returnsQuota, "Subscription-only usage should fail parsing")
+                            #expect(snapshot.primary.usedPercent == 15)
+                            #expect(snapshot.secondary == nil)
+                            #expect(snapshot.opus == nil)
+                            #expect(snapshot.extraRateWindows.map(\.title) == ["Fable only"])
+                            #expect(snapshot.extraRateWindows.first?.window.usedPercent == 32)
+                            #expect(snapshot.accountEmail == nil)
                         } catch let ClaudeUsageError.parseFailed(message) {
+                            #expect(!returnsQuota)
                             #expect(message.lowercased().contains("subscription"))
                         } catch let ClaudeStatusProbeError.parseFailed(message) {
+                            #expect(!returnsQuota)
                             #expect(message.lowercased().contains("subscription"))
                         }
                     }
@@ -69,6 +77,7 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(invocations.contains("direct-usage"))
         #expect(invocations.contains("pty-auto-updater-disabled"))
         #expect(invocations.contains("direct-auto-updater-disabled"))
+        #expect(!invocations.contains("pty-status"))
         #expect(!invocations.contains("pty-secret-env"))
         #expect(!invocations.contains("direct-secret-env"))
 
@@ -140,8 +149,19 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(invocations.contains("direct-usage"))
     }
 
-    private static func makeDirectFallbackClaudeCLI(logURL: URL) throws -> URL {
-        try self.makeClaudeCLI(name: "claude-direct-fallback", logURL: logURL, scriptBody: """
+    private static func makeDirectFallbackClaudeCLI(logURL: URL, returnsQuota: Bool) throws -> URL {
+        let transcript = returnsQuota
+            ? """
+            Settings Status Config Usage
+            Loading usage data…
+            SettingsStatusConfigUsage
+            Current session
+            15% used
+            Currentweek(Fable)
+            68% remaining
+            """
+            : "You are currently using your subscription to power your Claude Code usage"
+        return try self.makeClaudeCLI(name: "claude-direct-fallback", logURL: logURL, scriptBody: """
         last=''
         for last; do :; done
         if [ "$last" = "/usage" ]; then
@@ -155,7 +175,7 @@ struct ClaudeDirectUsageFallbackTests {
              [ -n "$ANTHROPIC_ADMIN_KEY" ]; then
             printf 'direct-secret-env\\n' >> "$LOG_FILE"
           fi
-          printf '%s\\n' 'You are currently using your subscription to power your Claude Code usage'
+          printf '%s\\n' '\(transcript)'
           exit 0
         fi
         printf 'pty-args:%s\\n' "$*" >> "$LOG_FILE"
