@@ -98,7 +98,7 @@ sys.exit(int(os.environ.get("CI_COMMAND_EXIT", "0")))
         self.assertEqual(status, 0, self.output)
         records = self.records()
         self.assertEqual([item["args"] for item in records], [
-            ["build", "--build-tests", "--disable-index-store"],
+            ["build", "--build-tests", "--enable-index-store"],
             ["test", "list", "--skip-build"],
             ["test", "--skip-build", "--parallel"],
         ])
