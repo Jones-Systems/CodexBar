@@ -1,9 +1,20 @@
 import Foundation
 
 enum AntigravityQuota {
+    enum Route {
+        case direct, headless
+
+        var arguments: [String] {
+            switch self {
+            case .direct: ["usage", "--json"]
+            case .headless: ["-p", "/usage", "--output-format", "json"]
+            }
+        }
+    }
+
     private struct Result: Decodable {
         let status: String
-        let numTurns: Int
+        let numTurns: Int?
         let command: Command?
 
         enum CodingKeys: String, CodingKey {
@@ -18,28 +29,27 @@ enum AntigravityQuota {
     }
 
     private struct Payload: Decodable {
-        let groups: [Group]
+        let groups: [DecodedEntry<Group>]
     }
 
     private struct Group: Decodable {
-        let name: String
-        let buckets: [DecodedBucket]
+        let name: String?
+        let buckets: [DecodedEntry<Bucket>]?
     }
 
-    /// Both quota commands return the same envelope. Decode each bucket independently so a
-    /// wrong field type (including `disabled` or `reset_time`) only discards its own bucket.
-    private struct DecodedBucket: Decodable {
-        let value: Bucket?
+    /// A malformed group or bucket must leave its siblings available.
+    private struct DecodedEntry<Value: Decodable>: Decodable {
+        let value: Value?
 
         init(from decoder: Decoder) {
-            self.value = try? Bucket(from: decoder)
+            self.value = try? Value(from: decoder)
         }
     }
 
     private struct Bucket: Decodable {
         let id: String
-        let name: String
-        let window: String
+        let name: String?
+        let window: String?
         let remainingFraction: Double?
         let resetTime: String?
         let disabled: Bool?
@@ -59,12 +69,12 @@ enum AntigravityQuota {
         environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
         do {
             let version = try await Self.run(binary, arguments: ["--version"], environment: environment)
-            let arguments = try Self.quotaArguments(version.stdout)
+            let route = try Self.quotaRoute(version.stdout)
             let result = try await Self.run(
                 binary,
-                arguments: arguments,
+                arguments: route.arguments,
                 environment: environment)
-            return try Self.parse(result.stdout)
+            return try Self.parse(result.stdout, route: route)
         } catch let error as QuotaError {
             throw error
         } catch is CancellationError {
@@ -90,7 +100,7 @@ enum AntigravityQuota {
             label: "Antigravity CLI quota")
     }
 
-    private static func quotaArguments(_ output: String) throws -> [String] {
+    private static func quotaRoute(_ output: String) throws -> Route {
         guard let match = output.firstMatch(of: /(?:^|\s)v?([0-9]+)\.([0-9]+)\.([0-9]+)(?=\s|$)/),
               let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3),
               (major, minor, patch) >= (1, 1, 11)
@@ -98,20 +108,20 @@ enum AntigravityQuota {
         // The direct command was introduced in 1.5.22. Select the legacy route by version
         // so a failure of the direct command never starts a headless prompt.
         if (major, minor, patch) >= (1, 5, 22) {
-            return ["usage", "--json"]
+            return .direct
         }
-        return ["-p", "/usage", "--output-format", "json"]
+        return .headless
     }
 
-    static func parse(_ output: String, now: Date = Date()) throws -> UsageSnapshot {
+    static func parse(_ output: String, route: Route = .direct, now: Date = Date()) throws -> UsageSnapshot {
         guard let result = try? JSONDecoder().decode(Result.self, from: Data(output.utf8)),
-              result.status == "SUCCESS", result.numTurns == 0,
+              result.status == "SUCCESS", route == .direct || result.numTurns == 0,
               let command = result.command, command.name == "usage"
         else { throw QuotaError.invalidOutput }
 
         var seen: Set<String> = []
-        let windows = command.data.groups.flatMap { group in
-            group.buckets.compactMap { entry -> NamedRateWindow? in
+        let windows = command.data.groups.compactMap(\.value).flatMap { group in
+            (group.buckets ?? []).compactMap { entry -> NamedRateWindow? in
                 guard let bucket = entry.value,
                       let window = Self.rateWindow(group: group.name, bucket: bucket, now: now),
                       seen.insert(bucket.id).inserted
@@ -130,26 +140,28 @@ enum AntigravityQuota {
             dataConfidence: .percentOnly)
     }
 
-    private static func rateWindow(group: String, bucket: Bucket, now: Date) -> NamedRateWindow? {
+    private static func rateWindow(group: String?, bucket: Bucket, now: Date) -> NamedRateWindow? {
         guard bucket.disabled != true,
               let remaining = bucket.remainingFraction, (0...1).contains(remaining),
               !bucket.id.isEmpty
         else { return nil }
 
         let reset = bucket.resetTime.flatMap(Self.resetDate)
-        if let reset, reset <= now { return nil }
-        let minutes: Int? = switch bucket.window.lowercased() {
+        // The CLI reports a Unix-epoch reset when the quota window has yet to start.
+        let untouched = reset.map { $0.timeIntervalSince1970 <= 0 } ?? false
+        if let reset, !untouched, reset <= now { return nil }
+        let minutes: Int? = switch bucket.window?.lowercased() {
         case "weekly", "7d": 10080
         case "5h", "five-hour", "five_hour": 300
         default: nil
         }
         return NamedRateWindow(
             id: bucket.id,
-            title: "\(group) · \(bucket.name)",
+            title: "\(group ?? "Antigravity") · \(bucket.name ?? "Quota")",
             window: RateWindow(
-                usedPercent: (1 - remaining) * 100,
+                usedPercent: untouched ? 0 : (1 - remaining) * 100,
                 windowMinutes: minutes,
-                resetsAt: reset,
+                resetsAt: untouched ? nil : reset,
                 resetDescription: nil))
     }
 
