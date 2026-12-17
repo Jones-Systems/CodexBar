@@ -3,7 +3,7 @@ import Testing
 @testable import CodexBarCore
 
 struct AntigravityQuotaTests {
-    private static let directQuotaOutput = """
+    private static let legacyQuotaOutput = """
     {
         "status": "SUCCESS",
         "num_turns": 0,
@@ -27,6 +27,55 @@ struct AntigravityQuotaTests {
         ]}}
     }
     """
+
+    /// Recorded by Jones Code from agy 1.5.22, with partial and additive fields alongside the original buckets.
+    private static let agy1522QuotaOutput = """
+    {
+        "conversation_id": "",
+        "status": "SUCCESS",
+        "response": "",
+        "command": {"name": "usage", "data": {"groups": [
+            {"buckets": "malformed"},
+            {"name": "Gemini Models", "models": ["future-model"], "buckets": [
+                {"id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly",
+                 "remaining_fraction": 0.4327886402606964, "reset_time": "2026-12-08T06:54:52Z",
+                 "future_metadata": {"remaining_amount": 300}},
+                {"id": "gemini-5h", "name": "Five Hour Limit Remaining", "window": "5h",
+                 "remaining_fraction": 0, "reset_time": "2026-12-02T20:37:12Z"},
+                {"id": "no-window", "remaining_fraction": 0}
+            ]},
+            {"name": "Claude and GPT models", "buckets": [
+                {"id": "3p-5h", "name": "Five Hour Limit Remaining", "window": "5h",
+                 "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z"}
+            ]},
+            {"name": "No buckets"}
+        ]}}
+    }
+    """
+
+    @Test
+    func `parses recorded agy 1.5.22 quota before and after the active session reset`() throws {
+        let formatter = ISO8601DateFormatter()
+        let beforeReset = try #require(formatter.date(from: "2026-12-02T20:00:00Z"))
+        let afterReset = try #require(formatter.date(from: "2026-12-02T21:00:00Z"))
+        let sessionReset = try #require(formatter.date(from: "2026-12-02T20:37:12Z"))
+        let weeklyReset = try #require(formatter.date(from: "2026-12-08T06:54:52Z"))
+
+        let active = try AntigravityQuota.parse(Self.agy1522QuotaOutput, now: beforeReset)
+        #expect(active.primary?.usedPercent == 100)
+        #expect(active.primary?.resetsAt == sessionReset)
+
+        let namelessGroup = Self.agy1522QuotaOutput.replacingOccurrences(
+            of: #""name": "Claude and GPT models", "#,
+            with: "")
+        let untouched = try AntigravityQuota.parse(namelessGroup, now: afterReset)
+        #expect(untouched.primary?.usedPercent == 0)
+        #expect(untouched.primary?.windowMinutes == 300)
+        #expect(untouched.primary?.resetsAt == nil)
+        #expect(untouched.secondary?.usedPercent == (1 - 0.4327886402606964) * 100)
+        #expect(untouched.secondary?.windowMinutes == 10080)
+        #expect(untouched.secondary?.resetsAt == weeklyReset)
+    }
 
     @Test
     func `parses reported quota buckets and preserves unknown identity`() throws {
@@ -59,16 +108,19 @@ struct AntigravityQuotaTests {
     }
 
     @Test
-    func `accepts only the read-only response`() {
+    func `requires zero turns only on the legacy route`() throws {
+        let nonzeroTurns = Self.legacyQuotaOutput.replacingOccurrences(of: #""num_turns": 0"#, with: #""num_turns": 1"#)
+        #expect(try AntigravityQuota.parse(nonzeroTurns).primary?.usedPercent == 25)
         for output in [
-            Self.directQuotaOutput.replacingOccurrences(of: #""num_turns": 0"#, with: #""num_turns": 1"#),
-            Self.directQuotaOutput.replacingOccurrences(of: #""status": "SUCCESS""#, with: #""status": "ERROR""#),
-            Self.directQuotaOutput.replacingOccurrences(of: #""name": "usage""#, with: #""name": "other""#),
+            nonzeroTurns,
+            Self.agy1522QuotaOutput,
+            Self.legacyQuotaOutput.replacingOccurrences(of: #""status": "SUCCESS""#, with: #""status": "ERROR""#),
+            Self.legacyQuotaOutput.replacingOccurrences(of: #""name": "usage""#, with: #""name": "other""#),
             #"{"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[]}}}"#,
             #"{"status":"SUCCESS","num_turns":0}"#,
             #"{"status":"ERROR","num_turns":0}"#,
         ] {
-            #expect(throws: (any Error).self) { try AntigravityQuota.parse(output) }
+            #expect(throws: (any Error).self) { try AntigravityQuota.parse(output, route: .headless) }
         }
     }
 
@@ -94,11 +146,15 @@ struct AntigravityQuotaTests {
         """
         try script.write(to: binary, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
+        let direct = version == "v1.5.22" || version == "1.5.25"
+        let output = direct
+            ? Self.legacyQuotaOutput.replacingOccurrences(of: #""num_turns": 0,"#, with: "")
+            : Self.legacyQuotaOutput
         var environment = [
             "ANTIGRAVITY_CLI_PATH": binary.path,
             "INVOCATIONS": invocations.path,
             "FIXTURE_VERSION": version,
-            "FIXTURE_QUOTA": Self.directQuotaOutput,
+            "FIXTURE_QUOTA": output,
         ]
 
         switch version {
@@ -110,7 +166,6 @@ struct AntigravityQuotaTests {
             #expect(snapshot.identity == nil)
             #expect(snapshot.primary?.usedPercent == 25)
             #expect(snapshot.secondary?.usedPercent == 50)
-            let direct = version == "v1.5.22" || version == "1.5.25"
             let expected = direct ? "usage --json" : "-p /usage --output-format json"
             #expect(try String(contentsOf: invocations, encoding: .utf8) == "--version\n\(expected)\n")
             if direct {
