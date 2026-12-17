@@ -5,6 +5,78 @@ import Testing
 
 struct ClaudeCLIScopedWeeklyUsageTests {
     @Test
+    func `latest usage redraw supplies quota and status supplies identity`() throws {
+        let usage = """
+        Settings: Status Config Usage
+        Current session
+        99% used
+        Current week (Opus)
+        99% used
+        \u{001B}[2J\u{001B}[HSettings  Status  Config  Usage  Stats
+        Loading usage data…
+        88% available before the quota rows render
+        Current session
+        9% used
+        Current session
+        Resets 3pm (UTC)
+        Current week (all modls)
+        95% used
+        Current week (all models)
+        40% left
+        Resets Jul 10 at 2pm (UTC)
+        Current week (Opus)
+        Resets Jul 10 at 4pm (UTC)
+        Current week (Sonnet only)
+        30% used
+        Resets Jul 10 at 5pm (UTC)
+        Current week (Fable)
+        58% used
+        Current week (Fable)
+        Resets Jul 10 at 6pm (UTC)
+        Extra usage
+        75% used
+        """
+        let status = "Account: fixture@example.com\nOrg: Synthetic Org\nLogin method: Claude Max Account"
+        let snapshot = try ClaudeStatusProbe.parse(text: usage, statusText: status)
+
+        #expect(snapshot.sessionPercentLeft == 91)
+        #expect(snapshot.primaryResetDescription == nil)
+        #expect(snapshot.weeklyPercentLeft == 40)
+        #expect(snapshot.secondaryResetDescription == "Resets Jul 10 at 2pm (UTC)")
+        #expect(snapshot.opusPercentLeft == 70)
+        #expect(snapshot.opusResetDescription == "Resets Jul 10 at 5pm (UTC)")
+        #expect(snapshot.extraRateWindows.map(\.title) == ["Fable only"])
+        #expect(snapshot.extraRateWindows.first?.window.usedPercent == 58)
+        #expect(snapshot.extraRateWindows.first?.window.resetDescription == "Resets Jul 10 at 2pm (UTC)")
+        #expect(snapshot.accountEmail == "fixture@example.com")
+        #expect(snapshot.accountOrganization == "Synthetic Org")
+        #expect(snapshot.loginMethod == "Max")
+        #expect(snapshot.rawText == usage + status)
+    }
+
+    @Test
+    func `latest loading redraw requires a percentage owned by a quota row`() throws {
+        let usage = """
+        Settings Status Config Usage Stats
+        Current session
+        90% used
+        Settings Status Config Usage Stats
+        Loading usage data…
+        45% available
+        Current session
+        Sonnet | default | 12% used
+        Extra usage
+        20% used
+        """
+        do {
+            _ = try ClaudeStatusProbe.parse(text: usage)
+            Issue.record("Expected a loading error")
+        } catch let ClaudeStatusProbeError.parseFailed(message) {
+            #expect(message == "Claude CLI /usage is still loading usage data.")
+        }
+    }
+
+    @Test
     func `CLI usage surfaces Fable scoped weekly limit`() async throws {
         let cliUsage = """
         Settings  Status  Config  Usage  Stats

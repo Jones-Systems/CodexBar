@@ -23,7 +23,17 @@ enum AntigravityQuota {
 
     private struct Group: Decodable {
         let name: String
-        let buckets: [Bucket]
+        let buckets: [DecodedBucket]
+    }
+
+    /// Both quota commands return the same envelope. Decode each bucket independently so a
+    /// wrong field type (including `disabled` or `reset_time`) only discards its own bucket.
+    private struct DecodedBucket: Decodable {
+        let value: Bucket?
+
+        init(from decoder: Decoder) {
+            self.value = try? Bucket(from: decoder)
+        }
     }
 
     private struct Bucket: Decodable {
@@ -49,10 +59,10 @@ enum AntigravityQuota {
         environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
         do {
             let version = try await Self.run(binary, arguments: ["--version"], environment: environment)
-            guard Self.supportsQuotaCommand(version.stdout) else { throw QuotaError.updateCLI }
+            let arguments = try Self.quotaArguments(version.stdout)
             let result = try await Self.run(
                 binary,
-                arguments: ["-p", "/usage", "--output-format", "json"],
+                arguments: arguments,
                 environment: environment)
             return try Self.parse(result.stdout)
         } catch let error as QuotaError {
@@ -80,11 +90,17 @@ enum AntigravityQuota {
             label: "Antigravity CLI quota")
     }
 
-    static func supportsQuotaCommand(_ output: String) -> Bool {
+    private static func quotaArguments(_ output: String) throws -> [String] {
         guard let match = output.firstMatch(of: /(?:^|\s)v?([0-9]+)\.([0-9]+)\.([0-9]+)(?=\s|$)/),
-              let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3)
-        else { return false }
-        return (major, minor, patch) >= (1, 1, 11)
+              let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3),
+              (major, minor, patch) >= (1, 1, 11)
+        else { throw QuotaError.updateCLI }
+        // The direct command was introduced in 1.5.22. Select the legacy route by version
+        // so a failure of the direct command never starts a headless prompt.
+        if (major, minor, patch) >= (1, 5, 22) {
+            return ["usage", "--json"]
+        }
+        return ["-p", "/usage", "--output-format", "json"]
     }
 
     static func parse(_ output: String, now: Date = Date()) throws -> UsageSnapshot {
@@ -95,8 +111,9 @@ enum AntigravityQuota {
 
         var seen: Set<String> = []
         let windows = command.data.groups.flatMap { group in
-            group.buckets.compactMap { bucket -> NamedRateWindow? in
-                guard let window = Self.rateWindow(group: group.name, bucket: bucket, now: now),
+            group.buckets.compactMap { entry -> NamedRateWindow? in
+                guard let bucket = entry.value,
+                      let window = Self.rateWindow(group: group.name, bucket: bucket, now: now),
                       seen.insert(bucket.id).inserted
                 else { return nil }
                 return window
