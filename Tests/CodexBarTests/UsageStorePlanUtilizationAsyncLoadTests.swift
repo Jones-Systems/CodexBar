@@ -15,7 +15,7 @@ import Testing
 ///   - mutation paths wait for the load before touching the dictionary so a
 ///     startup refresh cannot overwrite real disk history with empty stubs
 struct UsageStorePlanUtilizationAsyncLoadTests {
-    // Adapted from steipete/CodexBar #3775 (8971410f9).
+    /// Adapted from steipete/CodexBar #3775 (8971410f9).
     @MainActor
     @Test
     func `retired history backfill preserves its waiting replacement`() async throws {

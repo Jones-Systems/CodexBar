@@ -139,8 +139,8 @@ extension CodexAccountScopedRefreshTests {
         #expect(saved?.entries.contains { $0.provider == .codex } == false)
     }
 
-    // Jones regression: an account switch while a refresh is in flight must not carry the previous owner's
-    // measurement into the new account, even when the failure is a retainable wrapped transport error.
+    /// Jones regression: an account switch while a refresh is in flight must not carry the previous owner's
+    /// measurement into the new account, even when the failure is a retainable wrapped transport error.
     @Test
     func `in flight owner switch drops prior usage on wrapped transport timeout`() async {
         let suite = "CodexTransportRetention-owner-switch"
@@ -176,7 +176,7 @@ extension CodexAccountScopedRefreshTests {
         #expect(store.lastCodexUsagePublicationGuard == nil)
     }
 
-    // Jones regression: a managed fleet account keeps its own measurement through a wrapped transport timeout.
+    /// Jones regression: a managed fleet account keeps its own measurement through a wrapped transport timeout.
     @Test
     func `managed fleet account keeps its prior usage through a wrapped timeout`() async throws {
         let settings = self.makeSettingsStore(suite: "CodexTransportRetention-fleet-timeout")
