@@ -88,7 +88,17 @@ struct ClaudeWatchdogTests {
         var attr: posix_spawnattr_t?
         #expect(posix_spawnattr_init(&attr) == 0)
         defer { posix_spawnattr_destroy(&attr) }
-        #expect(posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK)) == 0)
+        // Parallel tests own unrelated pipes; inheriting them would make this harness an output holder that their
+        // cleanup may terminate. Start from closed descriptors with stdio on /dev/null.
+        let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT
+        #expect(posix_spawnattr_setflags(&attr, Int16(flags)) == 0)
+        var fileActions: posix_spawn_file_actions_t?
+        #expect(posix_spawn_file_actions_init(&fileActions) == 0)
+        defer { posix_spawn_file_actions_destroy(&fileActions) }
+        for descriptor in [STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO] {
+            let mode = descriptor == STDIN_FILENO ? O_RDONLY : O_WRONLY
+            #expect(posix_spawn_file_actions_addopen(&fileActions, descriptor, "/dev/null", mode, 0) == 0)
+        }
         #expect(posix_spawnattr_setpgroup(&attr, 0) == 0)
         var emptyMask = sigset_t()
         sigemptyset(&emptyMask)
@@ -99,7 +109,7 @@ struct ClaudeWatchdogTests {
         defer { argvStrings.forEach { if let p = $0 { free(p) } } }
         let spawnRC = argvStrings.withUnsafeBufferPointer { buf in
             let mutBuf = UnsafeMutablePointer(mutating: buf.baseAddress)
-            return posix_spawn(&harnessPID, harnessScript.path, nil, &attr, mutBuf, environ)
+            return posix_spawn(&harnessPID, harnessScript.path, &fileActions, &attr, mutBuf, environ)
         }
         #expect(spawnRC == 0)
         defer {
