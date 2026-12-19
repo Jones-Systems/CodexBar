@@ -352,6 +352,48 @@ struct JonesCodeProviderIntegrationTests {
         }
     }
 
+    @Test
+    func `Antigravity profile switch retires an in-flight refresh and its published quota`() throws {
+        let profiles = Self.parse("""
+        {"providerInstances":{
+            "antigravity":{"driver":"antigravity","displayName":"Personal Google","enabled":true},
+            "antigravity_work":{"driver":"antigravity","displayName":"Work Google","enabled":true}
+        }}
+        """)
+        try JonesCodeProviderDiscovery.$discoveryOverride.withValue(profiles) {
+            let settings = Self.makeSettings()
+            let root = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let environment = ["HOME": root.path, "XDG_CONFIG_HOME": root.appendingPathComponent(".config").path]
+            let store = UsageStore(
+                fetcher: UsageFetcher(environment: environment),
+                browserDetection: BrowserDetection(cacheTTL: 0),
+                settings: settings,
+                startupBehavior: .testing,
+                environmentBase: environment)
+            let runtime = AntigravityProviderRuntime()
+            let id = UsageProvider.antigravity.instanceID
+            runtime.reconcileProfile(settings: settings, store: store)
+
+            let window = RateWindow(usedPercent: 40, windowMinutes: 300, resetsAt: nil, resetDescription: nil)
+            store.snapshots[id] = UsageSnapshot(primary: window, secondary: nil, updatedAt: Date())
+            let request = store.providerRefreshCoordinator.beginReplacingRequest(for: id)
+            defer { store.providerRefreshCoordinator.complete(request.state, for: id, retryRequired: false) }
+
+            // An unchanged selection keeps the in-flight refresh and the published quota.
+            runtime.reconcileProfile(settings: settings, store: store)
+            #expect(store.snapshots[id] != nil)
+            #expect(store.providerRefreshCoordinator.isCurrent(request.generation, for: id))
+
+            settings.selectAntigravityJonesCodeProfile("antigravity_work")
+            runtime.reconcileProfile(settings: settings, store: store)
+            #expect(store.snapshots[id] == nil)
+            #expect(!store.providerRefreshCoordinator.isCurrent(request.generation, for: id))
+            let work = ProviderRegistry.makeEnvironment(
+                base: [:], provider: .antigravity, settings: settings, tokenOverride: nil)
+            #expect(work["GEMINI_HOME"] == profiles.antigravity.last?.geminiHomePath)
+        }
+    }
+
     private static func makeSettings() -> SettingsStore {
         SettingsStore(
             userDefaults: InMemoryUserDefaults(),
