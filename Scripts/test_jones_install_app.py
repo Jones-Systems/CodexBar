@@ -140,6 +140,8 @@ class NativeQuarantineAdapterTests(unittest.TestCase):
                                     env=dict(os.environ, PYTHONPATH=str(root)), capture_output=True, text=True, timeout=15)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--expect-revision", result.stdout)
+            self.assertIn("--prune-previous", result.stdout)
+            self.assertIn("--prune-after-verify", result.stdout)
             self.assertEqual(sorted(path.name for path in root.iterdir()), ["jones_xattrs.py"])
 
 
@@ -243,12 +245,12 @@ class InstallerTests(unittest.TestCase):
         self.archive = zip_bundle(self.bundle, self.root / "candidate.zip")
         self.ops = FakeOperations()
 
-    def args(self, preflight=False):
+    def args(self, preflight=False, extra=()):
         values = ["--archive", str(self.archive), "--sha256", hashlib.sha256(self.archive.read_bytes()).hexdigest(),
                   "--expect-revision", REVISION, "--target", str(self.target)]
         if preflight:
             values.append("--preflight")
-        return installer.arguments(values)
+        return installer.arguments(values + list(extra))
 
     def repack(self):
         zip_bundle(self.bundle, self.archive)
@@ -261,6 +263,13 @@ class InstallerTests(unittest.TestCase):
 
     def restore(self):
         return installer.execute(installer.arguments(["--restore", "--target", str(self.target)]), self.ops)
+
+    def prune(self):
+        return installer.execute(installer.arguments(["--prune-previous", "--target", str(self.target)]), self.ops)
+
+    def newer_archive(self, build):
+        source = make_bundle(self.root / ("build-" + build) / "CodexBar.app", build)
+        zip_bundle(source, self.archive)
 
     def assert_error(self, code, action):
         with self.assertRaises(installer.InstallError) as captured:
@@ -467,6 +476,13 @@ class InstallerTests(unittest.TestCase):
         restored = self.restore()
         self.assertEqual(restored["candidate"]["build"], "135.4")
         self.assertEqual(installer.tree_hash(Path(result["legacy_path"])), legacy)
+        # Pruning the rotating previous copy never touches bootstrap-retained copies.
+        pruned = self.prune()
+        self.assertEqual(pruned["retained_bootstrap_previous"], str(state.root / before["previous"]["name"]))
+        self.assertTrue(Path(pruned["retained_bootstrap_previous"]).is_dir())
+        self.assertEqual(state.load(self.ops)["bootstrap_previous"], before["previous"])
+        self.assertIsNone(state.load(self.ops)["previous"])
+        self.assertEqual(installer.tree_hash(Path(result["legacy_path"])), legacy)
 
     def test_bootstrap_argument_routes_do_not_weaken_ordinary_restore(self):
         for values in (["--restore", "--bootstrap-prepare"],
@@ -536,6 +552,46 @@ class InstallerTests(unittest.TestCase):
                 with self.assertRaises(installer.InstallError):
                     self.run_install()
                 self.assertFalse(installer.State(self.target).root.exists())
+                self.assert_no_scratch()
+
+    def test_packager_dispatch_origin_is_installable_only_for_exact_canonical_main(self):
+        # Feed the candidate packager's own event classification into the installer's provenance gate.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        self.addCleanup(sys.path.remove, str(Path(__file__).resolve().parent))
+        import jones_candidate_artifact as packager
+        repository = {"full_name": packager.REPOSITORY, "id": int(packager.REPOSITORY_ID),
+                      "default_branch": "main", "fork": False}
+        event = {"repository": repository, "ref": "refs/heads/main", "inputs": {}}
+        original = (self.bundle / "Contents/Info.plist").read_bytes()
+        for ref, workflow_sha, installable in (("refs/heads/main", REVISION, True),
+                                               ("refs/heads/work/topic", REVISION, False),
+                                               ("refs/heads/main", "b" * 40, False)):
+            with self.subTest(ref=ref, workflow_sha=workflow_sha):
+                environment = {
+                    "GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com",
+                    "GITHUB_REPOSITORY": packager.REPOSITORY, "GITHUB_REPOSITORY_ID": packager.REPOSITORY_ID,
+                    "GITHUB_RUN_ID": "50451412854", "GITHUB_RUN_ATTEMPT": "1",
+                    "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": ref, "GITHUB_SHA": REVISION,
+                    "GITHUB_WORKFLOW_SHA": workflow_sha,
+                    "GITHUB_WORKFLOW_REF": f"{packager.REPOSITORY}/{packager.WORKFLOW_PATH}@{ref}",
+                }
+                origin, run_url = packager.validate_event(environment, dict(event, ref=ref), REVISION)
+                build_run = run_url if origin != "local" else ""
+                (self.bundle / "Contents/Info.plist").write_bytes(original)
+                change_plist(self.bundle, JonesBuildOrigin=origin, JonesBuildRun=build_run)
+                widget = self.bundle / "Contents/PlugIns/CodexBarWidget.appex"
+                change_plist(widget, JonesBuildOrigin=origin, JonesBuildRun=build_run)
+                self.repack()
+                if installable:
+                    result = self.run_install(preflight=True)
+                    self.assertEqual(result["status"], "preflight_ok")
+                    self.assertEqual(result["candidate"]["origin"], "ci-main")
+                    self.assertEqual(result["candidate"]["run"],
+                                     "https://github.com/Jones-Systems/CodexBar/actions/runs/50451412854")
+                else:
+                    self.assertEqual((origin, build_run), ("local", ""))
+                    self.assert_error("provenance", lambda: self.run_install(preflight=True))
+                self.assertFalse(self.target.parent.exists())
                 self.assert_no_scratch()
 
     def test_all_identity_fields_and_harness_are_rejected_before_mutation(self):
@@ -982,6 +1038,197 @@ class InstallerTests(unittest.TestCase):
             self.assertFalse(second.exists())
             self.assertTrue(first.exists())
         self.assertFalse(first.exists())
+
+    def test_prune_deletes_only_manifest_previous_and_restore_then_refuses(self):
+        self.old()
+        first = self.run_install()
+        previous = Path(first["previous_path"])
+        current = installer.tree_hash(self.target)
+        sibling = self.target.with_name("CodexBar Jones.app.previous-20261201")
+        sibling.mkdir()
+        (sibling / "unknown").write_text("leave alone", encoding="ascii")
+        events = len(self.ops.events)
+        result = self.prune()
+        self.assertEqual(result["schema"], installer.SCHEMA)
+        self.assertEqual(result["status"], "pruned")
+        self.assertEqual(result["deleted_path"], str(previous))
+        self.assertEqual(result["deleted"]["build"], "135")
+        self.assertEqual(result["current"]["build"], "135.2")
+        self.assertEqual(result["running"], self.ops.row(self.target))
+        self.assertIsNone(result["retained_bootstrap_previous"])
+        self.assertFalse(previous.exists())
+        self.assertEqual(installer.tree_hash(self.target), current)
+        self.assertTrue((sibling / "unknown").exists())
+        state = installer.State(self.target)
+        manifest = state.load(self.ops)
+        self.assertIsNone(manifest["previous"])
+        self.assertEqual(manifest["retired"], [])
+        self.assertEqual(sorted(item.name for item in state.root.iterdir()), ["lock", "manifest.json", "owner.json"])
+        self.assertFalse(any(event[0] in ("quit", "launch", "ditto") for event in self.ops.events[events:]))
+        self.assert_error("no_previous", self.restore)
+        self.assert_error("no_previous", self.prune)
+        self.newer_archive("135.3")
+        self.assertEqual(Path(self.run_install()["previous_path"]).parent, state.root)
+        self.assertEqual(state.load(self.ops)["previous"]["record"]["bundle"]["build"], "135.2")
+
+    def test_prune_refuses_missing_manifest_and_first_install_without_previous(self):
+        self.assert_error("no_manifest", self.prune)
+        self.assertFalse(installer.State(self.target).root.exists())
+        self.run_install()
+        self.assert_error("no_previous", self.prune)
+        self.assertTrue(self.target.exists())
+
+    def test_prune_refuses_changed_current_or_previous_without_deleting(self):
+        self.old()
+        previous = Path(self.run_install()["previous_path"])
+        for bundle in (self.target, previous):
+            with self.subTest(bundle=bundle.name):
+                plist = bundle / "Contents/Info.plist"
+                original = plist.read_bytes()
+                change_plist(bundle, CFBundleShortVersionString="0.56.5")
+                self.assert_error("bundle_changed", self.prune)
+                plist.write_bytes(original)
+                self.assertTrue(previous.is_dir())
+        moved = previous.with_name("moved.app")
+        shutil.copytree(str(previous), str(moved), symlinks=True)
+        shutil.rmtree(str(previous))
+        moved.rename(previous)
+        self.assert_error("ownership_changed", self.prune)
+        self.assertTrue(previous.is_dir())
+        manifest = installer.json_file(installer.State(self.target).root / "manifest.json")
+        self.assertEqual(manifest["previous"]["name"], previous.name)
+
+    def test_prune_refuses_pending_journal_foreign_entries_running_previous_and_busy_lock(self):
+        self.old()
+        previous = Path(self.run_install()["previous_path"])
+        state = installer.State(self.target)
+        self.ops.running = [self.ops.row(previous)]
+        self.assert_error("other_running_copy", self.prune)
+        self.ops.running = []
+        with state.lock():
+            self.assert_error("busy", self.prune)
+        foreign = state.root / "owner-data"
+        foreign.write_text("retain", encoding="ascii")
+        self.assert_error("unknown_state", self.prune)
+        foreign.unlink()
+        journal = state.root / "journal.json"
+        installer.atomic_json(journal, {"schema": installer.STATE_SCHEMA, "transaction": "f" * 32})
+        self.assert_error("pending_transaction", self.prune)
+        self.assertTrue(journal.exists())
+        self.assertTrue(previous.is_dir())
+
+    def test_prune_interruption_before_commit_keeps_previous_and_allows_retry(self):
+        self.old()
+        previous = Path(self.run_install()["previous_path"])
+        state = installer.State(self.target)
+        original = state.load(self.ops)
+        for phase in ("prune_intent", "will_commit"):
+            with self.subTest(phase=phase):
+                self.ops.failure_phase = phase
+                self.assert_error("injected", self.prune)
+                self.assertEqual(state.load(self.ops), original)
+                self.assertTrue(previous.is_dir())
+                self.assertFalse((state.root / "journal.json").exists())
+        for number in installer.SIGNALS:
+            with self.subTest(signal=number):
+                self.ops.failure_phase = "will_commit"
+                self.ops.phase_effect = lambda: signal.raise_signal(number)
+                with installer.cancellation_handlers():
+                    error = self.assert_error("cancelled", self.prune)
+                self.assertEqual(error.exit_code, 128 + number)
+                self.assertEqual(state.load(self.ops), original)
+        self.ops.phase_effect = None
+        self.assertEqual(self.prune()["status"], "pruned")
+        self.assertFalse(previous.exists())
+
+    def test_prune_interruption_after_commit_preserves_journal_evidence(self):
+        self.old()
+        previous = Path(self.run_install()["previous_path"])
+        state = installer.State(self.target)
+        original = state.load(self.ops)
+        self.ops.failure_phase = "committed"
+        self.assert_error("committed_needs_reconciliation", self.prune)
+        journal = installer.json_file(state.root / "journal.json")
+        self.assertEqual((journal["action"], journal["phase"], journal["prune_path"]),
+                         ("prune", "committed", str(previous)))
+        self.assertEqual(journal["manifest_before"], original)
+        manifest = installer.json_file(state.root / "manifest.json")
+        self.assertIsNone(manifest["previous"])
+        self.assertEqual(manifest["retired"], [original["previous"]])
+        self.assertTrue(previous.is_dir())
+        for action in (self.prune, self.restore, self.run_install):
+            self.assert_error("pending_transaction", action)
+        self.assertTrue(previous.is_dir())
+
+    def test_prune_partial_deletion_failure_needs_reconciliation(self):
+        self.old()
+        previous = Path(self.run_install()["previous_path"])
+        state = installer.State(self.target)
+
+        def partial_delete(path, _identity):
+            (path / "Contents/MacOS/CodexBar").unlink()
+            raise OSError("synthetic deletion interruption")
+
+        with patch.object(installer, "remove_owned", side_effect=partial_delete):
+            error = self.assert_error("committed_needs_reconciliation", self.prune)
+        self.assertEqual(error.details["prune_path"], str(previous))
+        self.assertEqual(installer.json_file(state.root / "journal.json")["phase"], "committed")
+        self.assertTrue(previous.is_dir())
+        self.assert_error("pending_transaction", self.prune)
+
+    def test_install_prune_after_verify_deletes_previous_only_after_verified_launch(self):
+        result = installer.execute(self.args(extra=["--prune-after-verify"]), self.ops)
+        self.assertIsNone(result["deleted_path"])
+        self.newer_archive("135.3")
+        result = installer.execute(self.args(extra=["--prune-after-verify"]), self.ops)
+        self.assertEqual(result["status"], "installed")
+        self.assertIsNone(result["previous_path"])
+        deleted = Path(result["deleted_path"])
+        self.assertFalse(deleted.exists())
+        state = installer.State(self.target)
+        self.assertIsNone(state.load(self.ops)["previous"])
+        self.assertEqual(list(state.root.glob("previous-*.app")), [])
+        launches = [index for index, event in enumerate(self.ops.events) if event[0] == "launch"]
+        prune_intents = [index for index, event in enumerate(self.ops.events) if event == ("phase", "prune_intent")]
+        self.assertEqual(len(prune_intents), 1)
+        self.assertLess(launches[-1], prune_intents[0])
+
+    def test_install_prune_after_verify_never_prunes_launch_unverified(self):
+        self.old()
+        self.ops.fail_launch = True
+        self.assert_error("installed_launch_unverified",
+                          lambda: installer.execute(self.args(extra=["--prune-after-verify"]), self.ops))
+        state = installer.State(self.target)
+        manifest = state.load(self.ops)
+        self.assertIsNotNone(manifest["previous"])
+        self.assertTrue((state.root / manifest["previous"]["name"]).is_dir())
+        self.assertFalse(("phase", "prune_intent") in self.ops.events)
+        self.ops.fail_launch = False
+        self.assertEqual(self.restore()["candidate"]["build"], "135")
+
+    def test_install_prune_after_verify_failure_reports_committed_install(self):
+        self.old()
+        self.ops.failure_phase = "prune_intent"
+        error = self.assert_error("installed_prune_failed",
+                                  lambda: installer.execute(self.args(extra=["--prune-after-verify"]), self.ops))
+        self.assertEqual(error.exit_code, 3)
+        self.assertEqual(error.details["prune_code"], "injected")
+        self.assertEqual(error.details["running"], self.ops.row(self.target))
+        self.assertTrue(Path(error.details["previous_path"]).is_dir())
+        state = installer.State(self.target)
+        self.assertEqual(state.load(self.ops)["current"]["bundle"]["build"], "135.2")
+
+    def test_prune_arguments_are_separate(self):
+        for values in (["--prune-previous", "--archive", "candidate.zip"],
+                       ["--prune-previous", "--sha256", "a" * 64],
+                       ["--prune-previous", "--expect-revision", REVISION],
+                       ["--prune-previous", "--preflight"], ["--prune-previous", "--restore"],
+                       ["--prune-previous", "--prune-after-verify"],
+                       ["--prune-after-verify", "--restore"],
+                       ["--prune-previous", "--bootstrap-launch", "--signing-mode", "developer-id"]):
+            with self.subTest(values=values):
+                self.assert_error("arguments", lambda: installer.arguments(values))
+        self.assert_error("arguments", lambda: self.args(preflight=True, extra=["--prune-after-verify"]))
 
     def test_restore_arguments_are_separate(self):
         for flag, value in [("--archive", "candidate.zip"), ("--sha256", "a" * 64), ("--expect-revision", REVISION)]:

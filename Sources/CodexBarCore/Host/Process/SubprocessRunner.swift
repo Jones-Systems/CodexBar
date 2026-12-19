@@ -55,29 +55,40 @@ public enum SubprocessRunner {
         qos: .userInitiated,
         attributes: .concurrent)
 
-    /// Thread-safe flag for communicating between concurrent tasks (e.g. timeout → caller).
-    private final class KillFlag: @unchecked Sendable {
+    typealias TimeoutScheduler = @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void
+
+    #if DEBUG
+    /// Replaces the dispatch timer; the closure receives the timeout and the production fire handler.
+    @TaskLocal static var scheduleTimeoutForTesting: TimeoutScheduler?
+    /// Runs on the cleanup queue immediately before a cancellation abort starts.
+    @TaskLocal static var cancellationWillAbortForTesting: (@Sendable () -> Void)?
+    #endif
+
+    /// Timeout classification and timer ownership shared by the timer, cancellation and caller paths.
+    private final class TimeoutState: @unchecked Sendable {
         private let lock = NSLock()
-        private var value = false
+        private var fired = false
+        private var timer: (any DispatchSourceTimer)?
 
         func set() {
-            self.lock.withLock { self.value = true }
+            self.lock.withLock { self.fired = true }
         }
 
         var isSet: Bool {
-            self.lock.withLock { self.value }
-        }
-    }
-
-    private final class TimeoutTimer: @unchecked Sendable {
-        private let timer: any DispatchSourceTimer
-
-        init(timer: any DispatchSourceTimer) {
-            self.timer = timer
+            self.lock.withLock { self.fired }
         }
 
-        func cancel() {
-            self.timer.cancel()
+        func install(_ timer: any DispatchSourceTimer) {
+            self.lock.withLock { self.timer = timer }
+        }
+
+        func cancelTimer() {
+            let timer = self.lock.withLock {
+                defer { self.timer = nil }
+                return self.timer
+            }
+            timer?.setEventHandler(handler: nil)
+            timer?.cancel()
         }
     }
 
@@ -87,38 +98,6 @@ public enum SubprocessRunner {
         }
         let nanoseconds = max(0, min(timeout * 1_000_000_000, Double(Int.max)))
         return .nanoseconds(Int(nanoseconds))
-    }
-
-    private final class ProcessTermination: @unchecked Sendable {
-        private let lock = NSLock()
-        private var status: Int32?
-        private var continuation: CheckedContinuation<Int32, Never>?
-
-        func resolve(_ status: Int32) {
-            let continuation: CheckedContinuation<Int32, Never>?
-            self.lock.lock()
-            self.status = status
-            continuation = self.continuation
-            self.continuation = nil
-            self.lock.unlock()
-            continuation?.resume(returning: status)
-        }
-
-        func wait() async -> Int32 {
-            await withCheckedContinuation { continuation in
-                let status: Int32?
-                self.lock.lock()
-                status = self.status
-                if status == nil {
-                    self.continuation = continuation
-                }
-                self.lock.unlock()
-
-                if let status {
-                    continuation.resume(returning: status)
-                }
-            }
-        }
     }
 
     /// Terminates a process and its process group, escalating from SIGTERM to SIGKILL.
@@ -206,17 +185,13 @@ public enum SubprocessRunner {
             "Subprocess start",
             metadata: ["label": label, "binary": binaryName, "timeout": "\(timeout)"])
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = arguments
-        process.environment = environment
-        process.currentDirectoryURL = currentDirectoryURL
+        let input = (standardInput as? Pipe)?.fileHandleForReading ?? (standardInput as? FileHandle)
+        guard standardInput == nil || input != nil else {
+            throw SubprocessRunnerError.launchFailed("Unsupported standard input")
+        }
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-        process.standardInput = standardInput
         let normalizedMaxOutputBytes = maxOutputBytes.map { max(0, $0) }
         let captureMaxBytes = normalizedMaxOutputBytes.map { limit in
             limit == Int.max ? Int.max : limit + 1
@@ -224,59 +199,73 @@ public enum SubprocessRunner {
         let stdoutCapture = ProcessPipeCapture(pipe: stdoutPipe, maxBytes: captureMaxBytes)
         let stderrCapture = ProcessPipeCapture(pipe: stderrPipe, maxBytes: captureMaxBytes)
 
-        let termination = ProcessTermination()
-        process.terminationHandler = { process in
-            termination.resolve(process.terminationStatus)
-        }
-
+        // Launch the child as the leader of a group created atomically at spawn and observe its exit with
+        // waitid/waitpid. Foundation `Process` required a racy post-launch `setpgid` and reports exit through a
+        // lifecycle channel that inheriting descendants can hold open.
+        let process: SpawnedProcessGroup
         do {
-            try process.run()
+            process = try SpawnedProcessGroup.launch(
+                binary: binary,
+                arguments: arguments,
+                environment: environment,
+                stdoutPipe: stdoutPipe,
+                stderrPipe: stderrPipe,
+                standardInput: input === FileHandle.nullDevice ? nil : input?.fileDescriptor,
+                workingDirectory: currentDirectoryURL)
+            (standardInput as? Pipe)?.fileHandleForReading.closeFile()
         } catch {
-            process.terminationHandler = nil
             stdoutCapture.stop()
-            stdoutPipe.fileHandleForWriting.closeFile()
             stderrCapture.stop()
-            stderrPipe.fileHandleForWriting.closeFile()
             throw SubprocessRunnerError.launchFailed(error.localizedDescription)
         }
+        // Every path has requested the reap by now; this only releases a still-pending waiter.
+        defer { process.finishSynchronously(timeout: 0) }
         stdoutCapture.start()
         stderrCapture.start()
 
-        let pid = process.processIdentifier
-        let processGroup: pid_t? = setpgid(pid, pid) == 0 ? pid : nil
-
-        let exitCodeTask = Task<Int32, Never> {
-            await termination.wait()
-        }
-
-        let killedByTimeout = KillFlag()
-        let timeoutTimerBox: TimeoutTimer? = if timeout.isFinite {
-            {
+        let killedByTimeout = TimeoutState()
+        if timeout.isFinite {
+            // A completed child wins: the abort commits the timeout only while exit is unobserved.
+            let fire: @Sendable () -> Void = {
+                process.abortSynchronously(onlyIfRunning: true) { killedByTimeout.set() }
+            }
+            #if DEBUG
+            let scheduleTimeout = self.scheduleTimeoutForTesting
+            #else
+            let scheduleTimeout: TimeoutScheduler? = nil
+            #endif
+            if let scheduleTimeout {
+                scheduleTimeout(timeout, fire)
+            } else {
                 let timeoutTimer = DispatchSource.makeTimerSource(queue: self.timeoutQueue)
                 timeoutTimer.schedule(deadline: .now() + self.timeoutInterval(timeout))
-                timeoutTimer.setEventHandler {
-                    guard process.isRunning else { return }
-                    killedByTimeout.set()
-                    self.terminateProcess(process, processGroup: processGroup)
-                }
+                timeoutTimer.setEventHandler(handler: fire)
+                killedByTimeout.install(timeoutTimer)
                 timeoutTimer.resume()
-                return TimeoutTimer(timer: timeoutTimer)
-            }()
-        } else {
-            nil
+            }
         }
+        defer { killedByTimeout.cancelTimer() }
 
+        #if DEBUG
+        let cancellationWillAbort = self.cancellationWillAbortForTesting
+        #else
+        let cancellationWillAbort: (@Sendable () -> Void)? = nil
+        #endif
         do {
             let exitCode = try await withTaskCancellationHandler {
                 try Task.checkCancellation()
-                let code = await exitCodeTask.value
+                let code = await process.wait()
                 try Task.checkCancellation()
                 return code
             } onCancel: {
-                timeoutTimerBox?.cancel()
-                self.terminateProcess(process, processGroup: processGroup)
+                killedByTimeout.cancelTimer()
+                // Cancellation can arrive on any thread, including the main thread; escalate off it.
+                self.timeoutQueue.async {
+                    cancellationWillAbort?()
+                    process.abortSynchronously(onlyIfRunning: true)
+                }
             }
-            timeoutTimerBox?.cancel()
+            killedByTimeout.cancelTimer()
 
             let duration = Date().timeIntervalSince(start)
             // Race guard: the timeout timer may kill the process just before the
@@ -343,9 +332,9 @@ public enum SubprocessRunner {
                     "binary": binaryName,
                     "duration_ms": "\(Int(duration * 1000))",
                 ])
-            // Safety net: ensure the process is dead (may already be killed by timeout timer).
-            self.terminateProcess(process, processGroup: processGroup)
-            exitCodeTask.cancel()
+            // Cancellation can arrive before the first wait; always join any claimed cleanup and reap the root.
+            process.abortSynchronously(onlyIfRunning: true)
+            _ = await process.wait()
             stdoutCapture.stop()
             stderrCapture.stop()
             throw error

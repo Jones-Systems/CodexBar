@@ -12,6 +12,30 @@ It is for the separately authorized local Jones install. It is not a signed,
 notarized public distribution. PR artifacts and local builds are not eligible
 for this installer.
 
+The `Jones app candidate` workflow has no push trigger, so the owner's post-merge
+route is a manual `workflow_dispatch` of that workflow on canonical `main`.
+`Scripts/jones_candidate_artifact.py` (and the packager's
+`Scripts/jones_update_metadata.py` gate) stamp `JonesBuildOrigin=ci-main` with the
+canonical run URL as `JonesBuildRun` for a dispatch only when every one of these
+holds; otherwise the dispatch is refused or stamped as a diagnostic `local` build
+with an empty run, which the installer refuses:
+
+- canonical repository `Jones-Systems/CodexBar`, repository ID `1425008735`, in
+  the GitHub Actions environment and the event payload (not a fork);
+- `GITHUB_REF=refs/heads/main`;
+- `GITHUB_WORKFLOW_REF` is this repository's
+  `.github/workflows/jones-app-candidate.yml@refs/heads/main`;
+- `GITHUB_SHA`, `GITHUB_WORKFLOW_SHA` and the checked-out clean, full-history
+  source revision are the same commit.
+
+A dispatch on any other branch, or whose workflow file came from another
+revision, is diagnostic. The exact canonical-main push remains `ci-main` and a
+non-draft canonical PR remains `ci-pr`. `provenance.json` reports
+`distribution.canonical_main` for either canonical-main route,
+`distribution.canonical_main_push` only for the push event, and
+`distribution.diagnostic_only` for every other origin. A `ci-main` stamp is still
+only a claim inside the bundle; the capsule below is what authenticates it.
+
 Before passing an archive to the helper, the root/operator must independently
 verify canonical GitHub metadata and retain the verification capsule:
 
@@ -143,7 +167,11 @@ returns exit `0`, `status=preflight_ok`, and:
 
 Successful installation/restore returns `status=installed|restored`, the exact
 running process bundle/executable path and PID, and `previous_path` (null for a
-first install). Refusals/errors return `status=refused|failed`, `code`, `message`
+first install). An install with `--prune-after-verify` also returns `deleted_path`
+(null when there was no previous bundle) and then reports `previous_path=null`.
+A successful prune returns `status=pruned`, `current` and `deleted` bundle metadata,
+`deleted_path`, `running` (the exact target process or null) and
+`retained_bootstrap_previous` (null unless a bootstrap-retained copy remains). Refusals/errors return `status=refused|failed`, `code`, `message`
 and relevant bounded details. Exit `2` identifies an input/validation refusal;
 exit `3` identifies an operational/recovery failure; a handled cancellation
 uses `128 + signal`. Do not infer installation from a preflight result or an
@@ -151,7 +179,9 @@ exit code without the returned status and bundle readback.
 
 Useful refusal codes include `hash`, `provenance`, `identity`, `entitlements`,
 `quarantine`, `not_newer`, `capacity`, `other_running_copy`, `still_running`,
-`busy`, `pending_transaction` and `unknown_state`. `scratch_cleanup_error`
+`busy`, `pending_transaction`, `unknown_state`, `no_manifest`, `no_previous`,
+`bundle_changed`, `ownership_changed`, `committed_needs_reconciliation` and
+`installed_prune_failed`. `scratch_cleanup_error`
 preserves the original failure and names the exact scratch path for disposition.
 
 ## Installation, journal and retention
@@ -181,8 +211,9 @@ Journal phases are `staging`, `prepared`, `will_move_previous`, `will_install`,
 rename to a new `previous-<transaction>.app`; the verified stage moves into the
 target location. A durable completed manifest is the commit boundary. Only then
 may the previous manifest's explicitly recorded obsolete backup be removed.
-Success retains exactly one previous bundle, or zero on first install. Existing
-backups already reduce free-space observations; rename does not duplicate them.
+Success retains exactly one previous bundle, or zero on first install, until an
+explicit [prune](#explicit-prune) deletes it. Existing backups already reduce
+free-space observations; rename does not duplicate them.
 
 Errors and handled INT/TERM/HUP before commit restore known preimages using
 captured directory identities. Owned stage/scratch is cleaned on success,
@@ -224,6 +255,58 @@ data written by the newer version remain in place; a previous version may be
 unable to read them. Restoring also does not suppress future update offers or
 change automatic-update preferences. Assess compatibility and re-update behavior
 before recovery; data migration or configuration changes need their own scope.
+
+## Explicit prune
+
+```bash
+bash Scripts/jones_install_app.sh --prune-previous \
+  --target "$HOME/Applications/CodexBar Jones.app"
+```
+
+Prune is target-only, like restore: it accepts no archive, hash, revision,
+preflight, restore or `--prune-after-verify` flag. Under the same target lock it
+loads the completed manifest, verifies the installed target against the
+committed fingerprint and directory identity, verifies the recorded previous
+bundle the same way, and accepts only the exact target as a running copy. It
+never quits or launches an app. It then deletes **only** the manifest-recorded
+`previous-<transaction>.app`. It never sweeps unrecorded entries, other Jones
+copies, `.noindex` directories or anything outside the recovery directory.
+
+Journal phases are `prune_intent`, `will_commit`, `committed` and
+`previous_removed`. A durable manifest with `previous=null` and the pruned record
+in `retired` is the commit boundary; deletion follows, then a completed manifest
+with `retired=[]`. A failure or handled cancellation before the commit restores
+the original manifest, keeps the previous bundle and removes only its own
+journal; the prune can then be rerun. A failure at or after the commit, including
+an interrupted deletion, returns `committed_needs_reconciliation`, preserves the
+journal (with `prune_path` and `manifest_before`) and leaves every later
+install, restore or prune refused as `pending_transaction` until the root
+reconciles the exact path. A new invocation never resumes or deletes that
+journal.
+
+Prune refuses with `no_manifest` when no completed manifest exists,
+`no_previous` when the manifest has no previous bundle, `pending_transaction`
+for any journal, `unknown_state` for foreign or unrecorded recovery entries,
+`bundle_changed`/`ownership_changed` for a changed current or previous bundle,
+`other_running_copy` for a Jones process from any other path (including the
+previous copy), `busy` for a held lock and `bootstrap_pending` before an
+explicit bootstrap launch. Bootstrap-retained copies (`bootstrap_previous` and
+`.noindex.bootstrap/legacy.app`) are outside its scope and are retained.
+
+`--prune-after-verify` may be added to an ordinary archive installation. It runs
+the same prune only after the committed install's launch readback succeeds; an
+`installed_launch_unverified` result never prunes. If that follow-on prune does
+not complete, the result is `installed_prune_failed` (exit `3`) with the
+verified `running` process, the retained `previous_path` and the prune's own
+`prune_code`/`prune_details`; the install itself remains committed.
+
+After a prune, `--restore` refuses with `no_previous`. Rollback then means
+reinstalling the older source behavior as a canonical-main CI candidate through
+the normal external verification capsule. Because the numeric build gate refuses
+an equal or lower build, the ordinary route is a candidate built from a
+reverting `main` revision, which carries a newer build number. Reinstalling an
+older artifact's lower build needs its own explicit scope; prune does not create
+a downgrade authorization.
 
 ## Bootstrap versus authenticated updates
 
@@ -270,7 +353,11 @@ signals, with no shared `/tmp` use. Unconditional process/host loss cannot run
 cleanup. Failure scenarios include archive/identity/provenance refusals,
 preflight effects, replacement/restore transitions, rename and copy failures,
 unknown journal preservation, cancellation, retained-copy ownership, lock
-contention and postlaunch failure without automatic rollback.
+contention, postlaunch failure without automatic rollback, and explicit prune:
+success, missing manifest/previous, changed bundles, pending journal, foreign
+entries, running previous copy, pre- and post-commit interruption,
+restore-after-prune refusal, and `--prune-after-verify` never pruning after an
+unverified launch.
 
 These direct tests cover the new flow; there was no existing deterministic
 failing-before seam. Python 3.9 compatibility, the system-command adapter and
@@ -405,7 +492,7 @@ The existing group manifests are extended in place; no new test module is added.
 | Group | Exact invocation | Added coverage |
 | --- | --- | --- |
 | `jones-update-metadata` | `python3 -B Scripts/test_jones_update_metadata.py` | Explicit production metadata; profiles/certificate/expiry; runtime/timestamp/resources; main-only dispatch; secret-free argv and cleanup success/failure/cancellation with fake operations |
-| `jones-candidate-artifact` | `python3 -B Scripts/test_jones_candidate_artifact.py` | Explicit signing mode, production metadata, dispatch SHA/workflow binding, held channel, mode-specific architecture validation and archive-roundtrip reporting |
+| `jones-candidate-artifact` | `python3 -B Scripts/test_jones_candidate_artifact.py` | Explicit signing mode, production metadata, dispatch SHA/workflow binding, exact canonical-main candidate dispatch as `ci-main` and other dispatches as diagnostic, held channel, mode-specific architecture validation and archive-roundtrip reporting |
 | `jones-local-installer` | `python3 -B Scripts/test_jones_install_app.py` | Explicit adapter mode, legacy transition refusal before mutation, first-install preflight and held feed |
 | `jones-identity-overlay` | `bash Scripts/test_jones_identity_overlay.sh` | Production identity selection, release/identity-only mode and required profiles; retains original upstream hashes |
 | `jones-update-trust` | `bash Scripts/test.sh --filter JonesUpdateTrustPolicyTests` | Runtime production identity and channel hold; existing harness/feed trust cases |
@@ -509,7 +596,8 @@ The bootstrap's original `legacy.app` lives outside the rotating production
 `previous` slot. The v1 installer manifest remains readable. Bootstrap creates a
 v2 manifest preserving any v1 previous bundle in `bootstrap_previous`; later
 same-identity updates and restores retain it and the separate legacy copy. No
-cleanup/retirement of those retained bootstrap artifacts is implicit.
+cleanup/retirement of those retained bootstrap artifacts is implicit;
+`--prune-previous` also retains them.
 
 ### CB-MIGRATION-R1 affected checks
 

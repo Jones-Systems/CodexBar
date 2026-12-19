@@ -323,6 +323,9 @@ final class CodexAccountPromotionService {
             fileManager: self.fileManager,
             protectedHomes: protectedHomes)
             .execute(plan: preservationPlan, context: context)
+        try self.verifyPreservedLiveAuth(
+            executionResult.displacedLiveDisposition,
+            liveHomeState: context.live.homeState)
 
         do {
             try self.liveAuthSwapper.swapLiveAuthData(targetAuthMaterial.rawData, liveHomeURL: context.live.homeURL)
@@ -383,6 +386,26 @@ final class CodexAccountPromotionService {
         }
 
         return .liveSystem
+    }
+
+    /// Preservation must still be intact when the swap replaces the original live credentials.
+    private func verifyPreservedLiveAuth(
+        _ disposition: CodexAccountPromotionResult.DisplacedLiveDisposition,
+        liveHomeState: PreparedLiveHomeState) throws
+    {
+        guard case let .readable(liveAuthMaterial) = liveHomeState else { return }
+        let preservedAccountID: UUID? = switch disposition {
+        case let .alreadyManaged(id), let .imported(id): id
+        case .none: nil
+        }
+        guard let preservedAccountID else { return }
+        guard let preservedAccount = try? self.store.loadAccounts().account(id: preservedAccountID) else {
+            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
+        }
+        let preservedHomeURL = URL(fileURLWithPath: preservedAccount.managedHomePath, isDirectory: true)
+        guard (try? self.authMaterialReader.readAuthData(homeURL: preservedHomeURL)) == liveAuthMaterial.rawData else {
+            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
+        }
     }
 
     private func requiredTargetAuthMaterial(from target: PreparedStoredManagedAccount) throws -> PreparedAuthMaterial {

@@ -668,7 +668,7 @@ class State:
 
     def journal(self, payload, phase, operations):
         journal = self.root / "journal.json"
-        if phase == "staging":
+        if phase in ("staging", "prune_intent"):
             require(not exists(journal), "pending_transaction", "A journal appeared before staging; preserve it.")
         else:
             previous = json_file(journal)
@@ -912,6 +912,76 @@ def launch_installed(operations, target, expected):
                            3, target=str(target), launch_error=str(error)) from error
 
 
+def prune_previous(state, operations, manifest):
+    """Delete only the manifest-recorded previous bundle; a durable manifest commit precedes deletion.
+
+    Bootstrap-retained copies (`bootstrap_previous`, `.bootstrap/legacy.app`) are deliberately out of scope.
+    """
+    require(manifest is not None, "no_manifest",
+            "No completed installer manifest exists for this target; nothing is owned for pruning.")
+    previous = manifest["previous"]
+    require(previous is not None, "no_previous", "No completed manifest-owned previous bundle is available to prune.")
+    path = state.root / previous["name"]
+    # Only the exact target may be running; a process from the previous copy or elsewhere is a refusal.
+    rows = process_rows(operations, state.target)
+    verify_record(state.target, manifest["current"], operations)
+    verify_record(path, previous["record"], operations)
+    token = uuid.uuid4().hex
+    payload = {"schema": STATE_SCHEMA, "transaction": token, "target": str(state.target), "action": "prune",
+               "prune_path": str(path), "manifest_before": manifest}
+    new_manifest = dict(manifest, transaction=token, previous=None, retired=[previous])
+    journal = state.root / "journal.json"
+    committed = False
+    try:
+        state.journal(payload, "prune_intent", operations)
+        verify_record(state.target, manifest["current"], operations)
+        verify_record(path, previous["record"], operations)
+        state.journal(payload, "will_commit", operations)
+        atomic_json(state.root / "manifest.json", new_manifest)
+        committed = True
+        state.journal(payload, "committed", operations)
+        verify_record(path, previous["record"], operations)
+        remove_owned(path, previous["record"]["directory"])
+        sync_directory(state.root)
+        state.journal(payload, "previous_removed", operations)
+        new_manifest["retired"] = []
+        atomic_json(state.root / "manifest.json", new_manifest)
+        journal.unlink()
+        sync_directory(state.root)
+        operations.checkpoint("complete")
+        return new_manifest, path, rows
+    except BaseException as original:
+        with cancellation_handlers(ignore=True):
+            try:
+                if not committed and exists(state.root / "manifest.json"):
+                    committed = json_file(state.root / "manifest.json") == new_manifest
+                if committed:
+                    raise InstallError("committed_needs_reconciliation",
+                                       "Prune committed, but deletion or completion failed. Preserve the journal "
+                                       "and recovery storage and reconcile them; no automatic retry.",
+                                       3, target=str(state.target), prune_path=str(path)) from original
+                require(json_file(state.root / "manifest.json") == manifest, "rollback_unknown",
+                        "Recovery manifest changed unexpectedly.")
+                verify_record(path, previous["record"], operations)
+                if exists(journal):
+                    recorded = json_file(journal)
+                    require(recorded.get("transaction") == token and recorded.get("target") == str(state.target),
+                            "rollback_unknown", "Another journal appeared; do not delete it.")
+                    journal.unlink()
+                sync_directory(state.root)
+            except BaseException as recovery:
+                if isinstance(recovery, InstallError) and recovery.code == "committed_needs_reconciliation":
+                    raise
+                raise InstallError("rollback_unknown", "Prune recovery could not prove the preimage. "
+                                   "Preserve the journal and all bundles; do not retry.",
+                                   3, original_error=str(original), recovery_error=str(recovery)) from recovery
+        raise
+
+
+def bootstrap_previous_path(state, manifest):
+    retained = manifest.get("bootstrap_previous") if manifest else None
+    return None if retained is None else str(state.root / retained["name"])
+
 
 class Bootstrap:
     """Private one-time transition evidence, separate from rotating same-identity rollback storage."""
@@ -1128,6 +1198,16 @@ def execute(args, operations):
             process = launch_installed(operations, target, result["current"])
             return {"schema": SCHEMA, "status": "restored", "target": str(target), "candidate": candidate,
                     "running": process, "previous_path": str(state.root / result["previous"]["name"])}
+    if args.prune_previous:
+        with state.lock():
+            manifest = state.load(operations)
+            state.require_bootstrap_launched()
+            deleted = manifest["previous"]["record"]["bundle"] if manifest and manifest["previous"] else None
+            completed, path, rows = prune_previous(state, operations, manifest)
+            return {"schema": SCHEMA, "status": "pruned", "target": str(target),
+                    "current": completed["current"]["bundle"], "deleted_path": str(path), "deleted": deleted,
+                    "running": rows[0] if rows else None,
+                    "retained_bootstrap_previous": bootstrap_previous_path(state, completed)}
 
     require(isinstance(args.sha256, str) and HASH_RE.fullmatch(args.sha256) is not None,
             "arguments", "--sha256 must be 64 lowercase hexadecimal characters.")
@@ -1206,17 +1286,35 @@ def execute(args, operations):
             result["status"] = "installed"
             previous = completed["previous"]
             result["previous_path"] = None if previous is None else str(state.root / previous["name"])
+            if args.prune_after_verify:
+                # Reached only after launch_installed verified the exact installed copy.
+                result["deleted_path"] = None
+                if previous is not None:
+                    try:
+                        _, path, _ = prune_previous(state, operations, state.load(operations))
+                    except (InstallError, OSError) as error:
+                        raise InstallError("installed_prune_failed",
+                                           "Install committed and launch verified, but pruning the previous bundle "
+                                           "did not complete: " + str(error), 3, target=str(target),
+                                           running=result["running"], previous_path=result["previous_path"],
+                                           prune_code=getattr(error, "code", "io"),
+                                           prune_details=getattr(error, "details", {})) from error
+                    result["previous_path"] = None
+                    result["deleted_path"] = str(path)
             return result
 
 
 def arguments(argv):
-    parser = argparse.ArgumentParser(description="Preflight, install, or restore one verified local Jones app.")
+    parser = argparse.ArgumentParser(
+        description="Preflight, install, restore, or prune the previous copy of one verified local Jones app.")
     parser.add_argument("--archive")
     parser.add_argument("--sha256")
     parser.add_argument("--expect-revision")
     parser.add_argument("--target", default=str(Path.home() / "Applications/CodexBar Jones.app"))
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--restore", action="store_true")
+    parser.add_argument("--prune-previous", action="store_true")
+    parser.add_argument("--prune-after-verify", action="store_true")
     parser.add_argument("--signing-mode", choices=("adhoc", "developer-id"), default="adhoc")
     bootstrap = parser.add_mutually_exclusive_group()
     bootstrap.add_argument("--bootstrap-prepare", action="store_true")
@@ -1229,8 +1327,17 @@ def arguments(argv):
     args = parser.parse_args(argv)
     using_bootstrap = any((args.bootstrap_prepare, args.bootstrap_resume, args.bootstrap_launch,
                           args.bootstrap_rollback, args.bootstrap_receipt, args.receipt_sha256))
-    require(not using_bootstrap or (args.signing_mode == "developer-id" and not args.preflight and not args.restore),
-            "arguments", "Explicit bootstrap is separate from ordinary preflight/restore and requires Developer ID mode.")
+    require(not using_bootstrap or (args.signing_mode == "developer-id" and not args.preflight and not args.restore
+                                    and not args.prune_previous and not args.prune_after_verify),
+            "arguments", "Explicit bootstrap is separate from ordinary preflight/restore/prune "
+            "and requires Developer ID mode.")
+    if args.prune_previous:
+        require(not args.archive and not args.sha256 and not args.expect_revision and not args.preflight
+                and not args.restore and not args.prune_after_verify,
+                "arguments", "--prune-previous is target-only, separate from archive/preflight/restore arguments.")
+        return args
+    require(not args.prune_after_verify or not (args.preflight or args.restore), "arguments",
+            "--prune-after-verify applies only to an actual archive installation.")
     require(args.snapshot_source == "auto" or args.bootstrap_prepare or args.bootstrap_resume,
             "arguments", "Snapshot choice belongs only to explicit bootstrap preparation/resume.")
     if args.bootstrap_prepare or args.bootstrap_resume:

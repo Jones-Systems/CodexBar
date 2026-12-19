@@ -29,6 +29,13 @@ Usage source picker:
 
 ### OAuth API (preferred for the app)
 - Reads OAuth tokens from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`).
+- OAuth availability and usage reads retry a missing, unreadable, or partially published credential file twice,
+  50 milliseconds apart, into owned bytes. Usage also rereads a native token due for renewal before reporting that
+  it needs refresh. Retries never redeem or write tokens; a successful retry retains the selected workspace, and
+  unchanged stale credentials still require the Codex CLI's renewal. One fetch uses one credential snapshot.
+- HTTP 401 is an authentication failure. HTTP 403 is a terminal permission refusal for the selected token or
+  workspace: it is shown as a permission error, not an expired sign-in, and never falls back to another credential
+  source or CLI recovery.
 - CodexBar never publishes refreshed native tokens into `auth.json`; when native credentials are stale,
   the explicit OAuth path delegates recovery to the Codex CLI, which owns that file. If the CLI is unavailable,
   the OAuth error is surfaced instead of mutating the shared file.
@@ -42,6 +49,10 @@ Usage source picker:
 - Suspicious weekly resets keep the last trusted usage while confirmation is pending. A successful refresh for the
   same account and workspace clears stale connectivity errors even when the reading is withheld; failed, cancelled,
   or superseded refreshes do not clear them. Cached usage, credits, and other accounts remain unchanged.
+- A fresh exact OAuth result with a changed, known plan for the same account (matching account ID, otherwise
+  email) starts a new quota baseline for that account. Previous-plan reset backfill and pending reset candidates
+  cannot hold the old plan on screen; other accounts' evidence is unaffected. A first near-zero weekly reading still
+  requires confirmation from the same plan; missing or unchanged plans retain the normal reset safeguards.
 - Credits-only updates preserve pending weekly-reset evidence in memory and account-snapshot storage, including
   when published credits are cleared. Candidate admission, expiry, boundary tolerances, and account guards remain
   unchanged; preserving evidence does not make an otherwise incompatible reset eligible for publication.
@@ -96,6 +107,26 @@ Example:
   ]
 }
 ```
+
+### Managed account preservation and reauthentication
+
+- **Reauthenticate** follows the credential source the row shows. System Account rows renew the System login, even
+  when the same account is also saved as a managed account. Managed rows renew their own private managed home.
+  Credentials are never copied between those homes, and profile-home rows cannot be reauthenticated.
+  A queued action is discarded if the row's source, saved account, or workspace changes before login starts.
+- Adding or reauthenticating an account rereads the managed-account registry after login finishes.
+  A same-email legacy row (one with no saved workspace) is kept when its saved credentials name another workspace or
+  owner, or cannot be read safely. A missing credential file keeps the earlier legacy reconciliation.
+  If keeping both rows would hide the new login, the login fails and the saved row and credentials stay unchanged.
+- Removing or replacing a managed account deletes its home only when nothing else references it.
+  References include another saved record, an Authfleet alias home, a Jones Code or configured profile home, and the
+  System Account's `CODEX_HOME`; paths are compared after resolving symlinks. Cleanup still requires the
+  managed-home safety checks.
+- System Account and fleet promotion check every selectable preservation destination before replacing it, whether
+  that destination is keyed by workspace or is a legacy email-only row. Read failures or credentials for another
+  account abort the promotion. Refreshed copies are read back before their fingerprints are saved. Every preserved
+  copy is checked again immediately before the live replacement. External writers can still race after that final
+  read.
 
 ### Same-email workspace labels
 
@@ -160,6 +191,8 @@ is limited, using additional rows when needed.
   - Usage windows (primary + secondary) with reset timestamps.
   - Credits snapshot (balance, hasCredits, unlimited).
   - Account identity (email + plan type) when available.
+- The plan from the fresh rate-limit response takes precedence over the account's cached plan after a subscription
+  change. A missing or blank rate-limit plan falls back to the account response; email still comes from that account.
 - App-server errors are terminal for the CLI strategy, except when Codex includes a recoverable `wham/usage` JSON body in the error text.
 - If macOS blocks or quarantines the `codex` executable, CodexBar records the launch failure and skips background CLI
   launches for 30 minutes. Use a manual refresh after reinstalling or unblocking `codex` to retry immediately.
@@ -186,6 +219,8 @@ is limited, using additional rows when needed.
 4) Last imported browser cookie email (cached).
 
 ## Credits
+- Background credits refreshes coalesce for the same account. Cancelling and replacing a refresh keeps the replacement
+  tracked until it finishes; retired credits and plan-history backfill tasks cannot clear newer work.
 - Web dashboard fills credits only when OAuth/CLI do not provide them.
 - CLI RPC: `account/rateLimits/read` → credits balance.
 - CLI PTY diagnostics can still parse `Credits:` from saved/manual `/status` output.

@@ -1,0 +1,16 @@
+[2mSettings:[22m  Status   Config   [1mUsage[22m
+[1mCurrent session[22m
+[38;5;153m█████[39m░░░░░  10% used
+[2mResets 3pm (America/New_York)[22m
+
+[1mCurrent week (all models)[22m
+[38;5;153m██████████[39m  20% used
+[2mResets Fri 6:59pm (America/New_York)[22m
+Esc to close
+[2mSettings:[22m  [1mStatus[22m   Config   Usage
+Version: 2.1.341
+Login method: Claude Max Account
+Email: fixture@example.com
+Org: Example Org
+Model: Default | Opus 4.1 · 0% context
+Esc to close

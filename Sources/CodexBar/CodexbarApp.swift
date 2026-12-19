@@ -80,7 +80,11 @@ struct CodexBarApp: App {
         let settings = SettingsStore()
         Self.applyLanguagePreference(from: settings)
         configureUsageFormatterLocalizationProvider()
-        let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator()
+        // JONES(managed-home-retention): configured profile homes are never removed by managed-account cleanup.
+        let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator(service: ManagedCodexAccountService(
+            protectedHomePaths: {
+                JonesManagedCodexHomeRetention.discoveredProtectedHomePaths() + settings.codexProfileHomePaths
+            }))
         managedCodexAccountCoordinator.onManagedAccountsDidChange = {
             _ = settings.refreshCodexAccountReconciliationAfterManagedAccountsDidChange()
         }

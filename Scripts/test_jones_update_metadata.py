@@ -326,6 +326,35 @@ class ProvenanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(metadata.MetadataError, "canonical main push"):
                     metadata.provenance_metadata(SOURCE, "135", "ci-main", environment=environment, event=event)
 
+    def test_exact_main_candidate_dispatch_claims_ci_main_and_nothing_else_does(self):
+        environment, _ = ci_fixture()
+        environment.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_WORKFLOW_SHA=REVISION,
+                           GITHUB_WORKFLOW_REF=f"{metadata.REPOSITORY}/{metadata.CANDIDATE_WORKFLOW}@refs/heads/main")
+        event = {"repository": repository(), "ref": "refs/heads/main", "inputs": {}}
+        result = metadata.provenance_metadata(SOURCE, "135", "ci-main",
+                                              "https://github.com/Jones-Systems/CodexBar/actions/runs/12345",
+                                              environment=environment, event=event)
+        self.assertEqual((result["JonesBuildOrigin"], result["JonesBuildRun"]),
+                         ("ci-main", "https://github.com/Jones-Systems/CodexBar/actions/runs/12345"))
+        for mutation in (
+            {"GITHUB_REF": "refs/heads/topic",
+             "GITHUB_WORKFLOW_REF": f"{metadata.REPOSITORY}/{metadata.CANDIDATE_WORKFLOW}@refs/heads/topic"},
+            {"GITHUB_SHA": MERGE_REVISION}, {"GITHUB_WORKFLOW_SHA": MERGE_REVISION},
+            {"GITHUB_WORKFLOW_REF": f"{metadata.REPOSITORY}/.github/workflows/ci.yml@refs/heads/main"},
+            {"GITHUB_EVENT_NAME": "pull_request_target"},
+        ):
+            with self.subTest(mutation=mutation):
+                with self.assertRaisesRegex(metadata.MetadataError, "canonical main"):
+                    metadata.provenance_metadata(SOURCE, "135", "ci-main", environment=dict(environment, **mutation),
+                                                 event=event)
+        with self.assertRaises(metadata.MetadataError):
+            metadata.provenance_metadata(SOURCE, "135", "ci-main", environment=environment, event=event,
+                                         signing_mode="developer-id")
+        foreign = deepcopy(event)
+        foreign["repository"]["fork"] = True
+        with self.assertRaisesRegex(metadata.MetadataError, "not canonical"):
+            metadata.provenance_metadata(SOURCE, "135", "ci-main", environment=environment, event=foreign)
+
     def test_ci_pr_uses_the_pr_head_not_the_synthetic_merge_revision(self):
         environment, event = ci_fixture("ci-pr")
         result = metadata.provenance_metadata(SOURCE, "135", "ci-pr", environment=environment, event=event)
