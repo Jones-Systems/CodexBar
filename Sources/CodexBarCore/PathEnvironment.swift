@@ -782,9 +782,10 @@ public enum ShellCommandLocator {
 
         // Adopt the already-spawned session so cleanup can also discover helpers
         // that escape into a new process group while retaining our output pipes.
-        let process = SpawnedProcessGroup.adopt(
+        // A failed adoption has already killed and reaped the child, so its pipes reach EOF on their own.
+        guard let process = try? SpawnedProcessGroup.adopt(
             pid: pid,
-            outputFileDescriptors: [stdoutFds.read, stderrFds.read])
+            outputFileDescriptors: [stdoutFds.read, stderrFds.read]) else { return nil }
         beforeTimeoutDeadline?()
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning, Date() < deadline {
