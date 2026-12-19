@@ -1,0 +1,12 @@
+{
+  "accountEmail": null,
+  "accountOrganization": null,
+  "extraRateWindows": [],
+  "loginMethod": null,
+  "opusPercentLeft": null,
+  "opusResetDescription": null,
+  "primaryResetDescription": "Resets 1:30pm (Europe/Paris) · 1h 15m of 5h",
+  "secondaryResetDescription": "Resets Mar 17 at 8am (Europe/Paris) · day 2 of 7",
+  "sessionPercentLeft": 74,
+  "weeklyPercentLeft": 86
+}
