@@ -4,10 +4,64 @@ import Foundation
 /// Reset-time backfill for Codex rate windows: rebuilds raw snapshot slots from cached lane data so
 /// missing reset timestamps survive refreshes without disturbing fresh quota values.
 extension UsageStore {
+    /// A verified subscription change for the same Codex account starts a new quota baseline.
+    ///
+    /// Both snapshots must report a known plan and identify the same account (matching account IDs
+    /// when both carry one, otherwise matching normalized emails). Unknown plans or identities, and
+    /// snapshots from different accounts, are not plan changes: account transitions keep their own
+    /// owner guards, and another account's evidence is never invalidated by this account's plan.
+    nonisolated static func codexPlanChanged(from previous: UsageSnapshot?, to current: UsageSnapshot) -> Bool {
+        guard let previous,
+              let previousPlan = CodexWeeklyResetConfirmation.normalizedPlan(previous),
+              let currentPlan = CodexWeeklyResetConfirmation.normalizedPlan(current),
+              previousPlan != currentPlan
+        else { return false }
+        return self.codexSnapshotsShareAccount(previous, current)
+    }
+
+    private nonisolated static func codexSnapshotsShareAccount(_ lhs: UsageSnapshot, _ rhs: UsageSnapshot) -> Bool {
+        let lhsIdentity = lhs.identity(for: .codex)
+        let rhsIdentity = rhs.identity(for: .codex)
+        let lhsAccountID = lhsIdentity?.accountID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rhsAccountID = rhsIdentity?.accountID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let lhsAccountID, let rhsAccountID, !lhsAccountID.isEmpty, !rhsAccountID.isEmpty {
+            return lhsAccountID == rhsAccountID
+        }
+        guard let lhsEmail = CodexIdentityResolver.normalizeEmail(lhs.accountEmail(for: .codex)),
+              let rhsEmail = CodexIdentityResolver.normalizeEmail(rhs.accountEmail(for: .codex))
+        else { return false }
+        return lhsEmail == rhsEmail
+    }
+
+    /// Reset backfill source for a fresh Codex snapshot, dropped after a verified plan change.
+    nonisolated static func codexResetBackfillSource(
+        _ cached: UsageSnapshot?,
+        for current: UsageSnapshot) -> UsageSnapshot?
+    {
+        self.codexPlanChanged(from: cached, to: current) ? nil : cached
+    }
+
+    /// The owner-matched cached reset snapshot for a fresh Codex result, unless its plan changed.
+    func codexResetBackfillSource(
+        matching guardValue: CodexAccountScopedRefreshGuard?,
+        current: UsageSnapshot) -> UsageSnapshot?
+    {
+        Self.codexResetBackfillSource(self.codexLastKnownResetSnapshot(matching: guardValue), for: current)
+    }
+
+    /// Merged reset backfill from one account's cached snapshots, excluding previous-plan evidence.
+    nonisolated static func codexMergedResetBackfillSnapshot(
+        _ snapshots: [UsageSnapshot],
+        samePlanAs current: UsageSnapshot) -> UsageSnapshot?
+    {
+        self.codexMergedResetBackfillSnapshot(snapshots.filter { !self.codexPlanChanged(from: $0, to: current) })
+    }
+
     nonisolated static func codexBackfillingResetWindows(
         _ snapshot: UsageSnapshot,
         from cached: UsageSnapshot) -> UsageSnapshot
     {
+        guard !self.codexPlanChanged(from: cached, to: snapshot) else { return snapshot }
         let primary = self.codexBackfilledSlotWindow(
             slotWindow: snapshot.primary,
             lane: .session,
@@ -130,5 +184,15 @@ extension UsageStore {
             windowMinutes: windowMinutes,
             resetsAt: resetsAt,
             resetDescription: cached.resetDescription)
+    }
+}
+
+extension ProviderFetchOutcome {
+    /// Backfills a successful Codex outcome's missing reset windows from one cached snapshot.
+    nonisolated func backfillingCodexResetWindows(from cached: UsageSnapshot?) -> ProviderFetchOutcome {
+        guard let cached, case let .success(result) = self.result else { return self }
+        return self.replacingUsage(UsageStore.codexBackfillingResetWindows(
+            result.usage.scoped(to: .codex),
+            from: cached))
     }
 }

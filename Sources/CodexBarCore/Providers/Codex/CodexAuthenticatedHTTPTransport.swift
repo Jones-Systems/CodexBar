@@ -15,6 +15,35 @@ enum CodexAuthenticatedHTTPTransport {
         return self.shared
     }
 
+    /// Shared status and cancellation handling for authenticated Codex OAuth and PAT requests.
+    ///
+    /// HTTP 401 is an authentication failure that the owner CLI can repair. HTTP 403 is a
+    /// terminal permission refusal for the selected token/workspace: it retains its status so
+    /// callers do not treat it as expired credentials or reselect another credential source.
+    static func perform(request: URLRequest, transport: any ProviderHTTPTransport) async throws -> Data {
+        do {
+            let response = try await transport.response(for: request)
+            switch response.statusCode {
+            case 200...299:
+                return response.data
+            case 401:
+                throw CodexOAuthFetchError.unauthorized
+            default:
+                let body = String(data: response.data, encoding: .utf8)
+                throw CodexOAuthFetchError.serverError(response.statusCode, body)
+            }
+        } catch let error as CodexOAuthFetchError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+                throw CancellationError()
+            }
+            throw CodexOAuthFetchError.networkError(error)
+        }
+    }
+
     static func makeConfiguration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil

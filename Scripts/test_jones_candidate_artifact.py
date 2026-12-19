@@ -108,8 +108,8 @@ class ContextTests(RejectionAssertions, unittest.TestCase):
                 candidate.validate_event(dict(environment, **mutation), event, REVISION, "developer-id")
 
 
-    def test_only_exact_main_push_claims_ci_main(self):
-        for event_name, origin in (("push", "ci-main"), ("pull_request", "ci-pr"), ("workflow_dispatch", "local")):
+    def test_only_exact_main_push_or_candidate_dispatch_claims_ci_main(self):
+        for event_name, origin in (("push", "ci-main"), ("pull_request", "ci-pr"), ("workflow_dispatch", "ci-main")):
             with self.subTest(event=event_name):
                 environment, event = event_fixture(event_name)
                 self.assertEqual(candidate.validate_event(environment, event, REVISION), (origin, RUN_URL))
@@ -154,11 +154,32 @@ class ContextTests(RejectionAssertions, unittest.TestCase):
             event[field] = value
             self.rejects("ci-main", candidate.validate_event, environment, event, REVISION)
 
-    def test_dispatch_cannot_claim_push_origin_even_on_main(self):
+    def test_exact_main_candidate_dispatch_is_ci_main_and_every_other_dispatch_is_diagnostic(self):
         environment, event = event_fixture("workflow_dispatch")
-        self.assertEqual(candidate.validate_event(environment, event, REVISION)[0], "local")
-        environment["GITHUB_SHA"] = MERGE_SHA
-        self.rejects("ci-dispatch", candidate.validate_event, environment, event, REVISION)
+        self.assertEqual(candidate.validate_event(environment, event, REVISION), ("ci-main", RUN_URL))
+        topic = "refs/heads/work/topic"
+        other_branch = dict(environment, GITHUB_REF=topic,
+                            GITHUB_WORKFLOW_REF=f"{candidate.REPOSITORY}/{candidate.WORKFLOW_PATH}@{topic}")
+        self.assertEqual(candidate.validate_event(other_branch, event, REVISION)[0], "local")
+        other_workflow_revision = dict(environment, GITHUB_WORKFLOW_SHA=MERGE_SHA)
+        self.assertEqual(candidate.validate_event(other_workflow_revision, event, REVISION)[0], "local")
+        self.rejects("ci-dispatch", candidate.validate_event, dict(environment, GITHUB_SHA=MERGE_SHA), event, REVISION)
+        self.rejects("ci-dispatch", candidate.validate_event, environment, event, MERGE_SHA)
+        self.rejects("ci-dispatch", candidate.validate_event, dict(environment, GITHUB_REF="refs/tags/v1",
+                     GITHUB_WORKFLOW_REF=f"{candidate.REPOSITORY}/{candidate.WORKFLOW_PATH}@refs/tags/v1"),
+                     event, REVISION)
+        # The signing workflow, a foreign workflow path or a noncanonical repository cannot borrow the route.
+        for workflow in (candidate.jones_signing.WORKFLOW, ".github/workflows/ci.yml"):
+            self.rejects("ci-workflow", candidate.validate_event,
+                         dict(environment, GITHUB_WORKFLOW_REF=f"{candidate.REPOSITORY}/{workflow}@refs/heads/main"),
+                         event, REVISION)
+        self.rejects("ci-workflow", candidate.validate_event,
+                     dict(environment, GITHUB_WORKFLOW_REF=f"{candidate.REPOSITORY}/{candidate.WORKFLOW_PATH}@refs/heads/topic"),
+                     event, REVISION)
+        self.rejects("ci-context", candidate.validate_event, dict(environment, GITHUB_REPOSITORY_ID="1"), event, REVISION)
+        foreign = deepcopy(event)
+        foreign["repository"]["fork"] = True
+        self.rejects("ci-repository", candidate.validate_event, environment, foreign, REVISION)
 
     def test_git_binding_rejects_dirty_shallow_and_moving_sources(self):
         with tempfile.TemporaryDirectory(prefix="jones-source-fixture-") as temporary:
@@ -175,6 +196,14 @@ class ContextTests(RejectionAssertions, unittest.TestCase):
             environment, event = event_fixture()
             with patch.object(candidate, "git", side_effect=lambda _root, *args: replies[args]):
                 self.assertEqual(candidate.inspect_context(root, environment, event), CONTEXT)
+                dispatch_environment, dispatch_event = event_fixture("workflow_dispatch")
+                self.assertEqual(candidate.inspect_context(root, dispatch_environment, dispatch_event),
+                                 replace(CONTEXT, event_name="workflow_dispatch"))
+                topic = "refs/heads/work/topic"
+                dispatch_environment.update(GITHUB_REF=topic,
+                                            GITHUB_WORKFLOW_REF=f"{candidate.REPOSITORY}/{candidate.WORKFLOW_PATH}@{topic}")
+                diagnostic = candidate.inspect_context(root, dispatch_environment, dispatch_event)
+                self.assertEqual((diagnostic.origin, diagnostic.build_run, diagnostic.run_url), ("local", "", RUN_URL))
                 for arguments, value, code in (
                     (("rev-parse", "--is-shallow-repository"), "true", "source-shallow"),
                     (("status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=none"),
@@ -469,7 +498,9 @@ class ArtifactTests(RejectionAssertions, unittest.TestCase):
         self.assertFalse(result["distribution"]["public_release"])
         self.assertFalse(result["distribution"]["installed_verification"])
         self.assertFalse(result["distribution"]["automatic_update_ready"])
+        self.assertTrue(result["distribution"]["canonical_main"])
         self.assertTrue(result["distribution"]["canonical_main_push"])
+        self.assertFalse(result["distribution"]["diagnostic_only"])
         self.assertEqual(result["verification"]["product_architectures"], ["arm64", "x86_64"])
         sizes = result["artifact"]
         self.assertEqual(sizes["estimated_install_peak_bytes"],
@@ -486,7 +517,16 @@ class ArtifactTests(RejectionAssertions, unittest.TestCase):
             widget_path.write_bytes(plistlib.dumps(widget))
             result = candidate.create_artifact(self.bundle, self.root / f"artifact-{index}", context, "none")
             self.assertTrue(result["distribution"]["diagnostic_only"])
+            self.assertFalse(result["distribution"]["canonical_main"])
             self.assertFalse(result["distribution"]["canonical_main_push"])
+
+    def test_main_candidate_dispatch_artifact_is_canonical_main_but_not_a_push(self):
+        context = replace(CONTEXT, event_name="workflow_dispatch")
+        result = candidate.create_artifact(self.bundle, self.root / "artifact", context, "none")
+        self.assertEqual((result["source"]["origin"], result["source"]["build_run"]), ("ci-main", RUN_URL))
+        self.assertTrue(result["distribution"]["canonical_main"])
+        self.assertFalse(result["distribution"]["canonical_main_push"])
+        self.assertFalse(result["distribution"]["diagnostic_only"])
 
     def test_failure_cleans_only_its_scratch_and_preserves_original_error(self):
         sibling = self.root / ".jones-candidate-sibling"
