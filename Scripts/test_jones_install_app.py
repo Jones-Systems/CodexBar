@@ -554,6 +554,46 @@ class InstallerTests(unittest.TestCase):
                 self.assertFalse(installer.State(self.target).root.exists())
                 self.assert_no_scratch()
 
+    def test_packager_dispatch_origin_is_installable_only_for_exact_canonical_main(self):
+        # Feed the candidate packager's own event classification into the installer's provenance gate.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        self.addCleanup(sys.path.remove, str(Path(__file__).resolve().parent))
+        import jones_candidate_artifact as packager
+        repository = {"full_name": packager.REPOSITORY, "id": int(packager.REPOSITORY_ID),
+                      "default_branch": "main", "fork": False}
+        event = {"repository": repository, "ref": "refs/heads/main", "inputs": {}}
+        original = (self.bundle / "Contents/Info.plist").read_bytes()
+        for ref, workflow_sha, installable in (("refs/heads/main", REVISION, True),
+                                               ("refs/heads/work/topic", REVISION, False),
+                                               ("refs/heads/main", "b" * 40, False)):
+            with self.subTest(ref=ref, workflow_sha=workflow_sha):
+                environment = {
+                    "GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com",
+                    "GITHUB_REPOSITORY": packager.REPOSITORY, "GITHUB_REPOSITORY_ID": packager.REPOSITORY_ID,
+                    "GITHUB_RUN_ID": "50451412854", "GITHUB_RUN_ATTEMPT": "1",
+                    "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": ref, "GITHUB_SHA": REVISION,
+                    "GITHUB_WORKFLOW_SHA": workflow_sha,
+                    "GITHUB_WORKFLOW_REF": f"{packager.REPOSITORY}/{packager.WORKFLOW_PATH}@{ref}",
+                }
+                origin, run_url = packager.validate_event(environment, dict(event, ref=ref), REVISION)
+                build_run = run_url if origin != "local" else ""
+                (self.bundle / "Contents/Info.plist").write_bytes(original)
+                change_plist(self.bundle, JonesBuildOrigin=origin, JonesBuildRun=build_run)
+                widget = self.bundle / "Contents/PlugIns/CodexBarWidget.appex"
+                change_plist(widget, JonesBuildOrigin=origin, JonesBuildRun=build_run)
+                self.repack()
+                if installable:
+                    result = self.run_install(preflight=True)
+                    self.assertEqual(result["status"], "preflight_ok")
+                    self.assertEqual(result["candidate"]["origin"], "ci-main")
+                    self.assertEqual(result["candidate"]["run"],
+                                     "https://github.com/Jones-Systems/CodexBar/actions/runs/50451412854")
+                else:
+                    self.assertEqual((origin, build_run), ("local", ""))
+                    self.assert_error("provenance", lambda: self.run_install(preflight=True))
+                self.assertFalse(self.target.parent.exists())
+                self.assert_no_scratch()
+
     def test_all_identity_fields_and_harness_are_rejected_before_mutation(self):
         original = (self.bundle / "Contents/Info.plist").read_bytes()
         for key in list(installer.IDENTITY) + ["JonesUpdateHarness", "JonesUpdateHarnessFixtureID"]:
