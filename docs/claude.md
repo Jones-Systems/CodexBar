@@ -208,6 +208,12 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 
 ## CLI PTY (fallback)
 - Runs `claude` in a PTY session (`ClaudeCLISession`).
+- The PTY and the parser's replay screen share a 160-column, 200-row viewport so tall inline `/usage` panels keep their
+  session, weekly and model-specific rows on screen.
+- All Claude probes set `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1` (the classic renderer), which overrides
+  `CLAUDE_CODE_NO_FLICKER` and the `tui` setting. The fullscreen renderer redraws only cells that changed from a startup
+  screen the capture has already dropped, losing headings such as "Current week (all models)". The variable affects
+  only the probe process; `CLAUDE_CONFIG_DIR`, wrapper routing and MCP isolation are unchanged.
 - Default behavior: exit after each probe; Debug → "Keep CLI sessions alive" keeps it running between probes.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
   deep-link URL handler registration during headless probes.
@@ -222,8 +228,18 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 - If the PTY `/usage` read times out or cannot load usage, a short headless `claude /usage` fallback runs with the
   same MCP isolation flags.
 - Parsing (`ClaudeStatusProbe`):
-  - Strips ANSI, locates "Current session" + "Current week" headers.
+  - Replays cursor and erase operations into the shared screen, so differential redraws keep unchanged cells and a
+    redrawn value replaces the stale one; styling-only plain reports are read as plain text.
+  - `/status` draws the same Settings navigation header. Each header bounds one screen, and the newest screen that is a
+    usage panel (quota rows, a `Usage credits` block, or a loading, `No usage data`, failure or subscription state) is
+    parsed. A trailing `/status` screen or an older quota frame cannot stand in for it; headerless output is read whole.
+  - Locates "Current session" + "Current week" headers.
   - Extracts percent left/used and reset text near those headers.
+  - Reset dates ignore the CLI's trailing window-progress suffix (`· day 2 of 7` or `· 1h 15m of 5h`); the reset
+    description keeps it.
+  - A credits-only panel with a supported `Usage credits` spent/limit line is valid. It is shown like an OAuth
+    spend-limit-only account and leaves session and weekly quotas absent. An incomplete credits block still fails;
+    usage-insight shares are never read as quota. Credits beside quota rows do not change the quota snapshot.
   - When a reset date cannot be parsed, the menu preserves its description and normalizes leading `Reset` or `Resets` labels once, including scoped weekly limits.
   - Parses `Account:` and `Org:` lines when present.
   - A successful CLI quota read keeps the menu's Switch Account action even when optional identity fields are absent. Restored history and failed refreshes do not count as a successful sign-in.

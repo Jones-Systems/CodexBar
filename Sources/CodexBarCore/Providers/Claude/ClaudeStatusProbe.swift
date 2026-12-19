@@ -12,6 +12,8 @@ public struct ClaudeStatusSnapshot: Sendable {
     public let secondaryResetDescription: String?
     public let opusResetDescription: String?
     public let rawText: String
+    /// The `Usage credits` spend line of the newest usage panel, when it renders one.
+    public let providerCost: ProviderCostSnapshot?
 
     public init(
         sessionPercentLeft: Int?,
@@ -24,7 +26,8 @@ public struct ClaudeStatusSnapshot: Sendable {
         secondaryResetDescription: String?,
         opusResetDescription: String?,
         rawText: String,
-        extraRateWindows: [NamedRateWindow] = [])
+        extraRateWindows: [NamedRateWindow] = [],
+        providerCost: ProviderCostSnapshot? = nil)
     {
         self.sessionPercentLeft = sessionPercentLeft
         self.weeklyPercentLeft = weeklyPercentLeft
@@ -37,6 +40,7 @@ public struct ClaudeStatusSnapshot: Sendable {
         self.secondaryResetDescription = secondaryResetDescription
         self.opusResetDescription = opusResetDescription
         self.rawText = rawText
+        self.providerCost = providerCost
     }
 }
 
@@ -236,9 +240,14 @@ extension ClaudeStatusProbe {
         let resetDescription: String?
     }
 
+    /// Replays cursor-positioned redraws so unchanged cells survive; styling-only plain reports stay as plain text.
+    private static func cleanCapture(_ text: String) -> String {
+        ClaudeCLIScreen.render(text, preservePlainReports: true)
+    }
+
     public static func parse(text: String, statusText: String? = nil) throws -> ClaudeStatusSnapshot {
-        let clean = TextParsing.stripANSICodes(text)
-        let statusClean = statusText.map(TextParsing.stripANSICodes)
+        let clean = self.cleanCapture(text)
+        let statusClean = statusText.map(self.cleanCapture)
         guard !clean.isEmpty else { throw ClaudeStatusProbeError.timedOut }
 
         let shouldDump = ProcessInfo.processInfo.environment["DEBUG_CLAUDE_DUMP"] == "1"
@@ -267,8 +276,9 @@ extension ClaudeStatusProbe {
         let weekly = self.preferredWindow([.allModels], in: windows)
         let opus = self.preferredWindow([.opus, .sonnetOnly, .sonnet], in: windows)
         let extraRateWindows = self.extraRateWindows(from: windows, fallbackResetDescription: weekly?.resetDescription)
+        let providerCost = ClaudeCLISpendCapParser.parse(usagePanelText)
 
-        guard windows.contains(where: { $0.percentLeft != nil }) else {
+        guard windows.contains(where: { $0.percentLeft != nil }) || providerCost != nil else {
             Self.dumpIfNeeded(
                 enabled: shouldDump,
                 reason: "missing session label",
@@ -283,7 +293,7 @@ extension ClaudeStatusProbe {
             throw ClaudeStatusProbeError.parseFailed("Missing Current session.")
         }
 
-        let identity = Self.parseIdentity(usageText: clean, statusText: statusClean)
+        let identity = Self.extractIdentity(usageText: clean, statusText: statusClean)
         return ClaudeStatusSnapshot(
             sessionPercentLeft: session?.percentLeft,
             weeklyPercentLeft: weekly?.percentLeft,
@@ -295,12 +305,13 @@ extension ClaudeStatusProbe {
             secondaryResetDescription: weekly?.resetDescription,
             opusResetDescription: opus?.resetDescription,
             rawText: text + (statusText ?? ""),
-            extraRateWindows: extraRateWindows)
+            extraRateWindows: extraRateWindows,
+            providerCost: providerCost)
     }
 
     public static func parseIdentity(usageText: String?, statusText: String?) -> ClaudeAccountIdentity {
-        let usageClean = usageText.map(TextParsing.stripANSICodes) ?? ""
-        let statusClean = statusText.map(TextParsing.stripANSICodes)
+        let usageClean = usageText.map(self.cleanCapture) ?? ""
+        let statusClean = statusText.map(self.cleanCapture)
         return self.extractIdentity(usageText: usageClean, statusText: statusClean)
     }
 
@@ -372,6 +383,7 @@ extension ClaudeStatusProbe {
                 let heading = normalized[offset]
                 if offset != index,
                    labels[offset] != nil || heading.hasPrefix("current") || heading.hasPrefix("extrausage")
+                   || ClaudeCLISpendCapParser.isHeader(lines[offset])
                 {
                     break
                 }
@@ -419,20 +431,24 @@ extension ClaudeStatusProbe {
     }
 
     private static func usageOutputLooksRelevant(_ text: String) -> Bool {
-        let clean = TextParsing.stripANSICodes(text)
+        self.usageTextLooksRelevant(self.cleanCapture(text))
+    }
+
+    private static func usageTextLooksRelevant(_ clean: String) -> Bool {
         let normalized = clean.lowercased().filter { !$0.isWhitespace }
         return normalized.contains("currentsession")
             || normalized.contains("currentweek")
             || normalized.contains("loadingusage")
             || normalized.contains("failedtoloadusagedata")
             || self.usageCaptureHasSubscriptionNotice(normalized)
+            || self.usageCaptureHasCreditsValue(normalized)
             || clean.components(separatedBy: .newlines).contains {
                 self.isCurrentSessionLabel(normalizedLine: self.normalizedForLabelSearch($0), allowFuzzy: true)
             }
     }
 
     private static func validateUsageBeforeStatusProbe(_ text: String) throws {
-        let clean = TextParsing.stripANSICodes(text)
+        let clean = self.cleanCapture(text)
         if let usageError = self.extractUsageError(text: clean) {
             throw self.usageProbeError(message: usageError)
         }
@@ -537,6 +553,7 @@ extension ClaudeStatusProbe {
         #"Failed\s*to\s*load\s*usage\s*data:\s*(\{.*\})"#,
         [.dotMatchesLineSeparators])
     private static let usageCapturePercentRegex = Self.makeRegex(#"[0-9]{1,3}(?:\.[0-9]+)?%"#)
+    private static let usageCaptureCreditsRegex = Self.makeRegex(#"\$[0-9][0-9,.]*/\$[0-9][0-9,.]*spent"#)
 
     private static func percentFromLine(_ line: String) -> Int? {
         if self.isLikelyStatusContextLine(line) {
@@ -746,22 +763,38 @@ extension ClaudeStatusProbe {
         text?.localizedCaseInsensitiveContains("subscription notice without session quota data") == true
     }
 
-    /// Isolate the latest rendered quota panel while keeping headerless stdout and identity-only tails readable.
+    /// Isolates the newest rendered usage panel. `/status` draws the same Settings navigation header, so each header
+    /// bounds one screen and the newest screen that is actually a usage panel wins: neither a trailing status screen
+    /// nor an older quota frame can stand in for it. Headerless stdout keeps the whole capture.
     private static func latestUsagePanel(in text: String) -> String {
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        guard let match = self.usageHeaderRegex?.matches(in: text, range: range).last,
-              let header = Range(match.range, in: text)
-        else { return text }
-        let panel = String(text[header.lowerBound...])
-        if self.hasLoadingMarker(panel) { return panel }
-        let hasUsageContent = panel.components(separatedBy: .newlines).contains { line in
-            let normalized = self.normalizedForLabelSearch(line)
-            return normalized.hasPrefix("currentweek")
-                || normalized.hasPrefix("extrausage")
-                || self.isCurrentSessionLabel(normalizedLine: normalized, allowFuzzy: true)
-                || self.percentFromLine(line) != nil
+        let lines = text.components(separatedBy: .newlines)
+        let headers = lines.indices.filter { self.isUsageNavigationHeader(lines[$0]) }
+        for (offset, start) in headers.enumerated().reversed() {
+            let end = offset + 1 < headers.count ? headers[offset + 1] : lines.endIndex
+            let panel = lines[start..<end].joined(separator: "\n")
+            if self.isUsagePanel(panel) { return panel }
         }
-        return hasUsageContent ? panel : text
+        return text
+    }
+
+    private static func isUsageNavigationHeader(_ line: String) -> Bool {
+        let normalized = self.normalizedForLabelSearch(line)
+        guard normalized.contains("settings"), normalized.contains("usage") else { return false }
+        if normalized.hasPrefix("settings") { return true }
+        let range = NSRange(line.startIndex..<line.endIndex, in: line)
+        return self.usageHeaderRegex?.firstMatch(in: line, options: [], range: range) != nil
+    }
+
+    /// A usage screen renders quota rows, a usage credits block, or one of `/usage`'s own loading, empty, failure or
+    /// subscription states. Bare percentages do not qualify: `/status` can show a context meter.
+    private static func isUsagePanel(_ panel: String) -> Bool {
+        if self.usageTextLooksRelevant(panel) { return true }
+        return panel.components(separatedBy: .newlines).contains { line in
+            let normalized = self.normalizedForLabelSearch(line)
+            return normalized.hasPrefix("extrausage")
+                || normalized.contains("nousagedata")
+                || ClaudeCLISpendCapParser.isHeader(line)
+        }
     }
 
     private static func isCurrentSessionLabel(normalizedLine: String, allowFuzzy: Bool) -> Bool {
@@ -1133,6 +1166,10 @@ extension ClaudeStatusProbe {
               self.hasASCIIDigit(raw)
         else { return nil }
         raw = self.replacingMatches(Self.resetPrefixRegex, in: raw, with: "")
+        // Newer CLIs append window progress after the reset ("· day 2 of 7", "· 1h 15m of 5h"); it is not a date.
+        if let separator = raw.range(of: "·") {
+            raw = String(raw[..<separator.lowerBound])
+        }
         raw = raw.replacingOccurrences(of: " at ", with: " ", options: .caseInsensitive)
         raw = self.replacingMatches(Self.resetMonthDigitGlueRegex, in: raw, with: "$1 $2")
         if raw.contains(",") {
@@ -1450,6 +1487,7 @@ extension ClaudeStatusProbe {
                 Self.usageCaptureHasSessionValue(normalizedScan)
                     || Self.usageCaptureHasWeeklyValue(normalizedScan)
                     || Self.usageCaptureHasSubscriptionNotice(normalizedScan)
+                    || Self.usageCaptureHasCreditsValue(normalizedScan)
             }
             : nil
         do {
@@ -1489,6 +1527,16 @@ extension ClaudeStatusProbe {
     private static func usageCaptureHasWeeklyValue(_ normalizedText: String) -> Bool {
         guard let labelRange = normalizedText.range(of: "currentweek"),
               let regex = usageCapturePercentRegex
+        else { return false }
+        let nsRange = NSRange(labelRange.upperBound..<normalizedText.endIndex, in: normalizedText)
+        return regex.firstMatch(in: normalizedText, options: [], range: nsRange) != nil
+    }
+
+    /// A credits-only panel is complete once the newest `Usage credits` block shows its spent/limit amounts. The
+    /// command palette's "usage credits" descriptions have no amounts after them.
+    static func usageCaptureHasCreditsValue(_ normalizedText: String) -> Bool {
+        guard let labelRange = normalizedText.range(of: "usagecredits", options: .backwards),
+              let regex = usageCaptureCreditsRegex
         else { return false }
         let nsRange = NSRange(labelRange.upperBound..<normalizedText.endIndex, in: normalizedText)
         return regex.firstMatch(in: normalizedText, options: [], range: nsRange) != nil
