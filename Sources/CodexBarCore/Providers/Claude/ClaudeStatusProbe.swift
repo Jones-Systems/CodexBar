@@ -608,7 +608,8 @@ extension ClaudeStatusProbe {
         return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: template)
     }
 
-    private static func extractIdentity(usageText: String, statusText: String?) -> ClaudeAccountIdentity {
+    private static func extractIdentity(usageText rawUsageText: String, statusText: String?) -> ClaudeAccountIdentity {
+        let usageText = self.removingUsageInsights(from: rawUsageText)
         let email = Self.emailRegexes
             .compactMap { self.extractFirst(regex: $0, text: usageText) }
             .first
@@ -642,6 +643,25 @@ extension ClaudeStatusProbe {
         // Prefer explicit login method from /status, then fall back to /usage header heuristics.
         let login = self.extractLoginMethod(text: statusText ?? "") ?? self.extractLoginMethod(text: usageText)
         return ClaudeAccountIdentity(accountEmail: email, accountOrganization: org, loginMethod: login)
+    }
+
+    /// Drops `/usage`'s "What's contributing to your usage?" insights lists. Their skill, subagent and MCP server rows
+    /// (such as "Claude Browser 3%") are not account identity or plan names. A section ends at the next quota label,
+    /// `Usage credits` block or Settings header.
+    private static func removingUsageInsights(from text: String) -> String {
+        var inInsights = false
+        let kept = text.components(separatedBy: .newlines).filter { line in
+            let normalized = self.normalizedForLabelSearch(line)
+            if normalized.hasPrefix("whatscontributingtoyour") {
+                inInsights = true
+            } else if normalized.hasPrefix("current") || ClaudeCLISpendCapParser.isHeader(line)
+                || self.isUsageNavigationHeader(line)
+            {
+                inInsights = false
+            }
+            return !inInsights
+        }
+        return kept.joined(separator: "\n")
     }
 
     private static func extractUsageError(text: String) -> String? {

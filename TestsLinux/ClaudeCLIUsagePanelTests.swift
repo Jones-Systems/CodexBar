@@ -62,6 +62,26 @@ struct ClaudeCLIUsagePanelTests {
         #expect(snap.sessionPercentLeft == 90)
     }
 
+    @Test
+    func `usage insight rows never become a plan name`() throws {
+        let text = """
+        \(Self.header)
+        Current week (all models)
+        ███ 46% used
+        What's contributing to your usage?
+        MCP servers % of usage
+        Claude Browser 3%
+        Claude Code iOS Simulator 6%
+        Usage credits
+        Usage credits are off · /usage-credits to turn them on
+        """
+        let snap = try ClaudeStatusProbe.parse(text: text)
+        #expect(snap.weeklyPercentLeft == 54)
+        #expect(snap.loginMethod == nil)
+        let withPlan = try ClaudeStatusProbe.parse(text: "Claude Max Account\n" + text)
+        #expect(withPlan.loginMethod == "Max")
+    }
+
     // MARK: - Replay
 
     @Test
@@ -101,9 +121,19 @@ struct ClaudeCLIUsagePanelTests {
     }
 
     @Test
+    func `erase sequences alone keep a CR delimited plain report readable`() throws {
+        let text = " Settings:  Status   Config   Usage\r Current session\u{1b}[K\r ███  28% remaining\r"
+            + " Current week (all models)\r ██\u{1b}[K█  27% remaining\r Esc t\u{1b}[Ko cancel"
+        let snap = try ClaudeStatusProbe.parse(text: text)
+        #expect(snap.sessionPercentLeft == 28)
+        #expect(snap.weeklyPercentLeft == 27)
+    }
+
+    @Test
     func `redrawn percentage replaces the stale cells instead of gluing them`() throws {
         // Without replay, stripping CSI leaves "46%used" followed by the redraw fragment "7".
-        let text = "\u{1b}[HCurrent week (all models)\r\n████ 46% used\r\nResets Dec 2 at 2pm (Europe/Stockholm)"
+        let text = "\u{1b}[HCurrent week (all models)\r\n████ 46% used\r\n"
+            + "Resets Dec 2 at 2pm (Europe/Stockholm)"
             + "\u{1b}[2;7H7\u{1b}[3;17H1:59pm (Europe/Stockholm)\u{1b}[K"
         let snap = try ClaudeStatusProbe.parse(text: text)
         #expect(snap.weeklyPercentLeft == 53)

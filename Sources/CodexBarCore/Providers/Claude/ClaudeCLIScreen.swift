@@ -25,7 +25,12 @@ struct ClaudeCLIScreen {
             guard let match, let range = Range(match.range, in: text) else { return }
             let token = text[range]
             if token.hasPrefix("\u{1b}[") {
-                if screen.applyCSI(token.dropFirst(2)) { replay = true }
+                // Jones: only cursor positioning marks a redrawn screen. An erase in an otherwise plain report
+                // (one with bare CR row delimiters) cannot reach earlier rows, so it must not turn those CRs
+                // into overwrites.
+                if screen.applyCSI(token.dropFirst(2)), let command = token.last, "ABCDGHf".contains(command) {
+                    replay = true
+                }
             } else if !token.hasPrefix("\u{1b}") {
                 if !replay {
                     plain.append(contentsOf: token)
