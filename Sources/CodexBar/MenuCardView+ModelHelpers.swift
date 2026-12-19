@@ -709,6 +709,7 @@ extension UsageMenuCardView.Model {
         {
             visibleRateWindows.removeAll(where: Self.isClaudeDailyRoutinesRateWindow)
         }
+        visibleRateWindows.removeAll { Self.isAntigravityWeeklyPool($0, provider: input.provider) }
         return visibleRateWindows.map { namedWindow in
             let paceDetail = Self.extraRateWindowPaceDetail(
                 provider: input.provider,
@@ -810,5 +811,25 @@ extension UsageMenuCardView.Model {
         default:
             return nil
         }
+    }
+
+    static func antigravityWeeklyPoolDetail(input: Input) -> String? {
+        guard let pool = input.snapshot?.extraRateWindows?.first(where: {
+            Self.isAntigravityWeeklyPool($0, provider: input.provider)
+        }) else { return nil }
+
+        let usage = UsageFormatter.usageLine(
+            remaining: pool.window.remainingPercent,
+            used: pool.window.usedPercent,
+            showUsed: input.usageBarsShowUsed)
+        let detail = "Claude/GPT: \(usage)"
+        guard let reset = pool.window.resetsAt else { return detail }
+        let date = reset.formatted(.dateTime.month(.abbreviated).day().locale(codexBarLocalizedLocale()))
+        return "\(detail) · \(L("Resets %@", date))"
+    }
+
+    private static func isAntigravityWeeklyPool(_ window: NamedRateWindow, provider: UsageProvider) -> Bool {
+        // Provider-specific by design: this quota is rendered as detail under the Gemini Weekly bar.
+        provider == .antigravity && window.id == "3p-weekly"
     }
 }

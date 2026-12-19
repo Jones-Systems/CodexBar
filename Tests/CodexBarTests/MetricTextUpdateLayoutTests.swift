@@ -53,6 +53,31 @@ struct MetricTextUpdateLayoutTests {
     }
 
     @Test
+    func `Antigravity reset date updates in the same Weekly detail row at menu width`() throws {
+        let absent = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: nil)
+        let initial = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: 0, thirdPartyReset: nil)
+        let updated = try UsageMenuCardLayoutTests.antigravityModel()
+        #expect(initial.hasCompatibleTrackedLayout(with: updated))
+
+        let width: CGFloat = 296
+        let withoutDetail = try Self.render(model: absent, layoutModel: absent, width: width)
+        let before = try Self.render(model: initial, layoutModel: initial, width: width)
+        let live = try Self.render(model: updated, layoutModel: initial, width: width)
+        let reopened = try Self.render(model: updated, layoutModel: updated, width: width)
+        try Self.export(reopened, name: "antigravity-weekly-detail")
+
+        let detail = try #require(updated.metrics.first { $0.id == "secondary" }?.detailText)
+        let ideal = NSHostingController(rootView: Text(detail).font(.footnote).fixedSize())
+            .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+        #expect(ideal.width < width - 2 * UsageMenuCardLayout.horizontalPadding)
+        #expect(withoutDetail.size.height < before.size.height)
+        #expect(live.size == before.size)
+        #expect(live.size == reopened.size)
+        #expect(live.pixels != before.pixels)
+        #expect(live.pixels == reopened.pixels)
+    }
+
+    @Test
     func `live forecast that exceeds the reserved lines keeps the open card height`() throws {
         let initial = Self.model(kind: .pace, text: TextKind.pace.initialText)
         let updated = Self.model(
