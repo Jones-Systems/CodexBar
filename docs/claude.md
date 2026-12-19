@@ -209,6 +209,9 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 ## CLI PTY (fallback)
 - Runs `claude` in a PTY session (`ClaudeCLISession`).
 - Default behavior: exit after each probe; Debug → "Keep CLI sessions alive" keeps it running between probes.
+- When launched through the bundled `CodexBarClaudeWatchdog`, the Claude child is created in its own process group
+  atomically at spawn. Watchdog teardown signals only that child group (never the caller's group) and an orphaned
+  watchdog exits with the child's own status.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
   deep-link URL handler registration during headless probes.
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated

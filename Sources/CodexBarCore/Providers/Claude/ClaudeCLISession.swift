@@ -459,7 +459,9 @@ actor ClaudeCLISession {
         let disableWatchdog = sessionIdentity.environment["CODEXBAR_DISABLE_CLAUDE_WATCHDOG"] == "1"
         if !disableWatchdog,
            resolvedURL.lastPathComponent == "claude",
-           let watchdog = TTYCommandRunner.locateBundledHelper("CodexBarClaudeWatchdog")
+           let watchdog = TTYCommandRunner.locateBundledHelper(
+               "CodexBarClaudeWatchdog",
+               environment: sessionIdentity.environment)
         {
             proc.executableURL = URL(fileURLWithPath: watchdog)
             proc.arguments = ["--", binary] + claudeArguments
