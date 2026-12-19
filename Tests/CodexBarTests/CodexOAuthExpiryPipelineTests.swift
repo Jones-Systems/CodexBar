@@ -4,6 +4,373 @@ import Testing
 
 @Suite(CodexCredentialFixtures())
 struct CodexOAuthExpiryPipelineTests {
+    private typealias Reader = @Sendable (CodexCredentialFileAccess.Operation, URL) throws -> Data
+
+    // MARK: - Native credential publication races (upstream #4088)
+
+    @Test(arguments: ["missing", "partial", "incomplete", "expired", "near-expiry"])
+    func `OAuth fetch retries an owner publication in progress`(publication: String) async throws {
+        let fresh = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let stale = try Self.fixture(
+            expiration: publication == "near-expiry" ? Int64(Date().timeIntervalSince1970 + 120) : 1,
+            lastRefresh: "2000-01-01T00:00:00Z")
+        let reads = LockIsolated(0)
+        let transport = ProviderHTTPTransportStub { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(fresh.token)")
+            #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-workspace")
+            return try Self.response(request, body: Self.usageBody)
+        }
+        let reader: Reader = { operation, url in
+            guard case .read = operation else { return Data(url.resolvingSymlinksInPath().path.utf8) }
+            let attempt = reads.value + 1
+            reads.setValue(attempt)
+            guard attempt == 1 else { return fresh.data }
+            switch publication {
+            case "missing": throw CocoaError(.fileReadNoSuchFile)
+            case "partial": return Data(#"{"tokens":"#.utf8)
+            case "incomplete": return Data(#"{"tokens":{}}"#.utf8)
+            default: return stale.data
+            }
+        }
+        let result = try await CodexCredentialFileAccess.$testIO.withValue(reader) {
+            try await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+                try await CodexOAuthFetchStrategy().fetch(Self.context(mode: .oauth, managed: true, home: fresh.home))
+            }
+        }
+        #expect(result.usage.primary?.usedPercent == 22)
+        #expect(reads.value == 2)
+        #expect(await transport.requests().count == 1)
+        try fresh.expectUnchanged()
+    }
+
+    @Test
+    func `OAuth availability retries a partial credential publication`() async throws {
+        let fresh = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let reads = LockIsolated(0)
+        let reader: Reader = { operation, url in
+            guard case .read = operation else { return Data(url.resolvingSymlinksInPath().path.utf8) }
+            reads.setValue(reads.value + 1)
+            return reads.value == 1 ? Data("{".utf8) : fresh.data
+        }
+        let available = await CodexCredentialFileAccess.$testIO.withValue(reader) {
+            await CodexOAuthFetchStrategy().isAvailable(Self.context(mode: .auto, managed: true, home: fresh.home))
+        }
+        #expect(available)
+        #expect(reads.value == 2)
+    }
+
+    @Test(arguments: ["missing", "partial", "incomplete", "expired", "unreadable"])
+    func `OAuth read retries are bounded and preserve the final error`(failure: String) async throws {
+        let stale = try Self.fixture(expiration: 1, lastRefresh: "2000-01-01T00:00:00Z")
+        let reads = LockIsolated(0)
+        let transport = ProviderHTTPTransportStub { _ in
+            Issue.record("Unusable credentials must never reach HTTP")
+            throw URLError(.cancelled)
+        }
+        let reader: Reader = { operation, url in
+            guard case .read = operation else { return Data(url.resolvingSymlinksInPath().path.utf8) }
+            reads.setValue(reads.value + 1)
+            switch failure {
+            case "missing": throw CocoaError(.fileReadNoSuchFile)
+            case "unreadable": throw CocoaError(.fileReadNoPermission)
+            case "partial": return Data("{".utf8)
+            case "incomplete": return Data(#"{"tokens":{}}"#.utf8)
+            default: return stale.data
+            }
+        }
+        await CodexCredentialFileAccess.$testIO.withValue(reader) {
+            await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+                do {
+                    _ = try await CodexOAuthFetchStrategy().fetch(
+                        Self.context(mode: .oauth, managed: true, home: stale.home))
+                    Issue.record("Expected a credential error")
+                } catch let error as CodexOAuthCredentialsError {
+                    switch (failure, error) {
+                    case ("missing", .notFound), ("partial", .decodeFailed), ("incomplete", .missingTokens),
+                         ("expired", .nativeRefreshRequired), ("unreadable", .unreadable): break
+                    default: Issue.record("The final credential failure was misclassified")
+                    }
+                } catch {
+                    Issue.record("Unexpected error type")
+                }
+            }
+        }
+        #expect(reads.value == 3)
+        #expect(await transport.requests().isEmpty)
+        try stale.expectUnchanged()
+    }
+
+    @Test
+    func `cancelled OAuth fetch does not read credentials`() async throws {
+        let fresh = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let reads = LockIsolated(0)
+        let reader: Reader = { operation, url in
+            guard case .read = operation else { return Data(url.resolvingSymlinksInPath().path.utf8) }
+            reads.setValue(reads.value + 1)
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await CodexCredentialFileAccess.$testIO.withValue(reader) {
+                do {
+                    _ = try await CodexOAuthFetchStrategy().fetch(
+                        Self.context(mode: .oauth, managed: true, home: fresh.home))
+                    return false
+                } catch is CancellationError {
+                    return true
+                } catch {
+                    return false
+                }
+            }
+        }
+        #expect(await task.value)
+        #expect(reads.value == 0)
+    }
+
+    @Test(arguments: [ProviderSourceMode.auto, .oauth])
+    func `managed refresh observes owner credential replacement on the next fetch`(
+        mode: ProviderSourceMode) async throws
+    {
+        let stale = try Self.fixture(expiration: 1, lastRefresh: "2000-01-01T00:00:00Z")
+        let fresh = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let context = Self.context(mode: mode, managed: true, home: stale.home)
+        let transport = ProviderHTTPTransportStub { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(fresh.token)")
+            #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-workspace")
+            return try Self.response(request, body: Self.usageBody)
+        }
+        await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            let outcome = await Self.pipeline.fetch(context: context, provider: .codex)
+            guard case let .failure(error) = outcome.result,
+                  case .nativeRefreshRequired = error as? CodexOAuthCredentialsError
+            else {
+                Issue.record("An expired managed credential requires owner renewal")
+                return
+            }
+        }
+        #expect(await transport.requests().isEmpty)
+
+        let authURL = stale.home.appendingPathComponent("auth.json")
+        try fresh.data.write(to: authURL, options: .atomic)
+        try await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            for _ in 0..<2 {
+                let outcome = await Self.pipeline.fetch(context: context, provider: .codex)
+                let result = try outcome.result.get()
+                #expect(result.sourceLabel == "oauth")
+                #expect(result.usage.primary?.usedPercent == 22)
+                #expect(outcome.attempts.filter(\.wasAvailable).map(\.strategyID) == ["codex.oauth"])
+            }
+        }
+        #expect(await transport.requests().count == 2)
+        #expect(try Data(contentsOf: authURL) == fresh.data)
+    }
+
+    /// Jones regression: a native CLI rotation observed as the old token, then a truncated write,
+    /// then the complete file keeps the selected fleet workspace and never redeems or writes tokens.
+    @Test
+    func `native rotation partial write then complete keeps fleet workspace scope`() async throws {
+        let stale = try Self.fixture(expiration: 1, lastRefresh: "2000-01-01T00:00:00Z")
+        let fresh = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let reads = LockIsolated(0)
+        let reader: Reader = { operation, url in
+            #expect(operation != .write)
+            guard case .read = operation else { return Data(url.resolvingSymlinksInPath().path.utf8) }
+            reads.setValue(reads.value + 1)
+            switch reads.value {
+            case 1: return stale.data
+            case 2: return fresh.data.prefix(fresh.data.count / 2)
+            default: return fresh.data
+            }
+        }
+        let transport = ProviderHTTPTransportStub { request in
+            #expect(request.url?.path == "/backend-api/wham/usage")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(fresh.token)")
+            #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-workspace")
+            return try Self.response(request, body: Self.usageBody)
+        }
+        let result = try await CodexCredentialFileAccess.$testIO.withValue(reader) {
+            try await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+                try await CodexOAuthFetchStrategy().fetch(Self.context(mode: .oauth, managed: true, home: fresh.home))
+            }
+        }
+        #expect(result.sourceLabel == "oauth")
+        #expect(result.usage.secondary?.usedPercent == 43)
+        #expect(reads.value == 3)
+        #expect(await transport.requests().count == 1)
+        try stale.expectUnchanged()
+        try fresh.expectUnchanged()
+    }
+
+    /// Jones regression: a native rotation that lands while a fleet alias refresh is already in flight
+    /// does not change that fetch's credential snapshot (usage and reset-credit enrichment share it);
+    /// the next refresh reads the rotated credentials.
+    @Test
+    func `auth change while a fleet alias refresh is in flight keeps the fetch snapshot`() async throws {
+        let original = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let rotated = try Self.fixture(expiration: 4_102_444_801, lastRefresh: "2000-01-01T00:00:00Z")
+        #expect(original.token != rotated.token)
+        let authURL = original.home.appendingPathComponent("auth.json")
+        let rotatedData = rotated.data
+        let rotationWritten = LockIsolated(false)
+        let transport = ProviderHTTPTransportStub { request in
+            #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id") == "fixture-workspace"
+                || request.value(forHTTPHeaderField: "ChatGPT-Account-ID") == "fixture-workspace")
+            if request.url?.path == "/backend-api/wham/usage", !rotationWritten.value {
+                try rotatedData.write(to: authURL, options: .atomic)
+                rotationWritten.setValue(true)
+            }
+            if request.url?.path.hasSuffix("/rate-limit-reset-credits") == true {
+                return try Self.response(request, body: #"{"credits":[],"available_count":0}"#)
+            }
+            return try Self.response(request, body: Self.usageBody)
+        }
+        let context = Self.context(mode: .auto, managed: true, home: original.home, includeCredits: true)
+        try await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            _ = try await Self.pipeline.fetch(context: context, provider: .codex).result.get()
+        }
+        let inFlight = await transport.requests()
+        #expect(rotationWritten.value)
+        #expect(inFlight.count == 2)
+        #expect(inFlight.allSatisfy {
+            $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(original.token)"
+        })
+
+        try await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            _ = try await Self.pipeline.fetch(context: context, provider: .codex).result.get()
+        }
+        let next = await Array(transport.requests().dropFirst(inFlight.count))
+        #expect(next.count == 2)
+        #expect(next.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(rotated.token)" })
+        #expect(try Data(contentsOf: authURL) == rotatedData)
+    }
+
+    // MARK: - Permission refusals (upstream #3466)
+
+    @Test(arguments: ["usage", "reset", "spend", "pat-whoami", "pat-usage"], [401, 403])
+    func `Codex endpoints distinguish authentication failures from permission denials`(
+        endpoint: String,
+        code: Int) async throws
+    {
+        let home = CodexCredentialFixtures.root
+        let env = ["CODEX_HOME": home.path]
+        let context = Self.context(mode: .auto, managed: false, home: home)
+        let transport = ProviderHTTPTransportStub { request in
+            if endpoint == "pat-usage", request.url?.path.hasSuffix("/whoami") == true {
+                return try Self.response(request, body: #"{"chatgpt_account_id":"fixture-account"}"#)
+            }
+            return try Self.response(request, code: code, body: "fixture refusal")
+        }
+        do {
+            switch endpoint {
+            case "usage":
+                _ = try await CodexOAuthUsageFetcher.fetchUsage(
+                    accessToken: "fixture-token", accountId: "fixture-account", env: env, session: transport)
+            case "reset":
+                _ = try await CodexOAuthUsageFetcher.fetchRateLimitResetCredits(
+                    accessToken: "fixture-token", accountId: "fixture-account", env: env, session: transport)
+            case "spend":
+                _ = try await CodexOAuthUsageFetcher.fetchSpendControlsMonthlyUsage(
+                    accessToken: "fixture-token", accountId: "fixture-account", env: env, session: transport)
+            default:
+                _ = try await CodexPATUsageFetcher.fetchUsage(
+                    credentials: CodexPATCredentials(token: "at-fixture"),
+                    cliVersion: "1.0.0",
+                    env: env,
+                    session: transport)
+            }
+            Issue.record("Expected a rejected response")
+        } catch let error as CodexOAuthFetchError {
+            if code == 401 {
+                guard case .unauthorized = error else {
+                    Issue.record("Expected authentication failure")
+                    return
+                }
+            } else {
+                guard case let .serverError(statusCode, body) = error else {
+                    Issue.record("A permission denial must retain its HTTP status")
+                    return
+                }
+                #expect(statusCode == 403)
+                #expect(body == "fixture refusal")
+                #expect(error.localizedDescription.contains("permission denied (HTTP 403)"))
+                #expect(!error.localizedDescription.contains("codex login"))
+            }
+            #expect(CodexOAuthFetchStrategy().shouldFallback(on: error, context: context) == (code == 401))
+            #expect(CodexPATFetchStrategy().shouldFallback(on: error, context: context) == (code == 401))
+        }
+        #expect(await transport.requests().count == (endpoint == "pat-usage" ? 2 : 1))
+    }
+
+    /// Jones regression: a selected fleet workspace refused with 403 surfaces a permission error and
+    /// never reselects credentials (no CLI recovery, no native-refresh handoff, no credential writes).
+    @Test(arguments: [ProviderSourceMode.auto, .oauth], [true, false])
+    func `selected fleet workspace permission denial is terminal and keeps credential selection`(
+        mode: ProviderSourceMode,
+        managed: Bool) async throws
+    {
+        let fixture = try Self.fixture(expiration: 4_102_444_800, lastRefresh: "2000-01-01T00:00:00Z")
+        let transport = ProviderHTTPTransportStub { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(fixture.token)")
+            #expect(request.value(forHTTPHeaderField: "ChatGPT-Account-Id")
+                == (managed ? "fixture-workspace" : "fixture-account"))
+            return try Self.response(request, code: 403, body: #"{"detail":"Unauthorized for this workspace"}"#)
+        }
+        let outcome = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            await Self.pipeline.fetch(
+                context: Self.context(mode: mode, managed: managed, home: fixture.home),
+                provider: .codex)
+        }
+        guard case let .failure(error) = outcome.result,
+              case let .serverError(statusCode, _) = error as? CodexOAuthFetchError
+        else {
+            Issue.record("A workspace permission refusal must remain the OAuth result")
+            return
+        }
+        #expect(statusCode == 403)
+        #expect(error.localizedDescription.hasPrefix("Codex API permission denied (HTTP 403)"))
+        #expect(outcome.attempts.last?.strategyID == "codex.oauth")
+        #expect(outcome.attempts.filter { $0.kind == .cli && $0.wasAvailable }.isEmpty)
+        #expect(await transport.requests().count == 1)
+        try fixture.expectUnchanged()
+    }
+
+    /// Jones regression: a PAT refused with 403 does not fall through to the OAuth token in the same
+    /// auth file, while an expired PAT (401) still may.
+    @Test(arguments: [401, 403])
+    func `PAT permission denial does not reselect OAuth credentials`(code: Int) async throws {
+        let fixture = try Self.fixture(
+            expiration: 4_102_444_800,
+            lastRefresh: "2000-01-01T00:00:00Z",
+            personalAccessToken: "at-fixture-pat")
+        let transport = ProviderHTTPTransportStub { request in
+            if request.value(forHTTPHeaderField: "Authorization") == "Bearer at-fixture-pat" {
+                return try Self.response(request, code: code, body: "fixture refusal")
+            }
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(fixture.token)")
+            return try Self.response(request, body: Self.usageBody)
+        }
+        let outcome = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            await Self.pipeline.fetch(
+                context: Self.context(mode: .auto, managed: false, home: fixture.home),
+                provider: .codex)
+        }
+        let attempted = outcome.attempts.filter(\.wasAvailable).map(\.strategyID)
+        if code == 401 {
+            #expect(try outcome.result.get().strategyID == "codex.oauth")
+            #expect(attempted == ["codex.pat", "codex.oauth"])
+        } else {
+            guard case let .failure(error) = outcome.result,
+                  case .serverError(403, _) = error as? CodexOAuthFetchError
+            else {
+                Issue.record("A PAT permission refusal must remain terminal")
+                return
+            }
+            #expect(attempted == ["codex.pat"])
+            #expect(await transport.requests().count == 1)
+        }
+        try fixture.expectUnchanged()
+    }
+
     @Test(arguments: [ProviderSourceMode.auto, .oauth], [false, true])
     func `future expiry keeps OAuth model windows and account scope despite old refresh age`(
         mode: ProviderSourceMode,
@@ -90,7 +457,8 @@ struct CodexOAuthExpiryPipelineTests {
         let outcome = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
             await Self.pipeline.fetch(context: context, provider: .codex)
         }
-        let unauthorized = failure == "401" || failure == "403"
+        // HTTP 403 is a terminal permission refusal, not an expired credential (upstream #3466).
+        let unauthorized = failure == "401"
         let expectsCLI = unauthorized && mode == .auto && !managed
         guard case let .failure(error) = outcome.result else {
             Issue.record("An expiry hint cannot authenticate a rejected token")
@@ -103,7 +471,7 @@ struct CodexOAuthExpiryPipelineTests {
             let oauthError = try #require(error as? CodexOAuthFetchError)
             switch oauthError {
             case .unauthorized: #expect(unauthorized)
-            case .serverError: #expect(failure == "500")
+            case .serverError: #expect(failure == "403" || failure == "500")
             case .invalidResponse: #expect(failure == "decode")
             case .networkError: #expect(failure == "network")
             }
@@ -231,7 +599,11 @@ struct CodexOAuthExpiryPipelineTests {
         }
     }
 
-    private static func fixture(expiration: Int64, lastRefresh: String) throws -> Fixture {
+    private static func fixture(
+        expiration: Int64,
+        lastRefresh: String,
+        personalAccessToken: String? = nil) throws -> Fixture
+    {
         let home = CodexCredentialFixtures.root.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let payload = Data(#"{"exp":\#(expiration)}"#.utf8).base64EncodedString()
@@ -239,10 +611,12 @@ struct CodexOAuthExpiryPipelineTests {
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
         let token = "fixture.\(payload).signature"
-        let data = try JSONSerialization.data(withJSONObject: [
+        var json: [String: Any] = [
             "tokens": ["access_token": token, "refresh_token": "fixture-refresh", "account_id": "fixture-account"],
             "last_refresh": lastRefresh,
-        ])
+        ]
+        if let personalAccessToken { json["personal_access_token"] = personalAccessToken }
+        let data = try JSONSerialization.data(withJSONObject: json)
         let url = home.appendingPathComponent("auth.json")
         try data.write(to: url)
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
@@ -254,13 +628,18 @@ struct CodexOAuthExpiryPipelineTests {
             fileNumber: #require(attributes[.systemFileNumber] as? NSNumber).uint64Value)
     }
 
-    private static func context(mode: ProviderSourceMode, managed: Bool, home: URL) -> ProviderFetchContext {
+    private static func context(
+        mode: ProviderSourceMode,
+        managed: Bool,
+        home: URL,
+        includeCredits: Bool = false) -> ProviderFetchContext
+    {
         let env = ["CODEX_HOME": home.path, "HOME": CodexCredentialFixtures.root.path, "PATH": ""]
         let browserDetection = BrowserDetection(cacheTTL: 0)
         return ProviderFetchContext(
             runtime: .cli,
             sourceMode: mode,
-            includeCredits: false,
+            includeCredits: includeCredits,
             webTimeout: 1,
             webDebugDumpHTML: false,
             verbose: false,
@@ -272,7 +651,8 @@ struct CodexOAuthExpiryPipelineTests {
                 managedWorkspaceAccountID: managed ? "fixture-workspace" : nil)),
             fetcher: UsageFetcher(environment: env),
             claudeFetcher: ClaudeUsageFetcher(browserDetection: browserDetection),
-            browserDetection: browserDetection)
+            browserDetection: browserDetection,
+            resolvedCLIVersion: "1.0.0")
     }
 
     private static func response(

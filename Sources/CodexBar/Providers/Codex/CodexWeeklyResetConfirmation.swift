@@ -197,7 +197,10 @@ struct CodexWeeklyResetConfirmation: Sendable {
             return .publishConfirmation
         }
 
-        guard initialWeekly.usedPercent <= Self.resetThreshold,
+        // A near-zero reading confirms a reset only when both readings report the same known plan;
+        // after a plan change drops the old baseline, a different plan cannot confirm the new one.
+        guard Self.normalizedPlan(initial) == Self.normalizedPlan(confirmation),
+              initialWeekly.usedPercent <= Self.resetThreshold,
               let initialBoundary = Self.validResetBoundary(initialWeekly, capturedAt: initial.updatedAt),
               let confirmationBoundary = Self.validResetBoundary(
                   confirmationWeekly,
@@ -397,6 +400,12 @@ struct CodexWeeklyResetConfirmation: Sendable {
         let identities = snapshots.map { CodexIdentityResolver.normalizeEmail($0.accountEmail(for: .codex)) }
         guard let first = identities.compactMap(\.self).first else { return false }
         return identities.allSatisfy { $0 == first }
+    }
+
+    /// Codex exposes the subscription tier through loginMethod; blank values are unknown plans.
+    static func normalizedPlan(_ snapshot: UsageSnapshot?) -> String? {
+        let plan = snapshot?.loginMethod(for: .codex)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return plan?.isEmpty == false ? plan : nil
     }
 
     private static func haveCompatiblePlans(_ snapshots: UsageSnapshot...) -> Bool {
