@@ -170,6 +170,7 @@ extension UsageStore {
         // PAT is not a per-visible-account credential. Fan-out would fetch the same token for
         // every row and then reject its whoami identity against other accounts.
         guard !self.shouldUseAmbientCodexPATForUsage() else { return false }
+        if CodexWeeklyResetConfirmation.followUpAccount != nil { return true }
         let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
         return self.settings.multiAccountMenuLayout == .stacked && projection.visibleAccounts.count > 1
     }
@@ -197,11 +198,15 @@ extension UsageStore {
 
     func refreshCodexVisibleAccountsForMenu(generation: UInt64? = nil) async {
         let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        // A weekly-reset follow-up refreshes only its bound row; every other row is retained unchanged.
+        let requestedAccountIDs = CodexWeeklyResetConfirmation.followUpAccount.map { Set([$0.id]) }
+        guard self.codexWeeklyResetFollowUpAdmitsRefresh(projection: projection) else { return }
         let accounts = self.limitedCodexVisibleAccounts(
-            projection.visibleAccounts,
+            projection.visibleAccounts.filter { requestedAccountIDs?.contains($0.id) ?? true },
             snapshots: self.codexAccountSnapshots,
             activeVisibleAccountID: projection.activeVisibleAccountID)
-        guard accounts.count > 1 else {
+        guard requestedAccountIDs != nil ? !accounts.isEmpty : accounts.count > 1 else {
+            if requestedAccountIDs != nil { return }
             self.codexAccountSnapshots = []
             return
         }
@@ -282,9 +287,14 @@ extension UsageStore {
             }
         }
 
-        let currentSnapshots = Self.codexAccountSnapshots(snapshots, reconciledWith: currentProjection)
-        self.codexAccountSnapshots = currentSnapshots
-        self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        let currentSnapshots = self.storeCodexVisibleAccountRefreshRows(
+            snapshots,
+            priorSnapshots: requestedAccountIDs == nil ? nil : priorSnapshots,
+            fetchedIDs: Set(accounts.map(\.id)),
+            projection: currentProjection)
+
+        // An account-scoped refresh of an inactive row owns that row, not the selected presentation.
+        if requestedAccountIDs != nil, !accounts.contains(where: \.isActive) { return }
 
         let selectionStillMatches = self.codexVisibleSelectionStillMatches(
             originalVisibleAccountID: originalVisibleAccountID,
@@ -376,7 +386,7 @@ extension UsageStore {
             originalAccount, account: currentActiveAccount)
     }
 
-    private func freshCodexVisibleAccountProjectionForAccountRefresh(
+    func freshCodexVisibleAccountProjectionForAccountRefresh(
         requireLiveManagedAuthFor accountIDs: Set<UUID> = []) -> CodexVisibleAccountProjection
     {
         // Auth files can change while account fetches are in flight, so account refreshes bypass the
