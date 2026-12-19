@@ -197,12 +197,15 @@ struct AntigravityQuotaTests {
             "FIXTURE_QUOTA": output,
         ]
 
+        let cache = AntigravityVersionCache()
         switch version {
         case "1.1.10", "not found":
-            await #expect(throws: (any Error).self) { try await AntigravityQuota.fetch(environment: environment) }
+            await #expect(throws: AntigravityQuotaError.updateCLI) {
+                try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
+            }
             #expect(try String(contentsOf: invocations, encoding: .utf8) == "--version\n")
         default:
-            let snapshot = try await AntigravityQuota.fetch(environment: environment)
+            let snapshot = try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
             #expect(snapshot.identity == nil)
             #expect(snapshot.primary?.usedPercent == 25)
             #expect(snapshot.secondary?.usedPercent == 50)
@@ -210,9 +213,13 @@ struct AntigravityQuotaTests {
             #expect(try String(contentsOf: invocations, encoding: .utf8) == "--version\n\(expected)\n")
             if direct {
                 environment["FAIL_DIRECT"] = "true"
-                await #expect(throws: (any Error).self) { try await AntigravityQuota.fetch(environment: environment) }
+                await #expect(throws: AntigravityQuotaError.commandFailed) {
+                    try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
+                }
+                // The unchanged executable's version is reused, and the failed direct command is not
+                // retried through the headless prompt route.
                 let log = try String(contentsOf: invocations, encoding: .utf8)
-                #expect(log == "--version\nusage --json\n--version\nusage --json\n")
+                #expect(log == "--version\nusage --json\nusage --json\n")
             }
         }
     }
