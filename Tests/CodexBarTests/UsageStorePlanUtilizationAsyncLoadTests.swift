@@ -15,6 +15,80 @@ import Testing
 ///   - mutation paths wait for the load before touching the dictionary so a
 ///     startup refresh cannot overwrite real disk history with empty stubs
 struct UsageStorePlanUtilizationAsyncLoadTests {
+    // Adapted from steipete/CodexBar #3775 (8971410f9).
+    @MainActor
+    @Test
+    func `retired history backfill preserves its waiting replacement`() async throws {
+        let suite = "UsageStorePlanUtilizationAsyncLoad-backfill-\(UUID().uuidString)"
+        let gate = PlanUtilizationHistoryLoadGate()
+        let historyStore = testPlanUtilizationHistoryStore(suiteName: suite)
+        let settings = testSettingsStore(suiteName: suite)
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            planUtilizationHistoryStore: historyStore,
+            startupBehavior: .testing,
+            environmentBase: [:],
+            planUtilizationHistoryLoadGateForTesting: gate)
+        defer {
+            store._test_codexPlanHistoryBackfillWillRecord = nil
+            store._cancelPlanUtilizationHistoryLoadForTesting()
+            store.cancelCodexPlanHistoryBackfill()
+        }
+        let capturedAt = Date()
+        store.snapshots[.codex] = UsageSnapshot(
+            primary: RateWindow(usedPercent: 42, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+            secondary: nil,
+            updatedAt: capturedAt)
+        let entered = PlanUtilizationHistoryLoadGate()
+        let timeout = Task {
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            entered.cancel()
+        }
+        defer { timeout.cancel() }
+        store._test_codexPlanHistoryBackfillWillRecord = { entered.open() }
+        store.scheduleCodexPlanHistoryBackfill(minimumSnapshotUpdatedAt: capturedAt)
+        guard await entered.wait() else {
+            Issue.record("History backfill did not reach recording")
+            let task = store.codexPlanHistoryBackfillTask
+            store._cancelPlanUtilizationHistoryLoadForTesting()
+            store.cancelCodexPlanHistoryBackfill()
+            await task?.value
+            return
+        }
+        // The first backfill is now blocked on the gated history load; replace it while it waits.
+        let first = try #require(store.codexPlanHistoryBackfillTask)
+        store.scheduleCodexPlanHistoryBackfill(minimumSnapshotUpdatedAt: capturedAt.addingTimeInterval(3600))
+        let replacement = try #require(store.codexPlanHistoryBackfillTask)
+        gate.open()
+        await first.value
+
+        #expect(store.codexPlanHistoryBackfillTask == replacement)
+        store.cancelCodexPlanHistoryBackfill()
+        #expect(replacement.isCancelled)
+        replacement.cancel()
+        await replacement.value
+        #expect(store.codexPlanHistoryBackfillTask == nil)
+    }
+
+    @MainActor
+    @Test
+    func `cancelled backfill clears its own handle when no snapshot arrived`() async throws {
+        let settings = testSettingsStore(suiteName: "backfill-cancel")
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        store.scheduleCodexPlanHistoryBackfill(minimumSnapshotUpdatedAt: .distantFuture)
+        let task = try #require(store.codexPlanHistoryBackfillTask)
+        task.cancel()
+        await task.value
+        #expect(store.codexPlanHistoryBackfillTask == nil)
+    }
+
     @MainActor
     @Test
     func `testing startup without an injected history store skips disk loading`() {
