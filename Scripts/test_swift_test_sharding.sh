@@ -1,11 +1,36 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEMP_DIR="$(mktemp -d "${ROOT_DIR}/.test-sharding.XXXXXX")"
+CURRENT_CASE=""
+FAILED_LINE=""
+FAILED_COMMAND=""
+# Record only failures that errexit turns into the script's exit, not expected ones under set +e.
+record_failure() {
+  if [[ $- == *e* ]]; then
+    FAILED_LINE="$1"
+    FAILED_COMMAND="$2"
+  fi
+}
+trap 'record_failure "${LINENO}" "${BASH_COMMAND}"' ERR
+report_failure() {
+  [[ -n "${FAILED_LINE}" ]] || return 0
+  printf 'Sharding self-test failed at line %s (case: %s): %s\n' \
+    "${FAILED_LINE}" "${CURRENT_CASE:-none}" "${FAILED_COMMAND}" >&2
+  [[ -n "${CURRENT_CASE}" ]] || return 0
+  local file
+  for file in "${TEMP_DIR}/${CURRENT_CASE}".* "${TEMP_DIR}/${CURRENT_CASE}"-*; do
+    [[ -f "${file}" ]] || continue
+    printf '%s\n' "--- ${file##*/} ---" >&2
+    cat -- "${file}" >&2
+  done
+}
 cleanup() {
   local status=$?
+  trap - ERR
+  [[ "${status}" -eq 0 ]] || report_failure || true
   if ! rm -rf -- "${TEMP_DIR}"; then
     printf 'Failed to remove sharding-test scratch: %s\n' "${TEMP_DIR}" >&2
     [[ "${status}" -ne 0 ]] || status=1
@@ -89,8 +114,9 @@ case "${FAKE_SWIFT_MODE:-success}" in
     fi
     ;;
   group_timeout)
+    # The watchdog ends this sleep; only the batched case sets a duration it must outlast.
     if [[ "${is_group}" == "1" ]]; then
-      sleep 2
+      sleep "${FAKE_SWIFT_GROUP_SECONDS:-60}"
     fi
     ;;
   singleton_timeout)
@@ -104,7 +130,7 @@ case "${FAKE_SWIFT_MODE:-success}" in
       if [[ "${attempt}" == "1" ]]; then
         exit 1
       fi
-      sleep 2
+      sleep 60
     fi
     ;;
 esac
@@ -112,6 +138,7 @@ EOF
 
 reset_case() {
   local name="$1"
+  CURRENT_CASE="${name}"
   export FAKE_SWIFT_LOG="${TEMP_DIR}/${name}-swift.log"
   export FAKE_SWIFT_STATE="${TEMP_DIR}/${name}-state"
   export GITHUB_STEP_SUMMARY="${TEMP_DIR}/${name}-summary.md"
@@ -241,19 +268,21 @@ for shard in 0 1; do
     --list-only > "${TEMP_DIR}/unbatched-list-${shard}.log" 2>/dev/null
   diff -u "${TEMP_DIR}/unbatched-list-${shard}.log" "${TEMP_DIR}/batched-list-${shard}.log"
 done
-# The watchdog scales with the groups sharing a process: 3 x 1 s outlasts the 2 s fake group.
+# The watchdog scales with the groups sharing a process: a 4 s fake process would outlast one
+# 3 s group watchdog, but 3 x 3 s leaves 5 s of headroom for a loaded runner.
 reset_case batched-timeout
 export FAKE_SWIFT_MODE=group_timeout
-run_harness --group-size 2 --groups-per-process 3 --limit-groups 3 --timeout 1 > "${TEMP_DIR}/batched-timeout.log"
+FAKE_SWIFT_GROUP_SECONDS=4 \
+  run_harness --group-size 2 --groups-per-process 3 --limit-groups 3 --timeout 3 > "${TEMP_DIR}/batched-timeout.log"
 grep -Fq '| Timed out groups | `0` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Selected test processes | `1` |' "${GITHUB_STEP_SUMMARY}"
 export FAKE_SWIFT_MODE=success
 set +e
-run_harness --group-size 2 --groups-per-process 0 --timeout 10 > "${TEMP_DIR}/batched-invalid.log" 2>&1
+run_harness --group-size 2 --groups-per-process 0 --timeout 10 > "${TEMP_DIR}/batched-timeout-invalid.log" 2>&1
 batched_invalid_status=$?
 set -e
 [[ "${batched_invalid_status}" -eq 2 ]]
-grep -Fq -- "--groups-per-process must be positive" "${TEMP_DIR}/batched-invalid.log"
+grep -Fq -- "--groups-per-process must be positive" "${TEMP_DIR}/batched-timeout-invalid.log"
 
 reset_case shard-list-0
 run_harness --group-size 4 --timeout 10 --shard-index 0 --shard-count 2 --list-only \
@@ -290,7 +319,8 @@ done
 
 reset_case group-timeout
 export FAKE_SWIFT_MODE=group_timeout
-run_harness --group-size 4 --limit-groups 1 --timeout 1 > "${TEMP_DIR}/group-timeout.log"
+# Each isolated retry must finish within the per-selection watchdog, so leave loaded-runner headroom.
+run_harness --group-size 4 --limit-groups 1 --timeout 3 > "${TEMP_DIR}/group-timeout.log"
 grep -Fq "timed out; retrying selections one at a time" "${TEMP_DIR}/group-timeout.log"
 grep -Fq '| Timed out groups | `1` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Recovered groups | `1` |' "${GITHUB_STEP_SUMMARY}"
@@ -309,7 +339,7 @@ grep -Fq '| Isolated selection retries | `0` |' "${GITHUB_STEP_SUMMARY}"
 
 reset_case retry-timeout
 export FAKE_SWIFT_MODE=group_fail_then_timeout
-run_harness --group-size 4 --limit-groups 1 --timeout 1 > "${TEMP_DIR}/retry-timeout.log"
+run_harness --group-size 4 --limit-groups 1 --timeout 3 > "${TEMP_DIR}/retry-timeout.log"
 grep -Fq '| Full-group retries | `1` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Timed out groups | `1` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Recovered groups | `1` |' "${GITHUB_STEP_SUMMARY}"
@@ -318,7 +348,7 @@ grep -Fq '| Isolated selection retries | `4` |' "${GITHUB_STEP_SUMMARY}"
 reset_case repeated-failure
 export FAKE_SWIFT_MODE=group_always_fail
 set +e
-run_harness --group-size 4 --limit-groups 1 --timeout 10 > "${TEMP_DIR}/failure.log" 2>&1
+run_harness --group-size 4 --limit-groups 1 --timeout 10 > "${TEMP_DIR}/repeated-failure.log" 2>&1
 failure_status=$?
 set -e
 [[ "${failure_status}" -eq 1 ]]
@@ -335,7 +365,8 @@ set -e
 grep -Fq "test-list stdout marker" "${TEMP_DIR}/list-failure.log"
 grep -Fq "test-list stderr marker" "${TEMP_DIR}/list-failure.log"
 [[ "$(wc -l < "${FAKE_SWIFT_LOG}")" -eq 2 ]]
-grep -Eq -- '- Discovery seconds: 0\.[1-9]' "${TEMP_DIR}/list-failure.log"
+# The fake list sleeps 0.25 s; require that floor without capping a loaded runner's overhead.
+grep -Eq -- '- Discovery seconds: ([1-9][0-9]*\.[0-9]|0\.[1-9])' "${TEMP_DIR}/list-failure.log"
 grep -Fq '| Discovered selections | `0` |' "${GITHUB_STEP_SUMMARY}"
 
 reset_case sparkle-recovery
@@ -355,6 +386,7 @@ run_harness --group-size 1 --limit-groups 1 --timeout 10 > "${TEMP_DIR}/sparkle-
 grep -Fq "Recovered SwiftPM Sparkle test runtime; retrying discovery once." \
   "${TEMP_DIR}/sparkle-recovery.stderr"
 unset FAKE_SWIFT_BIN_PATH
+CURRENT_CASE=""
 
 python3 -B "${ROOT_DIR}/Scripts/test_swift_test_evidence.py"
 python3 -B "${ROOT_DIR}/Scripts/test_ci_shard_weights.py"
@@ -384,7 +416,7 @@ PY
 
 echo "Swift test sharding tests passed."
 
-reset_case build_failure
+reset_case build-failure
 export FAKE_SWIFT_MODE=build_fail
 set +e
 run_harness --group-size 4 --timeout 10 > "${TEMP_DIR}/build-failure.log" 2>&1
