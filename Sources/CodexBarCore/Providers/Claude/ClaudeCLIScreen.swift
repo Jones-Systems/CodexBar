@@ -22,8 +22,9 @@ struct ClaudeCLIScreen {
         let pattern = #"\u001B(?:\[[0-?]*[ -/]*[@-~]?|\][\s\S]*?(?:\u0007|\u001B\\|$)|.)|[^\u001B]+"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return "" }
         regex.enumerateMatches(in: text, range: NSRange(text.startIndex..., in: text)) { match, _, _ in
-            guard let match, let range = Range(match.range, in: text) else { return }
-            let token = text[range]
+            // Read by UTF-16 offset: on Linux `Range(_:in:)` is nil when a token boundary splits a grapheme, such as
+            // an SGR sequence followed by a combining mark, which would silently drop that token.
+            guard let match, let token = TextParsing.matchedText(match.range, in: text) else { return }
             if token.hasPrefix("\u{1b}[") {
                 // Jones: only cursor positioning marks a redrawn screen. An erase in an otherwise plain report
                 // (one with bare CR row delimiters) cannot reach earlier rows, so it must not turn those CRs
