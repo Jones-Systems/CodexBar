@@ -105,19 +105,6 @@ struct MenuCardHeightFingerprintTests {
     }
 
     @Test
-    @MainActor
-    func `Antigravity fingerprints Weekly detail presence and preserves fixed height when the date appears`() throws {
-        let absent = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: nil)
-        let withoutDate = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: 0, thirdPartyReset: nil)
-        let withDate = try UsageMenuCardLayoutTests.antigravityModel()
-
-        #expect(absent.heightFingerprint(section: "usage") != withoutDate.heightFingerprint(section: "usage"))
-        #expect(withoutDate.heightFingerprint(section: "usage") == withDate.heightFingerprint(section: "usage"))
-        #expect(!absent.hasCompatibleTrackedLayout(with: withoutDate))
-        #expect(withoutDate.hasCompatibleTrackedLayout(with: withDate))
-    }
-
-    @Test
     func `height fingerprint tracks wrapping metric text content`() {
         let bare = Self.model(statusText: nil).heightFingerprint(section: "card")
         let withReset = Self.model(statusText: nil, resetText: "Resets in 2h").heightFingerprint(section: "card")
