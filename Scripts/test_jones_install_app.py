@@ -258,6 +258,11 @@ class InstallerTests(unittest.TestCase):
     def old(self, build="135", legacy=True):
         return make_bundle(self.target, build, legacy)
 
+    def local_origin_upgrade(self):
+        self.old(build="135.3749", legacy=False)
+        change_plist(self.target, JonesSourceRevision="b" * 40, JonesBuildOrigin="local", JonesBuildRun="")
+        self.bundle = self.newer_archive("135.3758")
+
     def run_install(self, preflight=False):
         return installer.execute(self.args(preflight), self.ops)
 
@@ -270,6 +275,7 @@ class InstallerTests(unittest.TestCase):
     def newer_archive(self, build):
         source = make_bundle(self.root / ("build-" + build) / "CodexBar.app", build)
         zip_bundle(source, self.archive)
+        return source
 
     def assert_error(self, code, action):
         with self.assertRaises(installer.InstallError) as captured:
@@ -321,6 +327,29 @@ class InstallerTests(unittest.TestCase):
             change_plist(self.bundle, JonesUpdateChannel="stable")
             self.repack()
             self.assert_error("migration_held", lambda: self.run_install(preflight=True))
+
+    def test_installed_developer_id_bundle_cannot_use_local_origin(self):
+        self.production_fixture()
+        shutil.copytree(self.bundle, self.target)
+        self.ops.signing_mode = "developer-id"
+        args = self.args(preflight=True, extra=["--signing-mode", "developer-id"])
+        with patch.object(self.ops, "verify_signature", side_effect=lambda bundle, identifier:
+                          ("c" * 40, installer._SIGNING_MODULE.entitlements(identifier))):
+            self.assert_error("not_newer", lambda: installer.execute(args, self.ops))
+            change_plist(self.target, JonesBuildOrigin="local", JonesBuildRun="")
+            self.assert_error("provenance", lambda: installer.execute(args, self.ops))
+        self.assertFalse(installer.State(self.target).root.exists())
+
+    def test_bootstrap_cannot_prepare_a_local_origin_archive(self):
+        self.old()
+        self.production_fixture()
+        change_plist(self.bundle, JonesBuildOrigin="local", JonesBuildRun="")
+        self.repack()
+        self.ops.signing_mode = "developer-id"
+        args = self.args(extra=["--bootstrap-prepare", "--signing-mode", "developer-id"])
+        self.assert_error("provenance", lambda: installer.execute(args, self.ops))
+        self.assertFalse(installer.State(self.target).root.exists())
+        self.assertEqual(self.ops.events, [])
 
     def bootstrap_fixture(self):
         self.old()
@@ -521,6 +550,83 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(installer.inspect_bundle(self.target, self.ops, allow_legacy=True), recorded["bundle"])
         self.assert_no_scratch()
 
+    def test_local_origin_installed_bundle_allows_preflight_and_prune_after_verify(self):
+        self.local_origin_upgrade()
+        before = installer.tree_hash(self.target)
+        preflight = self.run_install(preflight=True)
+        self.assertEqual(preflight["status"], "preflight_ok")
+        self.assertEqual(preflight["installed"]["build"], "135.3749")
+        self.assertEqual(preflight["installed"]["revision"], "b" * 40)
+        self.assertEqual(preflight["installed"]["origin"], "local")
+        self.assertEqual(preflight["installed"]["run"], "")
+        self.assertFalse(preflight["installed"]["legacy_build_135"])
+        self.assertEqual(preflight["candidate"]["build"], "135.3758")
+        self.assertEqual(preflight["candidate"]["origin"], "ci-main")
+        self.assertEqual(installer.tree_hash(self.target), before)
+        state = installer.State(self.target)
+        self.assertFalse(state.root.exists())
+
+        result = installer.execute(self.args(extra=["--prune-after-verify"]), self.ops)
+        self.assertEqual(result["status"], "installed")
+        self.assertEqual(result["running"], self.ops.row(self.target))
+        self.assertIsNone(result["previous_path"])
+        deleted = Path(result["deleted_path"])
+        self.assertEqual(deleted.parent, state.root)
+        self.assertRegex(deleted.name, installer.PREVIOUS_RE)
+        self.assertFalse(deleted.exists())
+        manifest = state.load(self.ops)
+        self.assertEqual(manifest["current"]["bundle"], preflight["candidate"])
+        self.assertIsNone(manifest["previous"])
+        self.assert_no_scratch()
+
+    def test_local_origin_previous_bundle_can_be_pruned_explicitly(self):
+        self.local_origin_upgrade()
+        old_tree = installer.tree_hash(self.target)
+        installed = self.run_install()
+        self.assertEqual(installed["status"], "installed")
+        previous = Path(installed["previous_path"])
+        self.assertEqual(installer.tree_hash(previous), old_tree)
+
+        pruned = self.prune()
+        self.assertEqual(pruned["status"], "pruned")
+        self.assertEqual(pruned["deleted_path"], str(previous))
+        self.assertEqual(pruned["deleted"]["origin"], "local")
+        self.assertEqual(pruned["deleted"]["tree_sha256"], old_tree)
+        self.assertFalse(previous.exists())
+        self.assertEqual(installer.tree_hash(self.target), installed["candidate"]["tree_sha256"])
+
+    def test_local_origin_previous_bundle_can_be_restored_explicitly(self):
+        self.local_origin_upgrade()
+        change_plist(self.target, JonesBuildRun=None, JonesUpdateChannel="stable")
+        old_tree = installer.tree_hash(self.target)
+        installed = self.run_install()
+        restored = self.restore()
+        self.assertEqual(restored["status"], "restored")
+        self.assertEqual(restored["candidate"], installed["installed"])
+        self.assertEqual(restored["candidate"]["origin"], "local")
+        self.assertIsNone(restored["candidate"]["run"])
+        self.assertEqual(restored["candidate"]["channel"], "stable")
+        self.assertEqual(installer.tree_hash(self.target), old_tree)
+        self.assertEqual(installer.tree_hash(Path(restored["previous_path"])), installed["candidate"]["tree_sha256"])
+        self.assertEqual(installer.State(self.target).load(self.ops)["current"]["bundle"], restored["candidate"])
+
+    def test_installed_local_origin_still_requires_empty_run_and_valid_revision_channel_and_seal(self):
+        self.local_origin_upgrade()
+        for changes, code in (
+                (dict(JonesBuildRun="bogus"), "provenance"),
+                (dict(JonesBuildOrigin="ci-pr"), "provenance"),
+                (dict(JonesSourceRevision="b" * 8), "provenance"),
+                (dict(JonesUpdateChannel="preview"), "provenance")):
+            with self.subTest(changes=changes):
+                change_plist(self.target, JonesBuildOrigin="local", JonesBuildRun="",
+                             JonesSourceRevision="b" * 40, JonesUpdateChannel="none")
+                change_plist(self.target, **changes)
+                self.assert_error(code, lambda: self.run_install(preflight=True))
+        change_plist(self.target, JonesUpdateChannel="none")
+        change_signature(self.target, entitlements={})
+        self.assert_error("entitlements", lambda: self.run_install(preflight=True))
+        self.assertFalse(installer.State(self.target).root.exists())
+
     def test_candidate_requires_matching_known_app_and_widget_slices(self):
         binary = self.bundle / "Contents/MacOS/CodexBar"
         for invalid in ("x86_64", "arm64 arm64", "arm64 arm64e", "arm64 x86_64", ""):
@@ -551,6 +657,17 @@ class InstallerTests(unittest.TestCase):
                 self.repack()
                 with self.assertRaises(installer.InstallError):
                     self.run_install()
+                self.assertFalse(installer.State(self.target).root.exists())
+                self.assert_no_scratch()
+
+    def test_incoming_archive_requires_canonical_provenance_even_with_local_origin_installed(self):
+        self.local_origin_upgrade()
+        for origin, run in (("local", ""), ("ci-main", None), ("ci-main", ""), ("ci-main", "bogus")):
+            with self.subTest(origin=origin, run=run):
+                change_plist(self.bundle, JonesBuildOrigin=origin, JonesBuildRun=run)
+                self.repack()
+                self.assert_error("provenance", lambda: self.run_install(preflight=True))
+                self.assert_error("provenance", self.run_install)
                 self.assertFalse(installer.State(self.target).root.exists())
                 self.assert_no_scratch()
 
