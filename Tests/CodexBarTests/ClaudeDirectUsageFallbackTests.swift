@@ -31,6 +31,21 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(environment["ANTHROPIC_API_KEY"] == nil)
     }
 
+    @Test
+    func `claude probes use the classic renderer without changing the selected profile`() {
+        let environment = ClaudeCLISession.launchEnvironment(baseEnv: [
+            "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN": "0",
+            "CLAUDE_CODE_NO_FLICKER": "1",
+            "CLAUDE_CONFIG_DIR": "/synthetic/claude-profile",
+            "CLAUDE_CLI_PATH": "/synthetic/bin/claude-wrapper",
+        ])
+
+        #expect(environment["CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"] == "1")
+        #expect(environment["CLAUDE_CONFIG_DIR"] == "/synthetic/claude-profile")
+        #expect(environment["CLAUDE_CLI_PATH"] == "/synthetic/bin/claude-wrapper")
+        #expect(ClaudeCLISession.launchArguments(sessionID: UUID()).contains("--strict-mcp-config"))
+    }
+
     @Test(arguments: [false, true])
     func `cli source falls back to direct usage when pty usage fails to load`(returnsQuota: Bool) async throws {
         let cliLogURL = TestFixtureScratch.root

@@ -439,7 +439,12 @@ actor ClaudeCLISession {
 
         var primaryFD: Int32 = -1
         var secondaryFD: Int32 = -1
-        var win = winsize(ws_row: 50, ws_col: 160, ws_xpixel: 0, ws_ypixel: 0)
+        // The PTY and the parser's replay screen share one geometry, so a tall inline /usage panel stays on screen.
+        var win = winsize(
+            ws_row: UInt16(ClaudeCLIScreen.rows),
+            ws_col: UInt16(ClaudeCLIScreen.columns),
+            ws_xpixel: 0,
+            ws_ypixel: 0)
         guard openpty(&primaryFD, &secondaryFD, nil, nil, &win) == 0 else {
             Self.log.warning("Claude CLI PTY openpty failed")
             throw SessionError.launchFailed("openpty failed")
@@ -594,6 +599,9 @@ actor ClaudeCLISession {
         var env = self.scrubbedClaudeEnvironment(from: TTYCommandRunner.enrichedEnvironment(baseEnv: baseEnv))
         // Passive status and auth probes must not mutate or update the user's Claude CLI installation.
         env["DISABLE_AUTOUPDATER"] = "1"
+        // The fullscreen renderer diffs /usage against a startup screen the capture has dropped, losing unchanged
+        // cells such as "Current week (all models)". This overrides CLAUDE_CODE_NO_FLICKER and the `tui` setting.
+        env["CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"] = "1"
         return env
     }
 

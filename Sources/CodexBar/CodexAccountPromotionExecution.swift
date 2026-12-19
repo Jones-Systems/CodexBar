@@ -18,15 +18,18 @@ struct CodexDisplacedLivePreservationExecutor {
     // JONES(fleet-system-promotion): preservation cannot write or remove canonical fleet homes.
     private let protectedHomes: [URL]
     private let fileManager: FileManager
+    private let homeRetention: JonesManagedCodexHomeRetention
 
     init(
         store: any ManagedCodexAccountStoring,
         homeFactory: any ManagedCodexHomeProducing,
         authMaterialReader: any CodexAuthMaterialReading = DefaultCodexAuthMaterialReader(),
         fileManager: FileManager = .default,
-        protectedHomes: [URL] = [])
+        protectedHomes: [URL] = [],
+        homeRetention: JonesManagedCodexHomeRetention = JonesManagedCodexHomeRetention())
     {
         self.protectedHomes = protectedHomes
+        self.homeRetention = homeRetention
         self.store = store
         self.homeFactory = homeFactory
         self.authMaterialReader = authMaterialReader
@@ -123,12 +126,9 @@ struct CodexDisplacedLivePreservationExecutor {
                     updatedAt: now,
                     lastAuthenticatedAt: now),
                 homeURL: importedHomeURL)
-        } catch let error as CodexAccountPromotionError {
-            try? self.removeManagedHomeIfSafe(importedHomeURL)
-            throw error
         } catch {
             try? self.removeManagedHomeIfSafe(importedHomeURL)
-            throw CodexAccountPromotionError.displacedLiveImportFailed
+            throw error as? CodexAccountPromotionError ?? .displacedLiveImportFailed
         }
     }
 
@@ -145,12 +145,9 @@ struct CodexDisplacedLivePreservationExecutor {
             return try self.resolveImportedAccountAfterCommit(
                 importedAccount,
                 excludingTargetID: excludingTargetID)
-        } catch let error as CodexAccountPromotionError {
-            try? self.removeManagedHomeIfSafe(importedAccount.homeURL)
-            throw error
         } catch {
             try? self.removeManagedHomeIfSafe(importedAccount.homeURL)
-            throw CodexAccountPromotionError.managedStoreCommitFailed
+            throw error as? CodexAccountPromotionError ?? .managedStoreCommitFailed
         }
     }
 
@@ -165,14 +162,25 @@ struct CodexDisplacedLivePreservationExecutor {
                 displacedLiveDisposition: .imported(managedAccountID: importedAccount.account.id))
         }
 
-        guard let existingManagedAccount = self.repairDestination(
-            in: persistedManagedAccounts,
-            for: importedAccount.account,
-            excludingTargetID: excludingTargetID)
+        let candidates = ManagedCodexAccountSet(
+            version: persistedManagedAccounts.version,
+            accounts: persistedManagedAccounts.accounts.filter { $0.id != excludingTargetID })
+        guard let existingManagedAccount = candidates.account(
+            email: importedAccount.account.email,
+            providerAccountID: importedAccount.account.effectiveWorkspaceAccountID)
         else {
             throw CodexAccountPromotionError.managedStoreCommitFailed
         }
-        try self.validateRepairDestination(existingManagedAccount, for: importedAccount.account)
+        let existingHomeURL = URL(fileURLWithPath: existingManagedAccount.managedHomePath, isDirectory: true)
+        try JonesCodexFleetPromotionAdmission.requireUnprotectedHome(
+            existingHomeURL, protectedHomes: self.protectedHomes)
+        try self.validateDestinationAuth(
+            homeURL: existingHomeURL,
+            identity: CodexIdentityResolver.resolve(
+                accountId: importedAccount.account.providerAccountID,
+                email: importedAccount.account.email),
+            email: importedAccount.account.email,
+            allowsUnreadable: true)
 
         let repairedManagedAccount = ManagedCodexAccount(
             id: existingManagedAccount.id,
@@ -185,69 +193,21 @@ struct CodexDisplacedLivePreservationExecutor {
             createdAt: existingManagedAccount.createdAt,
             updatedAt: importedAccount.account.updatedAt,
             lastAuthenticatedAt: importedAccount.account.lastAuthenticatedAt)
+        let repairedAccounts = persistedManagedAccounts.accounts.map { account in
+            account.id == existingManagedAccount.id ? repairedManagedAccount : account
+        }
         try self.store.storeAccounts(ManagedCodexAccountSet(
             version: persistedManagedAccounts.version,
-            accounts: persistedManagedAccounts.accounts.map { account in
-                guard account.id == existingManagedAccount.id else { return account }
-                return repairedManagedAccount
-            }))
-        if existingManagedAccount.managedHomePath != importedAccount.homeURL.path {
-            try? self.removeManagedHomeIfSafe(
-                URL(fileURLWithPath: existingManagedAccount.managedHomePath, isDirectory: true))
+            accounts: repairedAccounts))
+        // Another saved record, fleet alias, profile, or System home can still reference the replaced home.
+        if existingManagedAccount.managedHomePath != importedAccount.homeURL.path,
+           self.homeRetention.retains(existingHomeURL, remainingAccounts: repairedAccounts) == false
+        {
+            try? self.removeManagedHomeIfSafe(existingHomeURL)
         }
 
         return CodexDisplacedLivePreservationExecutionResult(
             displacedLiveDisposition: .alreadyManaged(managedAccountID: existingManagedAccount.id))
-    }
-
-    private func validateRepairDestination(
-        _ existingManagedAccount: ManagedCodexAccount,
-        for importedAccount: ManagedCodexAccount) throws
-    {
-        try JonesCodexFleetPromotionAdmission.requireUnprotectedHome(
-            URL(fileURLWithPath: existingManagedAccount.managedHomePath, isDirectory: true),
-            protectedHomes: self.protectedHomes)
-        guard let providerAccountID = importedAccount.providerAccountID else { return }
-        let homeURL = URL(fileURLWithPath: existingManagedAccount.managedHomePath, isDirectory: true)
-        guard let authData = try? self.authMaterialReader.readAuthData(homeURL: homeURL),
-              (try? CodexOAuthCredentialsStore.parse(data: authData)) != nil,
-              let authIdentity = try? PreparedPromotionContextBuilder.runtimeAccount(from: authData)
-        else {
-            // Missing or unreadable auth is the repair case already accepted by the planner.
-            return
-        }
-
-        let importedIdentity = CodexIdentity.providerAccount(id: providerAccountID)
-        guard CodexIdentityMatcher.matches(
-            authIdentity.identity,
-            lhsEmail: authIdentity.email,
-            importedIdentity,
-            rhsEmail: importedAccount.email)
-        else {
-            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
-        }
-    }
-
-    private func repairDestination(
-        in persistedManagedAccounts: ManagedCodexAccountSet,
-        for importedAccount: ManagedCodexAccount,
-        excludingTargetID: UUID?) -> ManagedCodexAccount?
-    {
-        let candidates = ManagedCodexAccountSet(
-            version: persistedManagedAccounts.version,
-            accounts: persistedManagedAccounts.accounts.filter { $0.id != excludingTargetID })
-        if let workspaceAccountID = importedAccount.effectiveWorkspaceAccountID {
-            return candidates.account(
-                email: importedAccount.email,
-                providerAccountID: workspaceAccountID)
-        }
-
-        let normalizedEmail = importedAccount.email
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        return candidates.accounts.first {
-            $0.email == normalizedEmail && $0.effectiveWorkspaceAccountID == nil
-        }
     }
 
     private func refreshExistingManagedAccount(
@@ -300,8 +260,18 @@ struct CodexDisplacedLivePreservationExecutor {
                 throw CodexAccountPromotionError.displacedLiveImportFailed
             }
 
+            try self.validateDestinationAuth(
+                homeURL: refreshedHomeURL,
+                identity: liveAuthIdentity.identity,
+                email: liveAuthIdentity.email,
+                allowsUnreadable: destination.authIdentity == nil)
             try self.fileManager.createDirectory(at: refreshedHomeURL, withIntermediateDirectories: true)
             try self.writeManagedAuthData(liveAuthMaterial.rawData, to: refreshedHomeURL)
+            // Verify the preserved bytes before publishing their fingerprint in the account store.
+            guard (try? self.authMaterialReader.readAuthData(homeURL: refreshedHomeURL)) == liveAuthMaterial.rawData
+            else {
+                throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
+            }
             try self.store.storeAccounts(ManagedCodexAccountSet(
                 version: latestManagedAccounts.version,
                 accounts: latestManagedAccounts.accounts.map { account in
@@ -313,6 +283,37 @@ struct CodexDisplacedLivePreservationExecutor {
             throw error
         } catch {
             throw CodexAccountPromotionError.managedStoreCommitFailed
+        }
+    }
+
+    /// External Codex writers do not share the shared-auth writer; validate every destination again before
+    /// replacing it. Missing auth is the accepted repair case; read failures and other identities fail closed.
+    private func validateDestinationAuth(
+        homeURL: URL,
+        identity: CodexIdentity,
+        email: String?,
+        allowsUnreadable: Bool) throws
+    {
+        let authData: Data?
+        do {
+            authData = try self.authMaterialReader.readAuthData(homeURL: homeURL)
+        } catch {
+            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
+        }
+        guard let authData else { return }
+        guard (try? CodexOAuthCredentialsStore.parse(data: authData)) != nil,
+              let authIdentity = try? PreparedPromotionContextBuilder.runtimeAccount(from: authData)
+        else {
+            if allowsUnreadable { return }
+            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
+        }
+        guard CodexIdentityMatcher.matches(
+            authIdentity.identity,
+            lhsEmail: authIdentity.email,
+            identity,
+            rhsEmail: email)
+        else {
+            throw CodexAccountPromotionError.displacedLiveManagedAccountConflict
         }
     }
 

@@ -70,6 +70,50 @@ struct JonesCodexFleetPromotionTests {
         #expect(accounts.accounts.isEmpty)
     }
 
+    // JONES(managed-home-retention): retention and preserved-copy verification leave fleet A to B to A unchanged.
+    @Test
+    func `fleet A to B to A promotion keeps sources intact and preserves each displaced login once`() async throws {
+        let fixture = try CodexAccountPromotionTestContainer(suiteName: "JonesFleet-a-b-a")
+        defer { fixture.tearDown() }
+        let alpha = try fixture.createFleetProfile(alias: "alpha", email: "alpha@example.com", accountID: "acct-alpha")
+        let beta = try fixture.createFleetProfile(alias: "beta", email: "beta@example.com", accountID: "acct-beta")
+        let alphaBytes = try Data(contentsOf: CodexAuthFingerprint.authFileURL(homePath: alpha.codexHomePath))
+        let betaBytes = try Data(contentsOf: CodexAuthFingerprint.authFileURL(homePath: beta.codexHomePath))
+        let original = try fixture.writeLiveOAuthAuthFile(email: "old@example.com", accountID: "acct-old")
+        let membership = JonesFleetMembershipFixture([alpha.codexHomePath, beta.codexHomePath])
+        let service = fixture.makeService(
+            accountScopedRefresher: ClosureCodexAccountScopedRefresher { _ in },
+            fleetHomePaths: membership.load)
+
+        var dispositions: [CodexAccountPromotionResult.DisplacedLiveDisposition] = []
+        // A to B to A, then back to B so the earlier preserved copy of A is refreshed rather than duplicated.
+        let sequence = [(alpha, alphaBytes), (beta, betaBytes), (alpha, alphaBytes), (beta, betaBytes)]
+        for (profile, expectedLive) in sequence {
+            let result = try await service.promote(target: jonesFleetTarget(profile))
+            #expect(result.outcome == .promoted)
+            #expect(try fixture.liveAuthData() == expectedLive)
+            dispositions.append(result.displacedLiveDisposition)
+        }
+
+        #expect(try Data(contentsOf: CodexAuthFingerprint.authFileURL(homePath: alpha.codexHomePath)) == alphaBytes)
+        #expect(try Data(contentsOf: CodexAuthFingerprint.authFileURL(homePath: beta.codexHomePath)) == betaBytes)
+        let accounts = try fixture.loadAccounts().accounts
+        #expect(accounts.count == 3)
+        let preserved = try #require(accounts.first { $0.email == "old@example.com" })
+        let alphaCopy = try #require(accounts.first { $0.email == "alpha@example.com" })
+        let betaCopy = try #require(accounts.first { $0.email == "beta@example.com" })
+        #expect(try fixture.managedAuthData(for: preserved) == original)
+        #expect(try fixture.managedAuthData(for: alphaCopy) == alphaBytes)
+        #expect(try fixture.managedAuthData(for: betaCopy) == betaBytes)
+        #expect(accounts.allSatisfy { ![alpha.codexHomePath, beta.codexHomePath].contains($0.managedHomePath) })
+        #expect(dispositions == [
+            .imported(managedAccountID: preserved.id),
+            .imported(managedAccountID: alphaCopy.id),
+            .imported(managedAccountID: betaCopy.id),
+            .alreadyManaged(managedAccountID: alphaCopy.id),
+        ])
+    }
+
     @Test
     func `removed or rebound membership while queued fails before credential reads`() async throws {
         for rebound in [false, true] {

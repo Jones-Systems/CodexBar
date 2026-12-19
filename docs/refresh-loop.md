@@ -22,6 +22,11 @@ read_when:
 - Optional provider-storage scans run only when “Show provider storage usage” is enabled. They are scheduled in the
   background, coalesced/throttled during automatic refreshes, and forced by manual refresh without blocking the usage
   refresh path.
+- Transient Codex OAuth transport failures preserve the same account's prior usage and widget entry, including their
+  original update time; a repeated failure surfaces its error beside the retained measurement. Classification and
+  startup connectivity retries use the transport error wrapped inside Codex's typed OAuth/refresh errors, so localized
+  messages behave consistently. Authentication failures and account switches (including managed fleet accounts)
+  still invalidate prior usage.
 
 ## Adaptive mode
 - `AdaptiveRefreshPolicy` (`Sources/CodexBar/AdaptiveRefreshPolicy.swift`) is a pure function of an `Input`

@@ -1324,7 +1324,7 @@ extension ClaudeUsageFetcher {
         return try Self.makeSnapshot(from: snap)
     }
 
-    private static func makeSnapshot(
+    static func makeSnapshot(
         from snap: ClaudeStatusSnapshot,
         now: Date = .init()) throws -> ClaudeUsageSnapshot
     {
@@ -1356,6 +1356,21 @@ extension ClaudeUsageFetcher {
             windowMinutes: Self.weeklyWindowMinutes)
 
         guard livePrimary != nil || weekly != nil || opus != nil || !snap.extraRateWindows.isEmpty else {
+            // A credits-only panel has no quota bars; show its budget like an OAuth spend-limit-only account.
+            if let spendLimit = Self.oauthSpendLimitWindow(from: snap.providerCost, extraUsage: nil) {
+                return ClaudeUsageSnapshot(
+                    primary: spendLimit,
+                    primaryWindowKind: .spendLimit,
+                    secondary: nil,
+                    opus: nil,
+                    extraRateWindows: [],
+                    providerCost: snap.providerCost,
+                    updatedAt: now,
+                    accountEmail: snap.accountEmail,
+                    accountOrganization: snap.accountOrganization,
+                    loginMethod: snap.loginMethod,
+                    rawText: snap.rawText)
+            }
             throw ClaudeUsageError.parseFailed("missing session data")
         }
 

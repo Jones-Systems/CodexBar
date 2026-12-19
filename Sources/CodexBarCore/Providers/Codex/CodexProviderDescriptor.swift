@@ -397,19 +397,49 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
     let id: String = "codex.oauth"
     let kind: ProviderFetchKind = .oauth
 
+    /// Additional reads after the first when the native owner may be mid-publication of `auth.json`.
+    static let credentialPublicationRetryCount = 2
+    static let credentialPublicationRetryDelay: Duration = .milliseconds(50)
+
     func isAvailable(_ context: ProviderFetchContext) async -> Bool {
         guard context.settings?.codex?.profileAccountTargetUnavailable != true else { return false }
-        return (try? CodexOAuthCredentialsStore.loadForUsage(
-            env: context.env,
-            allowExternalSources: context.settings?.codex?.allowExternalOAuthSources == true)) != nil
+        return await (try? Self.loadCredentials(context, rereadStaleNative: false)) != nil
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
         try CodexProfileSelectionError.requireAvailable(context)
-        let credentials = try CodexOAuthCredentialsStore.loadForUsage(
-            env: context.env,
-            allowExternalSources: context.settings?.codex?.allowExternalOAuthSources == true)
+        let credentials = try await Self.loadCredentials(context, rereadStaleNative: true)
         return try await Self.fetch(context: context, credentials: credentials)
+    }
+
+    /// Reads one credential snapshot for this fetch, absorbing a brief native publication race.
+    ///
+    /// The Codex CLI may be replacing `auth.json` (missing, partial, or incomplete bytes) or about to
+    /// publish rotated tokens while CodexBar reads it. Retries only reread the file: they never
+    /// redeem a token or write credentials, so the CLI remains the sole owner of token refresh.
+    /// After the bounded retries, the final read keeps its original error category or stale state.
+    private static func loadCredentials(
+        _ context: ProviderFetchContext,
+        rereadStaleNative: Bool) async throws -> CodexOAuthCredentials
+    {
+        var retriesRemaining = Self.credentialPublicationRetryCount
+        while true {
+            try Task.checkCancellation()
+            do {
+                let credentials = try CodexOAuthCredentialsStore.loadForUsage(
+                    env: context.env,
+                    allowExternalSources: context.settings?.codex?.allowExternalOAuthSources == true)
+                if !rereadStaleNative || credentials.source != .codexHome || !credentials.needsRefresh
+                    || retriesRemaining == 0
+                {
+                    return credentials
+                }
+            } catch {
+                guard retriesRemaining > 0 else { throw error }
+            }
+            retriesRemaining -= 1
+            try await Task.sleep(for: Self.credentialPublicationRetryDelay)
+        }
     }
 
     private static func fetch(
