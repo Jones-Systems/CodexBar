@@ -120,3 +120,64 @@ struct ClaudeResetOccurrenceTests {
         return try #require(formatter.date(from: text))
     }
 }
+
+/// Ported from upstream steipete/CodexBar 7785cc890 (#5447): Claude Code 2.1.341 appends window progress.
+struct ClaudeResetWindowProgressSuffixTests {
+    @Test
+    func `parser ignores the window progress suffix after the reset time`() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+        let now = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 3, day: 12, hour: 9, minute: 45)))
+        let weeklyReset = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 3, day: 17, hour: 8)))
+        let sessionReset = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 3, day: 12, hour: 13, minute: 30)))
+
+        #expect(ClaudeStatusProbe.parseResetDate(
+            from: "Resets Mar 17 at 8am (Europe/Paris) · day 2 of 7",
+            now: now) == weeklyReset)
+        #expect(ClaudeStatusProbe.parseResetDate(
+            from: "Resets 1:30pm (Europe/Paris) · 1h 15m of 5h",
+            now: now) == sessionReset)
+    }
+
+    @Test
+    func `status parse keeps the progress description and resolves both reset dates`() throws {
+        let sample = """
+        Current session
+        █████████████                                      26% used
+        Resets 1:30pm (Europe/Paris) · 1h 15m of 5h
+        Current week (all models)
+        ███████                                            14% used
+        Resets Mar 17 at 8am (Europe/Paris) · day 2 of 7
+        """
+        let snap = try ClaudeStatusProbe.parse(text: sample)
+        #expect(snap.primaryResetDescription == "Resets 1:30pm (Europe/Paris) · 1h 15m of 5h")
+        #expect(snap.secondaryResetDescription == "Resets Mar 17 at 8am (Europe/Paris) · day 2 of 7")
+        #expect(ClaudeStatusProbe.parseResetDate(from: snap.secondaryResetDescription) != nil)
+        #expect(ClaudeStatusProbe.parseResetDate(from: snap.primaryResetDescription) != nil)
+    }
+
+    @Test
+    func `bordered and compact reset rows still parse beside the progress suffix`() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9)))
+        let expected = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 15)))
+        for text in [
+            "Resets Dec 12 at 3pm (America/New_York)",
+            "ResetsDec12at3pm(America/New_York)",
+            "Resets Dec 12 at 3pm (America/New_York) · day 4 of 7",
+        ] {
+            #expect(ClaudeStatusProbe.parseResetDate(from: text, now: now) == expected, "\(text)")
+        }
+        let bordered = try ClaudeStatusProbe.parse(text: """
+        │ Current week (all models)                                   │
+        │ ████████                                     20% used       │
+        │ Resets Dec 12 at 3pm (America/New_York) · day 4 of 7        │
+        """)
+        #expect(bordered.secondaryResetDescription == "Resets Dec 12 at 3pm (America/New_York) · day 4 of 7")
+        #expect(ClaudeStatusProbe.parseResetDate(from: bordered.secondaryResetDescription, now: now) == expected)
+    }
+}
