@@ -214,6 +214,8 @@ struct ClaudeCLISessionTests {
             "--mcp-config",
             #"{"mcpServers":{}}"#,
             "--strict-mcp-config",
+            "--settings",
+            #"{"remoteControlAtStartup":false}"#,
             "--session-id",
             first.uuidString.lowercased(),
         ])

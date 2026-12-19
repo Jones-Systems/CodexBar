@@ -536,10 +536,15 @@ actor ClaudeCLISession {
     /// `--mcp-config` is variadic, so the boolean flag stays last to end it before any following operand.
     static let mcpIsolationArguments = ["--mcp-config", #"{"mcpServers":{}}"#, "--strict-mcp-config"]
 
+    /// Process-local settings for short-lived usage probes: opt out of Remote Control so background refreshes do not
+    /// register empty cloud/mobile sessions. Saved user settings are unchanged and managed policy still applies.
+    static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false}"#]
+
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps
         // repeated probe launches from registering a fresh empty account session every time.
-        ["--allowed-tools", ""] + self.mcpIsolationArguments + ["--session-id", sessionID.uuidString.lowercased()]
+        ["--allowed-tools", ""] + self.mcpIsolationArguments + self.probeSettingsArguments
+            + ["--session-id", sessionID.uuidString.lowercased()]
     }
 
     static func loadOrCreateProbeSessionID(
