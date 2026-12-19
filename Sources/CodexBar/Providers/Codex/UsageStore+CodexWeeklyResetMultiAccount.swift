@@ -38,6 +38,38 @@ extension UsageStore {
             weeklyResetCandidate: candidate)]
     }
 
+    /// Stores fan-out rows and schedules weekly-reset follow-ups for the fetched rows. When `priorSnapshots` is
+    /// supplied (an account-scoped follow-up), only the fetched rows are replaced and every other row is kept.
+    func storeCodexVisibleAccountRefreshRows(
+        _ fetched: [CodexAccountUsageSnapshot],
+        priorSnapshots: [CodexAccountUsageSnapshot]?,
+        fetchedIDs: Set<String>,
+        projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot]
+    {
+        let merged = priorSnapshots.map {
+            Self.codexAccountSnapshots($0, replacingFetched: fetchedIDs, with: fetched)
+        } ?? fetched
+        let currentSnapshots = Self.codexAccountSnapshots(merged, reconciledWith: projection)
+        self.codexAccountSnapshots = currentSnapshots
+        self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        for row in currentSnapshots where fetchedIDs.contains(row.id) {
+            self.scheduleCodexWeeklyResetFollowUp(for: row.account, candidate: row.weeklyResetCandidate)
+        }
+        return currentSnapshots
+    }
+
+    /// Replaces only the fetched rows of an account-scoped refresh, keeping every other row and its position.
+    static func codexAccountSnapshots(
+        _ prior: [CodexAccountUsageSnapshot],
+        replacingFetched fetchedIDs: Set<String>,
+        with fetched: [CodexAccountUsageSnapshot]) -> [CodexAccountUsageSnapshot]
+    {
+        let fetchedByID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+        var merged = prior.compactMap { row in fetchedIDs.contains(row.id) ? fetchedByID[row.id] : row }
+        merged += fetched.filter { row in !prior.contains { $0.id == row.id } }
+        return merged
+    }
+
     static func codexAccountSnapshots(
         _ snapshots: [CodexAccountUsageSnapshot],
         reconciledWith projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot]

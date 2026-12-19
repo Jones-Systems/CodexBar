@@ -56,6 +56,23 @@ Usage source picker:
 - Credits-only updates preserve pending weekly-reset evidence in memory and account-snapshot storage, including
   when published credits are cleared. Candidate admission, expiry, boundary tolerances, and account guards remain
   unchanged; preserving evidence does not make an otherwise incompatible reset eligible for publication.
+- Missing historical reset-credit inventory does not hold back a confirmed advanced weekly reset: two fresh exact
+  readings with matching positive credit inventories and compatible account and plan can publish the fresh quota,
+  credits, and update time. Both credit observations must be newer than the last trusted usage; missing, stale, or
+  inconsistent fresh inventories still withhold the reset. A known historical inventory retains its consumption
+  checks; an unchanged reset boundary still requires delayed confirmation.
+- Delayed confirmation also accepts an unused weekly window whose reset date advances with observation time:
+  both observations must report zero usage, a seven-day duration, and a reset within two minutes of a full week
+  ahead. The later reset must not move backward. Exact OAuth, account, plan, unchanged positive reset-credit
+  inventory across fresh observations (and historical inventory when present), minimum confirmation age, and
+  candidate expiry checks still apply.
+- Eligible delayed candidates receive one noninteractive, account-scoped refresh at the existing 60-second minimum.
+  The follow-up fetches only the candidate's own account row through the visible-account path (including a Jones
+  fleet profile-home alias) and retains every other row, so fleet totals and forecasts keep their full roster.
+  Repeated refreshes keep the pending work; after switching away it updates only that account's row and never the
+  newly selected account. Credential or source changes, an ambient PAT, provider disablement, and the 30-minute
+  expiry stop stale follow-ups. Failed confirmation waits for an ordinary refresh instead of an automatic retry
+  loop. The follow-up never refreshes OAuth tokens; the native Codex CLI still owns token renewal.
 - Debug logs in `codex-weekly-reset-publication` include fixed reason codes for delayed-candidate
   creation, pruning, revalidation, and account-scoped storage requests. They distinguish source/confidence,
   timing, boundary, identity/plan compatibility, and credit-inventory failures without logging account or credit
