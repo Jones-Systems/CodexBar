@@ -198,6 +198,82 @@ struct ClaudeCLISessionTests {
         ])
     }
 
+    #if canImport(Darwin)
+    /// Jones regression: the watchdog-isolated launch keeps per-profile `CLAUDE_CONFIG_DIR` identity, Jones #67
+    /// MCP isolation and the probe-local settings. Uses a fake `claude` script and the locally compiled watchdog.
+    @Test
+    func `watchdog launch keeps the profile environment and probe isolation arguments`() async throws {
+        let directory = TestFixtureScratch.root
+            .appendingPathComponent("codexbar-claude-watchdog-args-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let watchdogURL = try await ClaudeWatchdogTests.buildWatchdogExecutable(in: directory)
+        let argumentsURL = directory.appendingPathComponent("arguments.txt")
+        let configDirectory = directory.appendingPathComponent("profile-a", isDirectory: true)
+        let cliURL = directory.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        printf '%s\\n' "$@" > '\(argumentsURL.path)'
+        while IFS= read -r line; do
+          case "$line" in
+            *"/status"*)
+              printf 'Account: %s parent=%s\\n' "$CLAUDE_CONFIG_DIR" "$PPID"
+              ;;
+          esac
+        done
+        """.write(to: cliURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cliURL.path)
+
+        let environment = [
+            "PATH": "/usr/bin:/bin",
+            "HOME": directory.appendingPathComponent("home", isDirectory: true).path,
+            "CLAUDE_CONFIG_DIR": configDirectory.path,
+            "CODEXBAR_HELPER_CODEXBARCLAUDEWATCHDOG": watchdogURL.path,
+        ]
+        let session = ClaudeCLISession()
+        let output: String
+        do {
+            output = try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await session.capture(
+                    subcommand: "/status",
+                    binary: cliURL.path,
+                    timeout: 8,
+                    environment: environment,
+                    idleTimeout: nil,
+                    stopOnSubstrings: ["parent="],
+                    settleAfterStop: 0.1)
+            }
+        } catch {
+            await session.reset()
+            throw error
+        }
+        let line = try #require(output.components(separatedBy: "\n").first { $0.contains("Account: ") })
+        let parentText = try #require(line.components(separatedBy: "parent=").last)
+        let parentPID = try #require(pid_t(parentText.trimmingCharacters(in: .whitespacesAndNewlines)))
+        let parentPath = DarwinProcessEnumerator.executablePath(pid: parentPID)
+        await session.reset()
+
+        #expect(line.contains("Account: \(configDirectory.path) "))
+        #expect(parentPath == watchdogURL.resolvingSymlinksInPath().path)
+        var arguments = try String(contentsOf: argumentsURL, encoding: .utf8)
+            .components(separatedBy: "\n")
+        #expect(arguments.last?.isEmpty == true)
+        arguments.removeLast()
+        #expect(Array(arguments.dropLast()) == [
+            "--allowed-tools",
+            "",
+            "--mcp-config",
+            #"{"mcpServers":{}}"#,
+            "--strict-mcp-config",
+            "--settings",
+            #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#,
+            "--session-id",
+        ])
+        #expect(UUID(uuidString: arguments.last ?? "") != nil)
+    }
+    #endif
+
     @Test
     func `probe launch reuses one persisted session identifier`() throws {
         let directory = TestFixtureScratch.root
@@ -215,7 +291,7 @@ struct ClaudeCLISessionTests {
             #"{"mcpServers":{}}"#,
             "--strict-mcp-config",
             "--settings",
-            #"{"remoteControlAtStartup":false}"#,
+            #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#,
             "--session-id",
             first.uuidString.lowercased(),
         ])

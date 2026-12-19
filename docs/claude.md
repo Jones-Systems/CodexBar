@@ -224,9 +224,10 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 - Command flow:
   1) Start CLI with `--allowed-tools ""` (no tools) and `--mcp-config '{"mcpServers":{}}' --strict-mcp-config`
      (no MCP servers from `~/.claude.json`, project `.mcp.json`, or any other MCP configuration), followed by
-     `--settings '{"remoteControlAtStartup":false}'` so probes do not register empty Remote Control sessions in
-     claude.ai/code or the mobile app. This process-local override leaves saved settings unchanged; Claude's
-     managed-settings policy still applies.
+     `--settings '{"remoteControlAtStartup":false,"disableAllHooks":true}'` so probes do not register empty Remote
+     Control sessions in claude.ai/code or the mobile app and cannot run the user's hooks (for example SessionStart
+     commands). This process-local override leaves saved settings unchanged; Claude's managed-settings policy still
+     applies.
   2) Auto-respond to first-run prompts (trust files, workspace, telemetry).
   3) Send `/usage`, wait for rendered panel; send Enter retries if needed.
   4) Optionally send `/status` to extract identity fields.

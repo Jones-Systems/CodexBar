@@ -537,8 +537,9 @@ actor ClaudeCLISession {
     static let mcpIsolationArguments = ["--mcp-config", #"{"mcpServers":{}}"#, "--strict-mcp-config"]
 
     /// Process-local settings for short-lived usage probes: opt out of Remote Control so background refreshes do not
-    /// register empty cloud/mobile sessions. Saved user settings are unchanged and managed policy still applies.
-    static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false}"#]
+    /// register empty cloud/mobile sessions, and disable the user's hooks so polling cannot run SessionStart or other
+    /// hook commands. Saved user settings are unchanged and managed policy still applies.
+    static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#]
 
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps
