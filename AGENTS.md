@@ -61,6 +61,39 @@ through GitHub's expected-head guard, without bypass or branch deletion; verify
 the merged PR, merge parents and inclusion in canonical `main`. Preserve the
 legacy remote and use the verified canonical remote for local synchronization.
 
+After a CodexBar app change merges, the delivering agent updates the owner's local
+Jones app on this MacBook from the canonical CI build of the new `main`, never a
+laptop build (offload per the Codex-V3 laptop rule). Dispatch the `Jones app
+candidate` workflow (ID `393361424`) on canonical `main` for the merged revision,
+then verify the run, its exact source revision and artifact association, and the
+downloaded package's byte count and SHA-256 as the
+[verification capsule](docs/jones/INSTALL-AND-UPDATES.md#candidate-artifact-and-external-verification).
+Only that exact canonical-`main` dispatch is stamped `ci-main` with its run URL;
+a dispatch from any other branch stays a diagnostic `local` build the installer refuses.
+Run `Scripts/jones_install_app.sh` with `--preflight`, then the same install. It
+replaces only the identified installed Jones app (`com.jonessystems.codexbar`)
+after a normal graceful quit and preserves current preferences. Verify that the
+installed copy launched and its executable/build identity: bundle ID, source
+revision, build and signature. Only after that verification, delete every
+superseded Jones copy, including the rollback copy the installer keeps: run
+`--prune-previous` (or install with `--prune-after-verify`), then remove legacy
+ad-hoc Jones copies of the same bundle identity in `~/Applications`, such as
+`CodexBar Jones.app.previous-*` or `.CodexBar-Jones-rollback-*`, only after
+inspecting that each is a Jones bundle or Jones installer backup. After a prune,
+rollback is a canonical-main CI candidate from a reverting revision. Never prune
+or delete after `installed_launch_unverified`, a refusal, or an unknown-effect
+result; installer bootstrap-retained copies stay out of scope. Do not use broad
+process-killing wrappers. A documentation-only change needs no replacement when
+the installed app's source bytes already match the delivered code. Owner approval:
+M Jones, 2026-12-19, request `codexbar-delete-old-and-standing-rule-20261219`, T3
+thread `mcp-launch:v1:ce96a89909e0d08a5ca5ed747f2a5d101f8b5c4439349a348c09eeb50aed19b0`
+(environment `8750edf7-486b-41ac-81ce-cd50dfeb71eb`).
+
+This authorization does not include stock-app replacement, credential copying,
+account switching, live provider probes, tool installation, sudo, public signing,
+notarization or release, or propagation to other machines. Keep original trial
+limitations and native authentication boundaries intact.
+
 ### Required and advisory CI checks
 
 `changes`, `lint`, and `lint-build-test` are required on every non-draft PR.
@@ -110,19 +143,6 @@ persistence, privacy/security and relevant regression coverage. All other CLI
 coverage and external Codex/Claude executable/session paths remain normal. Product/compiler
 checks retain their required
 status above; profile selection does not change job identity or aggregation.
-
-For app changes, build the tested source with the existing local Jones identity
-(`com.jonessystems.codexbar`) and verify its bundle, architecture and signature.
-Replace only the identified installed Jones app after a normal graceful quit,
-retain its previous bundle for rollback, preserve current preferences, open the
-installed copy and verify its executable/build identity. Use the inspected
-packaging path with its automatic launch smoke skipped, then the exact app open;
-do not use broad process-killing wrappers. A documentation-only change needs no
-replacement when the installed app's source bytes already match the delivered code.
-This authorization does not include stock-app replacement, credential copying,
-account switching, live provider probes, tool installation, sudo, public signing,
-notarization or release, or propagation to other machines. Keep original trial
-limitations and native authentication boundaries intact.
 
 ## Safety and isolation
 

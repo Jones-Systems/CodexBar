@@ -29,6 +29,13 @@ Usage source picker:
 
 ### OAuth API (preferred for the app)
 - Reads OAuth tokens from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`).
+- OAuth availability and usage reads retry a missing, unreadable, or partially published credential file twice,
+  50 milliseconds apart, into owned bytes. Usage also rereads a native token due for renewal before reporting that
+  it needs refresh. Retries never redeem or write tokens; a successful retry retains the selected workspace, and
+  unchanged stale credentials still require the Codex CLI's renewal. One fetch uses one credential snapshot.
+- HTTP 401 is an authentication failure. HTTP 403 is a terminal permission refusal for the selected token or
+  workspace: it is shown as a permission error, not an expired sign-in, and never falls back to another credential
+  source or CLI recovery.
 - CodexBar never publishes refreshed native tokens into `auth.json`; when native credentials are stale,
   the explicit OAuth path delegates recovery to the Codex CLI, which owns that file. If the CLI is unavailable,
   the OAuth error is surfaced instead of mutating the shared file.
@@ -42,6 +49,10 @@ Usage source picker:
 - Suspicious weekly resets keep the last trusted usage while confirmation is pending. A successful refresh for the
   same account and workspace clears stale connectivity errors even when the reading is withheld; failed, cancelled,
   or superseded refreshes do not clear them. Cached usage, credits, and other accounts remain unchanged.
+- A fresh exact OAuth result with a changed, known plan for the same account (matching account ID, otherwise
+  email) starts a new quota baseline for that account. Previous-plan reset backfill and pending reset candidates
+  cannot hold the old plan on screen; other accounts' evidence is unaffected. A first near-zero weekly reading still
+  requires confirmation from the same plan; missing or unchanged plans retain the normal reset safeguards.
 - Credits-only updates preserve pending weekly-reset evidence in memory and account-snapshot storage, including
   when published credits are cleared. Candidate admission, expiry, boundary tolerances, and account guards remain
   unchanged; preserving evidence does not make an otherwise incompatible reset eligible for publication.
@@ -177,6 +188,8 @@ is limited, using additional rows when needed.
   - Usage windows (primary + secondary) with reset timestamps.
   - Credits snapshot (balance, hasCredits, unlimited).
   - Account identity (email + plan type) when available.
+- The plan from the fresh rate-limit response takes precedence over the account's cached plan after a subscription
+  change. A missing or blank rate-limit plan falls back to the account response; email still comes from that account.
 - App-server errors are terminal for the CLI strategy, except when Codex includes a recoverable `wham/usage` JSON body in the error text.
 - If macOS blocks or quarantines the `codex` executable, CodexBar records the launch failure and skips background CLI
   launches for 30 minutes. Use a manual refresh after reinstalling or unblocking `codex` to retry immediately.
