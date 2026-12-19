@@ -97,6 +97,26 @@ Example:
 }
 ```
 
+### Managed account preservation and reauthentication
+
+- **Reauthenticate** follows the credential source the row shows. System Account rows renew the System login, even
+  when the same account is also saved as a managed account. Managed rows renew their own private managed home.
+  Credentials are never copied between those homes, and profile-home rows cannot be reauthenticated.
+  A queued action is discarded if the row's source, saved account, or workspace changes before login starts.
+- Adding or reauthenticating an account rereads the managed-account registry after login finishes.
+  A same-email legacy row (one with no saved workspace) is kept when its saved credentials name another workspace or
+  owner, or cannot be read safely. A missing credential file keeps the earlier legacy reconciliation.
+  If keeping both rows would hide the new login, the login fails and the saved row and credentials stay unchanged.
+- Removing or replacing a managed account deletes its home only when nothing else references it.
+  References include another saved record, an Authfleet alias home, a Jones Code or configured profile home, and the
+  System Account's `CODEX_HOME`; paths are compared after resolving symlinks. Cleanup still requires the
+  managed-home safety checks.
+- System Account and fleet promotion check every selectable preservation destination before replacing it, whether
+  that destination is keyed by workspace or is a legacy email-only row. Read failures or credentials for another
+  account abort the promotion. Refreshed copies are read back before their fingerprints are saved. Every preserved
+  copy is checked again immediately before the live replacement. External writers can still race after that final
+  read.
+
 ### Same-email workspace labels
 
 Account settings, the System Account picker, and the menu switcher retain the workspace name when it is available.
