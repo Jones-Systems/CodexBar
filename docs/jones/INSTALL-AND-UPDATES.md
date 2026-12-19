@@ -12,6 +12,30 @@ It is for the separately authorized local Jones install. It is not a signed,
 notarized public distribution. PR artifacts and local builds are not eligible
 for this installer.
 
+The `Jones app candidate` workflow has no push trigger, so the owner's post-merge
+route is a manual `workflow_dispatch` of that workflow on canonical `main`.
+`Scripts/jones_candidate_artifact.py` (and the packager's
+`Scripts/jones_update_metadata.py` gate) stamp `JonesBuildOrigin=ci-main` with the
+canonical run URL as `JonesBuildRun` for a dispatch only when every one of these
+holds; otherwise the dispatch is refused or stamped as a diagnostic `local` build
+with an empty run, which the installer refuses:
+
+- canonical repository `Jones-Systems/CodexBar`, repository ID `1425008735`, in
+  the GitHub Actions environment and the event payload (not a fork);
+- `GITHUB_REF=refs/heads/main`;
+- `GITHUB_WORKFLOW_REF` is this repository's
+  `.github/workflows/jones-app-candidate.yml@refs/heads/main`;
+- `GITHUB_SHA`, `GITHUB_WORKFLOW_SHA` and the checked-out clean, full-history
+  source revision are the same commit.
+
+A dispatch on any other branch, or whose workflow file came from another
+revision, is diagnostic. The exact canonical-main push remains `ci-main` and a
+non-draft canonical PR remains `ci-pr`. `provenance.json` reports
+`distribution.canonical_main` for either canonical-main route,
+`distribution.canonical_main_push` only for the push event, and
+`distribution.diagnostic_only` for every other origin. A `ci-main` stamp is still
+only a claim inside the bundle; the capsule below is what authenticates it.
+
 Before passing an archive to the helper, the root/operator must independently
 verify canonical GitHub metadata and retain the verification capsule:
 
@@ -468,7 +492,7 @@ The existing group manifests are extended in place; no new test module is added.
 | Group | Exact invocation | Added coverage |
 | --- | --- | --- |
 | `jones-update-metadata` | `python3 -B Scripts/test_jones_update_metadata.py` | Explicit production metadata; profiles/certificate/expiry; runtime/timestamp/resources; main-only dispatch; secret-free argv and cleanup success/failure/cancellation with fake operations |
-| `jones-candidate-artifact` | `python3 -B Scripts/test_jones_candidate_artifact.py` | Explicit signing mode, production metadata, dispatch SHA/workflow binding, held channel, mode-specific architecture validation and archive-roundtrip reporting |
+| `jones-candidate-artifact` | `python3 -B Scripts/test_jones_candidate_artifact.py` | Explicit signing mode, production metadata, dispatch SHA/workflow binding, exact canonical-main candidate dispatch as `ci-main` and other dispatches as diagnostic, held channel, mode-specific architecture validation and archive-roundtrip reporting |
 | `jones-local-installer` | `python3 -B Scripts/test_jones_install_app.py` | Explicit adapter mode, legacy transition refusal before mutation, first-install preflight and held feed |
 | `jones-identity-overlay` | `bash Scripts/test_jones_identity_overlay.sh` | Production identity selection, release/identity-only mode and required profiles; retains original upstream hashes |
 | `jones-update-trust` | `bash Scripts/test.sh --filter JonesUpdateTrustPolicyTests` | Runtime production identity and channel hold; existing harness/feed trust cases |

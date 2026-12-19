@@ -38,6 +38,11 @@ enum CodexAccountHealth: Equatable {
         if normalized.contains("deactivated") {
             return .workspaceDeactivated
         }
+        // HTTP 403 is a permission refusal for the selected workspace, not an expired sign-in,
+        // even when the server's body mentions authorization.
+        if normalized.contains("permission denied (http 403)") {
+            return .unavailable
+        }
         if normalized.contains("expired") ||
             normalized.contains("revoked") ||
             normalized.contains("unauthorized") ||

@@ -49,16 +49,21 @@ extension UsageStore {
             return CodexWeeklyResetPublicationAdmission(outcome: initialOutcome, pendingCandidate: candidateForRetry)
         }
         let rawInitialSnapshot = rawInitialResult.usage.scoped(to: .codex)
-        let publicationBaseline = [previousSnapshot, missingWindowBackfillSnapshot]
+        let cachedBaseline = [previousSnapshot, missingWindowBackfillSnapshot]
             .compactMap(\.self)
             .max { $0.updatedAt < $1.updatedAt }
-        let publicationInitialOutcome = if let missingWindowBackfillSnapshot {
-            initialOutcome.replacingUsage(Self.codexBackfillingResetWindows(
-                rawInitialSnapshot,
-                from: missingWindowBackfillSnapshot))
-        } else {
-            initialOutcome
-        }
+        // A fresh exact OAuth reading with a changed, known plan for the same account starts a new quota
+        // baseline: the previous plan's windows are not evidence of a reset (or a regression) on the new one.
+        let planChanged = Self.codexVerifiedPlanChange(
+            initialResult: rawInitialResult,
+            initialSnapshot: rawInitialSnapshot,
+            planBaseline: previousSnapshot ?? missingWindowBackfillSnapshot,
+            cachedBaseline: cachedBaseline)
+        let previousSnapshot = planChanged ? nil : previousSnapshot
+        let missingWindowBackfillSnapshot = planChanged ? nil : missingWindowBackfillSnapshot
+        let publicationBaseline = planChanged ? nil : cachedBaseline
+        if planChanged { candidateForRetry = nil }
+        let publicationInitialOutcome = initialOutcome.backfillingCodexResetWindows(from: missingWindowBackfillSnapshot)
 
         if CodexConsumerProjection.sourceRateWindow(for: .weekly, snapshot: rawInitialSnapshot) == nil {
             return Self.codexMissingWeeklyAdmission(input: CodexMissingWeeklyAdmissionInput(
@@ -168,15 +173,8 @@ extension UsageStore {
             trace: confirmationTrace)
         switch confirmationDecision {
         case .publishConfirmation:
-            if let missingWindowBackfillSnapshot {
-                return CodexWeeklyResetPublicationAdmission(
-                    outcome: confirmationOutcome.replacingUsage(Self.codexBackfillingResetWindows(
-                        confirmationSnapshot,
-                        from: missingWindowBackfillSnapshot)),
-                    pendingCandidate: nil)
-            }
             return CodexWeeklyResetPublicationAdmission(
-                outcome: confirmationOutcome,
+                outcome: confirmationOutcome.backfillingCodexResetWindows(from: missingWindowBackfillSnapshot),
                 pendingCandidate: nil)
         case .preservePrevious:
             let candidate = Self.makeCodexDelayedCandidate(
@@ -298,6 +296,21 @@ extension UsageStore {
                 publicationBaseline: publicationBaseline,
                 initialSnapshot: initialSnapshot,
                 confirmationSnapshot: nil))
+    }
+
+    /// Exposed for weekly-reset admission: only a fresh, exact OAuth reading newer than every cached
+    /// baseline can establish a verified plan change for the same account.
+    nonisolated static func codexVerifiedPlanChange(
+        initialResult: ProviderFetchResult,
+        initialSnapshot: UsageSnapshot,
+        planBaseline: UsageSnapshot?,
+        cachedBaseline: UsageSnapshot?) -> Bool
+    {
+        guard let cachedBaseline,
+              self.isExactCodexOAuthResult(initialResult),
+              initialSnapshot.updatedAt > cachedBaseline.updatedAt
+        else { return false }
+        return self.codexPlanChanged(from: planBaseline, to: initialSnapshot)
     }
 
     private nonisolated static func isExactCodexOAuthResult(_ result: ProviderFetchResult) -> Bool {
