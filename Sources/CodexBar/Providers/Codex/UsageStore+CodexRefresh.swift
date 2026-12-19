@@ -24,13 +24,18 @@ extension UsageStore {
         }
 
         self.creditsRefreshTask?.cancel()
+        // The account key identifies whose credits are refreshing; the token identifies which task owns the handle.
+        // A cancelled predecessor for the same account must not clear its replacement.
+        let token = UUID()
         self.creditsRefreshTaskKey = refreshKey
+        self.creditsRefreshTaskToken = token
         self.creditsRefreshTask = Task(priority: .utility) { @MainActor [weak self] in
             guard let self else { return }
             defer {
-                if self.creditsRefreshTaskKey == refreshKey {
+                if self.creditsRefreshTaskToken == token {
                     self.creditsRefreshTask = nil
                     self.creditsRefreshTaskKey = nil
+                    self.creditsRefreshTaskToken = nil
                 }
             }
             await self.refreshCreditsIfNeeded(minimumSnapshotUpdatedAt: minimumSnapshotUpdatedAt)
@@ -43,6 +48,7 @@ extension UsageStore {
         self.creditsRefreshTask?.cancel()
         self.creditsRefreshTask = nil
         self.creditsRefreshTaskKey = nil
+        self.creditsRefreshTaskToken = nil
     }
 
     func refreshCreditsNow(minimumSnapshotUpdatedAt: Date? = nil) async {
@@ -269,22 +275,33 @@ extension UsageStore {
         minimumSnapshotUpdatedAt: Date)
     {
         self.cancelCodexPlanHistoryBackfill()
+        let token = UUID()
+        self.codexPlanHistoryBackfillTaskToken = token
         self.codexPlanHistoryBackfillTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            // Only the task that owns the handle may clear it, on every exit path.
+            defer {
+                if self.codexPlanHistoryBackfillTaskToken == token {
+                    self.codexPlanHistoryBackfillTask = nil
+                    self.codexPlanHistoryBackfillTaskToken = nil
+                }
+            }
             guard let snapshot = await self.waitForCodexSnapshot(minimumUpdatedAt: minimumSnapshotUpdatedAt) else {
                 return
             }
+            guard !Task.isCancelled else { return }
+            self._test_codexPlanHistoryBackfillWillRecord?()
             await self.recordPlanUtilizationHistorySample(
                 provider: .codex,
                 snapshot: snapshot,
                 now: snapshot.updatedAt)
-            self.codexPlanHistoryBackfillTask = nil
         }
     }
 
     func cancelCodexPlanHistoryBackfill() {
         self.codexPlanHistoryBackfillTask?.cancel()
         self.codexPlanHistoryBackfillTask = nil
+        self.codexPlanHistoryBackfillTaskToken = nil
     }
 
     func publishHydratedCodexCreditsIfNeeded(
