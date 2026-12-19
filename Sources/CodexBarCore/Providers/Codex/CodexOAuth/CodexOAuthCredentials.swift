@@ -242,10 +242,11 @@ public enum CodexOAuthCredentialsStore {
     private static func readAuthData(at url: URL) throws -> Data {
         guard CodexCredentialFileAccess.permits(url) else { throw CodexOAuthCredentialsError.notFound }
         do {
-            // Read once instead of checking existence first. Codex publishes auth.json atomically,
-            // so a single read avoids a TOCTOU window and lets us distinguish a missing file from a
-            // transiently unreadable/partially published one without logging credentials.
-            return try CodexCredentialFileAccess.read(at: url, options: [.mappedIfSafe])
+            // Read once instead of checking existence first, into owned bytes: the Codex CLI may
+            // replace or truncate auth.json while publishing rotated credentials, and a mapped
+            // read could observe that later write. The OAuth strategy retries publication races;
+            // keep the filesystem error categories here without logging credentials.
+            return try CodexCredentialFileAccess.read(at: url)
         } catch {
             let nsError = error as NSError
             let missingFile =
