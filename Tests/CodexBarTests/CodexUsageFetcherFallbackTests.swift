@@ -134,6 +134,29 @@ struct CodexUsageFetcherFallbackTests {
         #expect(snapshot.credits?.remaining == 21)
     }
 
+    /// Upstream 43f757068: after a subscription change the account response can still report the
+    /// previous plan, so the fresh rate-limit plan wins; a missing or blank one falls back.
+    @Test(arguments: ["pro", "plus", "", "  ", nil] as [String?], [false, true])
+    func `CLI fresh usage plan takes precedence over cached account plan`(
+        usagePlan: String?,
+        includeWindows: Bool) async throws
+    {
+        let stubCLIPath = try self.makePlanOnlyStubCodexCLI(
+            usagePlan: usagePlan,
+            accountPlan: "plus",
+            includeWindows: includeWindows)
+        defer { try? FileManager.default.removeItem(atPath: stubCLIPath) }
+
+        let snapshot = try await self.makeStubUsageFetcher(stubCLIPath).loadLatestCLIAccountSnapshot()
+
+        let expectedPlan = usagePlan == "pro" ? "pro" : "plus"
+        #expect(snapshot.identity?.loginMethod == expectedPlan)
+        #expect(snapshot.usage?.loginMethod(for: .codex) == expectedPlan)
+        #expect(snapshot.usage?.accountEmail(for: .codex) == "stub@example.com")
+        #expect(snapshot.usage?.primary?.usedPercent == (includeWindows ? 12 : nil))
+        #expect(snapshot.usage?.rateLimitsUnavailable(for: .codex) == !includeWindows)
+    }
+
     @Test
     func `CLI usage fails when RPC body recovery misses session lane`() async throws {
         let stubCLIPath = try self.makeDecodeMismatchStubCodexCLI(message: Self.partialDecodeBodyMessage)
@@ -434,14 +457,24 @@ struct CodexUsageFetcherFallbackTests {
             accountResponseBody: accountJSON)
     }
 
-    private func makePlanOnlyStubCodexCLI(includeCredits: Bool = false) throws -> String {
+    private func makePlanOnlyStubCodexCLI(
+        includeCredits: Bool = false,
+        usagePlan: String? = "pro",
+        accountPlan: String = "pro",
+        includeWindows: Bool = false) throws -> String
+    {
         let creditsSegment = includeCredits
             ? ",\"credits\":{\"hasCredits\":true,\"unlimited\":false,\"balance\":\"21\"}"
             : ""
-        let rateLimitsJSON = "\"result\":{\"rateLimits\":{\"planType\":\"pro\"\(creditsSegment)}}"
+        let windowsSegment = includeWindows
+            ? ",\"primary\":{\"usedPercent\":12,\"windowDurationMins\":300}"
+            : ""
+        let planJSON = usagePlan.map { "\"\($0)\"" } ?? "null"
+        let rateLimitsJSON =
+            "\"result\":{\"rateLimits\":{\"planType\":\(planJSON)\(creditsSegment)\(windowsSegment)}}"
         let accountJSON =
             "\"result\":{\"account\":{\"type\":\"chatgpt\",\"email\":\"stub@example.com\"," +
-            "\"planType\":\"pro\"},\"requiresOpenaiAuth\":false}"
+            "\"planType\":\"\(accountPlan)\"},\"requiresOpenaiAuth\":false}"
         return try self.makeJSONRPCStubCodexCLI(
             prefix: "codex-plan-only-stub",
             requireReadOnlyPrefix: true,
