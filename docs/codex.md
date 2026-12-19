@@ -216,6 +216,8 @@ is limited, using additional rows when needed.
 4) Last imported browser cookie email (cached).
 
 ## Credits
+- Background credits refreshes coalesce for the same account. Cancelling and replacing a refresh keeps the replacement
+  tracked until it finishes; retired credits and plan-history backfill tasks cannot clear newer work.
 - Web dashboard fills credits only when OAuth/CLI do not provide them.
 - CLI RPC: `account/rateLimits/read` → credits balance.
 - CLI PTY diagnostics can still parse `Credits:` from saved/manual `/status` output.

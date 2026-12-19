@@ -1435,8 +1435,20 @@ extension UsageStore {
         }
     }
 
+    nonisolated static func underlyingCodexTransportError(_ error: Error) -> Error {
+        // Provider-specific by design: Codex keeps transport identity inside its public OAuth error cases.
+        // Only these two typed wrappers are unwrapped; arbitrary NSUnderlyingErrorKey chains are not.
+        if case let .networkError(underlyingError) = error as? CodexOAuthFetchError {
+            return underlyingError
+        }
+        if case let .networkError(underlyingError) = error as? CodexTokenRefresher.RefreshError {
+            return underlyingError
+        }
+        return error
+    }
+
     nonisolated static func isPreservableNetworkTransportError(_ error: Error) -> Bool {
-        let nsError = error as NSError
+        let nsError = self.underlyingCodexTransportError(error) as NSError
         guard nsError.domain == NSURLErrorDomain else { return false }
         switch nsError.code {
         case NSURLErrorTimedOut,
