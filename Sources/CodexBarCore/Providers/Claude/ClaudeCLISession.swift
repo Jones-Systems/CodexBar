@@ -135,6 +135,7 @@ actor ClaudeCLISession {
     private var primaryHandle: FileHandle?
     private var secondaryHandle: FileHandle?
     private var processGroup: pid_t?
+    private var rootProcessIdentity: TTYProcessTreeTerminator.ProcessIdentity?
     private var sessionIdentity: SessionIdentity?
     private var startedAt: Date?
     private let operationGate = ClaudeCLISessionOperationGate()
@@ -240,6 +241,8 @@ actor ClaudeCLISession {
     }
 
     private func captureExclusive(request: CaptureRequest) async throws -> String {
+        // A passive probe must not keep the Mac awake after it answers, even while the session stays alive.
+        defer { self.releaseSleepInhibitors() }
         let subcommand = request.subcommand
         let binary = request.binary
         let accountScope = request.accountScope
@@ -464,7 +467,9 @@ actor ClaudeCLISession {
         let disableWatchdog = sessionIdentity.environment["CODEXBAR_DISABLE_CLAUDE_WATCHDOG"] == "1"
         if !disableWatchdog,
            resolvedURL.lastPathComponent == "claude",
-           let watchdog = TTYCommandRunner.locateBundledHelper("CodexBarClaudeWatchdog")
+           let watchdog = TTYCommandRunner.locateBundledHelper(
+               "CodexBarClaudeWatchdog",
+               environment: sessionIdentity.environment)
         {
             proc.executableURL = URL(fileURLWithPath: watchdog)
             proc.arguments = ["--", binary] + claudeArguments
@@ -513,7 +518,8 @@ actor ClaudeCLISession {
         }
 
         var processGroup: pid_t?
-        if setpgid(pid, pid) == 0 {
+        // Foundation may already have made the child a group leader at spawn, in which case setpgid fails.
+        if setpgid(pid, pid) == 0 || getpgid(pid) == pid {
             processGroup = pid
             TTYCommandRunner.updateActiveProcessGroupForAppShutdown(pid: pid, processGroup: processGroup)
         }
@@ -523,6 +529,7 @@ actor ClaudeCLISession {
         self.primaryHandle = primaryHandle
         self.secondaryHandle = secondaryHandle
         self.processGroup = processGroup
+        self.rootProcessIdentity = TTYProcessTreeTerminator.processIdentity(for: pid)
         self.sessionIdentity = sessionIdentity
         self.startedAt = Date()
     }
@@ -534,10 +541,16 @@ actor ClaudeCLISession {
     /// `--mcp-config` is variadic, so the boolean flag stays last to end it before any following operand.
     static let mcpIsolationArguments = ["--mcp-config", #"{"mcpServers":{}}"#, "--strict-mcp-config"]
 
+    /// Process-local settings for short-lived usage probes: opt out of Remote Control so background refreshes do not
+    /// register empty cloud/mobile sessions, and disable the user's hooks so polling cannot run SessionStart or other
+    /// hook commands. Saved user settings are unchanged and managed policy still applies.
+    static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#]
+
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps
         // repeated probe launches from registering a fresh empty account session every time.
-        ["--allowed-tools", ""] + self.mcpIsolationArguments + ["--session-id", sessionID.uuidString.lowercased()]
+        ["--allowed-tools", ""] + self.mcpIsolationArguments + self.probeSettingsArguments
+            + ["--session-id", sessionID.uuidString.lowercased()]
     }
 
     static func loadOrCreateProbeSessionID(
@@ -607,7 +620,78 @@ actor ClaudeCLISession {
         return env
     }
 
+    #if canImport(Darwin)
+    /// Current identities of the live session tree, revalidated against the launch-time root identity.
+    private func currentLiveTreeIdentities() -> Set<TTYProcessTreeTerminator.ProcessIdentity> {
+        guard let proc = self.process, proc.isRunning,
+              let rootIdentity = self.rootProcessIdentity
+              ?? TTYProcessTreeTerminator.processIdentity(for: proc.processIdentifier),
+              TTYProcessTreeTerminator.isCurrent(rootIdentity)
+        else { return [] }
+        let rootPID = rootIdentity.pid
+        let treePIDs = Set([rootPID] + TTYProcessTreeTerminator.descendantPIDs(of: rootPID))
+        let uid = getuid()
+        var identities: Set<TTYProcessTreeTerminator.ProcessIdentity> = []
+        for pid in treePIDs {
+            guard let info = DarwinProcessEnumerator.processInfo(pid: pid),
+                  info.pbi_uid == uid,
+                  pid == rootPID || treePIDs.contains(pid_t(info.pbi_ppid)),
+                  let identity = TTYProcessTreeTerminator.processIdentity(for: pid),
+                  TTYProcessTreeTerminator.isCurrent(identity)
+            else { continue }
+            identities.insert(identity)
+        }
+        return identities
+    }
+
+    /// A process is session-owned when it is in the live session tree, or when it stays in a process group led by
+    /// a live tree member (including the watchdog's isolated Claude group after its launcher shell exited).
+    /// The caller's own group is never adopted.
+    private func ownsProcess(
+        _ identity: TTYProcessTreeTerminator.ProcessIdentity,
+        liveTreeIdentities: Set<TTYProcessTreeTerminator.ProcessIdentity>) -> Bool
+    {
+        let pid = identity.pid
+        guard pid > 1, pid != getpid(),
+              let info = DarwinProcessEnumerator.processInfo(pid: pid),
+              info.pbi_uid == getuid(),
+              TTYProcessTreeTerminator.isCurrent(identity)
+        else { return false }
+        if liveTreeIdentities.contains(identity) {
+            return true
+        }
+        let group = getpgid(pid)
+        guard group > 1, group != getpgrp(),
+              liveTreeIdentities.contains(where: { leader in
+                  leader.pid == group
+                      && identity.startToken >= leader.startToken
+                      && TTYProcessTreeTerminator.isCurrent(leader)
+                      && getpgid(leader.pid) == group
+              })
+        else { return false }
+        return TTYProcessTreeTerminator.isCurrent(identity) && getpgid(pid) == group
+    }
+    #endif
+
+    /// Sends SIGTERM only to `/usr/bin/caffeinate` processes owned by this session. Other executables and unrelated
+    /// process groups are left alone, and there is no recurring scan.
+    private func releaseSleepInhibitors() {
+        #if canImport(Darwin)
+        let liveTreeIdentities = self.currentLiveTreeIdentities()
+        guard !liveTreeIdentities.isEmpty else { return }
+        for pid in DarwinProcessEnumerator.allPIDs() {
+            guard DarwinProcessEnumerator.executablePath(pid: pid) == "/usr/bin/caffeinate",
+                  let identity = TTYProcessTreeTerminator.processIdentity(for: pid),
+                  self.ownsProcess(identity, liveTreeIdentities: liveTreeIdentities),
+                  TTYProcessTreeTerminator.isCurrent(identity)
+            else { continue }
+            kill(identity.pid, SIGTERM)
+        }
+        #endif
+    }
+
     private func cleanup() {
+        self.releaseSleepInhibitors()
         if self.process != nil {
             Self.log.debug("Claude CLI session stopping")
         }
@@ -618,6 +702,8 @@ actor ClaudeCLISession {
         try? self.secondaryHandle?.close()
 
         let descendants = self.process.map { TTYProcessTreeTerminator.descendantPIDs(of: $0.processIdentifier) } ?? []
+        // Signal descendants by launch identity, so a recycled PID is never targeted after they exit.
+        let descendantIdentities = descendants.compactMap { TTYProcessTreeTerminator.processIdentity(for: $0) }
         if let proc = self.process, proc.isRunning {
             proc.terminate()
         }
@@ -626,21 +712,22 @@ actor ClaudeCLISession {
                 rootPID: proc.processIdentifier,
                 processGroup: self.processGroup,
                 signal: SIGTERM,
-                knownDescendants: descendants)
+                knownDescendants: descendantIdentities.filter(TTYProcessTreeTerminator.isCurrent).map(\.pid))
         }
         let waitDeadline = Date().addingTimeInterval(1.0)
         if let proc = self.process {
             while proc.isRunning, Date() < waitDeadline {
                 usleep(20000)
             }
+            let liveDescendants = descendantIdentities.filter(TTYProcessTreeTerminator.isCurrent).map(\.pid)
             if proc.isRunning {
                 TTYProcessTreeTerminator.terminateProcessTree(
                     rootPID: proc.processIdentifier,
                     processGroup: self.processGroup,
                     signal: SIGKILL,
-                    knownDescendants: descendants)
+                    knownDescendants: liveDescendants)
             } else {
-                for pid in descendants where pid > 0 {
+                for pid in liveDescendants where pid > 0 {
                     kill(pid, SIGKILL)
                 }
             }
@@ -652,6 +739,7 @@ actor ClaudeCLISession {
         self.secondaryHandle = nil
         self.primaryFD = -1
         self.processGroup = nil
+        self.rootProcessIdentity = nil
         self.sessionIdentity = nil
         self.startedAt = nil
     }

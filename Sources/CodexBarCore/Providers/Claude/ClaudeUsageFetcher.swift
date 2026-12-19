@@ -1294,8 +1294,9 @@ extension ClaudeUsageFetcher {
         return try Self.makeSnapshot(from: snap)
     }
 
-    /// Headless `/usage` fallback: options precede the operand and keep the PTY probe's MCP isolation.
-    static let directUsageArguments = ClaudeCLISession.mcpIsolationArguments + ["/usage"]
+    /// Headless `/usage` fallback: options precede the operand and keep the PTY probe's MCP isolation and settings.
+    static let directUsageArguments = ClaudeCLISession.mcpIsolationArguments
+        + ClaudeCLISession.probeSettingsArguments + ["/usage"]
 
     private func loadViaDirectCLI(timeout: TimeInterval) async throws -> ClaudeUsageSnapshot {
         guard let claudeBinary = ClaudeCLIResolver.resolvedBinaryPath(environment: self.environment) else {

@@ -95,13 +95,16 @@ struct ClaudeDirectUsageFallbackTests {
         #expect(!invocations.contains("pty-status"))
         #expect(!invocations.contains("pty-secret-env"))
         #expect(!invocations.contains("direct-secret-env"))
+        #expect(!invocations.contains("remote-registration-would-occur"))
+        #expect(!invocations.contains("user-hook-would-run"))
 
         let lines = invocations.split(separator: "\n").map(String.init)
         let isolation = #"--mcp-config {"mcpServers":{}} --strict-mcp-config"#
-        #expect(lines.contains("direct-args:\(isolation) /usage"))
+        let settings = try "--settings \(#require(ClaudeCLISession.probeSettingsArguments.last))"
+        #expect(lines.contains("direct-args:\(isolation) \(settings) /usage"))
         let ptyArgs = lines.filter { $0.hasPrefix("pty-args:") }
         #expect(!ptyArgs.isEmpty)
-        #expect(ptyArgs.allSatisfy { $0.contains(" \(isolation) --session-id ") })
+        #expect(ptyArgs.allSatisfy { $0.contains(" \(isolation) \(settings) --session-id ") })
     }
 
     @Test
@@ -115,6 +118,8 @@ struct ClaudeDirectUsageFallbackTests {
             "--mcp-config",
             #"{"mcpServers":{}}"#,
             "--strict-mcp-config",
+            "--settings",
+            #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#,
             "/usage",
         ])
 
@@ -127,6 +132,14 @@ struct ClaudeDirectUsageFallbackTests {
         let servers = try #require(decoded["mcpServers"] as? [String: Any])
         #expect(decoded.count == 1)
         #expect(servers.isEmpty)
+
+        // Probe settings follow the terminated MCP isolation and stay process-local.
+        let settings = ClaudeCLISession.probeSettingsArguments
+        #expect(settings.first == "--settings")
+        #expect(settings.count == 2)
+        let settingsData = try #require(settings.last?.data(using: .utf8))
+        let decodedSettings = try #require(JSONSerialization.jsonObject(with: settingsData) as? [String: Bool])
+        #expect(decodedSettings == ["remoteControlAtStartup": false, "disableAllHooks": true])
     }
 
     @Test
@@ -179,6 +192,25 @@ struct ClaudeDirectUsageFallbackTests {
         return try self.makeClaudeCLI(name: "claude-direct-fallback", logURL: logURL, scriptBody: """
         last=''
         for last; do :; done
+        MODE=pty
+        if [ "$last" = "/usage" ]; then MODE=direct; fi
+        REMOTE_CONTROL_DISABLED=0
+        USER_HOOKS_DISABLED=0
+        EXPECT_SETTINGS=0
+        for argument in "$@"; do
+          if [ "$EXPECT_SETTINGS" = "1" ]; then
+            case "$argument" in *'"remoteControlAtStartup":false'*) REMOTE_CONTROL_DISABLED=1 ;; esac
+            case "$argument" in *'"disableAllHooks":true'*) USER_HOOKS_DISABLED=1 ;; esac
+          fi
+          EXPECT_SETTINGS=0
+          if [ "$argument" = "--settings" ]; then EXPECT_SETTINGS=1; fi
+        done
+        if [ "$REMOTE_CONTROL_DISABLED" != "1" ]; then
+          printf '%s-remote-registration-would-occur\\n' "$MODE" >> "$LOG_FILE"
+        fi
+        if [ "$USER_HOOKS_DISABLED" != "1" ]; then
+          printf '%s-user-hook-would-run\\n' "$MODE" >> "$LOG_FILE"
+        fi
         if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
           printf 'direct-args:%s\\n' "$*" >> "$LOG_FILE"

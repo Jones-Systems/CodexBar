@@ -63,7 +63,7 @@ extension DarwinProcessEnumerator {
         }
     }
 
-    static func bsdInfo(pid: Int32) -> (ppid: Int32, startTime: Date)? {
+    static func processInfo(pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let byteCount = proc_pidinfo(
             pid,
@@ -72,6 +72,11 @@ extension DarwinProcessEnumerator {
             &info,
             Int32(MemoryLayout<proc_bsdinfo>.size))
         guard byteCount == MemoryLayout<proc_bsdinfo>.size else { return nil }
+        return info
+    }
+
+    static func bsdInfo(pid: Int32) -> (ppid: Int32, startTime: Date)? {
+        guard let info = self.processInfo(pid: pid) else { return nil }
         let startInterval = TimeInterval(info.pbi_start_tvsec) +
             TimeInterval(info.pbi_start_tvusec) / 1_000_000
         return (Int32(bitPattern: info.pbi_ppid), Date(timeIntervalSince1970: startInterval))

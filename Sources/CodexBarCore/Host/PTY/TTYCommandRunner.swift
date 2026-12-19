@@ -514,14 +514,18 @@ public struct TTYCommandRunner {
         }
     }
 
-    static func locateBundledHelper(_ name: String) -> String? {
+    static func locateBundledHelper(
+        _ name: String,
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> String?
+    {
         let fm = FileManager.default
 
         func isExecutable(_ path: String) -> Bool {
             fm.isExecutableFile(atPath: path)
         }
 
-        if let override = ProcessInfo.processInfo.environment["CODEXBAR_HELPER_\(name.uppercased())"],
+        let key = "CODEXBAR_HELPER_\(name.uppercased())"
+        if let override = environment[key] ?? ProcessInfo.processInfo.environment[key],
            isExecutable(override)
         {
             return override
@@ -657,7 +661,7 @@ extension TTYCommandRunner {
         let executable: String
         let arguments: [String]
         if let watchdogName = ttyLaunch?.bundledWatchdogHelperName,
-           let watchdog = Self.locateBundledHelper(watchdogName)
+           let watchdog = Self.locateBundledHelper(watchdogName, environment: baseEnv)
         {
             executable = watchdog
             arguments = ["--", resolved] + options.extraArgs
