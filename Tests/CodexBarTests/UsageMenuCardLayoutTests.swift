@@ -8,6 +8,77 @@ import Testing
 struct UsageMenuCardLayoutTests {
     private static let heightTolerance: CGFloat = 1
 
+    @Test(arguments: [false, true], [false, true])
+    func `Antigravity puts Claude and GPT quota in the Weekly detail`(showUsed: Bool, hasReset: Bool) throws {
+        let reset = hasReset ? Self.antigravityThirdPartyReset : nil
+        let model = try Self.antigravityModel(
+            thirdPartyUsed: hasReset ? 66 : 0,
+            thirdPartyReset: reset,
+            showUsed: showUsed)
+        #expect(model.metrics.map(\.id) == ["primary", "secondary"])
+        let weekly = try #require(model.metrics.first { $0.id == "secondary" })
+        #expect(weekly.title == "Weekly")
+        #expect(weekly.percent == (showUsed ? 32 : 68))
+        #expect(weekly.linePresentation(title: weekly.title).metaText == "24% in reserve · Lasts until reset")
+        let usage = if hasReset { showUsed ? "66% used" : "34% left" } else { showUsed ? "0% used" : "100% left" }
+        let expectedDate = DateFormatter()
+        expectedDate.locale = codexBarLocalizedLocale()
+        expectedDate.setLocalizedDateFormatFromTemplate("MMMd")
+        let suffix = reset.map { " · Resets \(expectedDate.string(from: $0))" } ?? ""
+        #expect(weekly.detailText == "Claude/GPT: \(usage)\(suffix)")
+    }
+
+    static let antigravityThirdPartyReset = Date(timeIntervalSince1970: 1_798_113_600)
+
+    static func antigravityModel(
+        thirdPartyUsed: Double? = 66,
+        thirdPartyReset: Date? = antigravityThirdPartyReset,
+        showUsed: Bool = false) throws -> UsageMenuCardView.Model
+    {
+        let now = Self.antigravityThirdPartyReset.addingTimeInterval(-5 * 86400)
+        let weekly = RateWindow(
+            usedPercent: 32,
+            windowMinutes: 10080,
+            resetsAt: now.addingTimeInterval(10080 * 60 * 0.44),
+            resetDescription: nil)
+        let thirdParty = thirdPartyUsed.map { usedPercent in
+            NamedRateWindow(
+                id: "3p-weekly",
+                title: "Claude and GPT models",
+                window: RateWindow(
+                    usedPercent: usedPercent,
+                    windowMinutes: 10080,
+                    resetsAt: thirdPartyReset,
+                    resetDescription: nil))
+        }
+        let provider = UsageProvider.antigravity
+        let metadata = try #require(ProviderDefaults.metadata[provider])
+        return UsageMenuCardView.Model.make(.init(
+            provider: provider,
+            metadata: metadata,
+            snapshot: UsageSnapshot(
+                primary: RateWindow(usedPercent: 18, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                secondary: weekly,
+                extraRateWindows: thirdParty.map { [$0] },
+                updatedAt: now),
+            credits: nil,
+            creditsError: nil,
+            dashboard: nil,
+            dashboardError: nil,
+            tokenSnapshot: nil,
+            tokenError: nil,
+            account: AccountInfo(email: "", plan: nil),
+            isRefreshing: false,
+            lastError: nil,
+            usageBarsShowUsed: showUsed,
+            resetTimeDisplayStyle: .countdown,
+            tokenCostUsageEnabled: false,
+            showOptionalCreditsAndExtraUsage: true,
+            hidePersonalInfo: false,
+            weeklyPace: UsagePace.weekly(window: weekly, now: now),
+            now: now))
+    }
+
     @Test
     func `overview groups provider content without section dividers`() {
         #expect(OverviewMenuCardRowView.showsSectionDividers == false)

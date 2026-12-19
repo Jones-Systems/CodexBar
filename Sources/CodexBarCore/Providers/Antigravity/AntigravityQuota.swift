@@ -156,13 +156,14 @@ enum AntigravityQuota {
                 return window
             }
         }
-        let primary = Self.bindingWindow(windows, minutes: 300)
-        let secondary = Self.bindingWindow(windows, minutes: 10080)
+        let primary = Self.geminiWindow(windows, id: "gemini-5h", minutes: 300)
+        let secondary = Self.geminiWindow(windows, id: "gemini-weekly", minutes: 10080)
         guard primary != nil || secondary != nil else { throw QuotaError.noQuota }
+        let thirdPartyWeekly = windows.first { $0.id == "3p-weekly" }
         return UsageSnapshot(
             primary: primary,
             secondary: secondary,
-            extraRateWindows: nil,
+            extraRateWindows: thirdPartyWeekly.map { [$0] },
             updatedAt: now,
             dataConfidence: .percentOnly)
     }
@@ -199,8 +200,9 @@ enum AntigravityQuota {
         return formatter.date(from: value)
     }
 
-    private static func bindingWindow(_ windows: [NamedRateWindow], minutes: Int) -> RateWindow? {
-        windows.lazy.map(\.window).filter { $0.windowMinutes == minutes }
+    private static func geminiWindow(_ windows: [NamedRateWindow], id: String, minutes: Int) -> RateWindow? {
+        let eligible = windows.filter { $0.window.windowMinutes == minutes && !$0.id.hasPrefix("3p-") }
+        return eligible.first { $0.id == id }?.window ?? eligible.map(\.window)
             .max { $0.usedPercent < $1.usedPercent }
     }
 
