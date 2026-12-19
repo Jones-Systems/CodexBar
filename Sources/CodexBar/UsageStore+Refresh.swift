@@ -671,7 +671,7 @@ extension UsageStore {
             let resetBackfillSource = if provider == .codex {
                 context.codexLimitResetOwnerKey == nil
                     ? nil
-                    : self.codexLastKnownResetSnapshot(matching: context.codexExpectedGuard)
+                    : self.codexResetBackfillSource(matching: context.codexExpectedGuard, current: accountScoped)
             } else {
                 self.lastKnownResetSnapshots[provider.instanceID]
             }
