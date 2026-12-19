@@ -109,6 +109,7 @@ final class CodexAccountPromotionTestContainer {
 
     func makeService(
         store: (any ManagedCodexAccountStoring)? = nil,
+        homeFactory: (any ManagedCodexHomeProducing)? = nil,
         liveAuthSwapper: (any CodexLiveAuthSwapping)? = nil,
         activeSourceWriter: (any CodexActiveSourceWriting)? = nil,
         snapshotLoader: (any CodexAccountReconciliationSnapshotLoading)? = nil,
@@ -122,7 +123,7 @@ final class CodexAccountPromotionTestContainer {
     {
         CodexAccountPromotionService(
             store: store ?? self.fileStore,
-            homeFactory: self.homeFactory,
+            homeFactory: homeFactory ?? self.homeFactory,
             identityReader: self.identityReader,
             workspaceResolver: self.workspaceResolver,
             snapshotLoader: snapshotLoader
@@ -195,15 +196,23 @@ final class CodexAccountPromotionTestContainer {
         useAuthAccountIDAsPersistedProviderAccountID: Bool = true,
         workspaceLabel: String? = nil,
         workspaceAccountID: String? = nil,
-        plan: String = "Pro") throws -> ManagedCodexAccount
+        plan: String = "Pro",
+        legacyRecord: Bool = false,
+        writeAuthFile: Bool = true) throws -> ManagedCodexAccount
     {
         let homeURL = self.managedHomesURL.appendingPathComponent(id.uuidString, isDirectory: true)
         let createdAt = Date().timeIntervalSince1970
-        let authData = try self.writeOAuthAuthFile(
-            homeURL: homeURL,
-            email: authEmail ?? persistedEmail,
-            plan: plan,
-            accountID: authAccountID)
+        let authData: Data?
+        if writeAuthFile {
+            authData = try self.writeOAuthAuthFile(
+                homeURL: homeURL,
+                email: authEmail ?? persistedEmail,
+                plan: plan,
+                accountID: authAccountID)
+        } else {
+            try FileManager.default.createDirectory(at: homeURL, withIntermediateDirectories: true)
+            authData = nil
+        }
         let persistedProviderAccountIDValue: String? =
             if useAuthAccountIDAsPersistedProviderAccountID {
                 persistedProviderAccountID ?? authAccountID
@@ -213,10 +222,10 @@ final class CodexAccountPromotionTestContainer {
         return ManagedCodexAccount(
             id: id,
             email: persistedEmail,
-            providerAccountID: persistedProviderAccountIDValue,
+            providerAccountID: legacyRecord ? nil : persistedProviderAccountIDValue,
             workspaceLabel: workspaceLabel,
-            workspaceAccountID: workspaceAccountID ?? authAccountID,
-            authFingerprint: CodexAuthFingerprint.fingerprint(data: authData),
+            workspaceAccountID: legacyRecord ? nil : workspaceAccountID ?? authAccountID,
+            authFingerprint: legacyRecord ? nil : authData.map { CodexAuthFingerprint.fingerprint(data: $0) },
             managedHomePath: homeURL.path,
             createdAt: createdAt,
             updatedAt: createdAt,
@@ -506,6 +515,35 @@ final class RecordingCodexLiveAuthSwapper: CodexLiveAuthSwapping, @unchecked Sen
         self.swappedData.append(data)
         try self.onSwap?(data, liveHomeURL)
         try self.base.swapLiveAuthData(data, liveHomeURL: liveHomeURL)
+    }
+}
+
+/// Deterministic home factory so a test can name the staged import home before the executor creates it.
+final class FixedManagedHomeFactory: ManagedCodexHomeProducing, @unchecked Sendable {
+    let stagedHomeURL: URL
+    private let base: ManagedCodexHomeFactory
+
+    init(base: ManagedCodexHomeFactory, stagedHomeURL: URL) {
+        self.base = base
+        self.stagedHomeURL = stagedHomeURL
+    }
+
+    func makeHomeURL() -> URL {
+        self.stagedHomeURL
+    }
+
+    func validateManagedHomeForDeletion(_ url: URL) throws {
+        try self.base.validateManagedHomeForDeletion(url)
+    }
+}
+
+/// Fails every read of one home, as an unreadable destination does, and reads every other home from disk.
+struct FailingDestinationAuthReader: CodexAuthMaterialReading {
+    let homePath: String
+
+    func readAuthData(homeURL: URL) throws -> Data? {
+        if homeURL.path == self.homePath { throw CocoaError(.fileReadNoPermission) }
+        return try DefaultCodexAuthMaterialReader().readAuthData(homeURL: homeURL)
     }
 }
 
