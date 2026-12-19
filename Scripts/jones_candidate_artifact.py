@@ -166,8 +166,12 @@ def validate_event(environment, event, revision, signing_mode="adhoc"):
     elif event_name == "workflow_dispatch":
         require(ref.startswith("refs/heads/") and len(ref) > len("refs/heads/")
                 and environment["GITHUB_SHA"] == revision, "ci-dispatch", "Dispatch requires its exact branch SHA")
-        # A manual run is diagnostic. A2 reserves ci-main for push and ci-pr for PRs.
-        origin = "local"
+        # The owner's post-merge install route dispatches this canonical workflow on main. Only that exact
+        # main dispatch, with the workflow file read from the same revision, claims ci-main; GITHUB_WORKFLOW_REF
+        # is already bound above to this repository's candidate workflow at the dispatched ref. Every other
+        # manual run (another branch or a differing workflow revision) stays diagnostic.
+        canonical_main = ref == "refs/heads/main" and environment["GITHUB_WORKFLOW_SHA"] == revision
+        origin = "ci-main" if canonical_main else "local"
     else:
         raise CandidateError("ci-event", "Only pull_request, main push and workflow_dispatch are accepted")
     run_url = f"https://github.com/{REPOSITORY}/actions/runs/{environment['GITHUB_RUN_ID']}"
@@ -539,7 +543,10 @@ def create_artifact(bundle, output, context, channel, signing_mode="adhoc"):
                              "quarantine": "absent", "archive_roundtrip": True,
                              "signed_entitlements": inspected["entitlements"], "macho_files": inspected["macho_files"],
                              "macho_architectures": inspected["macho_architectures"]},
-            "distribution": {"kind": "ci-candidate", "canonical_main_push": context.origin == "ci-main",
+            # canonical_main covers the exact main push and the exact main candidate dispatch;
+            # canonical_main_push stays true only for the push event it names.
+            "distribution": {"kind": "ci-candidate", "canonical_main": context.origin == "ci-main",
+                             "canonical_main_push": context.origin == "ci-main" and context.event_name == "push",
                              "diagnostic_only": context.origin != "ci-main", "public_release": False,
                              "installed_verification": False, "automatic_update_ready": False,
                              "installation_requires": "external run/hash authentication and root admission"},

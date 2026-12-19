@@ -25,6 +25,7 @@ import jones_signing
 
 REPOSITORY = "Jones-Systems/CodexBar"
 REPOSITORY_ID = "1425008735"
+CANDIDATE_WORKFLOW = ".github/workflows/jones-app-candidate.yml"
 BUNDLE_ID = "com.jonessystems.codexbar"
 TEAM_ID = "JONESLOCAL"
 APP_GROUP_ID = f"{TEAM_ID}.{BUNDLE_ID}"
@@ -213,7 +214,17 @@ def provenance_metadata(source, build_number, origin="local", build_run="", envi
                 and environment.get("GITHUB_REF") == "refs/heads/main"
                 and environment.get("GITHUB_SHA") == source.revision
             )
-            if not production_dispatch and (
+            # The owner's post-merge install route: the ad-hoc candidate workflow dispatched on exact main.
+            candidate_dispatch = (
+                signing_mode != jones_signing.MODE
+                and environment.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+                and environment.get("GITHUB_WORKFLOW_REF") ==
+                f"{REPOSITORY}/{CANDIDATE_WORKFLOW}@refs/heads/main"
+                and environment.get("GITHUB_WORKFLOW_SHA") == source.revision
+                and environment.get("GITHUB_REF") == "refs/heads/main"
+                and environment.get("GITHUB_SHA") == source.revision
+            )
+            if not production_dispatch and not candidate_dispatch and (
                 environment.get("GITHUB_EVENT_NAME") != "push"
                 or environment.get("GITHUB_REF") != "refs/heads/main"
                 or environment.get("GITHUB_SHA") != source.revision
@@ -221,7 +232,8 @@ def provenance_metadata(source, build_number, origin="local", build_run="", envi
                 or event.get("after") != source.revision
                 or event.get("deleted") is not False
             ):
-                raise MetadataError("ci-main requires the exact non-deleted canonical main push revision")
+                raise MetadataError("ci-main requires the exact non-deleted canonical main push revision "
+                                    "or the exact canonical main candidate dispatch")
         else:
             pull_request = event.get("pull_request")
             if not isinstance(pull_request, dict):
