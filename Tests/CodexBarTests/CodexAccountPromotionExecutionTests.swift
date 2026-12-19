@@ -322,6 +322,182 @@ struct CodexAccountPromotionExecutionTests {
         }
     }
 
+    /// Adapted from upstream steipete/CodexBar #4301 (4b4094042) and #4342 (885d140d9): every repair, refresh,
+    /// and raced import destination is revalidated against the live identity before it is replaced.
+    enum DestinationChange: CaseIterable {
+        case foreign, unreadable, missing, sameAccount, readFailure
+    }
+
+    @Test(arguments: [false, true], DestinationChange.allCases)
+    func `executor revalidates repair and refresh destinations`(
+        repair: Bool,
+        change: DestinationChange) async throws
+    {
+        let container = try CodexAccountPromotionTestContainer(suiteName: "promotion-destination-drift")
+        defer { container.tearDown() }
+        let target = try container.createManagedAccount(persistedEmail: "beta@example.com", authAccountID: "acct-beta")
+        let destination = try container.createManagedAccount(
+            persistedEmail: "alpha@example.com",
+            authAccountID: "acct-alpha",
+            legacyRecord: true,
+            writeAuthFile: !repair)
+        try container.persistAccounts([target, destination])
+        let liveData = try container.writeLiveOAuthAuthFile(email: "alpha@example.com", accountID: "acct-alpha")
+        let context = try await self.makeContext(container: container, targetID: target.id)
+        let plan = CodexDisplacedLivePreservationPlanner().makePlan(context: context)
+        let authURL = CodexAuthFingerprint.authFileURL(homePath: destination.managedHomePath)
+        let replacement: Data? = switch change {
+        case .foreign: try container.managedAuthData(for: target)
+        case .unreadable: Data("not auth json".utf8)
+        case .missing: nil
+        case .sameAccount, .readFailure: liveData + Data("\n".utf8)
+        }
+        if let replacement {
+            try replacement.write(to: authURL, options: .atomic)
+        } else if FileManager.default.fileExists(atPath: authURL.path) {
+            try FileManager.default.removeItem(at: authURL)
+        }
+        let reader: any CodexAuthMaterialReading = change == .readFailure
+            ? FailingDestinationAuthReader(homePath: destination.managedHomePath) : DefaultCodexAuthMaterialReader()
+        let executor = CodexDisplacedLivePreservationExecutor(
+            store: container.fileStore, homeFactory: container.homeFactory, authMaterialReader: reader)
+        if change == .foreign || change == .readFailure || change == .unreadable && !repair {
+            #expect(throws: CodexAccountPromotionError.displacedLiveManagedAccountConflict) {
+                try executor.execute(plan: plan, context: context)
+            }
+            #expect(try Data(contentsOf: authURL) == replacement)
+            #expect(try container.loadAccounts().account(id: destination.id)?.authFingerprint == destination
+                .authFingerprint)
+        } else {
+            #expect(try executor.execute(plan: plan, context: context).displacedLiveDisposition
+                == .alreadyManaged(managedAccountID: destination.id))
+            #expect(try Data(contentsOf: authURL) == liveData)
+        }
+        #expect(try container.liveAuthData() == liveData)
+    }
+
+    @Test
+    func `executor verifies written auth before committing its fingerprint`() async throws {
+        let container = try CodexAccountPromotionTestContainer(suiteName: "promotion-corrupted-publication")
+        defer { container.tearDown() }
+        let target = try container.createManagedAccount(persistedEmail: "beta@example.com", authAccountID: "acct-beta")
+        let destination = try container.createManagedAccount(
+            persistedEmail: "alpha@example.com", authAccountID: "acct-alpha")
+        try container.persistAccounts([target, destination])
+        let liveData = try container.writeLiveOAuthAuthFile(email: "alpha@example.com", accountID: "acct-alpha")
+        let foreignData = try container.managedAuthData(for: target)
+        let context = try await self.makeContext(container: container, targetID: target.id)
+        let plan = CodexDisplacedLivePreservationPlanner().makePlan(context: context)
+        // Jones has no credential-writer publication hook: an external writer lands between the executor's write
+        // and its read-back, which is the second executor read of the destination home.
+        let executor = CodexDisplacedLivePreservationExecutor(
+            store: container.fileStore,
+            homeFactory: container.homeFactory,
+            authMaterialReader: ClobberingAuthMaterialReader(
+                homePath: destination.managedHomePath,
+                onRead: 2,
+                replacementData: foreignData))
+
+        #expect(throws: CodexAccountPromotionError.displacedLiveManagedAccountConflict) {
+            try executor.execute(plan: plan, context: context)
+        }
+        #expect(try container.managedAuthData(for: destination) == foreignData)
+        #expect(try container.liveAuthData() == liveData)
+        #expect(try container.loadAccounts().account(id: destination.id)?.authFingerprint == destination
+            .authFingerprint)
+    }
+
+    @Test(arguments: [false, true])
+    func `executor import rejects a raced legacy collision that cannot be safely replaced`(readFailure: Bool)
+        async throws
+    {
+        let container = try CodexAccountPromotionTestContainer(
+            suiteName: "CodexAccountPromotionExecutionTests-import-legacy-conflicting-collision")
+        defer { container.tearDown() }
+
+        let target = try container.createManagedAccount(
+            persistedEmail: "beta@example.com",
+            authAccountID: "acct-beta")
+        let concurrentManaged = try container.createManagedAccount(
+            persistedEmail: "alpha@example.com",
+            authAccountID: "acct-gamma",
+            legacyRecord: true)
+        let concurrentAuthData = try container.managedAuthData(for: concurrentManaged)
+        try container.persistAccounts([target])
+        let liveAuthData = try container.writeLiveOAuthAuthFile(email: "alpha@example.com")
+        let context = try await self.makeContext(container: container, targetID: target.id)
+        let executor = CodexDisplacedLivePreservationExecutor(
+            store: ConcurrentDuplicateManagedCodexAccountStore(
+                base: container.fileStore,
+                concurrentAccount: concurrentManaged),
+            homeFactory: container.homeFactory,
+            authMaterialReader: readFailure
+                ? FailingDestinationAuthReader(homePath: concurrentManaged.managedHomePath)
+                : DefaultCodexAuthMaterialReader(),
+            fileManager: .default)
+
+        #expect(throws: CodexAccountPromotionError.displacedLiveManagedAccountConflict) {
+            try executor.execute(plan: .importNew(reason: .noExistingManagedDestination), context: context)
+        }
+
+        let accounts = try container.loadAccounts().accounts
+        let persistedConcurrent = try #require(accounts.first(where: { $0.id == concurrentManaged.id }))
+        #expect(accounts.count == 2)
+        #expect(persistedConcurrent.managedHomePath == concurrentManaged.managedHomePath)
+        #expect(persistedConcurrent.providerAccountID == nil)
+        #expect(try container.managedAuthData(for: persistedConcurrent) == concurrentAuthData)
+        #expect(try container.liveAuthData() == liveAuthData)
+        #expect(try container.managedHomeURLs().count == 2)
+    }
+
+    @Test
+    func `executor import repair keeps a raced home when the staged home reuses its path`() async throws {
+        let container = try CodexAccountPromotionTestContainer(
+            suiteName: "CodexAccountPromotionExecutionTests-import-same-home-collision")
+        defer { container.tearDown() }
+
+        let target = try container.createManagedAccount(
+            persistedEmail: "beta@example.com",
+            authAccountID: "acct-beta")
+        let sharedHomeURL = container.managedHomesURL.appendingPathComponent(
+            "shared-raced-home",
+            isDirectory: true)
+        let concurrentManaged = ManagedCodexAccount(
+            id: UUID(),
+            email: "alpha@example.com",
+            providerAccountID: "acct-alpha",
+            workspaceLabel: "Personal",
+            workspaceAccountID: "acct-alpha",
+            managedHomePath: sharedHomeURL.path,
+            createdAt: 1,
+            updatedAt: 1,
+            lastAuthenticatedAt: 1)
+        try container.persistAccounts([target])
+        let liveAuthData = try container.writeLiveOAuthAuthFile(
+            email: "alpha@example.com",
+            accountID: "acct-alpha")
+        let context = try await self.makeContext(container: container, targetID: target.id)
+        let executor = CodexDisplacedLivePreservationExecutor(
+            store: ConcurrentDuplicateManagedCodexAccountStore(
+                base: container.fileStore,
+                concurrentAccount: concurrentManaged),
+            homeFactory: FixedManagedHomeFactory(
+                base: container.homeFactory,
+                stagedHomeURL: sharedHomeURL),
+            authMaterialReader: DefaultCodexAuthMaterialReader(),
+            fileManager: .default)
+
+        let result = try executor.execute(plan: .importNew(reason: .noExistingManagedDestination), context: context)
+
+        #expect(result.displacedLiveDisposition == .alreadyManaged(managedAccountID: concurrentManaged.id))
+        let accounts = try container.loadAccounts().accounts
+        let repaired = try #require(accounts.first(where: { $0.id == concurrentManaged.id }))
+        #expect(repaired.managedHomePath == sharedHomeURL.path)
+        #expect(FileManager.default.fileExists(atPath: sharedHomeURL.path))
+        #expect(try container.managedAuthData(for: repaired) == liveAuthData)
+        #expect(try container.liveAuthData() == liveAuthData)
+    }
+
     private func makeContext(
         container: CodexAccountPromotionTestContainer,
         targetID: UUID)
@@ -392,5 +568,35 @@ private final class DroppingLegacyImportedAccountStore: ManagedCodexAccountStori
 
     func ensureFileExists() throws -> URL {
         try self.base.ensureFileExists()
+    }
+}
+
+/// Reads through to disk, but rewrites one home's auth.json immediately before its `onRead`-th read.
+private final class ClobberingAuthMaterialReader: CodexAuthMaterialReading, @unchecked Sendable {
+    let homePath: String
+    let onRead: Int
+    let replacementData: Data
+    private let lock = NSLock()
+    private var reads = 0
+
+    init(homePath: String, onRead: Int, replacementData: Data) {
+        self.homePath = homePath
+        self.onRead = onRead
+        self.replacementData = replacementData
+    }
+
+    func readAuthData(homeURL: URL) throws -> Data? {
+        if homeURL.path == self.homePath {
+            let read = self.lock.withLock {
+                self.reads += 1
+                return self.reads
+            }
+            if read == self.onRead {
+                try self.replacementData.write(
+                    to: CodexAuthFingerprint.authFileURL(homePath: self.homePath),
+                    options: .atomic)
+            }
+        }
+        return try DefaultCodexAuthMaterialReader().readAuthData(homeURL: homeURL)
     }
 }

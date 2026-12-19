@@ -37,6 +37,7 @@ protocol ManagedCodexWorkspaceSelecting: Sendable {
 enum ManagedCodexAccountServiceError: Error, Equatable {
     case loginFailed(CodexLoginRunner.Result)
     case missingEmail
+    case savedAccountConflict
     case workspaceSelectionCancelled
     case unsafeManagedHome(String)
 }
@@ -48,6 +49,8 @@ extension ManagedCodexAccountServiceError {
             CodexLoginAlertPresentation.managedLoginFailureMessage(for: result)
         case .missingEmail:
             L("managed_login_missing_email")
+        case .savedAccountConflict:
+            L("CodexBar could not update managed account storage.")
         case .workspaceSelectionCancelled:
             L("workspace_selection_cancelled")
         case let .unsafeManagedHome(path):
@@ -204,6 +207,7 @@ final class ManagedCodexAccountService {
     private let workspaceResolver: any ManagedCodexWorkspaceResolving
     private let workspaceSelector: any ManagedCodexWorkspaceSelecting
     private let fileManager: FileManager
+    private let homeRetention: JonesManagedCodexHomeRetention
 
     init(
         store: any ManagedCodexAccountStoring,
@@ -212,7 +216,9 @@ final class ManagedCodexAccountService {
         identityReader: any ManagedCodexIdentityReading,
         workspaceResolver: any ManagedCodexWorkspaceResolving = DefaultManagedCodexWorkspaceResolver(),
         workspaceSelector: any ManagedCodexWorkspaceSelecting = CodexWorkspaceAlertSelector(),
-        fileManager: FileManager = .default)
+        fileManager: FileManager = .default,
+        protectedHomePaths: @escaping @MainActor () -> [String] =
+            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths)
     {
         self.store = store
         self.homeFactory = homeFactory
@@ -221,9 +227,14 @@ final class ManagedCodexAccountService {
         self.workspaceResolver = workspaceResolver
         self.workspaceSelector = workspaceSelector
         self.fileManager = fileManager
+        self.homeRetention = JonesManagedCodexHomeRetention(protectedHomePaths: protectedHomePaths)
     }
 
-    convenience init(fileManager: FileManager = .default) {
+    convenience init(
+        fileManager: FileManager = .default,
+        protectedHomePaths: @escaping @MainActor () -> [String] =
+            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths)
+    {
         self.init(
             store: FileManagedCodexAccountStore(fileManager: fileManager),
             homeFactory: ManagedCodexHomeFactory(fileManager: fileManager),
@@ -231,7 +242,8 @@ final class ManagedCodexAccountService {
             identityReader: DefaultManagedCodexIdentityReader(),
             workspaceResolver: DefaultManagedCodexWorkspaceResolver(),
             workspaceSelector: CodexWorkspaceAlertSelector(),
-            fileManager: fileManager)
+            fileManager: fileManager,
+            protectedHomePaths: protectedHomePaths)
     }
 
     func authenticateManagedAccount(
@@ -245,6 +257,7 @@ final class ManagedCodexAccountService {
         try self.fileManager.createDirectory(at: homeURL, withIntermediateDirectories: true)
         let account: ManagedCodexAccount
         let existingHomePathsToDelete: [String]
+        let committedAccounts: [ManagedCodexAccount]
 
         do {
             let result = await self.loginRunner.run(homePath: homeURL.path, timeout: timeout)
@@ -279,11 +292,18 @@ final class ManagedCodexAccountService {
 
             try Task.checkCancellation()
             let now = Date().timeIntervalSince1970
+            // Login can take minutes. Choose replacements from the registry as it stands now, and exclude
+            // same-email legacy rows whose saved credentials identify another workspace or owner.
+            let latestSnapshot = try self.store.loadAccounts()
+            let replacementSnapshot = self.replacementCandidates(
+                in: latestSnapshot,
+                authenticatedEmail: rawEmail,
+                providerAccountID: providerAccountID)
             let existing = self.reconciledExistingAccount(
                 authenticatedEmail: rawEmail,
                 providerAccountID: providerAccountID,
                 existingAccountID: existingAccountID,
-                snapshot: snapshot)
+                snapshot: replacementSnapshot)
             let persistedMetadata = self.persistedProviderMetadata(
                 authenticatedProviderAccountID: providerAccountID,
                 resolvedWorkspaceIdentity: workspaceIdentity,
@@ -305,25 +325,32 @@ final class ManagedCodexAccountService {
             let replacedAccountIDs = self.replacedAccountIDs(
                 authenticatedEmail: rawEmail,
                 providerAccountID: providerAccountID,
-                existingAccountID: existingAccountID,
                 matchedAccountID: existing?.id,
-                snapshot: snapshot)
-            existingHomePathsToDelete = snapshot.accounts
+                snapshot: replacementSnapshot)
+            existingHomePathsToDelete = latestSnapshot.accounts
                 .filter { replacedAccountIDs.contains($0.id) }
                 .map(\.managedHomePath)
 
             let updatedSnapshot = ManagedCodexAccountSet(
-                version: snapshot.version,
-                accounts: snapshot.accounts.filter { replacedAccountIDs.contains($0.id) == false } + [account])
+                version: latestSnapshot.version,
+                accounts: latestSnapshot.accounts.filter { replacedAccountIDs.contains($0.id) == false } + [account])
+            // Registry sanitization keeps the first row for a duplicate identity. Never let it silently drop
+            // the new login in favor of a preserved row, or report success for an account that was not saved.
+            guard updatedSnapshot.account(id: account.id) != nil else {
+                throw ManagedCodexAccountServiceError.savedAccountConflict
+            }
             try self.store.storeAccounts(updatedSnapshot)
+            committedAccounts = updatedSnapshot.accounts
         } catch {
-            try? self.removeManagedHomeIfSafe(atPath: homeURL.path)
+            try? self.releaseManagedHomeIfUnreferenced(atPath: homeURL.path, remainingAccounts: snapshot.accounts)
             if Task.isCancelled { throw CancellationError() }
             throw error
         }
 
         for existingHomePathToDelete in existingHomePathsToDelete where existingHomePathToDelete != homeURL.path {
-            try? self.removeManagedHomeIfSafe(atPath: existingHomePathToDelete)
+            try? self.releaseManagedHomeIfUnreferenced(
+                atPath: existingHomePathToDelete,
+                remainingAccounts: committedAccounts)
         }
         return account
     }
@@ -332,17 +359,22 @@ final class ManagedCodexAccountService {
         let snapshot = try self.store.loadAccounts()
         guard let account = snapshot.account(id: id) else { return }
 
-        let homeURL = URL(fileURLWithPath: account.managedHomePath, isDirectory: true)
-        let canDeleteHome = (try? self.homeFactory.validateManagedHomeForDeletion(homeURL)) != nil
-
         let remaining = snapshot.accounts.filter { $0.id != id }
         try self.store.storeAccounts(ManagedCodexAccountSet(
             version: snapshot.version,
             accounts: remaining))
 
-        if canDeleteHome, self.fileManager.fileExists(atPath: homeURL.path) {
-            try? self.fileManager.removeItem(at: homeURL)
-        }
+        try? self.releaseManagedHomeIfUnreferenced(atPath: account.managedHomePath, remainingAccounts: remaining)
+    }
+
+    /// Deletes a replaced or removed home only after its last saved, fleet, profile, or System reference.
+    private func releaseManagedHomeIfUnreferenced(
+        atPath path: String,
+        remainingAccounts: [ManagedCodexAccount]) throws
+    {
+        let homeURL = URL(fileURLWithPath: path, isDirectory: true)
+        guard self.homeRetention.retains(homeURL, remainingAccounts: remainingAccounts) == false else { return }
+        try self.removeManagedHomeIfSafe(atPath: path)
     }
 
     private func removeManagedHomeIfSafe(atPath path: String) throws {
@@ -415,7 +447,6 @@ final class ManagedCodexAccountService {
     private func replacedAccountIDs(
         authenticatedEmail: String,
         providerAccountID: String?,
-        existingAccountID: UUID?,
         matchedAccountID: UUID?,
         snapshot: ManagedCodexAccountSet) -> Set<UUID>
     {
@@ -435,21 +466,48 @@ final class ManagedCodexAccountService {
                 .map(\.id)
             ids.formUnion(legacySameEmailIDs)
         }
-
-        guard let existingAccountID,
-              existingAccountID != matchedAccountID,
-              let existingByID = snapshot.account(id: existingAccountID)
-        else {
-            return ids
-        }
-
-        if existingByID.effectiveWorkspaceAccountID == nil,
-           existingByID.email == normalizedEmail,
-           providerAccountID != nil
-        {
-            ids.insert(existingAccountID)
-        }
         return ids
+    }
+
+    /// Same-email legacy rows carry no saved workspace identity, so their credentials decide whether a login
+    /// may replace them. Rows that cannot be replaced remain saved and are excluded from reconciliation.
+    private func replacementCandidates(
+        in snapshot: ManagedCodexAccountSet,
+        authenticatedEmail: String,
+        providerAccountID: String?) -> ManagedCodexAccountSet
+    {
+        let normalizedEmail = Self.normalizeEmail(authenticatedEmail)
+        return ManagedCodexAccountSet(
+            version: snapshot.version,
+            accounts: snapshot.accounts.filter { account in
+                guard account.email == normalizedEmail, account.effectiveWorkspaceAccountID == nil else { return true }
+                return self.canReplaceLegacyAccount(account, providerAccountID: providerAccountID)
+            })
+    }
+
+    private func canReplaceLegacyAccount(_ account: ManagedCodexAccount, providerAccountID: String?) -> Bool {
+        do {
+            let data = try CodexCredentialFileAccess.read(at: CodexAuthFingerprint.authFileURL(
+                homePath: account.managedHomePath))
+            let identity = try PreparedPromotionContextBuilder.runtimeAccount(from: data)
+            // Email-only metadata cannot authorize deleting another workspace or owner's credentials.
+            guard identity.email == nil || identity.email == account.email else { return false }
+            switch identity.identity {
+            case let .providerAccount(id):
+                guard let providerAccountID = ManagedCodexAccount.normalizeWorkspaceAccountID(providerAccountID)
+                else { return false }
+                return ManagedCodexAccount.normalizeWorkspaceAccountID(id) == providerAccountID
+            case let .emailOnly(normalizedEmail):
+                return providerAccountID == nil && normalizedEmail == account.email
+            case .unresolved:
+                return false
+            }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // Missing credentials keep the existing legacy reconciliation behavior.
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func normalizeEmail(_ email: String) -> String {
