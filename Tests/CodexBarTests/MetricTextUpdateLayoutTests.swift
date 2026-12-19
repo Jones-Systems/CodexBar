@@ -53,27 +53,21 @@ struct MetricTextUpdateLayoutTests {
     }
 
     @Test
-    func `Antigravity reset date updates in the same Weekly detail row at menu width`() throws {
-        let absent = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: nil)
-        let initial = try UsageMenuCardLayoutTests.antigravityModel(thirdPartyUsed: 0, thirdPartyReset: nil)
-        let updated = try UsageMenuCardLayoutTests.antigravityModel()
+    func `Antigravity ignores extra quotas in the rendered card`() throws {
+        let initial = try UsageMenuCardLayoutTests.antigravityModel(hasExtraWindows: false)
+        let updated = try UsageMenuCardLayoutTests.antigravityModel(hasExtraWindows: true)
         #expect(initial.hasCompatibleTrackedLayout(with: updated))
+        #expect(initial.heightFingerprint(section: "usage") == updated.heightFingerprint(section: "usage"))
 
         let width: CGFloat = 296
-        let withoutDetail = try Self.render(model: absent, layoutModel: absent, width: width)
         let before = try Self.render(model: initial, layoutModel: initial, width: width)
         let live = try Self.render(model: updated, layoutModel: initial, width: width)
         let reopened = try Self.render(model: updated, layoutModel: updated, width: width)
-        try Self.export(reopened, name: "antigravity-weekly-detail")
+        try Self.export(reopened, name: "antigravity-gemini-pools")
 
-        let detail = try #require(updated.metrics.first { $0.id == "secondary" }?.detailText)
-        let ideal = NSHostingController(rootView: Text(detail).font(.footnote).fixedSize())
-            .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-        #expect(ideal.width < width - 2 * UsageMenuCardLayout.horizontalPadding)
-        #expect(withoutDetail.size.height < before.size.height)
         #expect(live.size == before.size)
         #expect(live.size == reopened.size)
-        #expect(live.pixels != before.pixels)
+        #expect(live.pixels == before.pixels)
         #expect(live.pixels == reopened.pixels)
     }
 

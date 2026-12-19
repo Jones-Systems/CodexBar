@@ -91,13 +91,16 @@ struct AntigravityQuotaTests {
             {"name":"Gemini Models","buckets":[
                 {"id":"gemini-weekly","name":"Weekly","window":"weekly","remaining_fraction":\(geminiRemaining),
                  "reset_time":"2030-01-01T00:00:00.456Z"},
-                {"id":"gemini-5h","name":"Five-hour","window":"5h","remaining_fraction":0.75},
+                {"id":"gemini-5h","name":"Five-hour","window":"5h","remaining_fraction":0.75,
+                 "reset_time":"2030-01-01T05:00:00Z"},
+                {"id":"other-5h","name":"Other five-hour","window":"5h","remaining_fraction":0.125},
                 {"id":"credits","name":"Credits","window":"rolling","remaining_amount":30}
             ]},
             {"name":"Claude and GPT models","buckets":[
                 {"id":"3p-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.5,
                  "reset_time":"2030-01-02T00:00:00Z"},
-                {"id":"3p-5h","name":"Five-hour","window":"5h","remaining_fraction":0},
+                {"id":"3p-5h","name":"Five-hour","window":"5h","remaining_fraction":0,
+                 "reset_time":"2030-01-01T10:00:00Z"},
                 {"id":"other-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.125},
                 {"id":"disabled","name":"Disabled","window":"weekly","remaining_fraction":0.1,"disabled":true},
                 {"id":"expired","name":"Expired","window":"weekly","remaining_fraction":0,
@@ -109,42 +112,46 @@ struct AntigravityQuotaTests {
         let snapshot = try AntigravityQuota.parse(output, now: now)
         #expect(snapshot.updatedAt == now)
         #expect(snapshot.identity == nil)
-        #expect(snapshot.primary?.usedPercent == 25)
-        #expect(snapshot.secondary?.usedPercent == (1 - geminiRemaining) * 100)
-        #expect(snapshot.secondary?.resetsAt?.timeIntervalSince1970 == 1_893_456_000.456)
-        let thirdParty = try #require(snapshot.extraRateWindows?.first)
-        #expect(snapshot.extraRateWindows?.count == 1)
-        #expect(thirdParty.id == "3p-weekly")
-        #expect(thirdParty.window == RateWindow(
-            usedPercent: 50,
-            windowMinutes: 10080,
-            resetsAt: Date(timeIntervalSince1970: 1_893_542_400),
+        #expect(snapshot.primary == RateWindow(
+            usedPercent: 25,
+            windowMinutes: 300,
+            resetsAt: Date(timeIntervalSince1970: 1_893_474_000),
             resetDescription: nil))
+        #expect(snapshot.secondary?.usedPercent == (1 - geminiRemaining) * 100)
+        #expect(snapshot.secondary?.windowMinutes == 10080)
+        #expect(snapshot.secondary?.resetsAt?.timeIntervalSince1970 == 1_893_456_000.456)
+        #expect(snapshot.extraRateWindows == nil)
     }
 
     @Test
-    func `keeps untouched third party weekly quota when Gemini weekly is absent`() throws {
+    func `excludes third party quotas from both cadence fallbacks`() throws {
         let output = """
         {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
             {"buckets":[
                 {"id":"legacy-session","window":"5h","remaining_fraction":0.5},
                 {"id":"3p-5h","window":"5h","remaining_fraction":0},
-                {"id":"3p-weekly","window":"weekly","remaining_fraction":0,
-                 "reset_time":"1970-01-01T00:00:00Z"}
+                {"id":"3p-weekly","window":"weekly","remaining_fraction":0}
             ]}
         ]}}}
         """
 
         let snapshot = try AntigravityQuota.parse(output)
         #expect(snapshot.primary?.usedPercent == 50)
+        #expect(snapshot.primary?.windowMinutes == 300)
         #expect(snapshot.secondary == nil)
-        let thirdParty = try #require(snapshot.extraRateWindows?.first)
-        #expect(thirdParty.id == "3p-weekly")
-        #expect(thirdParty.window == RateWindow(
-            usedPercent: 0, windowMinutes: 10080, resetsAt: nil, resetDescription: nil))
+        #expect(snapshot.extraRateWindows == nil)
 
-        let extraOnly = output.replacingOccurrences(of: "legacy-session", with: "3p-legacy-session")
-        #expect(throws: (any Error).self) { try AntigravityQuota.parse(extraOnly) }
+        let weeklyFallback = output.replacingOccurrences(
+            of: #"{"id":"legacy-session","window":"5h""#,
+            with: #"{"id":"legacy-weekly","window":"weekly""#)
+        let weekly = try AntigravityQuota.parse(weeklyFallback)
+        #expect(weekly.primary == nil)
+        #expect(weekly.secondary?.usedPercent == 50)
+        #expect(weekly.secondary?.windowMinutes == 10080)
+        #expect(weekly.extraRateWindows == nil)
+
+        let thirdPartyOnly = output.replacingOccurrences(of: "legacy-session", with: "3p-legacy-session")
+        #expect(throws: AntigravityQuotaError.noQuota) { try AntigravityQuota.parse(thirdPartyOnly) }
     }
 
     @Test

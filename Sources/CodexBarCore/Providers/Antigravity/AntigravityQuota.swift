@@ -159,11 +159,10 @@ enum AntigravityQuota {
         let primary = Self.geminiWindow(windows, id: "gemini-5h", minutes: 300)
         let secondary = Self.geminiWindow(windows, id: "gemini-weekly", minutes: 10080)
         guard primary != nil || secondary != nil else { throw QuotaError.noQuota }
-        let thirdPartyWeekly = windows.first { $0.id == "3p-weekly" }
         return UsageSnapshot(
             primary: primary,
             secondary: secondary,
-            extraRateWindows: thirdPartyWeekly.map { [$0] },
+            extraRateWindows: nil,
             updatedAt: now,
             dataConfidence: .percentOnly)
     }

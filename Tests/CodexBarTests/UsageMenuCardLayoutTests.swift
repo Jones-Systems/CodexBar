@@ -9,46 +9,34 @@ struct UsageMenuCardLayoutTests {
     private static let heightTolerance: CGFloat = 1
 
     @Test(arguments: [false, true], [false, true])
-    func `Antigravity puts Claude and GPT quota in the Weekly detail`(showUsed: Bool, hasReset: Bool) throws {
-        let reset = hasReset ? Self.antigravityThirdPartyReset : nil
-        let model = try Self.antigravityModel(
-            thirdPartyUsed: hasReset ? 66 : 0,
-            thirdPartyReset: reset,
-            showUsed: showUsed)
+    func `Antigravity shows only Gemini Session and Weekly`(showUsed: Bool, hasExtraWindows: Bool) throws {
+        let model = try Self.antigravityModel(hasExtraWindows: hasExtraWindows, showUsed: showUsed)
         #expect(model.metrics.map(\.id) == ["primary", "secondary"])
+        #expect(model.metrics.map(\.title) == ["Session", "Weekly"])
+        #expect(model.metrics.map(\.percent) == (showUsed ? [18, 32] : [82, 68]))
+        #expect(model.metrics.allSatisfy { $0.detailText == nil })
         let weekly = try #require(model.metrics.first { $0.id == "secondary" })
-        #expect(weekly.title == "Weekly")
-        #expect(weekly.percent == (showUsed ? 32 : 68))
         #expect(weekly.linePresentation(title: weekly.title).metaText == "24% in reserve · Lasts until reset")
-        let usage = if hasReset { showUsed ? "66% used" : "34% left" } else { showUsed ? "0% used" : "100% left" }
-        let expectedDate = DateFormatter()
-        expectedDate.locale = codexBarLocalizedLocale()
-        expectedDate.setLocalizedDateFormatFromTemplate("MMMd")
-        let suffix = reset.map { " · Resets \(expectedDate.string(from: $0))" } ?? ""
-        #expect(weekly.detailText == "Claude/GPT: \(usage)\(suffix)")
     }
 
-    static let antigravityThirdPartyReset = Date(timeIntervalSince1970: 1_798_113_600)
-
     static func antigravityModel(
-        thirdPartyUsed: Double? = 66,
-        thirdPartyReset: Date? = antigravityThirdPartyReset,
+        hasExtraWindows: Bool,
         showUsed: Bool = false) throws -> UsageMenuCardView.Model
     {
-        let now = Self.antigravityThirdPartyReset.addingTimeInterval(-5 * 86400)
+        let now = Date(timeIntervalSince1970: 1_797_681_600)
         let weekly = RateWindow(
             usedPercent: 32,
             windowMinutes: 10080,
             resetsAt: now.addingTimeInterval(10080 * 60 * 0.44),
             resetDescription: nil)
-        let thirdParty = thirdPartyUsed.map { usedPercent in
+        let extraWindows = ["3p-weekly", "legacy-extra"].map { id in
             NamedRateWindow(
-                id: "3p-weekly",
-                title: "Claude and GPT models",
+                id: id,
+                title: id,
                 window: RateWindow(
-                    usedPercent: usedPercent,
+                    usedPercent: 66,
                     windowMinutes: 10080,
-                    resetsAt: thirdPartyReset,
+                    resetsAt: now.addingTimeInterval(5 * 86400),
                     resetDescription: nil))
         }
         let provider = UsageProvider.antigravity
@@ -59,7 +47,7 @@ struct UsageMenuCardLayoutTests {
             snapshot: UsageSnapshot(
                 primary: RateWindow(usedPercent: 18, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
                 secondary: weekly,
-                extraRateWindows: thirdParty.map { [$0] },
+                extraRateWindows: hasExtraWindows ? extraWindows : nil,
                 updatedAt: now),
             credits: nil,
             creditsError: nil,
