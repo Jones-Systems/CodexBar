@@ -145,10 +145,16 @@ iCloud keys; it is compared with the installed app before replacement. An
 installed entitlement set outside this known contract is a refusal requiring
 root reconciliation, not permission to remove or rewrite entitlements.
 
-Only an existing installed build `135` may lack `JonesSourceRevision`, after
-the same identity, architecture and signature checks. It may be retained and
-explicitly restored as the previous bundle. This exception never admits a
-provenance-incomplete candidate archive. Harness identity/flags are refused.
+An existing ad-hoc build `135` may lack `JonesSourceRevision`. The installer
+also recognizes the metadata used by ad-hoc builds before `0c4f40cef`, such as
+`135.3749`, on the installed target and its retained previous bundle. Those
+copies must have a valid dotted build, a lowercase 40-hex source revision,
+`JonesBuildOrigin=local`, an empty or absent `JonesBuildRun`, and channel
+`none` or `stable`. The same identity, widget, architecture, quarantine,
+signature and exact entitlement checks apply. The installer can replace and
+retain these copies, then explicitly restore or prune them. Every incoming
+archive and every Developer ID bundle still requires `JonesBuildOrigin=ci-main`
+and a canonical Actions run URL. Harness identity and flags are refused.
 
 ## Machine-readable result
 
