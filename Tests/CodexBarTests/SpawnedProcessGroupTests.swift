@@ -9,20 +9,25 @@ import Glibc
 
 struct SpawnedProcessGroupTests {
     #if DEBUG
+    /// Expects EOF once the only write end is closed. A concurrent spawn from a parallel test briefly holds a copy of
+    /// every parent descriptor until its exec closes them, so wait (bounded) for readability before the non-blocking
+    /// read; a write end that is never closed still fails with EAGAIN after the deadline.
+    private static func expectEOF(_ readDescriptor: Int32, timeoutMilliseconds: Int32 = 2000) {
+        let flags = fcntl(readDescriptor, F_GETFL)
+        #expect(flags >= 0)
+        #expect(fcntl(readDescriptor, F_SETFL, flags | O_NONBLOCK) == 0)
+        var pollDescriptor = pollfd(fd: readDescriptor, events: Int16(POLLIN), revents: 0)
+        _ = poll(&pollDescriptor, 1, timeoutMilliseconds)
+        var byte: UInt8 = 0
+        #expect(read(readDescriptor, &byte, 1) == 0)
+    }
+
     @Test
     func `owned descriptor take discard and deinit are one shot`() throws {
         func makePipe() throws -> (read: Int32, write: Int32) {
             var descriptors = [Int32](repeating: -1, count: 2)
             try #require(pipe(&descriptors) == 0)
             return (descriptors[0], descriptors[1])
-        }
-
-        func expectEOF(_ readDescriptor: Int32) {
-            let flags = fcntl(readDescriptor, F_GETFL)
-            #expect(flags >= 0)
-            #expect(fcntl(readDescriptor, F_SETFL, flags | O_NONBLOCK) == 0)
-            var byte: UInt8 = 0
-            #expect(read(readDescriptor, &byte, 1) == 0)
         }
 
         let transferredPipe = try makePipe()
@@ -33,7 +38,7 @@ struct SpawnedProcessGroupTests {
         #expect(transferred.second == nil)
         #expect(!transferred.discardAfterTake)
         _ = close(transferredDescriptor)
-        expectEOF(transferredPipe.read)
+        Self.expectEOF(transferredPipe.read)
 
         let discardedPipe = try makePipe()
         defer { _ = close(discardedPipe.read) }
@@ -41,12 +46,12 @@ struct SpawnedProcessGroupTests {
             ownedFileDescriptor: discardedPipe.write)
         #expect(discarded.first)
         #expect(!discarded.second)
-        expectEOF(discardedPipe.read)
+        Self.expectEOF(discardedPipe.read)
 
         let deinitPipe = try makePipe()
         defer { _ = close(deinitPipe.read) }
         SpawnedProcessGroup._test_ownedDescriptorDeinit(ownedFileDescriptor: deinitPipe.write)
-        expectEOF(deinitPipe.read)
+        Self.expectEOF(deinitPipe.read)
     }
 
     @Test
@@ -99,11 +104,7 @@ struct SpawnedProcessGroupTests {
         #expect(result.completed)
         #expect(!result.active)
         #expect(elapsed < 0.5)
-        let flags = fcntl(readDescriptor, F_GETFL)
-        #expect(flags >= 0)
-        #expect(fcntl(readDescriptor, F_SETFL, flags | O_NONBLOCK) == 0)
-        var byte: UInt8 = 0
-        #expect(read(readDescriptor, &byte, 1) == 0)
+        Self.expectEOF(readDescriptor)
     }
     #endif
 

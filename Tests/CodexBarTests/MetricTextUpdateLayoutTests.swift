@@ -53,6 +53,25 @@ struct MetricTextUpdateLayoutTests {
     }
 
     @Test
+    func `Antigravity ignores extra quotas in the rendered card`() throws {
+        let initial = try UsageMenuCardLayoutTests.antigravityModel(hasExtraWindows: false)
+        let updated = try UsageMenuCardLayoutTests.antigravityModel(hasExtraWindows: true)
+        #expect(initial.hasCompatibleTrackedLayout(with: updated))
+        #expect(initial.heightFingerprint(section: "usage") == updated.heightFingerprint(section: "usage"))
+
+        let width: CGFloat = 296
+        let before = try Self.render(model: initial, layoutModel: initial, width: width)
+        let live = try Self.render(model: updated, layoutModel: initial, width: width)
+        let reopened = try Self.render(model: updated, layoutModel: updated, width: width)
+        try Self.export(reopened, name: "antigravity-gemini-pools")
+
+        #expect(live.size == before.size)
+        #expect(live.size == reopened.size)
+        #expect(live.pixels == before.pixels)
+        #expect(live.pixels == reopened.pixels)
+    }
+
+    @Test
     func `live forecast that exceeds the reserved lines keeps the open card height`() throws {
         let initial = Self.model(kind: .pace, text: TextKind.pace.initialText)
         let updated = Self.model(

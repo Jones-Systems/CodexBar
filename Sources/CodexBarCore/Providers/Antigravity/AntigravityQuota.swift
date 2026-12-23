@@ -61,25 +61,48 @@ enum AntigravityQuota {
         }
     }
 
-    static func fetch(environment: [String: String]) async throws -> UsageSnapshot {
+    static func fetch(
+        environment: [String: String],
+        versionCache: AntigravityVersionCache = .shared,
+        timeout: TimeInterval = 12) async throws -> UsageSnapshot
+    {
         guard let binary = BinaryLocator.resolveAntigravityBinary(env: environment) else {
             throw QuotaError.missingCLI
         }
         var environment = environment
         environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
+        let childEnvironment = environment
         do {
-            let version = try await Self.run(binary, arguments: ["--version"], environment: environment)
-            let route = try Self.quotaRoute(version.stdout)
+            // The version is reused while the resolved executable is unchanged, so a routine refresh
+            // launches only the quota command.
+            let version = try await versionCache.version(binary: binary) {
+                let result = try await Self.run(
+                    binary, arguments: ["--version"], environment: childEnvironment, timeout: timeout)
+                return Self.parseVersion(result.stdout)
+            }
+            let route = try Self.quotaRoute(version)
             let result = try await Self.run(
                 binary,
                 arguments: route.arguments,
-                environment: environment)
-            return try Self.parse(result.stdout, route: route)
+                environment: childEnvironment,
+                timeout: timeout)
+            try Task.checkCancellation()
+            do {
+                return try Self.parse(result.stdout, route: route)
+            } catch QuotaError.invalidOutput
+                where AntigravitySignInEvidence.contains(result.stdout + "\n" + result.stderr)
+            {
+                throw QuotaError.signedOut
+            }
         } catch let error as QuotaError {
             throw error
+        } catch let error as SubprocessRunnerError {
+            try Task.checkCancellation()
+            throw QuotaError.classify(error)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            try Task.checkCancellation()
             throw QuotaError.commandFailed
         }
     }
@@ -87,27 +110,31 @@ enum AntigravityQuota {
     private static func run(
         _ binary: String,
         arguments: [String],
-        environment: [String: String]) async throws -> SubprocessResult
+        environment: [String: String],
+        timeout: TimeInterval) async throws -> SubprocessResult
     {
-        try await SubprocessRunner.run(
+        try await AntigravityCLIRunner.run(
             binary: binary,
             arguments: arguments,
             environment: environment,
-            timeout: 12,
-            maxOutputBytes: 256 * 1024,
-            standardInput: FileHandle.nullDevice,
-            currentDirectoryURL: URL(fileURLWithPath: "/", isDirectory: true),
-            label: "Antigravity CLI quota")
+            timeout: timeout,
+            maxOutputBytes: 256 * 1024)
     }
 
-    private static func quotaRoute(_ output: String) throws -> Route {
+    static func parseVersion(_ output: String) -> AntigravityVersionCache.Version? {
         guard let match = output.firstMatch(of: /(?:^|\s)v?([0-9]+)\.([0-9]+)\.([0-9]+)(?=\s|$)/),
-              let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3),
-              (major, minor, patch) >= (1, 1, 11)
-        else { throw QuotaError.updateCLI }
+              let major = Int(match.1), let minor = Int(match.2), let patch = Int(match.3)
+        else { return nil }
+        return (major, minor, patch)
+    }
+
+    private static func quotaRoute(_ version: AntigravityVersionCache.Version?) throws -> Route {
+        guard let version, (version.major, version.minor, version.patch) >= (1, 1, 11) else {
+            throw QuotaError.updateCLI
+        }
         // The direct command was introduced in 1.5.22. Select the legacy route by version
         // so a failure of the direct command never starts a headless prompt.
-        if (major, minor, patch) >= (1, 5, 22) {
+        if (version.major, version.minor, version.patch) >= (1, 5, 22) {
             return .direct
         }
         return .headless
@@ -129,8 +156,8 @@ enum AntigravityQuota {
                 return window
             }
         }
-        let primary = Self.bindingWindow(windows, minutes: 300)
-        let secondary = Self.bindingWindow(windows, minutes: 10080)
+        let primary = Self.geminiWindow(windows, id: "gemini-5h", minutes: 300)
+        let secondary = Self.geminiWindow(windows, id: "gemini-weekly", minutes: 10080)
         guard primary != nil || secondary != nil else { throw QuotaError.noQuota }
         return UsageSnapshot(
             primary: primary,
@@ -172,27 +199,11 @@ enum AntigravityQuota {
         return formatter.date(from: value)
     }
 
-    private static func bindingWindow(_ windows: [NamedRateWindow], minutes: Int) -> RateWindow? {
-        windows.lazy.map(\.window).filter { $0.windowMinutes == minutes }
+    private static func geminiWindow(_ windows: [NamedRateWindow], id: String, minutes: Int) -> RateWindow? {
+        let eligible = windows.filter { $0.window.windowMinutes == minutes && !$0.id.hasPrefix("3p-") }
+        return eligible.first { $0.id == id }?.window ?? eligible.map(\.window)
             .max { $0.usedPercent < $1.usedPercent }
     }
 
-    private enum QuotaError: LocalizedError {
-        case missingCLI, updateCLI, commandFailed, invalidOutput, noQuota
-
-        var errorDescription: String? {
-            switch self {
-            case .missingCLI:
-                "Install the official Antigravity CLI (agy) and sign in with your Google account."
-            case .updateCLI:
-                "Update Antigravity CLI to version 1.1.11 or later to read quota."
-            case .commandFailed:
-                "Antigravity CLI could not read quota. Check Google sign-in and /usage in agy."
-            case .invalidOutput:
-                "Antigravity CLI returned an unrecognized quota response. Check /usage in agy."
-            case .noQuota:
-                "Antigravity CLI has no current percentage limits to show."
-            }
-        }
-    }
+    private typealias QuotaError = AntigravityQuotaError
 }

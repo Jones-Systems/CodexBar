@@ -1,0 +1,6 @@
+{
+  "error": {
+    "type": "CodexBarCore.ClaudeStatusProbeError",
+    "value": "parseFailed(\"Missing Current session.\")"
+  }
+}
