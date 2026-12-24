@@ -28,6 +28,12 @@ extension StatusItemController {
         }
     }
 
+    /// The switcher updates its own badge, so only the status icon needs to re-render.
+    func setPinnedMenuBarProvider(_ provider: ProviderInstanceID?) {
+        self.settings.pinnedMenuBarProvider = provider
+        self.refreshProviderSelectionRendering()
+    }
+
     private func refreshProviderSelectionRendering() {
         self.updateAnimationState()
         self.updateBlinkingState()

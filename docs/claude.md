@@ -95,6 +95,11 @@ Admin API key setup:
   allowed CodexBar to read it. Auto treats that as a failed OAuth source, reuses a recent successful CLI result or
   continues to CLI/Web, and does not misreport the existing credentials as missing. A manual Refresh can re-grant
   Keychain access; selecting CLI or Web avoids the foreign-Keychain dependency.
+- With Keychain access disabled, a failed background CLI check (other than a timeout, rate limit, or unfinished load)
+  pauses later background launches for that account. After five skipped refreshes CodexBar tries once more; if that
+  fails, it waits for a new login or a successful manual Refresh. It notices a login, without touching the Keychain,
+  from `oauthAccount.profileFetchedAt` in Claude's account config. Claude also renews that value occasionally, which
+  allows an extra check.
 - When every live Auto source fails, CodexBar keeps the last captured session/weekly percentages from
   `history/claude.json` visible as stale data and shows their capture age instead of blanking the quota bars.
   Restored history and CLI-scraped percentages both show “Limited usage detail”: the warning describes reduced

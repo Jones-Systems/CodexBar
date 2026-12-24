@@ -1614,3 +1614,5 @@
 "jones_updates_size_failure" = "Pembaruan ini tidak dapat diunduh dengan aman. Instal versi Jones yang terverifikasi.";
 "jones_updates_capacity_unknown" = "Ruang penyimpanan tersedia tidak dapat diperiksa. Periksa disk Anda lalu coba lagi.";
 "jones_updates_capacity_low" = "Pembaruan memerlukan setidaknya %@ ruang tersedia. Kosongkan ruang lalu coba lagi.";
+"Pin %@ to Menu Bar" = "Sematkan %@ ke menu bar";
+"Unpin %@ from Menu Bar" = "Lepas sematan %@ dari menu bar";

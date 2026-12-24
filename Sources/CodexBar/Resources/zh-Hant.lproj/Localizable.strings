@@ -1642,3 +1642,5 @@
 "jones_updates_size_failure" = "無法安全下載此更新。請安裝已驗證的 Jones 建置版本。";
 "jones_updates_capacity_unknown" = "無法檢查可用儲存空間。請檢查磁碟後再試。";
 "jones_updates_capacity_low" = "更新至少需要 %@ 的可用儲存空間。請釋出空間後再試。";
+"Pin %@ to Menu Bar" = "將 %@ 固定到選單列";
+"Unpin %@ from Menu Bar" = "從選單列取消固定 %@";

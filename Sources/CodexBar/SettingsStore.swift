@@ -232,6 +232,7 @@ final class SettingsStore {
     #endif
     @ObservationIgnored var mergedMenuLastSelectedWasOverviewStorage = false
     @ObservationIgnored var selectedMenuProviderRawStorage: String?
+    @ObservationIgnored var pinnedMenuBarProviderRawStorage: String?
     @ObservationIgnored private nonisolated(unsafe) var lowPowerModeObserver: NSObjectProtocol?
     var defaultsState: SettingsDefaultsState
     var configRevision: Int = 0
@@ -329,6 +330,7 @@ final class SettingsStore {
         self.defaultsState = defaultsState
         self.mergedMenuLastSelectedWasOverviewStorage = defaultsState.mergedMenuLastSelectedWasOverview
         self.selectedMenuProviderRawStorage = defaultsState.selectedMenuProviderRaw
+        self.pinnedMenuBarProviderRawStorage = userDefaults.string(forKey: "pinnedMenuBarProvider")
         self.updateProviderState(config: config)
         self.configLoading = false
         CodexBarLog.setFileLoggingEnabled(self.debugFileLoggingEnabled)
@@ -1009,6 +1011,9 @@ extension SettingsStore {
         }
         if !enabled, self.selectedMenuProvider == provider.instanceID {
             self.selectedMenuProvider = nil
+        }
+        if !enabled, self.pinnedMenuBarProvider == provider.instanceID {
+            self.pinnedMenuBarProvider = nil
         }
     }
 

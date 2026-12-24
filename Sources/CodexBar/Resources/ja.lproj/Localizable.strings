@@ -1611,3 +1611,5 @@
 "jones_updates_size_failure" = "このアップデートを安全にダウンロードできません。検証済みの Jones ビルドをインストールしてください。";
 "jones_updates_capacity_unknown" = "空き容量を確認できませんでした。ディスクを確認してから再試行してください。";
 "jones_updates_capacity_low" = "アップデートには少なくとも %@ の空き容量が必要です。空き容量を増やして再試行してください。";
+"Pin %@ to Menu Bar" = "%@をメニューバーに固定";
+"Unpin %@ from Menu Bar" = "%@のメニューバーへの固定を解除";

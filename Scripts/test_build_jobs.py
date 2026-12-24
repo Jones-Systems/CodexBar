@@ -512,7 +512,10 @@ class RealLockTests(unittest.TestCase):
             grandchild = "import time; time.sleep(30)"
             compiler = ("import subprocess,sys,time; from pathlib import Path; "
                         "child=subprocess.Popen([sys.executable,'-c'," + repr(grandchild) + "]); "
-                        "Path(" + repr(str(ready)) + ").write_text(str(child.pid)); time.sleep(30)")
+                        # Rename into place so the parent never reads the file before the PID is written.
+                        "pending=Path(" + repr(str(ready) + ".pending") + "); "
+                        "pending.write_text(str(child.pid)); "
+                        "pending.rename(" + repr(str(ready)) + "); time.sleep(30)")
             bootstrap = ("import sys; sys.path.insert(0,sys.argv[1]); import build_jobs as b; "
                          "import workspace_attest as w; w.begin_command=lambda *args:None; "
                          "from pathlib import Path; from fractions import Fraction; b.PLATFORM='darwin'; "

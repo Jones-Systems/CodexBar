@@ -44,6 +44,34 @@ struct ClaudeWatchdogTests {
         try #require(!process.isRunning, "Synthetic process did not exit before the deadline")
     }
 
+    /// Describes the orphan fixture's state when its child never became ready.
+    private static func orphanFixtureDiagnostics(
+        spawner: Process,
+        directory: URL,
+        watchdogPIDFile: URL,
+        watchdogEarlyExitFile: URL,
+        spawnerLogFile: URL) -> String
+    {
+        func contents(_ url: URL) -> String {
+            (try? String(contentsOf: url, encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? "<absent>"
+        }
+        let spawnerState = spawner.isRunning
+            ? "running"
+            : "exited status=\(spawner.terminationStatus) reason=\(spawner.terminationReason.rawValue)"
+        let watchdogState: String = if let pid = pid_t(contents(watchdogPIDFile)) {
+            kill(pid, 0) == 0 ? "pid \(pid) alive" : "pid \(pid) gone (errno \(errno))"
+        } else {
+            "pid unknown"
+        }
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
+        return """
+        spawner \(spawnerState); watchdog \(watchdogState); \
+        watchdog early exit status \(contents(watchdogEarlyExitFile)); \
+        files \(files); spawner output: \(contents(spawnerLogFile))
+        """
+    }
+
     @Test
     func `watchdog isolates child process group at spawn and preserves caller group during teardown`() async throws {
         let directory = TestFixtureScratch.root
@@ -179,27 +207,42 @@ struct ClaudeWatchdogTests {
         let watchdogURL = try await Self.buildWatchdogExecutable(in: directory)
         let childReadyFile = directory.appendingPathComponent("ready.txt")
         let watchdogPIDFile = directory.appendingPathComponent("watchdog.pid")
+        let watchdogEarlyExitFile = directory.appendingPathComponent("watchdog-early-exit.txt")
         let parentHoldFile = directory.appendingPathComponent("hold.txt")
+        let spawnerLogFile = directory.appendingPathComponent("spawner.log")
         try "hold".write(to: parentHoldFile, atomically: true, encoding: .utf8)
 
+        // Readiness files are published by rename so a poller never reads a created-but-unwritten file.
         let childScript = directory.appendingPathComponent("child.sh")
         try """
         #!/bin/sh
-        printf '%s\\n' "$$" > '\(childReadyFile.path)'
+        printf '%s\\n' "$$" > '\(childReadyFile.path).tmp'
+        mv '\(childReadyFile.path).tmp' '\(childReadyFile.path)'
         exec /bin/sleep 30
         """.write(to: childScript, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: childScript.path)
 
+        // The intermediate parent holds until the test releases it. Its own bound only limits a leaked fixture and
+        // must exceed the readiness deadline: releasing early would orphan the watchdog before its child is ready.
+        // A watchdog that exits while still parented is recorded and fails readiness immediately.
         let spawner = Process()
         spawner.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
         spawner.arguments = [
             "-c",
             """
             import os, subprocess, sys, time
+            def publish(path, text):
+                with open(path + ".tmp", "w") as f:
+                    f.write(text)
+                os.replace(path + ".tmp", path)
             p = subprocess.Popen([sys.argv[1], "--", sys.argv[2]])
-            open(sys.argv[3], "w").write(str(p.pid))
-            deadline = time.time() + 5.0
+            publish(sys.argv[3], str(p.pid))
+            deadline = time.time() + 120.0
             while os.path.exists(sys.argv[4]) and time.time() < deadline:
+                rc = p.poll()
+                if rc is not None:
+                    publish(sys.argv[5], str(rc))
+                    os._exit(3)
                 time.sleep(0.02)
             os._exit(0)
             """,
@@ -207,17 +250,39 @@ struct ClaudeWatchdogTests {
             childScript.path,
             watchdogPIDFile.path,
             parentHoldFile.path,
+            watchdogEarlyExitFile.path,
         ]
+        // Keep the fixture's stdio off the test runner's streams and retain it for failure diagnostics.
+        FileManager.default.createFile(atPath: spawnerLogFile.path, contents: nil)
+        let spawnerLog = try FileHandle(forWritingTo: spawnerLogFile)
+        defer { try? spawnerLog.close() }
+        spawner.standardInput = FileHandle.nullDevice
+        spawner.standardOutput = spawnerLog
+        spawner.standardError = spawnerLog
         try spawner.run()
         defer { if spawner.isRunning { spawner.terminate() } }
 
-        let startDeadline = Date().addingTimeInterval(5)
+        // Sized for a loaded CI runner; a dead spawner or watchdog ends the wait at once with diagnostics.
+        let startDeadline = Date().addingTimeInterval(30)
+        let startedAt = Date()
         while !FileManager.default.fileExists(atPath: watchdogPIDFile.path) ||
             !FileManager.default.fileExists(atPath: childReadyFile.path),
+            spawner.isRunning,
             Date() < startDeadline
         {
             try await Task.sleep(for: .milliseconds(20))
         }
+        let ready = FileManager.default.fileExists(atPath: watchdogPIDFile.path) &&
+            FileManager.default.fileExists(atPath: childReadyFile.path)
+        try #require(ready, """
+        Watchdog child did not become ready after \(String(format: "%.3f", Date().timeIntervalSince(startedAt)))s: \
+        \(Self.orphanFixtureDiagnostics(
+            spawner: spawner,
+            directory: directory,
+            watchdogPIDFile: watchdogPIDFile,
+            watchdogEarlyExitFile: watchdogEarlyExitFile,
+            spawnerLogFile: spawnerLogFile))
+        """)
 
         let watchdogPID = try #require(
             Int32(String(contentsOf: watchdogPIDFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -240,6 +305,8 @@ struct ClaudeWatchdogTests {
         // Let the intermediate parent exit so the watchdog becomes orphaned (getppid() == 1).
         try? FileManager.default.removeItem(at: parentHoldFile)
         try await Self.waitForExit(spawner)
+        // Status 0 means the watchdog was still running, parented, when the hold was released.
+        #expect(spawner.terminationStatus == 0)
 
         var event = kevent()
         var timeout = timespec(tv_sec: 5, tv_nsec: 0)
