@@ -40,7 +40,7 @@ Current repository evidence is sufficient: source callers, generic config coding
 
 Section ID: `spec.caam-retirement#checks`
 
-- `retirement-source`: completed. The one-off source scan was removed on December 24, 2026; `CAAMRetirementLinuxTests` keeps the old-config coverage.
+- `retirement-source`: `python3 Scripts/test_caam_retirement.py` checks all shipped Swift paths and contents for retired integration references.
 - `observability-locales`: `python3 Scripts/test_check_observability_locales.py` and `python3 Scripts/check_observability_locales.py` validate the renamed checker, bounded reads, complete feature keys, and format placeholders.
 - `native-retirement-observability`: SwiftPM selector `CAAMRetirementLinuxTests|ObservabilityHubLinuxTests|NetdataObservabilityBridgeLinuxTests|ProviderArchitectureGatekeeperTests|LocalizationLanguageCatalogTests`. The new `CAAMRetirementLinuxTests` module is part of this group and the existing `TestsLinux` discovery target. There is no static file-list manifest to update.
 - `native-preservation`: existing selector `CodexVisibleAccountTests|CodexActiveSourceConfigTests|ManagedCodexAccountCoordinatorTests|ManagedCodexAccountServiceTests|CodexLoginRunnerTests|CodexAccountsSectionStateTests|StatusMenuCodexSwitcherPresentationTests|SyncModelTests`; profile discovery remains covered by existing discovery suites in the repository's full discovery.
