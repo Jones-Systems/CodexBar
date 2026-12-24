@@ -114,6 +114,130 @@ struct ClaudeCLIBackgroundAvailabilityTests {
     }
 
     @Test
+    func `failed check allows one recovery check after five skipped refreshes then waits for a new login`()
+        async throws
+    {
+        let strategy = self.makeStrategy()
+        let profile = try self.makeProfile(accountID: "account-a", loginStamp: 1000)
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        let context = self.makeContext(environment: profile.environment)
+
+        try await self.withBackgroundGates(keychainDisabled: true, promptMode: .never) {
+            await self.failFetch(strategy, context: context)
+            for _ in 0..<5 {
+                #expect(await !strategy.isAvailable(context))
+            }
+            #expect(await strategy.isAvailable(context))
+
+            // A transient failure must not use up the recovery check.
+            await self.failFetch(strategy, context: context, error: ClaudeStatusProbeError.timedOut)
+            #expect(await strategy.isAvailable(context))
+
+            await self.failFetch(strategy, context: context)
+            for _ in 0..<12 {
+                #expect(await !strategy.isAvailable(context))
+            }
+
+            try self.writeAccount(accountID: "account-a", loginStamp: 2000, to: profile.configURL)
+            #expect(await strategy.isAvailable(context))
+        }
+    }
+
+    @Test
+    func `new login to the same account allows the next background refresh`() async throws {
+        let strategy = self.makeStrategy()
+        let profile = try self.makeProfile(accountID: "account-a", loginStamp: 1000)
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        let context = self.makeContext(environment: profile.environment)
+
+        try await self.withBackgroundGates(keychainDisabled: true, promptMode: .never) {
+            await self.failFetch(strategy, context: context)
+            #expect(await !strategy.isAvailable(context))
+
+            try self.writeAccount(accountID: "account-a", loginStamp: 2000, to: profile.configURL)
+            #expect(await strategy.isAvailable(context))
+
+            // The new login failing too starts over, with its own recovery check.
+            await self.failFetch(strategy, context: context)
+            for _ in 0..<5 {
+                #expect(await !strategy.isAvailable(context))
+            }
+            #expect(await strategy.isAvailable(context))
+        }
+    }
+
+    @Test
+    func `login during a failing check allows the next background refresh`() async throws {
+        let strategy = self.makeStrategy()
+        let profile = try self.makeProfile(accountID: "account-a", loginStamp: 1000)
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        let context = self.makeContext(environment: profile.environment)
+        let newLogin = self.accountData(accountID: "account-a", loginStamp: 2000)
+        let configURL = profile.configURL
+
+        await self.withBackgroundGates(keychainDisabled: true, promptMode: .never) {
+            await self.failFetch(strategy, context: context) {
+                try newLogin.write(to: configURL, options: .atomic)
+            }
+            #expect(await strategy.isAvailable(context))
+        }
+    }
+
+    @Test
+    func `successful background recovery check resumes background refreshes`() async throws {
+        let strategy = self.makeStrategy()
+        let profile = try self.makeProfile(accountID: "account-a", loginStamp: 1000)
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        let context = self.makeContext(environment: profile.environment)
+        let fetchOverride: @Sendable (String, TimeInterval, Bool) async throws
+            -> ClaudeStatusSnapshot = { _, _, _ in
+                ClaudeStatusSnapshot(
+                    sessionPercentLeft: 88,
+                    weeklyPercentLeft: 60,
+                    opusPercentLeft: nil,
+                    accountEmail: nil,
+                    accountOrganization: nil,
+                    loginMethod: nil,
+                    primaryResetDescription: nil,
+                    secondaryResetDescription: nil,
+                    opusResetDescription: nil,
+                    rawText: "")
+            }
+
+        try await self.withBackgroundGates(keychainDisabled: true, promptMode: .never) {
+            await self.failFetch(strategy, context: context)
+            for _ in 0..<5 {
+                #expect(await !strategy.isAvailable(context))
+            }
+            #expect(await strategy.isAvailable(context))
+            // Isolated so that the cached success cannot answer the availability checks below.
+            _ = try await ClaudeCLIUsageSpawnThrottle.withIsolatedStoreForTesting {
+                try await ClaudeStatusProbe.$fetchOverride.withValue(fetchOverride) {
+                    try await strategy.fetch(context)
+                }
+            }
+
+            // A later failure gets a full new cycle, which proves the success cleared the old one.
+            await self.failFetch(strategy, context: context)
+            for _ in 0..<5 {
+                #expect(await !strategy.isAvailable(context))
+            }
+            #expect(await strategy.isAvailable(context))
+        }
+    }
+
+    @Test
+    func `unrecognized login stamp keeps the account identity`() throws {
+        let profile = try self.makeProfile(accountID: "account-a")
+        defer { try? FileManager.default.removeItem(at: profile.root) }
+        try Data(#"{"oauthAccount":{"accountUuid":"account-a","profileFetchedAt":"yesterday"}}"#.utf8)
+            .write(to: profile.configURL, options: .atomic)
+
+        #expect(ClaudeAccountProfile.accountUuid(environment: profile.environment) == "account-a")
+        #expect(ClaudeAccountProfile.loginStamp(environment: profile.environment) == nil)
+    }
+
+    @Test
     func `transient timeout does not revoke cold disabled Keychain background availability`() async throws {
         let strategy = self.makeStrategy()
         let profile = try self.makeProfile(accountID: "account-a")
@@ -408,7 +532,34 @@ struct ClaudeCLIBackgroundAvailabilityTests {
             browserDetection: browserDetection)
     }
 
-    private func makeProfile(accountID: String) throws -> (
+    private func failFetch(
+        _ strategy: ClaudeCLIFetchStrategy,
+        context: ProviderFetchContext,
+        error: any Error = ExpectedFetchError.failed,
+        beforeFailure: @escaping @Sendable () throws -> Void = {}) async
+    {
+        let fetchOverride: @Sendable (String, TimeInterval, Bool) async throws
+            -> ClaudeStatusSnapshot = { _, _, _ in
+                try beforeFailure()
+                throw error
+            }
+        await #expect(throws: (any Error).self) {
+            try await ClaudeStatusProbe.$fetchOverride.withValue(fetchOverride) {
+                try await strategy.fetch(context)
+            }
+        }
+    }
+
+    private func accountData(accountID: String, loginStamp: Int?) -> Data {
+        let stamp = loginStamp.map { #","profileFetchedAt":\#($0)"# } ?? ""
+        return Data(#"{"oauthAccount":{"accountUuid":"\#(accountID)"\#(stamp)}}"#.utf8)
+    }
+
+    private func writeAccount(accountID: String, loginStamp: Int?, to url: URL) throws {
+        try self.accountData(accountID: accountID, loginStamp: loginStamp).write(to: url, options: .atomic)
+    }
+
+    private func makeProfile(accountID: String, loginStamp: Int? = nil) throws -> (
         root: URL,
         configURL: URL,
         environment: [String: String])
@@ -417,8 +568,7 @@ struct ClaudeCLIBackgroundAvailabilityTests {
             .appendingPathComponent("codexbar-claude-background-profile-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let configURL = root.appendingPathComponent(".config.json")
-        try Data(#"{"oauthAccount":{"accountUuid":"\#(accountID)"}}"#.utf8)
-            .write(to: configURL, options: .atomic)
+        try self.writeAccount(accountID: accountID, loginStamp: loginStamp, to: configURL)
         return (
             root: root,
             configURL: configURL,

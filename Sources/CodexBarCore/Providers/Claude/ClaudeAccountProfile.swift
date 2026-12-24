@@ -16,6 +16,14 @@ public enum ClaudeAccountProfile {
         let oauthAccount: OAuthAccount?
     }
 
+    private struct ClaudeConfigLoginStamp: Decodable {
+        struct OAuthAccount: Decodable {
+            let profileFetchedAt: Double?
+        }
+
+        let oauthAccount: OAuthAccount?
+    }
+
     /// What Claude's plaintext account config can prove about CLI credential ownership.
     /// `signedOut` requires positive evidence (no config file, or a cleanly parsed config with no
     /// OAuth account); an unreadable, malformed, or unrecognized config is `indeterminate` because
@@ -31,6 +39,16 @@ public enum ClaudeAccountProfile {
             return nil
         }
         return uuid
+    }
+
+    /// When Claude last fetched the signed-in account's profile. Every login rewrites it, including a repeat
+    /// login to the same account. Claude also renews it occasionally without a login, so a change means
+    /// "worth checking again", not proof of a login. Decoded separately so that schema drift in this
+    /// optional field cannot invalidate the account identity.
+    static func loginStamp(environment: [String: String]) -> Double? {
+        let url = ClaudeConfigPaths.accountConfigURL(environment: environment)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return (try? JSONDecoder().decode(ClaudeConfigLoginStamp.self, from: data))?.oauthAccount?.profileFetchedAt
     }
 
     public static func configOwnershipEvidence(environment: [String: String]) -> ConfigOwnershipEvidence {
