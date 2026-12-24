@@ -172,11 +172,11 @@ final class ProviderSwitcherView: NSView {
         for (index, segment) in self.segments.enumerated() {
             let button = makeButton(index: index, segment: segment)
             self.addSubview(button)
+            self.addPinIndicator(to: button)
             self.addQuotaIndicator(
                 to: button,
                 selection: segment.selection,
                 remainingPercent: self.remainingPercent(for: segment.selection))
-            self.addPinIndicator(to: button)
         }
         self.selectedSegmentIndex = selected.flatMap { selected in
             self.segments.firstIndex { $0.selection == selected }
