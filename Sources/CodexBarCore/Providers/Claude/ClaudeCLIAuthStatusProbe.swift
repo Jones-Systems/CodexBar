@@ -63,15 +63,16 @@ enum ClaudeCLIAuthStatusProbe {
         let workingDirectory = workingDirectory ?? ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
         var launchEnvironment = ClaudeCLISession.launchEnvironment(baseEnv: environment)
         launchEnvironment["PWD"] = workingDirectory.path
-        // The gate belongs to the child, not to this caller, who may be cancelled first.
-        let result = try? await ClaudeOneShotCommand.run(
+        let command = ClaudeOneShotCommand(
             binary: binary,
             arguments: ["auth", "status", "--json"],
             environment: launchEnvironment,
-            timeout: timeout,
             currentDirectoryURL: workingDirectory,
+            label: "claude-auth-status")
+        // The gate belongs to the child, not to this caller, who may be cancelled first.
+        let result = try? await command.run(
+            timeout: timeout,
             acceptsNonZeroExit: true,
-            label: "claude-auth-status",
             onExit: { await self.gate.release(id: id) })
         return result.flatMap { self.parseStatus($0.stdout) } ?? .unavailable
     }
@@ -108,15 +109,16 @@ enum ClaudeCLIAuthStatusProbe {
 ///
 /// Unlike `SubprocessRunner`, a cancelled caller stops waiting but does not stop the child, which gets the exit grace
 /// period on top of its timeout. The child is registered for app shutdown, so quitting still kills it at once.
-enum ClaudeOneShotCommand {
-    static func run(
-        binary: String,
-        arguments: [String],
-        environment: [String: String],
+struct ClaudeOneShotCommand: Sendable {
+    let binary: String
+    let arguments: [String]
+    let environment: [String: String]
+    let currentDirectoryURL: URL
+    let label: String
+
+    func run(
         timeout: TimeInterval,
-        currentDirectoryURL: URL,
         acceptsNonZeroExit: Bool = false,
-        label: String,
         onExit: @escaping @Sendable () async -> Void = {}) async throws -> SubprocessResult
     {
         let limit = timeout + TTYCommandRunner.exitGrace
@@ -124,13 +126,7 @@ enum ClaudeOneShotCommand {
             let result: Result<SubprocessResult, Error>
             do {
                 try Task.checkCancellation()
-                result = try await .success(self.runToExit(
-                    binary: binary,
-                    arguments: arguments,
-                    environment: environment,
-                    limit: limit,
-                    currentDirectoryURL: currentDirectoryURL,
-                    label: label))
+                result = try await .success(self.runToExit(limit: limit))
             } catch {
                 result = .failure(error)
             }
@@ -142,7 +138,7 @@ enum ClaudeOneShotCommand {
         switch await BoundedTaskJoin(sourceTask: owner).value(joinGrace: .seconds(limit + 5)) {
         case let .value(value): result = value
         case let .failure(error): throw error
-        case .timedOut: throw SubprocessRunnerError.timedOut(label)
+        case .timedOut: throw SubprocessRunnerError.timedOut(self.label)
         }
         if result.exitCode != 0, !acceptsNonZeroExit {
             throw SubprocessRunnerError.nonZeroExit(code: result.exitCode, stderr: result.stderr)
@@ -150,16 +146,9 @@ enum ClaudeOneShotCommand {
         return result
     }
 
-    private static func runToExit(
-        binary: String,
-        arguments: [String],
-        environment: [String: String],
-        limit: TimeInterval,
-        currentDirectoryURL: URL,
-        label: String) async throws -> SubprocessResult
-    {
-        guard FileManager.default.isExecutableFile(atPath: binary) else {
-            throw SubprocessRunnerError.binaryNotFound(binary)
+    private func runToExit(limit: TimeInterval) async throws -> SubprocessResult {
+        guard FileManager.default.isExecutableFile(atPath: self.binary) else {
+            throw SubprocessRunnerError.binaryNotFound(self.binary)
         }
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
@@ -167,14 +156,14 @@ enum ClaudeOneShotCommand {
         let stderrCapture = ProcessPipeCapture(pipe: stderrPipe)
         let process: SpawnedProcessGroup
         do {
-            process = try self.launchTrackedForAppShutdown(binary: binary) {
+            process = try self.launchTrackedForAppShutdown {
                 try SpawnedProcessGroup.launch(
-                    binary: binary,
-                    arguments: arguments,
-                    environment: environment,
+                    binary: self.binary,
+                    arguments: self.arguments,
+                    environment: self.environment,
                     stdoutPipe: stdoutPipe,
                     stderrPipe: stderrPipe,
-                    workingDirectory: currentDirectoryURL)
+                    workingDirectory: self.currentDirectoryURL)
             }
         } catch {
             stdoutCapture.stop()
@@ -208,7 +197,7 @@ enum ClaudeOneShotCommand {
         async let stderr = stderrCapture.finish(timeout: .seconds(1))
         let output = await (stdout: stdout, stderr: stderr)
         if timedOut {
-            throw SubprocessRunnerError.timedOut(label)
+            throw SubprocessRunnerError.timedOut(self.label)
         }
         return SubprocessResult(
             stdout: ProcessPipeCapture.decodeUTF8(output.stdout),
@@ -216,8 +205,7 @@ enum ClaudeOneShotCommand {
             exitCode: exitCode)
     }
 
-    private static func launchTrackedForAppShutdown(
-        binary: String,
+    private func launchTrackedForAppShutdown(
         launch: () throws -> SpawnedProcessGroup) throws -> SpawnedProcessGroup
     {
         let shutdownError = SubprocessRunnerError.launchFailed("App shutdown in progress")
@@ -226,7 +214,7 @@ enum ClaudeOneShotCommand {
         let process = try launch()
         guard TTYCommandRunner.registerActiveProcessForAppShutdown(
             pid: process.pid,
-            binary: URL(fileURLWithPath: binary).lastPathComponent)
+            binary: URL(fileURLWithPath: self.binary).lastPathComponent)
         else {
             process.abortSynchronously()
             throw shutdownError

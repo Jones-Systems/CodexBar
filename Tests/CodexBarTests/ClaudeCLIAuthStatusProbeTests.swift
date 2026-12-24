@@ -175,14 +175,13 @@ struct ClaudeCLIAuthStatusProbeTests {
         timeout: TimeInterval = 10,
         onExit: @escaping @Sendable () async -> Void = {}) async throws -> SubprocessResult
     {
-        try await ClaudeOneShotCommand.run(
+        let command = ClaudeOneShotCommand(
             binary: binary.path,
             arguments: [],
             environment: ["PATH": "/usr/bin:/bin"],
-            timeout: timeout,
             currentDirectoryURL: binary.deletingLastPathComponent(),
-            label: "test",
-            onExit: onExit)
+            label: "test")
+        return try await command.run(timeout: timeout, onExit: onExit)
     }
 
     private static func waitForPID(in events: URL) async throws -> pid_t {
