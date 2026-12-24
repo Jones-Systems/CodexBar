@@ -56,6 +56,28 @@ struct ClaudeProbeWorkingDirectoryTests {
     }
 
     @Test
+    func `unavailable probe folder falls back to a new private folder`() throws {
+        let shared = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: shared) }
+        try ClaudeStatusProbe.prepareProbeWorkingDirectory(at: shared)
+        // A plain file in the path makes the usual folder impossible to create.
+        let blocker = shared.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+
+        let usual = shared.appendingPathComponent("ClaudeProbe", isDirectory: true)
+        #expect(ClaudeStatusProbe.usableProbeDirectory(usual, fallback: shared) == usual)
+        #expect(FileManager.default.fileExists(atPath: usual.path))
+
+        let fallback = ClaudeStatusProbe.usableProbeDirectory(
+            blocker.appendingPathComponent("ClaudeProbe", isDirectory: true),
+            fallback: ClaudeStatusProbe.makePrivateProbeDirectory(in: shared))
+        #expect(fallback.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fallback.path).isEmpty)
+        let attributes = try FileManager.default.attributesOfItem(atPath: fallback.path)
+        #expect(attributes[.posixPermissions] as? Int == 0o700)
+    }
+
+    @Test
     func `probe project directory name matches Claude Code encoding`() {
         let cases = [
             (

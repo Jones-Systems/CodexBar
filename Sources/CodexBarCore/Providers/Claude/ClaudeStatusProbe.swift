@@ -1428,12 +1428,29 @@ extension ClaudeStatusProbe {
         let dir = base
             .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
             .appendingPathComponent("ClaudeProbe", isDirectory: true)
+        return self.usableProbeDirectory(dir, fallback: self.temporaryProbeWorkingDirectory)
+    }
+
+    /// Claude reads project settings from its working directory, so an existing shared folder is no substitute.
+    private static let temporaryProbeWorkingDirectory = ClaudeStatusProbe.makePrivateProbeDirectory(
+        in: FileManager.default.temporaryDirectory)
+
+    static func usableProbeDirectory(_ directory: URL, fallback: @autoclosure () -> URL) -> URL {
         do {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            return dir
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory
         } catch {
-            return JonesStateRoot.identity == nil ? fm.temporaryDirectory : dir // JONES(trial-identity)
+            return fallback()
         }
+    }
+
+    static func makePrivateProbeDirectory(in root: URL) -> URL {
+        let directory = root.appendingPathComponent("CodexBar-ClaudeProbe-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700])
+        return directory
     }
 
     static func preparedProbeWorkingDirectoryURL() -> URL {
