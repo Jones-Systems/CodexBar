@@ -68,4 +68,36 @@ struct ClaudeCLIAuthStatusProbeTests {
 
         #expect(status == .loggedOut)
     }
+
+    @Test
+    func `slow auth checks finish saving and never overlap`() async throws {
+        let (binary, events) = try Self.makeFakeClaude("""
+        echo start >> events
+        /bin/sleep 1
+        echo saved >> events
+        echo '{"loggedIn":true}'
+        """)
+        let root = binary.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        async let first = ClaudeCLIAuthStatusProbe.authenticationStatus(
+            binary: binary.path, environment: [:], workingDirectory: root, timeout: 0.3)
+        async let second = ClaudeCLIAuthStatusProbe.authenticationStatus(
+            binary: binary.path, environment: [:], workingDirectory: root, timeout: 0.3)
+
+        let statuses = await [first, second]
+        #expect(statuses == [.loggedIn, .loggedIn])
+        #expect((try? String(contentsOf: events, encoding: .utf8)) == "start\nsaved\nstart\nsaved\n")
+    }
+
+    /// Creates a fake `claude` in its own directory; `events` is relative to that working directory.
+    private static func makeFakeClaude(_ body: String) throws -> (binary: URL, events: URL) {
+        let root = TestFixtureScratch.root
+            .appendingPathComponent("ClaudeCLIAuthStatusProbe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let binary = root.appendingPathComponent("claude")
+        try "#!/bin/sh\n\(body)\n".write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        return (binary, root.appendingPathComponent("events"))
+    }
 }

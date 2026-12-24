@@ -332,6 +332,73 @@ struct ClaudeCLISessionTests {
         #expect(first == second)
     }
 
+    @Test
+    func `reset lets Claude finish saving after a large exit redraw`() async throws {
+        let directory = TestFixtureScratch.root
+            .appendingPathComponent("codexbar-claude-exit-save-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let events = directory.appendingPathComponent("events.log")
+        // The redraw is larger than a PTY buffer, so the save is only reached while something reads the terminal.
+        let (session, _) = try await Self.startExitFixture(in: directory, onExit: """
+        /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
+        /bin/sleep 1
+        echo saved >> '\(events.path)'
+        exit 0
+        """)
+
+        await session.reset()
+
+        #expect((try? String(contentsOf: events, encoding: .utf8)) == "saved\n")
+    }
+
+    /// Starts a fake `claude` that answers `/status` with its PID and runs `onExit` when it reads `/exit`.
+    private static func startExitFixture(
+        in directory: URL,
+        onExit: String) async throws -> (session: ClaudeCLISession, pid: pid_t)
+    {
+        let cliURL = directory.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        trap '' TERM HUP
+        while IFS= read -r line; do
+          case "$line" in
+            *"/status"*) printf 'Probe ready: %s.\\n' "$$" ;;
+            *"/exit"*)
+              \(onExit)
+              ;;
+          esac
+        done
+        while :; do /bin/sleep 1; done
+        """.write(to: cliURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cliURL.path)
+        let session = ClaudeCLISession()
+        do {
+            let output = try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                try await session.capture(
+                    subcommand: "/status",
+                    binary: cliURL.path,
+                    timeout: 8,
+                    environment: [
+                        "PATH": "/usr/bin:/bin",
+                        "HOME": directory.path,
+                        "CLAUDE_CONFIG_DIR": directory.path,
+                        "CODEXBAR_DISABLE_CLAUDE_WATCHDOG": "1",
+                    ],
+                    idleTimeout: nil,
+                    stopOnSubstrings: ["Probe ready:"],
+                    settleAfterStop: 0.1)
+            }
+            let suffix = try #require(output.components(separatedBy: "Probe ready: ").last)
+            let digits = String(suffix.prefix(while: \.isNumber))
+            let pid = try #require(pid_t(digits))
+            return (session, pid)
+        } catch {
+            await session.reset()
+            throw error
+        }
+    }
+
     private static func captureProfileStatus(
         session: ClaudeCLISession,
         binary: String,
