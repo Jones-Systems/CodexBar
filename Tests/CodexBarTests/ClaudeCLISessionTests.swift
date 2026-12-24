@@ -352,6 +352,63 @@ struct ClaudeCLISessionTests {
         #expect((try? String(contentsOf: events, encoding: .utf8)) == "saved\n")
     }
 
+    @Test
+    func `reset stops a Claude that never exits without blocking the app`() async throws {
+        let directory = TestFixtureScratch.root
+            .appendingPathComponent("codexbar-claude-exit-stuck-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (session, pid) = try await Self.startExitFixture(in: directory, onExit: ":")
+
+        let started = ContinuousClock.now
+        let reset = Task {
+            await session.reset()
+            return ContinuousClock.now
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(kill(pid, 0) == 0)
+        await MainActor.run {}
+        await session.respondForTesting()
+        let responded = ContinuousClock.now
+        let finished = await reset.value
+
+        #expect(responded < finished)
+        #expect(finished - started >= .seconds(TTYCommandRunner.exitGrace))
+        #expect(finished - started < .seconds(15))
+        #expect(await Self.waitForExit(of: pid))
+    }
+
+    @Test
+    func `quitting stops a Claude that is still in its exit grace period`() async throws {
+        let directory = TestFixtureScratch.root
+            .appendingPathComponent("codexbar-claude-exit-quit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let events = directory.appendingPathComponent("events.log")
+
+        try await TTYCommandRunner.withIsolatedActiveProcessRegistryForAsyncTesting {
+            let (session, pid) = try await Self.startExitFixture(in: directory, onExit: "echo exit >> '\(events.path)'")
+            let reset = Task { await session.reset() }
+            try await Self.waitForLaunchCount(1, at: events)
+            #expect(TTYCommandRunner.hasActiveProcesses)
+
+            let quit = ContinuousClock.now
+            TTYCommandRunner.terminateActiveProcessesForAppShutdown()
+            #expect(await Self.waitForExit(of: pid))
+            #expect(ContinuousClock.now - quit < .seconds(TTYCommandRunner.exitGrace - 1))
+            await reset.value
+        }
+    }
+
+    private static func waitForExit(of pid: pid_t) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while kill(pid, 0) == 0 {
+            guard ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return true
+    }
+
     /// Starts a fake `claude` that answers `/status` with its PID and runs `onExit` when it reads `/exit`.
     private static func startExitFixture(
         in directory: URL,
@@ -471,4 +528,9 @@ struct ClaudeCLISessionTests {
         }
         throw ClaudeCLISession.SessionError.timedOut
     }
+}
+
+extension ClaudeCLISession {
+    /// Returns only when the actor is free to run other work.
+    fileprivate func respondForTesting() {}
 }

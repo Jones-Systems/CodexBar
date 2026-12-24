@@ -70,7 +70,7 @@ struct ClaudeCLIAuthStatusProbeTests {
     }
 
     @Test
-    func `slow auth checks finish saving and never overlap`() async throws {
+    func `auth checks never overlap`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
         echo start >> events
         /bin/sleep 1
@@ -81,13 +81,120 @@ struct ClaudeCLIAuthStatusProbeTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         async let first = ClaudeCLIAuthStatusProbe.authenticationStatus(
-            binary: binary.path, environment: [:], workingDirectory: root, timeout: 0.3)
+            binary: binary.path, environment: [:], workingDirectory: root, timeout: 20)
         async let second = ClaudeCLIAuthStatusProbe.authenticationStatus(
-            binary: binary.path, environment: [:], workingDirectory: root, timeout: 0.3)
+            binary: binary.path, environment: [:], workingDirectory: root, timeout: 20)
 
         let statuses = await [first, second]
         #expect(statuses == [.loggedIn, .loggedIn])
         #expect((try? String(contentsOf: events, encoding: .utf8)) == "start\nsaved\nstart\nsaved\n")
+    }
+
+    @Test
+    func `a one-shot command that never exits is stopped at a fixed limit`() async throws {
+        let (binary, events) = try Self.makeFakeClaude("""
+        trap '' TERM
+        echo $$ > events
+        while :; do /bin/sleep 1; done
+        """)
+        let root = binary.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let started = ContinuousClock.now
+        await #expect(throws: SubprocessRunnerError.self) { try await Self.runOneShot(binary, timeout: 0.3) }
+
+        #expect(ContinuousClock.now - started >= .seconds(TTYCommandRunner.exitGrace))
+        #expect(ContinuousClock.now - started < .seconds(15))
+        let pid = try await Self.waitForPID(in: events)
+        #expect(kill(pid, 0) != 0)
+    }
+
+    @Test
+    func `a one-shot command can finish saving after its timeout`() async throws {
+        let (binary, events) = try Self.makeFakeClaude("""
+        /bin/sleep 1
+        echo saved > events
+        echo answer
+        """)
+        let root = binary.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let result = try await Self.runOneShot(binary, timeout: 0.3)
+
+        #expect(result.stdout == "answer\n")
+        #expect((try? String(contentsOf: events, encoding: .utf8)) == "saved\n")
+    }
+
+    @Test
+    func `cancelling a one-shot command returns early and lets the child save`() async throws {
+        let (binary, events) = try Self.makeFakeClaude("""
+        echo $$ > events
+        /bin/sleep 1
+        echo saved >> events
+        """)
+        let root = binary.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let (exited, exit) = AsyncStream.makeStream(of: Void.self)
+        let command = Task { try await Self.runOneShot(binary, onExit: { exit.finish() }) }
+        _ = try await Self.waitForPID(in: events)
+        command.cancel()
+        await #expect(throws: CancellationError.self) { try await command.value }
+        #expect(try !String(contentsOf: events, encoding: .utf8).contains("saved"))
+
+        for await _ in exited {}
+        #expect(try String(contentsOf: events, encoding: .utf8).hasSuffix("saved\n"))
+    }
+
+    @Test
+    func `quitting stops a running one-shot command`() async throws {
+        let (binary, events) = try Self.makeFakeClaude("""
+        trap '' TERM
+        echo $$ > events
+        while :; do /bin/sleep 1; done
+        """)
+        let root = binary.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try await TTYCommandRunner.withIsolatedActiveProcessRegistryForAsyncTesting {
+            let command = Task { try await Self.runOneShot(binary) }
+            let pid = try await Self.waitForPID(in: events)
+
+            let quit = ContinuousClock.now
+            TTYCommandRunner.terminateActiveProcessesForAppShutdown()
+            _ = await command.result
+
+            #expect(ContinuousClock.now - quit < .seconds(5))
+            #expect(kill(pid, 0) != 0)
+            await #expect(throws: SubprocessRunnerError.self) { try await Self.runOneShot(binary) }
+        }
+    }
+
+    private static func runOneShot(
+        _ binary: URL,
+        timeout: TimeInterval = 10,
+        onExit: @escaping @Sendable () async -> Void = {}) async throws -> SubprocessResult
+    {
+        try await ClaudeOneShotCommand.run(
+            binary: binary.path,
+            arguments: [],
+            environment: ["PATH": "/usr/bin:/bin"],
+            timeout: timeout,
+            currentDirectoryURL: binary.deletingLastPathComponent(),
+            label: "test",
+            onExit: onExit)
+    }
+
+    private static func waitForPID(in events: URL) async throws -> pid_t {
+        for _ in 0..<500 {
+            if let line = try? String(contentsOf: events, encoding: .utf8), line.hasSuffix("\n"),
+               let pid = pid_t(line.trimmingCharacters(in: .whitespacesAndNewlines))
+            {
+                return pid
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw CocoaError(.fileReadNoSuchFile)
     }
 
     /// Creates a fake `claude` in its own directory; `events` is relative to that working directory.
