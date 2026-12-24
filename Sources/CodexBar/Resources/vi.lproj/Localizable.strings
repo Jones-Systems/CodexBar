@@ -1612,3 +1612,5 @@
 "jones_updates_size_failure" = "Không thể tải bản cập nhật này một cách an toàn. Hãy cài đặt bản dựng Jones đã được xác minh.";
 "jones_updates_capacity_unknown" = "Không thể kiểm tra dung lượng trống. Hãy kiểm tra các ổ đĩa rồi thử lại.";
 "jones_updates_capacity_low" = "Bản cập nhật cần ít nhất %@ dung lượng trống. Hãy giải phóng dung lượng rồi thử lại.";
+"Pin %@ to Menu Bar" = "Ghim %@ vào thanh menu";
+"Unpin %@ from Menu Bar" = "Bỏ ghim %@ khỏi thanh menu";

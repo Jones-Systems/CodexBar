@@ -1610,3 +1610,5 @@
 "jones_updates_size_failure" = "Den här uppdateringen kan inte hämtas säkert. Installera en verifierad Jones-version.";
 "jones_updates_capacity_unknown" = "Tillgängligt utrymme kunde inte kontrolleras. Kontrollera diskarna och försök igen.";
 "jones_updates_capacity_low" = "Uppdateringar kräver minst %@ ledigt utrymme. Frigör utrymme och försök igen.";
+"Pin %@ to Menu Bar" = "Fäst %@ i menyraden";
+"Unpin %@ from Menu Bar" = "Lossa %@ från menyraden";

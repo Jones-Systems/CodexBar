@@ -1610,3 +1610,5 @@
 "jones_updates_size_failure" = "Esta actualización non se pode descargar de forma segura. Instala unha versión de Jones verificada.";
 "jones_updates_capacity_unknown" = "Non se puido comprobar o espazo dispoñible. Revisa os discos e téntao de novo.";
 "jones_updates_capacity_low" = "As actualizacións precisan polo menos %@ de espazo dispoñible. Libera espazo e téntao de novo.";
+"Pin %@ to Menu Bar" = "Fixar %@ na barra de menús";
+"Unpin %@ from Menu Bar" = "Deixar de fixar %@ na barra de menús";

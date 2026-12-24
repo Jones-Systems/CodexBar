@@ -1610,3 +1610,5 @@
 "jones_updates_size_failure" = "Deze update kan niet veilig worden gedownload. Installeer een geverifieerde Jones-versie.";
 "jones_updates_capacity_unknown" = "De beschikbare opslag kon niet worden gecontroleerd. Controleer je schijven en probeer het opnieuw.";
 "jones_updates_capacity_low" = "Updates vereisen minstens %@ beschikbare opslag. Maak ruimte vrij en probeer het opnieuw.";
+"Pin %@ to Menu Bar" = "%@ vastmaken in menubalk";
+"Unpin %@ from Menu Bar" = "%@ losmaken van menubalk";

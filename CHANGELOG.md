@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Merge Icons: right-click a provider tab to pin it, keeping the menu bar icon on that provider while you browse others.
+
 ### Fixed
 - Antigravity: show only the Gemini Session and Weekly pools and their reset times when available.
 - z.ai: abbreviate large model token totals with M/B while preserving exact hourly and daily chart values (#3308, #3310). Thanks @medpath1024 and @fantasy!

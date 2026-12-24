@@ -1610,3 +1610,5 @@
 "jones_updates_size_failure" = "Cette mise à jour ne peut pas être téléchargée en toute sécurité. Installez une version Jones vérifiée.";
 "jones_updates_capacity_unknown" = "L’espace disponible n’a pas pu être vérifié. Vérifiez vos disques, puis réessayez.";
 "jones_updates_capacity_low" = "Les mises à jour nécessitent au moins %@ d’espace disponible. Libérez de l’espace et réessayez.";
+"Pin %@ to Menu Bar" = "Épingler %@ à la barre de menus";
+"Unpin %@ from Menu Bar" = "Désépingler %@ de la barre de menus";

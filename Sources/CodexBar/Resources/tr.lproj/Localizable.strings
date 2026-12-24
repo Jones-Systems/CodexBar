@@ -1613,3 +1613,5 @@
 "jones_updates_size_failure" = "Bu güncelleme güvenli bir şekilde indirilemiyor. Doğrulanmış bir Jones derlemesi yükleyin.";
 "jones_updates_capacity_unknown" = "Kullanılabilir alan denetlenemedi. Disklerinizi kontrol ettikten sonra tekrar deneyin.";
 "jones_updates_capacity_low" = "Güncellemeler için en az %@ kullanılabilir alan gerekir. Yer açıp tekrar deneyin.";
+"Pin %@ to Menu Bar" = "%@ öğesini menü çubuğuna sabitle";
+"Unpin %@ from Menu Bar" = "%@ öğesinin menü çubuğu sabitlemesini kaldır";

@@ -1126,6 +1126,13 @@ extension StatusItemController {
     }
 
     func primaryProviderForUnifiedIcon() -> UsageProvider {
+        // An explicit pin outranks both the last-viewed tab and automatic highest-usage selection.
+        if self.shouldMergeIcons,
+           let pinned = self.settings.pinnedMenuBarProvider?.firstPartyProvider,
+           self.store.isEnabled(pinned)
+        {
+            return pinned
+        }
         // When "show highest usage" is enabled, rank the existing Overview subset by proximity to its limit.
         if self.settings.menuBarShowsHighestUsage, self.shouldMergeIcons {
             let activeProviders = self.store.enabledFirstPartyProvidersForDisplay()
