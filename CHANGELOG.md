@@ -15,6 +15,9 @@
 - Kilo: point authentication recovery messages and provider documentation to the supported `kilo auth login` command (#3408). Thanks @Chevalicious!
 - Claude: stop labeling restored quota history as CLI usage, while retaining the limited-detail warning, original percentages, and stale-data guidance.
 - Claude: offer Switch Account after a successful CLI quota read without identity fields, while preserving recovery actions for failed refreshes and restored history (partial fix for #3395). Thanks @PoroGramr!
+- Codex: count weeks that reached 100% before an early limit reset in the run-out estimate, instead of learning only from slower weeks (steipete/CodexBar#5651). Thanks @postoso!
+- Claude Web: when the first organization has no usage, such as an empty personal Free organization listed before a Team one, try the session's other organizations and keep the plan matched to the one shown (steipete/CodexBar#5444). Thanks @LeoLin990405!
+- Claude: when CodexBar's own check folder cannot be created, run checks in a new private folder instead of the shared temporary folder (steipete/CodexBar#5849).
 - Usage & Spend: prefer heatmap tooltips above hovered cells and keep them within narrow grids; retain daily keyboard selection without the extra system focus rectangle (#3407). Thanks @elijahfriedman!
 
 ## 0.56.4 — 2026-09-03
