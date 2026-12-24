@@ -670,7 +670,9 @@ public enum KeychainCacheStore {
             return .temporarilyUnavailable
         default:
             self.log.error("Keychain cache read failed (\(key.account)): \(status)")
-            return .invalid
+            // `.invalid` lets callers replace the entry. For a login, only data that was read can prove it unusable.
+            guard key.category == "oauth", status != errSecDecode else { return .invalid }
+            return .temporarilyUnavailable
         }
     }
 

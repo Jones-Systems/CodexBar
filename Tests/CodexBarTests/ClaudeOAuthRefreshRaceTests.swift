@@ -115,21 +115,155 @@ struct ClaudeOAuthRefreshRaceTests {
     }
 
     @Test
-    func `rejection still clears the rejected login`() async throws {
+    func `a rejected login is kept but not sent again`() async throws {
         try await self.withCache {
             let transport = ProviderHTTPTransportStub { try self.response($0, status: 400) }
             await Store.$refreshTransport.withValue(transport) {
+                for _ in 0..<2 {
+                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
+                }
+                #expect(self.isBlocked)
+                #expect(self.count(.clear) == 0)
+                #expect(await transport.requests().count == 1)
+            }
+        }
+    }
+
+    /// The app and the bundled CLI both send the same login. The loser is rejected before the winner saves.
+    @Test
+    func `a rejection that arrives first leaves the winner able to save`() async throws {
+        try await self.withCache {
+            let losing = ProviderHTTPTransportStub { try self.response($0, status: 400) }
+            await Store.$refreshTransport.withValue(losing) {
                 await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
-                #expect(self.count(.clear) > 0)
-                #expect(ClaudeOAuthRefreshFailureGate.currentBlockStatus(environment: self.environment("one")) != nil)
-                await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
+            }
+            // The winner is another process with its own record of rejections.
+            self.resetFailureGates()
+            let winning = ProviderHTTPTransportStub { try self.response($0) }
+            try await Store.$refreshTransport.withValue(winning) {
+                let winner = try await self.load()
+                #expect(winner == "rotated-one")
+            }
+            let saved = try await self.load()
+            #expect(saved == "rotated-one")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func `a missing entry is not a sign out`(firstSaveFails: Bool) async throws {
+        try await self.withCache {
+            let memory = Store.MemoryCacheStore()
+            let transport = ProviderHTTPTransportStub { request in
+                // An older version in another process still deletes a rejected login.
+                if !firstSaveFails { self.removeSavedLogin() }
+                return try self.response(request)
+            }
+            try await Store.$refreshTransport.withValue(transport) {
+                if firstSaveFails {
+                    try await self.withFailingSaves {
+                        let unsaved = try await self.load(memory: memory)
+                        #expect(unsaved == "rotated-one")
+                    }
+                    self.removeSavedLogin()
+                }
+                let current = try await self.load(memory: memory)
+                #expect(current == "rotated-one")
+                let saved = try await self.load()
+                #expect(saved == "rotated-one")
                 #expect(await transport.requests().count == 1)
             }
         }
     }
 
     @Test
-    func `rejection clears a login held only in memory`() async throws {
+    func `an unreadable entry is never overwritten`() async throws {
+        try await self.withCache {
+            let memory = Store.MemoryCacheStore()
+            let transport = ProviderHTTPTransportStub { try self.response($0) }
+            try await Store.$refreshTransport.withValue(transport) {
+                try await self.withFailingSaves {
+                    _ = try await self.load(memory: memory)
+                }
+                try self.seed("one", replacement: "external")
+                let stores = self.count(.store)
+                try await KeychainCacheStore.withLoadFailureStatusOverrideForTesting(errSecAuthFailed) {
+                    let unsaved = try await self.load(memory: memory)
+                    #expect(unsaved == "rotated-one")
+                }
+                #expect(self.count(.store) == stores)
+                #expect(self.count(.clear) == 0)
+                let readable = try await self.load(memory: memory)
+                #expect(readable == "external")
+            }
+        }
+    }
+
+    @Test
+    func `a rejection is recorded after every caller has left`() async throws {
+        try await self.withCache {
+            let hasStarted = LockIsolated(false)
+            let isCancelled = LockIsolated(false)
+            let transport = ProviderHTTPTransportStub { request in
+                hasStarted.setValue(true)
+                try await self.wait { isCancelled.value }
+                return try self.response(request, status: 400)
+            }
+            try await Store.$refreshTransport.withValue(transport) {
+                let only = Task { try await self.load() }
+                try await self.wait { hasStarted.value }
+                only.cancel()
+                await #expect(throws: CancellationError.self) { try await only.value }
+                isCancelled.setValue(true)
+                try await self.wait { self.isBlocked }
+                await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
+                #expect(await transport.requests().count == 1)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func `a file that changes before the write is not copied`(changes: Bool) async throws {
+        try await self.withCache {
+            self.removeSavedLogin()
+            let file = self.root.appendingPathComponent("one/.credentials.json")
+            try self.loginData("file", access: "access-file", expiresIn: 3600).write(to: file)
+            let pending = HookedPendingStore { _ in
+                guard changes, var data = try? Data(contentsOf: file) else { return }
+                data.append(contentsOf: Array("\n".utf8))
+                try? data.write(to: file)
+            }
+            try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
+                let loaded = try await self.load()
+                #expect(loaded == "file")
+            }
+            #expect(self.count(.store) == (changes ? 0 : 1))
+        }
+    }
+
+    @Test
+    func `a login saved while a file change is handled is kept`() async throws {
+        try await self.withCache {
+            let file = self.root.appendingPathComponent("one/.credentials.json")
+            try self.loginData("file", access: "access-file", expiresIn: 3600).write(to: file)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -60)],
+                ofItemAtPath: file.path)
+            try self.seed("one", storedAt: Date(timeIntervalSinceNow: -120))
+            // The first transaction reads the older login. Another process saves before the second one starts.
+            let pending = HookedPendingStore { count in
+                if count == 2 { try? self.seed("one", replacement: "external") }
+            }
+            try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
+                let loaded = try await self.load()
+                #expect(loaded == "external")
+            }
+            #expect(self.count(.clear) == 0)
+            #expect(self.count(.store) == 0)
+        }
+    }
+
+    @Test
+    func `a rejected login held only in memory is not sent again`() async throws {
         try await self.withCache {
             let memory = Store.MemoryCacheStore()
             let transport = ProviderHTTPTransportStub { try self.response($0, status: 400) }
@@ -149,16 +283,19 @@ struct ClaudeOAuthRefreshRaceTests {
                     source: .memoryCache)
                 await Store.$taskMemoryCacheStoreOverride.withValue(memory) {
                     await Store.$refreshTransport.withValue(transport) {
-                        _ = await #expect(throws: ClaudeOAuthCredentialsError.self) {
-                            try await Store.refreshAccessToken(
-                                refreshToken: "memory",
-                                existingScopes: [],
-                                existingRateLimitTier: nil)
+                        for _ in 0..<2 {
+                            _ = await #expect(throws: ClaudeOAuthCredentialsError.self) {
+                                try await Store.refreshAccessToken(
+                                    refreshToken: "memory",
+                                    existingScopes: [],
+                                    existingRateLimitTier: nil)
+                            }
                         }
                     }
                 }
-                #expect(memory.record == nil)
+                #expect(memory.record != nil)
                 #expect(self.count(.clear) == 0)
+                #expect(await transport.requests().count == 1)
             }
         }
     }
@@ -303,22 +440,95 @@ struct ClaudeOAuthRefreshRaceTests {
         self.recorder.operations.count(where: { $0 == operation })
     }
 
-    /// Saves an expired login named after the profile, or a valid replacement as another process would.
-    private func seed(_ name: String, replacement: String? = nil) throws {
-        let expiry = Date(timeIntervalSinceNow: replacement == nil ? -3600 : 3600)
+    private var isBlocked: Bool {
+        ClaudeOAuthRefreshFailureGate.currentBlockStatus(environment: self.environment("one")) != nil
+    }
+
+    private func loginData(_ refresh: String, access: String, expiresIn: TimeInterval) throws -> Data {
         let login: [String: Any] = [
-            "accessToken": replacement == nil ? "access-\(name)" : "access-external",
-            "refreshToken": replacement ?? name,
-            "expiresAt": expiry.timeIntervalSince1970 * 1000,
+            "accessToken": access,
+            "refreshToken": refresh,
+            "expiresAt": Date(timeIntervalSinceNow: expiresIn).timeIntervalSince1970 * 1000,
             "scopes": ["user:profile"],
         ]
-        let data = try JSONSerialization.data(withJSONObject: ["claudeAiOauth": login])
+        return try JSONSerialization.data(withJSONObject: ["claudeAiOauth": login])
+    }
+
+    /// Removes the saved login of profile one as another process would.
+    private func removeSavedLogin() {
+        let profile = Store.credentialsProfileIdentifier(environment: self.environment("one"))
+        KeychainCacheStore.withOperationRecorderForTesting(nil) {
+            _ = KeychainCacheStore.clearResult(key: Store.cacheKeyForTesting(profileIdentifier: profile))
+        }
+    }
+
+    /// Runs a hook at the start of each cache transaction, numbered from one.
+    private final class HookedPendingStore: ClaudeOAuthPendingCacheClearStore, @unchecked Sendable {
+        private let base = Store.PendingCacheClearMemoryStore()
+        private let count = LockIsolated(0)
+        private let hook: (Int) -> Void
+
+        init(hook: @escaping (Int) -> Void) {
+            self.hook = hook
+        }
+
+        var isPending: Bool {
+            self.base.isPending
+        }
+
+        func markPending() {
+            self.base.markPending()
+        }
+
+        func withCacheTransaction(_ operation: (inout Bool) -> Void) {
+            self.base.withCacheTransaction(operation)
+        }
+
+        func isPending(profileIdentifier: String) -> Bool {
+            self.base.isPending(profileIdentifier: profileIdentifier)
+        }
+
+        func markPending(profileIdentifier: String) {
+            self.base.markPending(profileIdentifier: profileIdentifier)
+        }
+
+        func withCacheTransaction(profileIdentifier: String, _ operation: (inout Bool) -> Void) {
+            self.base.withCacheTransaction(profileIdentifier: profileIdentifier, operation)
+        }
+
+        func withCacheTransaction(
+            profileIdentifier: String,
+            includingLegacyCleanup operation: (inout Bool, inout Bool) -> Void)
+        {
+            self.base.withCacheTransaction(profileIdentifier: profileIdentifier, includingLegacyCleanup: operation)
+        }
+
+        func withCacheTransaction(
+            profileIdentifier: String,
+            markPendingOnLockFailure: Bool,
+            includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+        {
+            self.count.setValue(self.count.value + 1)
+            self.hook(self.count.value)
+            self.base.withCacheTransaction(
+                profileIdentifier: profileIdentifier,
+                markPendingOnLockFailure: markPendingOnLockFailure,
+                includingLegacyState: operation)
+        }
+    }
+
+    /// Saves an expired login named after the profile, or a valid replacement as another process would.
+    private func seed(_ name: String, replacement: String? = nil, storedAt: Date = Date()) throws {
+        let data = try self.loginData(
+            replacement ?? name,
+            access: replacement == nil ? "access-\(name)" : "access-external",
+            expiresIn: replacement == nil ? -3600 : 3600)
         let profile = Store.credentialsProfileIdentifier(environment: self.environment(name))
         // Writes from the fixture stand for another process, so the recorder must not see them.
         KeychainCacheStore.withOperationRecorderForTesting(nil) {
             KeychainCacheStore.store(
                 key: Store.cacheKeyForTesting(profileIdentifier: profile),
-                entry: Store.CacheEntry(data: data, storedAt: Date(), owner: .codexbar, profileIdentifier: profile))
+                entry: Store.CacheEntry(data: data, storedAt: storedAt, owner: .codexbar, profileIdentifier: profile))
         }
     }
 

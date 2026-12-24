@@ -18,15 +18,17 @@ public enum ClaudeOAuthFetchError: LocalizedError, Sendable {
         description == self.usageRateLimitDescription
     }
 
-    /// Whether the service rejected this credential, rather than failing temporarily.
-    var rejectsCredential: Bool {
+    /// Why the service rejected this credential, or nil when it only failed temporarily.
+    var credentialRejection: ClaudeOAuthRejectedLogin.Reason? {
         switch self {
         case .unauthorized:
-            true
-        case let .serverError(403, body?):
-            body.contains("user:profile") || body.localizedCaseInsensitiveContains("token has been revoked")
+            .unauthorized
+        case let .serverError(403, body?) where body.contains("user:profile"):
+            .missingScope
+        case let .serverError(403, body?) where body.localizedCaseInsensitiveContains("token has been revoked"):
+            .revoked
         case .rateLimited, .invalidResponse, .serverError, .networkError:
-            false
+            nil
         }
     }
 

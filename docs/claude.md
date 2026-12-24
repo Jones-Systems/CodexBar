@@ -61,15 +61,18 @@ Admin API key setup:
 - Web extras are internal-only (not exposed in the Providers pane).
 
 ## OAuth API (preferred)
-- Overlapping refreshes of the same CodexBar-owned Claude login share one token request per process. A
-  cancelled caller returns at once while the request finishes and saves its result. The app and the bundled CLI can
-  still send separate requests; a late success or `invalid_grant` for an older login never replaces or clears a newer
-  saved one. Claude Code still manages its own refresh tokens.
+- Overlapping refreshes of the same CodexBar-owned Claude login share one token request per process. The request
+  finishes, and saves or records its result, even when every caller has been cancelled. The app and the bundled CLI
+  can still send separate requests. Claude Code still manages its own refresh tokens.
+- After a load, every change to the saved login goes through `changeSavedLogin`. Under the lock shared with the CLI, it
+  compares what is saved with what the caller read, and changes nothing if they differ or the entry cannot be read.
+  Only a deliberate sign-out skips the comparison. Waiting for the lock ends after five seconds.
 - A refreshed login that cannot be saved stays usable in memory per profile until the app quits, and each load tries
-  to save it again. Temporary usage errors keep the saved login; in Auto mode, only a 401, a missing `user:profile`
-  scope or a revoked token clears it, and only if it is the exact credential that was used.
-- Waiting for the lock shared with the CLI ends after five seconds. Loads and saves that miss it leave the saved login
-  alone.
+  to save it again. It gives way to another saved login or a sign-out in the same process, not to a missing entry.
+- A login rejected with `invalid_grant` stays saved but is not sent again until it or the credentials file changes.
+- A login the usage endpoint rejects is not sent again until it changes, in Auto, explicit OAuth and after a delegated
+  refresh. A 401 is retried after an hour, because it does not prove the login is gone. Auto also removes that exact
+  login so another source can be found. Other usage errors leave the login alone.
 - Credentials:
   - CodexBar OAuth cache when available.
   - File fallback: `~/.claude/.credentials.json`.

@@ -328,7 +328,6 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         let fetcher: ClaudeUsageFetcher
 
         func load(allowDelegatedRetry: Bool) async throws -> ClaudeUsageSnapshot {
-            var usedCredentials: ClaudeOAuthCredentials?
             do {
                 let promptPolicy = ClaudeUsageFetcher.currentClaudeOAuthInteractivePromptPolicy()
                 let credentialRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
@@ -338,13 +337,9 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     safeCredentialSourcesOnly: self.fetcher.oauthSafeCredentialSourcesOnly,
                     clearInvalidCache: !self.fetcher.preserveInvalidOAuthCache)
                 let credentials = credentialRecord.credentials
-                usedCredentials = credentials
 
                 try self.validateRequiredOAuthScope(credentials)
-                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
-                    accessToken: credentials.accessToken,
-                    detectClaudeVersion: self.fetcher.runtime == .app,
-                    environment: self.fetcher.environment)
+                let usage = try await self.fetchUsage(credentials)
                 // History is scoped by the credential's one-way owner identifier. Do not compare the winning
                 // credential with Claude Code's foreign Keychain item after a successful request.
                 let keychainMatch: ClaudeKeychainCredentialMatch = credentialRecord.owner == .claudeCLI
@@ -376,29 +371,6 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 // its credential-owning CLI fallback. Every other credential error remains terminal.
                 if case .notFound = error {
                     throw error
-                }
-                throw ClaudeUsageError.oauthFailed(error.localizedDescription)
-            } catch let error as ClaudeOAuthFetchError {
-                if case .rateLimited = error {
-                    throw ClaudeUsageError.oauthFailed(error.localizedDescription)
-                }
-                // Explicit OAuth is an authority boundary. Retain a credential that reached the
-                // service but failed so a later retry cannot reinterpret it as absence and fall
-                // through to the ambient CLI. Auto clears only the credential the service rejected: other
-                // failures say nothing about the login, and a newer one may already be saved.
-                if !self.fetcher.preserveInvalidOAuthCache, error.rejectsCredential, let usedCredentials {
-                    ClaudeOAuthCredentialsStore.invalidateCache(
-                        environment: self.fetcher.environment,
-                        ifHolding: usedCredentials)
-                }
-                if case let .serverError(statusCode, body) = error,
-                   statusCode == 403,
-                   body?.contains("user:profile") ?? false
-                {
-                    throw ClaudeUsageError.oauthFailed(
-                        "Claude OAuth token does not meet scope requirement 'user:profile'. "
-                            + "Run `claude setup-token` to re-generate credentials, or switch Claude Source to "
-                            + "Web/CLI.")
                 }
                 throw ClaudeUsageError.oauthFailed(error.localizedDescription)
             } catch {
@@ -496,10 +468,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 }
 
                 try self.validateRequiredOAuthScope(refreshedCredentials)
-                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
-                    accessToken: refreshedCredentials.accessToken,
-                    detectClaudeVersion: self.fetcher.runtime == .app,
-                    environment: self.fetcher.environment)
+                let usage = try await self.fetchUsage(refreshedCredentials)
                 let keychainMatch: ClaudeKeychainCredentialMatch = refreshedRecord.owner == .claudeCLI
                     ? .unavailable
                     : .notApplicable
@@ -517,6 +486,9 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     oauthAccessToken: refreshedCredentials.accessToken)
             } catch let error where ClaudeOAuthFetchError.isCancellation(error) {
                 throw error
+            } catch let error as ClaudeOAuthRejectedLogin {
+                // Refreshing again cannot help, so say how to sign in instead.
+                throw ClaudeUsageError.oauthFailed(error.localizedDescription)
             } catch let error as ClaudeOAuthCredentialsError
                 where self.shouldPreserveOwnerCLIHandoff(error)
             {
@@ -536,6 +508,37 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     for: delegatedResult,
                     retryError: error)
             }
+        }
+
+        /// Every usage request goes through here, so all paths treat a rejected login the same way: it is not sent
+        /// again, and a newer login is never blamed for it.
+        private func fetchUsage(_ credentials: ClaudeOAuthCredentials) async throws -> OAuthUsageResponse {
+            let environment = self.fetcher.environment
+            if let rejected = ClaudeOAuthRejectedLogin.recorded(for: credentials, environment: environment) {
+                self.discardRejectedLogin(credentials)
+                throw rejected
+            }
+            do {
+                return try await ClaudeUsageFetcher.fetchOAuthUsage(
+                    accessToken: credentials.accessToken,
+                    detectClaudeVersion: self.fetcher.runtime == .app,
+                    environment: environment)
+            } catch let error as ClaudeOAuthFetchError {
+                guard let reason = error.credentialRejection else { throw error }
+                let rejected = ClaudeOAuthRejectedLogin(reason: reason)
+                rejected.record(for: credentials, environment: environment)
+                self.discardRejectedLogin(credentials)
+                throw rejected
+            }
+        }
+
+        /// Explicit OAuth is an authority boundary: it keeps the credential, so a later retry cannot take it for
+        /// absent and fall through to the ambient CLI. Auto removes it to let the next load find another source.
+        private func discardRejectedLogin(_ credentials: ClaudeOAuthCredentials) {
+            guard !self.fetcher.preserveInvalidOAuthCache else { return }
+            ClaudeOAuthCredentialsStore.invalidateCache(
+                environment: self.fetcher.environment,
+                ifHolding: credentials)
         }
 
         private func validateRequiredOAuthScope(_ credentials: ClaudeOAuthCredentials) throws {

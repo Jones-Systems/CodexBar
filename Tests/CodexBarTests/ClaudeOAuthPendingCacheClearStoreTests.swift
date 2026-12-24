@@ -79,11 +79,10 @@ struct ClaudeOAuthPendingCacheClearStoreTests {
             markPendingOnLockFailure: false,
             includingLegacyState: { _, _, _ in operationCalled = true })
         #expect(!operationCalled)
-        #expect(store.pendingState(profileIdentifier: "profile-a") == nil)
         #expect(store.isPending(profileIdentifier: "profile-a"))
 
         try #require(flock(holder, LOCK_UN) == 0)
-        #expect(store.pendingState(profileIdentifier: "profile-a") == false)
+        #expect(!store.isPending(profileIdentifier: "profile-a"))
     }
 
     @Test
