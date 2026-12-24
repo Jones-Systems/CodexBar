@@ -39,8 +39,8 @@ class RecordedWeightsTests(unittest.TestCase):
         self.groups = chunk(self.inventory, ORDINARY_SIZE)
 
     def test_recording_covers_the_hosted_inventory(self):
-        self.assertEqual(len(self.inventory), 675)
-        self.assertEqual(len(self.groups), 29)
+        self.assertEqual(len(self.inventory), 672)
+        self.assertEqual(len(self.groups), 28)
         self.assertTrue(all(campaign.selection_name(name if name.endswith("()") else name + "/t()") == name
                             for name in self.inventory))
         self.assertNotIn("CodexBarTests.CLIEntryTests", self.selections)

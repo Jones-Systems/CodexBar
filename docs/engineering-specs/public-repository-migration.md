@@ -140,7 +140,7 @@ This is an execution binding for the owner's approved migration and all related
 PR delivery, not a new standing repository policy. Its repository is
 `Jones-Systems/CodexBar`, ID `1425008735`, node `R_kgDOVO_oXw`; its allowed PRs
 are #1–#5, individually bound to native IDs and `work/` refs in the
-[migration receipt](../review-evidence/public-repository-migration.json).
+[migration receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/public-repository-migration.json).
 Review the current incremental and cumulative changed paths before landing.
 In-scope source/CI repairs may advance heads, with fresh qualification each time.
 

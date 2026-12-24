@@ -21,7 +21,7 @@ scratch/identity/sharding proofs.
 Root retains sole Git ownership of the existing PR #13 repair branch; no child lane was
 started. Source checkpoint `1a3037561c867735ca5858e01168ff6f160b179c` is published.
 PR #11 and #12 heads are unchanged. Current verification is recorded in
-[the CI isolation receipt](../review-evidence/ci-isolation-r1.json):
+[the CI isolation receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/ci-isolation-r1.json):
 
 - Five synthetic entry-point regressions passed in 5.70 seconds. The old plugin script
   at `d17288a2` fails the same synthetic isolation assertion with a missing scratch-parent

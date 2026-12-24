@@ -75,7 +75,7 @@ The useful conclusions are retained here and in the existing local records:
 - **Fixture and CI isolation (#13):** workspace-owned fixture allocation, propagated
   child isolation and drain-before-cleanup are the preserved contract. Historical
   native and plugin results are bound to their tested revision in
-  [CI isolation evidence](../review-evidence/ci-isolation-r1.json); they are not a
+  [CI isolation evidence](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/ci-isolation-r1.json); they are not a
   fresh verification of current source. Later migration repairs and their narrower
   proofs remain in the evidence below and the successor delivery record.
 - **Netdata (#14):** both metric requests select the configured machine GUID using
@@ -90,8 +90,8 @@ The useful conclusions are retained here and in the existing local records:
   and requires original-target readback and separately confirmed guarded rollback.
   Production Git/SSH host integration, discovery/fetch and preferences integration
   remain outside that slice. No `repo_updater` code was adopted; its unresolved
-  license rider remains a reuse gate. The [local work note](repository-sync.md) and
-  [engineering spec](../engineering-specs/repository-sync.md) preserve the contract
+  license rider remains a reuse gate. The [local work note](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/work-notes/repository-sync.md) and
+  [engineering spec](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/engineering-specs/repository-sync.md) preserve the contract
   and historical ownership boundary without requiring legacy-host links.
 
 ### Findings and evidence boundaries
@@ -99,22 +99,22 @@ The useful conclusions are retained here and in the existing local records:
 Retirement does not correct, downgrade or waive findings. AFR-001 and AFR-002
 retain their original P2 severity and blocking effects (explicit recovery-account
 selection and shared-home cancellation/retry correctness) in the
-[original ledger](../review-evidence/account-fixes-ccafd932.json); their authorized
+[original ledger](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/account-fixes-ccafd932.json); their authorized
 source-correction disposition is recorded in the recovery note above.
 TIR001 and TIR002 remain deferred P2 findings concerning the standalone fixture's
 compile inputs and invalid identity metadata's fail-open behavior, with original
-blocking effects in the [trial ledger](../review-evidence/trial-identity-4ff8b504.json).
+blocking effects in the [trial ledger](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/trial-identity-4ff8b504.json).
 
 The migration's retained deferrals below remain intact: NFCR-COR-002 blocks the
 identity/scratch-parent proof; NFP-COR-002 concerns identityless success-history
 mixing; FSP-PROC-002 is the originally nonblocking handler-restoration observation.
 Their P2 severity, original effects and dispositions remain in the
-[fixture containment](../review-evidence/native-fixture-containment.json),
-[Claude fixture](../review-evidence/claude-native-gui-ab73cbaa.json) and
-[process fixture](../review-evidence/fixture-scratch-parent-c5454c8b.json) ledgers.
+[fixture containment](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/native-fixture-containment.json),
+[Claude fixture](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/claude-native-gui-ab73cbaa.json) and
+[process fixture](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/fixture-scratch-parent-c5454c8b.json) ledgers.
 NFCR-COR-003 retains its original P2 history; only its list-only stdout contamination
 aspect has the focused correction recorded in the
-[migration CI receipt](../review-evidence/migration-ci-repair.json).
+[migration CI receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/migration-ci-repair.json).
 Full scratch/identity proofs and EXPOSURE001's bounded public identity/path
 disclosure finding remain as documented below. No new runtime, installation,
 live-account or all-history security result is asserted by this record.
@@ -201,7 +201,7 @@ passes, including 95 process-cleanup tests with one platform skip; 38 focused
 runner lifecycle cases and five isolated-command tests also pass. All three
 groups ran serially under one canonical fixture parent, with proved process
 drain and exact parent absence. The
-[repair receipt](../review-evidence/migration-ci-repair.json) binds the commands,
+[repair receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/migration-ci-repair.json) binds the commands,
 source hashes and retained limitations. No unrelated deferred finding is swept
 into the lane.
 
@@ -220,7 +220,7 @@ logic, negative fixtures, justification text and all 41 tests. The same static
 anchor check fails before at 391/404 and passes after at 404/404. All 551 allowed
 provider occurrences are retained, and scoped format/strict lint pass. Native
 scanner execution remains due. The
-[follow-up receipt](../review-evidence/migration-architecture-repair.json)
+[follow-up receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/migration-architecture-repair.json)
 records the exact file hash, invariant counts and original failure. The lower
 aggregate reports the already identified lint, musl and macOS failures; it is
 not a separate runtime defect.
@@ -246,13 +246,13 @@ and plugin A/B qualification before the accepted merge gates can be satisfied.
 Scoped SwiftFormat 0.61.1, strict SwiftLint 0.65.0 and whitespace checks pass.
 All 20 test annotations, 110 expectations, ten requirements and seven issue
 records are retained, with original closure and operation bodies unchanged.
-The [repair receipt](../review-evidence/migration-tasklocal-repair.json) binds
+The [repair receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/migration-tasklocal-repair.json) binds
 source hashes, the failing compiler evidence and exact scoped check arguments.
 
 At this source-repair checkpoint, final-head verification and merges remain
 pending. Subsequent exact-head native/CI results and merge postconditions belong
 to the [destination PR3](https://github.com/Jones-Systems/CodexBar/pull/3) delivery
-record. See the [import receipt](../review-evidence/public-repository-migration.json).
+record. See the [import receipt](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/public-repository-migration.json).
 
 The pre-migration observations below remain historical source evidence.
 

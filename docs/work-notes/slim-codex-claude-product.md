@@ -83,7 +83,7 @@ zero worker builds, retries or timeouts. Qualified PR40 head `951c99a96b052e1a70
 [run 40148474449](https://github.com/Jones-Systems/CodexBar/actions/runs/40148474449), recorded 41.27 Mac
 runner-minutes and 28m26s DAG elapsed. These CI runs are unpaired observations, not a causal speed comparison.
 
-The separately reviewed [cold-build observation](cold-build-size-measurement.md#qualified-hosted-observation)
+The separately reviewed [cold-build observation](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/work-notes/cold-build-size-measurement.md#qualified-hosted-observation)
 in run `40199152659` compared only `91bd5fb4af704da9181212bea636d527a058e615` then qualified `ba523f60`:
 expanded bundle 87.771 → 53.004 MiB (−39.61%), debug outer 620.659 → 498.384 seconds, and per-source
 command total 1272.462 → 916.722 seconds (−27.96%). It is one baseline-first pair with network/load/order/
@@ -428,7 +428,7 @@ All harness/native/fingerprint/schedule/frozen-consumption bytes and retained
 cost/history/process/fixture proofs remain intact. Root retains automatic exact-head
 CI watching; no manual run, extra agent/review, remote merge or host effect occurs.
 
-Exact committed-blob [comparison](../engineering-specs/slim-codex-claude-comparison.json)
+Exact committed-blob [comparison](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/engineering-specs/slim-codex-claude-comparison.json)
 at source revision `6e511c38eb263d590700ceeccf93ae0d5894bf7a`:
 
 | Inventory | Base | Product candidate |

@@ -25,7 +25,7 @@ This closes the previously pending actual-host closure and both-shard qualificat
 heads. It does not prove compatibility for every future image, universal resolver completeness or installed-app
 behavior. Local Swift/plutil remain unavailable. All remaining sections preserve revision-bound historical
 intent, failures, fixes and pending statements at their original checkpoints, rather than live delivery holds.
-The later [cold-build observation](cold-build-size-measurement.md#qualified-hosted-observation) is separate
+The later [cold-build observation](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/work-notes/cold-build-size-measurement.md#qualified-hosted-observation) is separate
 measurement evidence and does not substitute for the native compatibility fingerprint. Root owns successor
 qualification/integration; no new campaign or native proof is claimed by this documentation-only closure.
 

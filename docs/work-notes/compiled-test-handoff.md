@@ -77,7 +77,7 @@ both skip-build shards with complete native-fingerprint verification. It used 41
 in [run 40186271235](https://github.com/Jones-Systems/CodexBar/actions/runs/40186271235), retaining attempt-1
 Mac results after a targeted musl retry: 40.00 Mac runner-minutes / 29m33s DAG elapsed, 170 shard groups in
 total, zero worker builds/retries/timeouts. These are unpaired CI observations, not causal runner savings.
-The separate [cold-build measurement](cold-build-size-measurement.md#qualified-hosted-observation) records
+The separate [cold-build measurement](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/work-notes/cold-build-size-measurement.md#qualified-hosted-observation) records
 actual build-only timing, app size and cleanup for its fixed historical pair; it does not replace native
 compatibility proof or establish installed-app behavior. Root owns current-head qualification and integration.
 
