@@ -76,14 +76,14 @@ extension HistoricalUsagePaceTests {
 
     /// The new schedule starts four days early, half a day early (so the depleted week also covers its final day),
     /// or one rounding step late, where the week before must survive its small overlap.
-    static let resets: [(depletedAt: Double, shift: TimeInterval)] = [
+    static let depletionResets: [(depletedAt: Double, shift: TimeInterval)] = [
         (0.4, -4 * 86400),
         (6.5 / 7, -43200),
         (6.5 / 7, 300),
     ]
 
     /// A complete live week before the depleted one must not be counted again either.
-    @Test(arguments: HistoricalUsagePaceDepletionTests.resets, [false, true])
+    @Test(arguments: HistoricalUsagePaceTests.depletionResets, [false, true])
     func `dashboard backfill on the new reset schedule does not count the same depletion twice`(
         reset: (depletedAt: Double, shift: TimeInterval),
         hasEarlierWeek: Bool) async throws
