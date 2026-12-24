@@ -22,7 +22,7 @@ identity or `RUNNER_ENVIRONMENT=self-hosted` does not bypass local protection.
 
 The shared `Scripts/build_jobs.py` helper owns this policy. Ordinary Makefile
 builds, the isolated test runner (including `--command swift test ...`), plugin
-tests, repository-sync tests and app packaging call it at the compiler
+tests and app packaging call it at the compiler
 boundary. Packaging also applies Xcode's job control. Do not bypass the helper
 with bare, uncapped SwiftPM or Xcode commands.
 

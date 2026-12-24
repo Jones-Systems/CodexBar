@@ -219,7 +219,7 @@ Do not treat valid Jones Code authentication as proof CodexBar can discover it. 
 
 ## Independent correctness review and deferred findings
 
-Source review `account-fixes-review-ccafd932-r1`, native task `/root/account_fixes_review`, profile `codex-v3-code-reviewer` (Astra/high), reviewed exact `ccafd932fa8e7f9160ab1dd133677e8d622b45bc`. Finding record: [immutable source-bound review record](../review-evidence/account-fixes-ccafd932.json), SHA-256 `4218de156c65d72241f8d00eb7f50ef6cc8cd473fd65dd02629f583112ad4a62`. The source review's original severity and blocking effects remain unchanged:
+Source review `account-fixes-review-ccafd932-r1`, native task `/root/account_fixes_review`, profile `codex-v3-code-reviewer` (Astra/high), reviewed exact `ccafd932fa8e7f9160ab1dd133677e8d622b45bc`. Finding record: [immutable source-bound review record](https://github.com/Jones-Systems/CodexBar/blob/dfb3b702f88597f766b79f4fee9c1755f2c5d1ce/docs/review-evidence/account-fixes-ccafd932.json), SHA-256 `4218de156c65d72241f8d00eb7f50ef6cc8cd473fd65dd02629f583112ad4a62`. The source review's original severity and blocking effects remain unchanged:
 
 - AFR-001, P2: a missing selected profile hides healthy alternative accounts, preventing explicit recovery selection.
 - AFR-002, P2: ambient cancellation releases the shared-auth/promotion gate before the previous login process has drained; late UI guards do not exclude overlapping filesystem writers. No live overwrite was observed.
