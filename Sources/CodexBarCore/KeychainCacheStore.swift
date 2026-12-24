@@ -485,15 +485,6 @@ public enum KeychainCacheStore {
         }
     }
 
-    public static func withStoreFailureStatusOverrideForTesting<T>(
-        _ status: OSStatus?,
-        operation: () async throws -> T) async rethrows -> T
-    {
-        try await self.$storeFailureStatusOverride.withValue(status) {
-            try await operation()
-        }
-    }
-
     public static func withClearFailureStatusOverrideForTesting<T>(
         _ status: OSStatus?,
         operation: () throws -> T) rethrows -> T
@@ -970,3 +961,16 @@ extension KeychainCacheStore.Key {
         Self(category: "oauth", identifier: instanceID.rawValue)
     }
 }
+
+#if DEBUG && os(macOS)
+extension KeychainCacheStore {
+    static func withStoreFailureStatusOverrideForTesting<T>(
+        _ status: OSStatus?,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        try await self.$storeFailureStatusOverride.withValue(status) {
+            try await operation()
+        }
+    }
+}
+#endif
