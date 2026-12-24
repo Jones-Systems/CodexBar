@@ -328,6 +328,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         let fetcher: ClaudeUsageFetcher
 
         func load(allowDelegatedRetry: Bool) async throws -> ClaudeUsageSnapshot {
+            var usedCredentials: ClaudeOAuthCredentials?
             do {
                 let promptPolicy = ClaudeUsageFetcher.currentClaudeOAuthInteractivePromptPolicy()
                 let credentialRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
@@ -337,6 +338,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     safeCredentialSourcesOnly: self.fetcher.oauthSafeCredentialSourcesOnly,
                     clearInvalidCache: !self.fetcher.preserveInvalidOAuthCache)
                 let credentials = credentialRecord.credentials
+                usedCredentials = credentials
 
                 try self.validateRequiredOAuthScope(credentials)
                 let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
@@ -382,9 +384,12 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 }
                 // Explicit OAuth is an authority boundary. Retain a credential that reached the
                 // service but failed so a later retry cannot reinterpret it as absence and fall
-                // through to the ambient CLI. Auto retains its existing invalidation behavior.
-                if !self.fetcher.preserveInvalidOAuthCache {
-                    ClaudeOAuthCredentialsStore.invalidateCache(environment: self.fetcher.environment)
+                // through to the ambient CLI. Auto clears only the credential the service rejected: other
+                // failures say nothing about the login, and a newer one may already be saved.
+                if !self.fetcher.preserveInvalidOAuthCache, error.rejectsCredential, let usedCredentials {
+                    ClaudeOAuthCredentialsStore.invalidateCache(
+                        environment: self.fetcher.environment,
+                        ifHolding: usedCredentials)
                 }
                 if case let .serverError(statusCode, body) = error,
                    statusCode == 403,

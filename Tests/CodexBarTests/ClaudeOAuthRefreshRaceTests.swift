@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import CodexBarCore
 
@@ -40,7 +41,7 @@ struct ClaudeOAuthRefreshRaceTests {
     }
 
     @Test
-    func `cancelling the first caller leaves the shared refresh running`() async throws {
+    func `a cancelled caller returns at once and leaves the shared refresh running`() async throws {
         try await self.withCache {
             let loadsAtRequest = LockIsolated<Int?>(nil)
             let transport = ProviderHTTPTransportStub { request in
@@ -53,8 +54,9 @@ struct ClaudeOAuthRefreshRaceTests {
                 let first = Task { try await self.load() }
                 try await self.wait { loadsAtRequest.value != nil }
                 first.cancel()
-                #expect(try await self.load() == "rotated-one")
+                // The response waits for the next load, so this returns only if cancellation does not wait for it.
                 await #expect(throws: CancellationError.self) { try await first.value }
+                #expect(try await self.load() == "rotated-one")
                 #expect(await transport.requests().count == 1)
             }
         }
@@ -161,28 +163,133 @@ struct ClaudeOAuthRefreshRaceTests {
         }
     }
 
-    @Test
-    func `an unavailable lock never queues deletion of an unchecked login`() async throws {
-        let domain = "ClaudeOAuthRefreshRaceTests.\(UUID().uuidString)"
-        let lockURL = self.root.appendingPathComponent("cache.lock")
-        let pending = ClaudeOAuthPendingCacheClearUserDefaultsStore(domain: domain, key: "pending", lockURL: lockURL)
-        defer { UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain) }
+    @Test(arguments: [200, 400])
+    func `an unavailable lock never queues deletion of an unchecked login`(status: Int) async throws {
         try await self.withCache {
-            let transport = ProviderHTTPTransportStub { request in
-                try self.seed("one", replacement: "external")
-                // A folder in place of the lock file makes the lock impossible to open.
-                try FileManager.default.removeItem(at: lockURL)
-                try FileManager.default.createDirectory(at: lockURL, withIntermediateDirectories: false)
-                return try self.response(request, status: 400)
-            }
-            try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
+            try await self.withFileLock { pending, breakLock, repairLock in
+                let transport = ProviderHTTPTransportStub { request in
+                    if status == 400 { try self.seed("one", replacement: "external") }
+                    try breakLock()
+                    return try self.response(request, status: status)
+                }
+                let memory = Store.MemoryCacheStore()
                 try await Store.$refreshTransport.withValue(transport) {
-                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
-                    try FileManager.default.removeItem(at: lockURL)
+                    if status == 200 {
+                        // The rotated login is the only valid copy, so it stays usable while it cannot be saved.
+                        #expect(try await self.load(memory: memory) == "rotated-one")
+                        #expect(try await self.load(memory: memory) == "rotated-one")
+                    } else {
+                        await #expect(throws: ClaudeOAuthCredentialsError.self) {
+                            try await self.load(memory: memory)
+                        }
+                        // An ordinary load during the outage must not queue a deletion either.
+                        await #expect(throws: ClaudeOAuthCredentialsError.self) {
+                            try await self.load(memory: memory)
+                        }
+                    }
+                    try repairLock()
                     #expect(!pending.isPending)
-                    #expect(try await self.load() == "external")
+                    let expected = status == 200 ? "rotated-one" : "external"
+                    #expect(try await self.load(memory: memory) == expected)
+                    #expect(try await self.load() == expected)
+                    #expect(await transport.requests().count == 1)
                 }
             }
+        }
+    }
+
+    @Test(arguments: ["external", "one"])
+    func `late success keeps a login saved by another process`(replacement: String) async throws {
+        try await self.withCache {
+            let transport = ProviderHTTPTransportStub { request in
+                try self.seed("one", replacement: replacement)
+                return try self.response(request)
+            }
+            let memory = Store.MemoryCacheStore()
+            try await Store.$refreshTransport.withValue(transport) {
+                #expect(try await self.load(memory: memory) == replacement)
+                #expect(try await self.load(memory: memory) == replacement)
+                #expect(try await self.load() == replacement)
+                #expect(await transport.requests().count == 1)
+                #expect(self.count(.store) == 0)
+            }
+        }
+    }
+
+    @Test
+    func `a refresh does not restore a login that was signed out meanwhile`() async throws {
+        try await self.withCache {
+            let transport = ProviderHTTPTransportStub { request in
+                Store.invalidateCache(environment: self.environment("one"))
+                return try self.response(request)
+            }
+            let memory = Store.MemoryCacheStore()
+            await Store.$refreshTransport.withValue(transport) {
+                for _ in 0..<2 {
+                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load(memory: memory) }
+                }
+                #expect(await transport.requests().count == 1)
+                #expect(self.count(.store) == 0)
+            }
+        }
+    }
+
+    @Test
+    func `a login that could not be saved survives reloads and other profiles`() async throws {
+        try await self.withCache {
+            try self.seed("two")
+            let memory = Store.MemoryCacheStore()
+            let transport = ProviderHTTPTransportStub { try self.response($0) }
+            try await Store.$refreshTransport.withValue(transport) {
+                try await self.withFailingSaves {
+                    #expect(try await self.load(memory: memory) == "rotated-one")
+                    #expect(try await self.load(memory: memory) == "rotated-one")
+                    #expect(try await self.load("two", memory: memory) == "rotated-two")
+                    #expect(try await self.load(memory: memory) == "rotated-one")
+                }
+                #expect(self.count(.clear) == 0)
+                // The next load saves it, so a fresh launch finds it too.
+                #expect(try await self.load(memory: memory) == "rotated-one")
+                #expect(memory.unsavedRotations.count == 1)
+                #expect(try await self.load() == "rotated-one")
+                #expect(await transport.requests().count == 2)
+            }
+        }
+    }
+
+    @Test
+    func `an unsaved login gives way to a newer saved one`() async throws {
+        try await self.withCache {
+            let memory = Store.MemoryCacheStore()
+            let transport = ProviderHTTPTransportStub { try self.response($0) }
+            try await Store.$refreshTransport.withValue(transport) {
+                try await self.withFailingSaves {
+                    #expect(try await self.load(memory: memory) == "rotated-one")
+                }
+                try self.seed("one", replacement: "external")
+                #expect(try await self.load(memory: memory) == "external")
+                #expect(memory.unsavedRotations.isEmpty)
+                #expect(try await self.load() == "external")
+            }
+        }
+    }
+
+    @Test
+    func `an unsaved login can be refreshed again and then saved`() async throws {
+        try await self.withCache {
+            let memory = Store.MemoryCacheStore()
+            let expiring = ProviderHTTPTransportStub { try self.response($0, expiresIn: 0) }
+            let lasting = ProviderHTTPTransportStub { try self.response($0) }
+            try await self.withFailingSaves {
+                try await Store.$refreshTransport.withValue(expiring) {
+                    #expect(try await self.load(memory: memory) == "rotated-one")
+                }
+                try await Store.$refreshTransport.withValue(lasting) {
+                    #expect(try await self.load(memory: memory) == "rotated-rotated-one")
+                }
+            }
+            #expect(try await self.load(memory: memory) == "rotated-rotated-one")
+            #expect(try await self.load() == "rotated-rotated-one")
         }
     }
 
@@ -215,13 +322,44 @@ struct ClaudeOAuthRefreshRaceTests {
         }
     }
 
-    /// Each load starts with empty memory, like a fresh launch reading the saved login.
-    private func load(_ name: String = "one") async throws -> String? {
-        try await Store.withIsolatedMemoryCacheForTesting {
+    /// Without a memory store, a load starts empty, like a fresh launch reading the saved login.
+    private func load(
+        _ name: String = "one",
+        memory: Store.MemoryCacheStore = Store.MemoryCacheStore()) async throws -> String?
+    {
+        try await Store.$taskMemoryCacheStoreOverride.withValue(memory) {
             try await Store.loadRecordWithAutoRefresh(
                 environment: self.environment(name),
                 allowKeychainPrompt: false,
                 allowClaudeKeychainRepairWithoutPrompt: false).credentials.refreshToken
+        }
+    }
+
+    private func withFailingSaves(_ operation: () async throws -> Void) async throws {
+        try await KeychainCacheStore.withStoreFailureStatusOverrideForTesting(
+            errSecInteractionNotAllowed,
+            operation: operation)
+    }
+
+    /// Uses the real file lock. A folder in place of the lock file makes the lock impossible to open.
+    private func withFileLock(
+        _ operation: (
+            ClaudeOAuthPendingCacheClearUserDefaultsStore,
+            @escaping @Sendable () throws -> Void,
+            @escaping @Sendable () throws -> Void) async throws -> Void) async throws
+    {
+        let domain = "ClaudeOAuthRefreshRaceTests.\(UUID().uuidString)"
+        let lockURL = self.root.appendingPathComponent("cache.lock")
+        let pending = ClaudeOAuthPendingCacheClearUserDefaultsStore(domain: domain, key: "pending", lockURL: lockURL)
+        defer { UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain) }
+        try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
+            try await operation(
+                pending,
+                {
+                    try FileManager.default.removeItem(at: lockURL)
+                    try FileManager.default.createDirectory(at: lockURL, withIntermediateDirectories: false)
+                },
+                { try FileManager.default.removeItem(at: lockURL) })
         }
     }
 
@@ -264,7 +402,9 @@ struct ClaudeOAuthRefreshRaceTests {
         }
     }
 
-    private func response(_ request: URLRequest, status: Int = 200) throws -> (Data, URLResponse) {
+    private func response(_ request: URLRequest, status: Int = 200, expiresIn: Int = 3600) throws
+        -> (Data, URLResponse)
+    {
         var form = URLComponents()
         form.percentEncodedQuery = try String(bytes: #require(request.httpBody), encoding: .utf8)
         let token = try #require(form.queryItems?.first { $0.name == "refresh_token" }?.value)
@@ -274,7 +414,7 @@ struct ClaudeOAuthRefreshRaceTests {
             httpVersion: nil,
             headerFields: nil))
         let body = status == 200
-            ? #"{"access_token":"new","refresh_token":"rotated-\#(token)","expires_in":3600}"#
+            ? #"{"access_token":"new-\#(token)","refresh_token":"rotated-\#(token)","expires_in":\#(expiresIn)}"#
             : #"{"error":"invalid_grant"}"#
         return (Data(body.utf8), response)
     }

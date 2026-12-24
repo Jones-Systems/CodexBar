@@ -15,7 +15,7 @@
 - Kilo: point authentication recovery messages and provider documentation to the supported `kilo auth login` command (#3408). Thanks @Chevalicious!
 - Claude: stop labeling restored quota history as CLI usage, while retaining the limited-detail warning, original percentages, and stale-data guidance.
 - Claude: offer Switch Account after a successful CLI quota read without identity fields, while preserving recovery actions for failed refreshes and restored history (partial fix for #3395). Thanks @PoroGramr!
-- Claude: share one token request between simultaneous refreshes of a CodexBar-owned login, and check for a newer saved login before a rejected refresh clears anything (steipete/CodexBar#5730).
+- Claude: share one token request between simultaneous refreshes of a CodexBar-owned login, keep a newer saved login when a late refresh succeeds or is rejected, keep using a refreshed login that could not be saved yet, and stop temporary usage errors from clearing the saved login (steipete/CodexBar#5730).
 - Usage & Spend: prefer heatmap tooltips above hovered cells and keep them within narrow grids; retain daily keyboard selection without the extra system focus rectangle (#3407). Thanks @elijahfriedman!
 
 ## 0.56.4 — 2026-09-03

@@ -170,6 +170,7 @@ extension ClaudeOAuthCredentialsStore {
         var record: ClaudeOAuthCredentialRecord?
         var timestamp: Date?
         var profileIdentifier: String?
+        var unsavedRotations: [String: UnsavedRotation] = [:]
     }
 
     final class DirectKeychainReadConsentRevocationMarkerStore: @unchecked Sendable {

@@ -14,6 +14,8 @@ protocol ClaudeOAuthPendingCacheClearStore: Sendable {
     func withCacheTransaction(_ operation: (inout Bool) -> Void)
 
     func isPending(profileIdentifier: String) -> Bool
+    /// Nil when the shared lock is unavailable, so the state is unknown.
+    func pendingState(profileIdentifier: String) -> Bool?
     func markPending(profileIdentifier: String)
     func withCacheTransaction(profileIdentifier: String, _ operation: (inout Bool) -> Void)
     func withCacheTransaction(
@@ -26,6 +28,10 @@ protocol ClaudeOAuthPendingCacheClearStore: Sendable {
 }
 
 extension ClaudeOAuthPendingCacheClearStore {
+    func pendingState(profileIdentifier: String) -> Bool? {
+        self.isPending(profileIdentifier: profileIdentifier)
+    }
+
     func withCacheTransaction(
         profileIdentifier: String,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
@@ -48,6 +54,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
     private let domain: String
     private let key: String
     private let lockURL: URL
+    private let lockTimeout: TimeInterval
     private let userDefaults: UserDefaults
 
     init(
@@ -55,11 +62,13 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
         key: String,
         lockURL: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent(JonesStateRoot.path(".codexbar"), isDirectory: true) // JONES(trial-identity)
-            .appendingPathComponent("claude-oauth-cache.lock"))
+            .appendingPathComponent("claude-oauth-cache.lock"),
+        lockTimeout: TimeInterval = 5)
     {
         self.domain = domain
         self.key = key
         self.lockURL = lockURL
+        self.lockTimeout = lockTimeout
         self.userDefaults = ClaudeOAuthApplicationDefaults.resolve(domain: domain)
     }
 
@@ -108,6 +117,10 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
     }
 
     func isPending(profileIdentifier: String) -> Bool {
+        self.pendingState(profileIdentifier: profileIdentifier) ?? true
+    }
+
+    func pendingState(profileIdentifier: String) -> Bool? {
         do {
             return try self.withInterprocessLock {
                 if self.unlockedProfileFallbackGeneration(profileIdentifier: profileIdentifier) != nil {
@@ -129,7 +142,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             }
         } catch {
             Self.log.error("Claude OAuth cache tombstone lock failed: \(error.localizedDescription)")
-            return true
+            return nil
         }
     }
 
@@ -265,7 +278,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             }
         } catch {
             Self.log.error("Claude OAuth cache transaction lock failed: \(error.localizedDescription)")
-            // A conditional rejection has not verified the saved token, so it must never queue a blind delete.
+            // Nothing compared the saved login, so only a deliberate invalidation may queue a blind delete.
             guard markPendingOnLockFailure else { return }
             // Fail closed: without the shared lock, do not touch the cache and leave a fresh invalidation marker.
             self.writeUnlockedProfileFallbackGeneration(
@@ -434,7 +447,9 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
     }
 
     private func withInterprocessLock<T>(_ operation: () throws -> T) throws -> T {
-        Self.processLock.lock()
+        // Another holder may be stuck in a Keychain call, so waiting must end.
+        let deadline = Date(timeIntervalSinceNow: self.lockTimeout)
+        guard Self.processLock.lock(before: deadline) else { throw POSIXError(.ETIMEDOUT) }
         defer { Self.processLock.unlock() }
 
         try FileManager.default.createDirectory(
@@ -449,10 +464,13 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             close(fd)
         }
 
-        while flock(fd, LOCK_EX) != 0 {
-            guard errno == EINTR else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            let code = errno
+            guard code == EINTR || code == EWOULDBLOCK else {
+                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
             }
+            guard Date() < deadline else { throw POSIXError(.ETIMEDOUT) }
+            usleep(10000)
         }
         return try operation()
     }
