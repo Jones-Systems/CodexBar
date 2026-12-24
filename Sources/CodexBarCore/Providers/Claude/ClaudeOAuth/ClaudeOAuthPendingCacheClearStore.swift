@@ -21,7 +21,20 @@ protocol ClaudeOAuthPendingCacheClearStore: Sendable {
         includingLegacyCleanup operation: (inout Bool, inout Bool) -> Void)
     func withCacheTransaction(
         profileIdentifier: String,
+        markPendingOnLockFailure: Bool,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+}
+
+extension ClaudeOAuthPendingCacheClearStore {
+    func withCacheTransaction(
+        profileIdentifier: String,
+        includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+    {
+        self.withCacheTransaction(
+            profileIdentifier: profileIdentifier,
+            markPendingOnLockFailure: true,
+            includingLegacyState: operation)
+    }
 }
 
 final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCacheClearStore, @unchecked Sendable {
@@ -170,6 +183,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
 
     func withCacheTransaction(
         profileIdentifier: String,
+        markPendingOnLockFailure: Bool,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
     {
         do {
@@ -251,6 +265,8 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             }
         } catch {
             Self.log.error("Claude OAuth cache transaction lock failed: \(error.localizedDescription)")
+            // A conditional rejection has not verified the saved token, so it must never queue a blind delete.
+            guard markPendingOnLockFailure else { return }
             // Fail closed: without the shared lock, do not touch the cache and leave a fresh invalidation marker.
             self.writeUnlockedProfileFallbackGeneration(
                 UUID().uuidString,

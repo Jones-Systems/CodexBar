@@ -115,6 +115,7 @@ extension ClaudeOAuthCredentialsStore {
 
         func withCacheTransaction(
             profileIdentifier: String,
+            markPendingOnLockFailure _: Bool,
             includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
         {
             self.lock.lock()

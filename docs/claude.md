@@ -61,6 +61,10 @@ Admin API key setup:
 - Web extras are internal-only (not exposed in the Providers pane).
 
 ## OAuth API (preferred)
+- Overlapping refreshes of the same CodexBar-owned Claude login share one token request per process. Cancelling one
+  caller lets the request finish and save its result for the others. The app and the bundled CLI can still send
+  separate requests; if one has already saved a newer login, a late `invalid_grant` for the older one leaves it intact.
+  Claude Code still manages its own refresh tokens.
 - Credentials:
   - CodexBar OAuth cache when available.
   - File fallback: `~/.claude/.credentials.json`.
