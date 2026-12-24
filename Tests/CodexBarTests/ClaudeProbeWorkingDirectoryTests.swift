@@ -62,7 +62,8 @@ struct ClaudeProbeWorkingDirectoryTests {
         let usual = root.appendingPathComponent("ClaudeProbe", isDirectory: true)
         try ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(usual) {
             #expect(ClaudeStatusProbe.probeWorkingDirectoryURL() == usual)
-            #expect(try ClaudeCLISession.isolatedProbeWorkingDirectoryURL() == usual)
+            let isolated = try ClaudeCLISession.isolatedProbeWorkingDirectoryURL()
+            #expect(isolated == usual)
             #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(root))
         }
 
@@ -74,8 +75,10 @@ struct ClaudeProbeWorkingDirectoryTests {
             let fallback = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
             #expect(fallback.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
             #expect(fallback == ClaudeStatusProbe.probeWorkingDirectoryURL())
-            #expect(try FileManager.default.contentsOfDirectory(atPath: fallback.path).isEmpty)
-            #expect(try Self.permissions(of: fallback) == 0o700)
+            let contents = try FileManager.default.contentsOfDirectory(atPath: fallback.path)
+            let permissions = try Self.permissions(of: fallback)
+            #expect(contents.isEmpty)
+            #expect(permissions == 0o700)
             #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(fallback))
             #expect(throws: ClaudeCLISession.SessionError.self) {
                 try ClaudeCLISession.isolatedProbeWorkingDirectoryURL()
@@ -121,7 +124,8 @@ struct ClaudeProbeWorkingDirectoryTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: first.path)
         let second = ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached)
         #expect(second != first)
-        #expect(try Self.permissions(of: second) == 0o700)
+        let permissions = try Self.permissions(of: second)
+        #expect(permissions == 0o700)
     }
 
     @Test

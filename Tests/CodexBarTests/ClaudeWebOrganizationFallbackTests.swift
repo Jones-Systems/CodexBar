@@ -14,8 +14,8 @@ struct ClaudeWebOrganizationFallbackTests {
         #expect(usage.identity?.accountOrganization == "Example Team")
         #expect(usage.identity?.loginMethod == "Claude Team Standard")
         #expect(usage.identity?.accountEmail == "member@example.test")
-        #expect(paths.filter { $0 == "/api/organizations" }.count == 1)
-        #expect(paths.filter { $0 == "/api/account" }.count == 1)
+        #expect(paths.count(where: { $0 == "/api/organizations" }) == 1)
+        #expect(paths.count(where: { $0 == "/api/account" }) == 1)
         #expect(!paths.contains { $0.contains("org-api") })
     }
 
@@ -60,7 +60,7 @@ struct ClaudeWebOrganizationFallbackTests {
     @Test
     func `empty fallback stops after five distinct eligible organizations`() async throws {
         let (_, paths) = try await Self.load(teamUsage: Self.empty, extraOrganizations: 6)
-        #expect(paths.filter { $0.hasSuffix("/usage") }.count == 5)
+        #expect(paths.count(where: { $0.hasSuffix("/usage") }) == 5)
         #expect(!paths.contains { $0.contains("org-api") })
     }
 
@@ -230,7 +230,13 @@ struct ClaudeWebOrganizationFallbackTests {
 
     private actor Requests {
         var paths: [String] = []
-        func record(_ path: String) { self.paths.append(path) }
-        func snapshot() -> [String] { self.paths }
+
+        func record(_ path: String) {
+            self.paths.append(path)
+        }
+
+        func snapshot() -> [String] {
+            self.paths
+        }
     }
 }
