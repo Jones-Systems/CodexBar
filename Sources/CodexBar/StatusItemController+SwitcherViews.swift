@@ -545,62 +545,6 @@ final class ProviderSwitcherView: NSView {
         }
     }
 
-    private static func switcherRowCount(
-        width: CGFloat,
-        count: Int,
-        maxAllowedSegmentWidth: CGFloat,
-        stackedIcons: Bool) -> Int
-    {
-        guard count > 1 else { return 1 }
-        let maxRows = min(4, count)
-        let fourRowThreshold = 15
-        let minimumComfortableAverage: CGFloat = stackedIcons ? 50 : 54
-        if count >= fourRowThreshold { return maxRows }
-        if maxAllowedSegmentWidth >= minimumComfortableAverage { return 1 }
-
-        for rows in 2...maxRows {
-            let perRow = self.layoutCount(for: count, rows: rows)
-            let outerPadding = self.switcherOuterPadding(for: width, count: perRow, minimumGap: 1)
-            let allowedWidth = self.maxAllowedUniformSegmentWidth(
-                for: width,
-                count: perRow,
-                outerPadding: outerPadding,
-                minimumGap: 1)
-            if allowedWidth >= minimumComfortableAverage { return rows }
-        }
-
-        return maxRows
-    }
-
-    private static func layoutCount(for count: Int, rows: Int) -> Int {
-        guard rows > 0 else { return count }
-        return Int(ceil(Double(count) / Double(rows)))
-    }
-
-    private static func splitRows(for buttons: [NSButton], rowCount: Int) -> [[NSButton]] {
-        guard rowCount > 1 else { return [buttons] }
-        let base = buttons.count / rowCount
-        let extra = buttons.count % rowCount
-        var rows: [[NSButton]] = []
-        var start = 0
-        for index in 0..<rowCount {
-            let size = base + (index < extra ? 1 : 0)
-            if size == 0 {
-                rows.append([])
-                continue
-            }
-            let end = min(buttons.count, start + size)
-            rows.append(Array(buttons[start..<end]))
-            start = end
-        }
-        return rows
-    }
-
-    private static func switcherButtonHeight(stackedIcons: Bool, rowCount: Int) -> CGFloat {
-        guard stackedIcons else { return 32 }
-        return rowCount >= 3 ? 52 : 42
-    }
-
     private static func switcherOuterPadding(
         for width: CGFloat,
         count: Int,
@@ -963,6 +907,62 @@ final class ProviderSwitcherView: NSView {
 }
 
 extension ProviderSwitcherView {
+    private static func switcherRowCount(
+        width: CGFloat,
+        count: Int,
+        maxAllowedSegmentWidth: CGFloat,
+        stackedIcons: Bool) -> Int
+    {
+        guard count > 1 else { return 1 }
+        let maxRows = min(4, count)
+        let fourRowThreshold = 15
+        let minimumComfortableAverage: CGFloat = stackedIcons ? 50 : 54
+        if count >= fourRowThreshold { return maxRows }
+        if maxAllowedSegmentWidth >= minimumComfortableAverage { return 1 }
+
+        for rows in 2...maxRows {
+            let perRow = self.layoutCount(for: count, rows: rows)
+            let outerPadding = self.switcherOuterPadding(for: width, count: perRow, minimumGap: 1)
+            let allowedWidth = self.maxAllowedUniformSegmentWidth(
+                for: width,
+                count: perRow,
+                outerPadding: outerPadding,
+                minimumGap: 1)
+            if allowedWidth >= minimumComfortableAverage { return rows }
+        }
+
+        return maxRows
+    }
+
+    private static func layoutCount(for count: Int, rows: Int) -> Int {
+        guard rows > 0 else { return count }
+        return Int(ceil(Double(count) / Double(rows)))
+    }
+
+    private static func splitRows(for buttons: [NSButton], rowCount: Int) -> [[NSButton]] {
+        guard rowCount > 1 else { return [buttons] }
+        let base = buttons.count / rowCount
+        let extra = buttons.count % rowCount
+        var rows: [[NSButton]] = []
+        var start = 0
+        for index in 0..<rowCount {
+            let size = base + (index < extra ? 1 : 0)
+            if size == 0 {
+                rows.append([])
+                continue
+            }
+            let end = min(buttons.count, start + size)
+            rows.append(Array(buttons[start..<end]))
+            start = end
+        }
+        return rows
+    }
+
+    private static func switcherButtonHeight(stackedIcons: Bool, rowCount: Int) -> CGFloat {
+        guard stackedIcons else { return 32 }
+        return rowCount >= 3 ? 52 : 42
+    }
+
     private static func switcherLayoutMetrics(
         for width: CGFloat,
         count: Int,
