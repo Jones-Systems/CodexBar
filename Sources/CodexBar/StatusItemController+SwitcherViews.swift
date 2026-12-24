@@ -23,6 +23,7 @@ final class ProviderSwitcherView: NSView {
 
     private let segments: [Segment]
     private let onSelect: (ProviderSwitcherSelection) -> Void
+    private let onPinChange: ((ProviderInstanceID?) -> Void)?
     private let showsIcons: Bool
     private let weeklyRemainingProvider: (UsageProvider) -> Double?
     private var buttons: [NSButton] = []
@@ -38,6 +39,10 @@ final class ProviderSwitcherView: NSView {
     private var hoveredButtonTag: Int?
     private var pressedButtonTag: Int?
     private var selectedSegmentIndex: Int?
+    private var pinnedProvider: ProviderInstanceID?
+    private var pinIndicators: [NSImageView] = []
+    private var pinPrompt: ProviderSwitcherPinPrompt?
+    private var isPinPromptPressed = false
     private static let quotaIndicatorHeight: CGFloat = 4
     private static let quotaIndicatorBottomInset: CGFloat = 3
     private static let quotaIndicatorHorizontalInset: CGFloat = 7
@@ -50,6 +55,8 @@ final class ProviderSwitcherView: NSView {
         showsIcons: Bool,
         iconProvider: (UsageProvider) -> NSImage,
         weeklyRemainingProvider: @escaping (UsageProvider) -> Double?,
+        pinnedProvider: ProviderInstanceID? = nil,
+        onPinChange: ((ProviderInstanceID?) -> Void)? = nil,
         onSelect: @escaping (ProviderSwitcherSelection) -> Void)
     {
         let minimumGap: CGFloat = 1
@@ -77,6 +84,8 @@ final class ProviderSwitcherView: NSView {
         }
         self.segments = segments
         self.onSelect = onSelect
+        self.pinnedProvider = pinnedProvider
+        self.onPinChange = onPinChange
         self.showsIcons = showsIcons
         self.weeklyRemainingProvider = weeklyRemainingProvider
         self.stackedIcons = showsIcons && self.segments.count > 3
@@ -163,6 +172,7 @@ final class ProviderSwitcherView: NSView {
         for (index, segment) in self.segments.enumerated() {
             let button = makeButton(index: index, segment: segment)
             self.addSubview(button)
+            self.addPinIndicator(to: button)
             self.addQuotaIndicator(
                 to: button,
                 selection: segment.selection,
@@ -217,9 +227,12 @@ final class ProviderSwitcherView: NSView {
         super.viewDidMoveToWindow()
         if let window = self.window {
             window.acceptsMouseMovedEvents = true
-        } else if self.hoveredButtonTag != nil {
-            self.hoveredButtonTag = nil
-            self.updateButtonStyles()
+        } else {
+            self.dismissPinPrompt()
+            if self.hoveredButtonTag != nil {
+                self.hoveredButtonTag = nil
+                self.updateButtonStyles()
+            }
         }
     }
 
@@ -253,6 +266,7 @@ final class ProviderSwitcherView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        self.dismissPinPrompt()
         guard self.hoveredButtonTag != nil else { return }
         self.hoveredButtonTag = nil
         self.updateButtonStyles()
@@ -286,10 +300,22 @@ final class ProviderSwitcherView: NSView {
         _ = self.handleMenuTrackingMouseUp(event)
     }
 
+    override func rightMouseDown(with event: NSEvent) {
+        self.togglePinPrompt(at: self.locationInView(for: event))
+    }
+
     @discardableResult
     func handleMenuTrackingMouseDown(_ event: NSEvent) -> Bool {
         guard event.type == .leftMouseDown else { return false }
         let location = self.locationInView(for: event)
+        if event.modifierFlags.contains(.control) {
+            self.togglePinPrompt(at: location)
+            return true
+        }
+        if let pinPrompt = self.pinPrompt {
+            self.isPinPromptPressed = pinPrompt.frame.contains(location)
+            return true
+        }
         guard let pressedTag = self.button(at: location)?.tag,
               self.segments.indices.contains(pressedTag)
         else {
@@ -302,7 +328,16 @@ final class ProviderSwitcherView: NSView {
     @discardableResult
     func handleMenuTrackingMouseUp(_ event: NSEvent) -> Bool {
         guard event.type == .leftMouseUp else { return false }
-        defer { self.pressedButtonTag = nil }
+        defer {
+            self.pressedButtonTag = nil
+            self.isPinPromptPressed = false
+        }
+        if let pinPrompt = self.pinPrompt {
+            if self.isPinPromptPressed, pinPrompt.frame.contains(self.locationInView(for: event)) {
+                self.commitPinPrompt(pinPrompt)
+            }
+            return true
+        }
         guard let pressedTag = self.pressedButtonTag else { return false }
         let location = self.locationInView(for: event)
         guard let releasedTag = self.button(at: location)?.tag,
@@ -510,62 +545,6 @@ final class ProviderSwitcherView: NSView {
         }
     }
 
-    private static func switcherRowCount(
-        width: CGFloat,
-        count: Int,
-        maxAllowedSegmentWidth: CGFloat,
-        stackedIcons: Bool) -> Int
-    {
-        guard count > 1 else { return 1 }
-        let maxRows = min(4, count)
-        let fourRowThreshold = 15
-        let minimumComfortableAverage: CGFloat = stackedIcons ? 50 : 54
-        if count >= fourRowThreshold { return maxRows }
-        if maxAllowedSegmentWidth >= minimumComfortableAverage { return 1 }
-
-        for rows in 2...maxRows {
-            let perRow = self.layoutCount(for: count, rows: rows)
-            let outerPadding = self.switcherOuterPadding(for: width, count: perRow, minimumGap: 1)
-            let allowedWidth = self.maxAllowedUniformSegmentWidth(
-                for: width,
-                count: perRow,
-                outerPadding: outerPadding,
-                minimumGap: 1)
-            if allowedWidth >= minimumComfortableAverage { return rows }
-        }
-
-        return maxRows
-    }
-
-    private static func layoutCount(for count: Int, rows: Int) -> Int {
-        guard rows > 0 else { return count }
-        return Int(ceil(Double(count) / Double(rows)))
-    }
-
-    private static func splitRows(for buttons: [NSButton], rowCount: Int) -> [[NSButton]] {
-        guard rowCount > 1 else { return [buttons] }
-        let base = buttons.count / rowCount
-        let extra = buttons.count % rowCount
-        var rows: [[NSButton]] = []
-        var start = 0
-        for index in 0..<rowCount {
-            let size = base + (index < extra ? 1 : 0)
-            if size == 0 {
-                rows.append([])
-                continue
-            }
-            let end = min(buttons.count, start + size)
-            rows.append(Array(buttons[start..<end]))
-            start = end
-        }
-        return rows
-    }
-
-    private static func switcherButtonHeight(stackedIcons: Bool, rowCount: Int) -> CGFloat {
-        guard stackedIcons else { return 32 }
-        return rowCount >= 3 ? 52 : 42
-    }
-
     private static func switcherOuterPadding(
         for width: CGFloat,
         count: Int,
@@ -627,6 +606,9 @@ final class ProviderSwitcherView: NSView {
                 selectedIndex = index
             }
             button.state = isSelected ? .on : .off
+        }
+        if selectedIndex != self.selectedSegmentIndex {
+            self.dismissPinPrompt()
         }
         self.selectedSegmentIndex = selectedIndex
         self.updateButtonStyles()
@@ -719,7 +701,14 @@ final class ProviderSwitcherView: NSView {
                 }
                 (button as? StackedToggleButton)?.setContentTintColor(button.contentTintColor)
                 (button as? InlineIconToggleButton)?.setContentTintColor(button.contentTintColor)
+                if self.pinIndicators.indices.contains(button.tag) {
+                    self.pinIndicators[button.tag].contentTintColor = button.contentTintColor
+                }
             }
+            self.pinPrompt?.applyStyle(
+                background: selectedBackground,
+                rim: selectedRim,
+                textColor: selectedTextColor)
         }
     }
 
@@ -918,6 +907,62 @@ final class ProviderSwitcherView: NSView {
 }
 
 extension ProviderSwitcherView {
+    private static func switcherRowCount(
+        width: CGFloat,
+        count: Int,
+        maxAllowedSegmentWidth: CGFloat,
+        stackedIcons: Bool) -> Int
+    {
+        guard count > 1 else { return 1 }
+        let maxRows = min(4, count)
+        let fourRowThreshold = 15
+        let minimumComfortableAverage: CGFloat = stackedIcons ? 50 : 54
+        if count >= fourRowThreshold { return maxRows }
+        if maxAllowedSegmentWidth >= minimumComfortableAverage { return 1 }
+
+        for rows in 2...maxRows {
+            let perRow = self.layoutCount(for: count, rows: rows)
+            let outerPadding = self.switcherOuterPadding(for: width, count: perRow, minimumGap: 1)
+            let allowedWidth = self.maxAllowedUniformSegmentWidth(
+                for: width,
+                count: perRow,
+                outerPadding: outerPadding,
+                minimumGap: 1)
+            if allowedWidth >= minimumComfortableAverage { return rows }
+        }
+
+        return maxRows
+    }
+
+    private static func layoutCount(for count: Int, rows: Int) -> Int {
+        guard rows > 0 else { return count }
+        return Int(ceil(Double(count) / Double(rows)))
+    }
+
+    private static func splitRows(for buttons: [NSButton], rowCount: Int) -> [[NSButton]] {
+        guard rowCount > 1 else { return [buttons] }
+        let base = buttons.count / rowCount
+        let extra = buttons.count % rowCount
+        var rows: [[NSButton]] = []
+        var start = 0
+        for index in 0..<rowCount {
+            let size = base + (index < extra ? 1 : 0)
+            if size == 0 {
+                rows.append([])
+                continue
+            }
+            let end = min(buttons.count, start + size)
+            rows.append(Array(buttons[start..<end]))
+            start = end
+        }
+        return rows
+    }
+
+    private static func switcherButtonHeight(stackedIcons: Bool, rowCount: Int) -> CGFloat {
+        guard stackedIcons else { return 32 }
+        return rowCount >= 3 ? 52 : 42
+    }
+
     private static func switcherLayoutMetrics(
         for width: CGFloat,
         count: Int,
@@ -944,8 +989,93 @@ extension ProviderSwitcherView {
     }
 }
 
+// MARK: - Pinning
+
+extension ProviderSwitcherView {
+    private func addPinIndicator(to button: NSButton) {
+        let indicator = NSImageView()
+        indicator.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 8, weight: .regular))
+        indicator.translatesAutoresizingMaskIntoConstraints = false
+        indicator.setAccessibilityElement(false)
+        button.addSubview(indicator)
+        NSLayoutConstraint.activate([
+            indicator.topAnchor.constraint(equalTo: button.topAnchor, constant: 3),
+            indicator.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -3),
+        ])
+        self.pinIndicators.append(indicator)
+        self.updatePinIndicators()
+    }
+
+    private func updatePinIndicators() {
+        for (index, indicator) in self.pinIndicators.enumerated() {
+            indicator.isHidden = !self.isPinned(self.segments[index].selection)
+        }
+    }
+
+    private func isPinned(_ selection: ProviderSwitcherSelection) -> Bool {
+        guard case let .provider(provider) = selection else { return false }
+        return provider == self.pinnedProvider
+    }
+
+    /// Overview has no icon of its own to pin, so only provider tabs offer the action.
+    private func togglePinPrompt(at location: NSPoint) {
+        guard self.pinPrompt == nil else {
+            self.dismissPinPrompt()
+            return
+        }
+        guard self.onPinChange != nil,
+              let tag = self.button(at: location)?.tag,
+              self.segments.indices.contains(tag),
+              case let .provider(provider) = self.segments[tag].selection
+        else {
+            return
+        }
+        let prompt = ProviderSwitcherPinPrompt(
+            provider: provider,
+            displayName: self.segments[tag].title,
+            isPinned: provider == self.pinnedProvider)
+        self.addSubview(prompt)
+        NSLayoutConstraint.activate([
+            prompt.topAnchor.constraint(equalTo: self.topAnchor),
+            prompt.bottomAnchor.constraint(equalTo: self.bottomAnchor),
+            prompt.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: 6),
+            prompt.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -6),
+        ])
+        self.pressedButtonTag = nil
+        self.pinPrompt = prompt
+        self.updateButtonStyles()
+    }
+
+    private func dismissPinPrompt() {
+        self.pinPrompt?.removeFromSuperview()
+        self.pinPrompt = nil
+        self.isPinPromptPressed = false
+    }
+
+    private func commitPinPrompt(_ prompt: ProviderSwitcherPinPrompt) {
+        self.dismissPinPrompt()
+        self.pinnedProvider = prompt.resultingPin
+        self.updatePinIndicators()
+        self.onPinChange?(prompt.resultingPin)
+    }
+}
+
 #if DEBUG
 extension ProviderSwitcherView {
+    var _test_pinPromptTitle: String? {
+        self.pinPrompt?.title
+    }
+
+    var _test_visiblePinIndicatorTags: [Int] {
+        self.pinIndicators.indices.filter { !self.pinIndicators[$0].isHidden }
+    }
+
+    func _test_simulateRightClick(buttonTag: Int) {
+        guard let event = self._test_mouseEvent(buttonTag: buttonTag, type: .rightMouseDown) else { return }
+        self.rightMouseDown(with: event)
+    }
+
     func _test_mouseDownEvent(buttonTag: Int) -> NSEvent? {
         self._test_mouseEvent(buttonTag: buttonTag, type: .leftMouseDown)
     }

@@ -15,6 +15,9 @@ read_when:
 ## Menu bar
 - LSUIElement app: no Dock icon; status item uses custom NSImage.
 - Merge Icons toggle combines providers into one status item with a switcher.
+- Right-click (or Control-click) a provider tab in the switcher to pin or unpin it. A pinned provider keeps the merged
+  status icon even when another tab was viewed last or highest-usage selection is on. Disabling the provider removes
+  its pin. The action appears inside the switcher because AppKit will not open a second menu during menu tracking.
 - Provider status items use stable autosave names and are reused across provider toggles so macOS can preserve icon
   positions.
 - When Overview has selected providers, the switcher includes an Overview tab that renders up to 6 provider rows.

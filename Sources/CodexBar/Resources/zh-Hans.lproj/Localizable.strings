@@ -1623,3 +1623,5 @@
 "jones_updates_size_failure" = "无法安全下载此更新。请安装已验证的 Jones 构建版本。";
 "jones_updates_capacity_unknown" = "无法检查可用存储空间。请检查磁盘后重试。";
 "jones_updates_capacity_low" = "更新至少需要 %@ 的可用存储空间。请释放空间后重试。";
+"Pin %@ to Menu Bar" = "将 %@ 固定到菜单栏";
+"Unpin %@ from Menu Bar" = "从菜单栏取消固定 %@";

@@ -1004,6 +1004,10 @@ extension StatusItemController {
             weeklyRemainingProvider: { [weak self] provider in
                 self?.switcherWeeklyRemaining(for: provider)
             },
+            pinnedProvider: self.settings.pinnedMenuBarProvider,
+            onPinChange: { [weak self] provider in
+                self?.setPinnedMenuBarProvider(provider)
+            },
             onSelect: { [weak self, weak menu] selection in
                 guard let self, let menu else { return }
                 MenuSwitchFlickerProbe.debugLog("onSelect \(selection)")

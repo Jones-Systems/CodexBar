@@ -1613,3 +1613,5 @@
 "jones_updates_size_failure" = "Aquesta actualització no es pot descarregar de manera segura. Instal·la una versió de Jones verificada.";
 "jones_updates_capacity_unknown" = "No s’ha pogut comprovar l’espai disponible. Revisa els discs i torna-ho a provar.";
 "jones_updates_capacity_low" = "Les actualitzacions necessiten almenys %@ d’espai disponible. Allibera espai i torna-ho a provar.";
+"Pin %@ to Menu Bar" = "Fixa %@ a la barra de menús";
+"Unpin %@ from Menu Bar" = "Deixa de fixar %@ a la barra de menús";
