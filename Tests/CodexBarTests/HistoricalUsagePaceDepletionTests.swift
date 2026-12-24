@@ -74,23 +74,28 @@ extension HistoricalUsagePaceTests {
         #expect(await store.loadCodexDataset(accountKey: nil) == nil)
     }
 
-    @Test
-    func `dashboard backfill on the new reset schedule does not count the same depletion twice`() async throws {
+    /// The new schedule starts four days early, half a day early (so the depleted week also covers its final day),
+    /// or one rounding step late, where the week before must survive its small overlap.
+    @Test(arguments: [(0.4, -4 * 86400), (6.5 / 7, -43200), (6.5 / 7, 300)] as [(Double, TimeInterval)])
+    func `dashboard backfill on the new reset schedule does not count the same depletion twice`(
+        depletedAt: Double,
+        shift: TimeInterval) async throws
+    {
         let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
         let day: TimeInterval = 86400
         let scheduledReset = Date(timeIntervalSince1970: 1_770_000_000)
         await Self.recordWeek(
             into: store,
             resetsAt: scheduledReset,
-            samples: [(0, 0), (0.05, 20), (0.1, 40), (0.2, 60), (0.3, 80), (0.4, 100)])
+            samples: (0...5).map { (u: depletedAt * Double($0) / 5, used: Double($0) * 20) })
 
-        let earlyReset = scheduledReset.addingTimeInterval(-4 * day)
-        let now = earlyReset.addingTimeInterval(2 * day)
+        let newReset = scheduledReset.addingTimeInterval(shift)
+        let now = newReset.addingTimeInterval(2 * day)
         let dataset = try #require(await store.backfillCodexWeeklyFromUsageBreakdown(
             Self.syntheticBreakdown(endingAt: now, days: 18, dailyCredits: 10),
-            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: earlyReset.addingTimeInterval(7 * day)),
+            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: newReset.addingTimeInterval(7 * day)),
             now: now,
             accountKey: nil))
-        #expect(dataset.weeks.map(\.resetsAt) == [earlyReset.addingTimeInterval(-7 * day), scheduledReset])
+        #expect(dataset.weeks.map(\.resetsAt) == [newReset.addingTimeInterval(-7 * day), scheduledReset])
     }
 }

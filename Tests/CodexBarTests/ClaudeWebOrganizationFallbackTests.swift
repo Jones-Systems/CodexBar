@@ -102,6 +102,22 @@ struct ClaudeWebOrganizationFallbackTests {
         #expect(!paths.contains("/api/organizations/org-personal/prepaid/credits"))
     }
 
+    @Test
+    func `account rate limits keep the first organization and stop fallback requests`() async throws {
+        let (usage, paths) = try await Self.load(accountStatus: 429)
+        #expect(usage.primary?.isSyntheticPlaceholder == true)
+        #expect(usage.identity?.accountOrganization == "Personal")
+        #expect(!paths.contains { $0.contains("org-team") })
+    }
+
+    @Test
+    func `other account failures still recover Team quotas without a plan`() async throws {
+        let (usage, _) = try await Self.load(accountStatus: 500)
+        #expect(usage.primary?.usedPercent == 28)
+        #expect(usage.identity?.accountOrganization == "Example Team")
+        #expect(usage.identity?.loginMethod == nil)
+    }
+
     @Test(arguments: ["/usage", "/overage_spend_limit", "/prepaid/credits"])
     func `rate limits stop fallback requests`(endpoint: String) async throws {
         let (usage, paths) = try await Self.load(teamUsage: Self.empty, terminalEndpoint: endpoint, terminalStatus: 429)
@@ -129,6 +145,7 @@ struct ClaudeWebOrganizationFallbackTests {
         terminalEndpoint: String? = nil,
         terminalStatus: Int = 200,
         terminalOrganization: String = "org-team",
+        accountStatus: Int = 200,
         extraOrganizations: Int = 0) async throws -> (UsageSnapshot, [String])
     {
         let paths = Requests()
@@ -166,6 +183,7 @@ struct ClaudeWebOrganizationFallbackTests {
                 case let path where path.hasPrefix("/api/organizations/org-extra-") && path.hasSuffix("/usage"):
                     body = Self.empty
                 case "/api/account":
+                    status = accountStatus
                     body = #"""
                     {"email_address":"member@example.test","memberships":[
                       {"organization":{"uuid":"org-personal","rate_limit_tier":"default_claude_free"}},

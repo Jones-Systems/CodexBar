@@ -420,11 +420,11 @@ extension ClaudeWebAPIFetcher {
             logger: log)
         var usage = primary.usage
         // Fetch once, then resolve the membership for whichever organization actually supplies usage.
-        let accountData = try await fetchAccountData(
+        let account = try await fetchAccountData(
             sessionKey: renewalTracker.sessionKey,
             logger: log,
             renewalTracker: renewalTracker)
-        if !primary.rateLimited, !usage.hasUsableUsage,
+        if !primary.rateLimited, !account.rateLimited, !usage.hasUsableUsage,
            let fallback = try await self.fetchFallbackOrganizationUsage(
                candidates: Array(candidates.dropFirst()),
                options: options,
@@ -434,9 +434,9 @@ extension ClaudeWebAPIFetcher {
             organization = fallback.organization
             usage = fallback.usage
         }
-        if let accountData, let account = self.parseAccountInfo(accountData, orgId: organization.id) {
-            usage.accountEmail = account.email
-            usage.loginMethod = account.loginMethod
+        if let data = account.data, let info = self.parseAccountInfo(data, orgId: organization.id) {
+            usage.accountEmail = info.email
+            usage.loginMethod = info.loginMethod
         }
         if usage.accountOrganization == nil, let name = organization.name {
             usage.accountOrganization = name
@@ -766,31 +766,6 @@ extension ClaudeWebAPIFetcher {
         throw self.fetchError(response: response.response, data: response.data)
     }
 
-    fileprivate static func fetchError(response: HTTPURLResponse, data: Data) -> FetchError {
-        switch response.statusCode {
-        case 401:
-            .unauthorized
-        case 403 where self.isCloudflareChallenge(response: response, data: data):
-            .cloudflareChallenge
-        case 403:
-            .unauthorized
-        default:
-            .serverError(statusCode: response.statusCode)
-        }
-    }
-
-    private static func isCloudflareChallenge(response: HTTPURLResponse, data: Data) -> Bool {
-        if response.value(forHTTPHeaderField: "cf-mitigated")?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .caseInsensitiveCompare("challenge") == .orderedSame
-        {
-            return true
-        }
-
-        guard let bodyPrefix = String(bytes: data.prefix(64 * 1024), encoding: .utf8) else { return false }
-        return bodyPrefix.localizedCaseInsensitiveContains("Just a moment")
-    }
-
     private static func parseUsageResponse(_ data: Data, logger: ((String) -> Void)? = nil) throws -> WebUsageData {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw FetchError.invalidResponse
@@ -979,7 +954,7 @@ extension ClaudeWebAPIFetcher {
     private static func fetchAccountData(
         sessionKey: String,
         logger: ((String) -> Void)? = nil,
-        renewalTracker: ClaudeWebSessionKeyRenewalTracker? = nil) async throws -> Data?
+        renewalTracker: ClaudeWebSessionKeyRenewalTracker? = nil) async throws -> (data: Data?, rateLimited: Bool)
     {
         let url = URL(string: "\(baseURL)/account")!
         var request = URLRequest(url: url)
@@ -992,8 +967,7 @@ extension ClaudeWebAPIFetcher {
             let response = try await ClaudeWebHTTPTransport.current.response(for: request)
             renewalTracker?.observe(response: response.response)
             logger?("Account API status: \(response.statusCode)")
-            guard response.statusCode == 200 else { return nil }
-            return response.data
+            return (response.statusCode == 200 ? response.data : nil, response.statusCode == 429)
         } catch {
             if error is CancellationError ||
                 (error as? URLError)?.code == .cancelled ||
@@ -1001,7 +975,7 @@ extension ClaudeWebAPIFetcher {
             {
                 throw CancellationError()
             }
-            return nil
+            return (nil, false)
         }
     }
 
@@ -1229,6 +1203,31 @@ extension ClaudeWebAPIFetcher {
 }
 
 extension ClaudeWebAPIFetcher {
+    fileprivate static func fetchError(response: HTTPURLResponse, data: Data) -> FetchError {
+        switch response.statusCode {
+        case 401:
+            .unauthorized
+        case 403 where self.isCloudflareChallenge(response: response, data: data):
+            .cloudflareChallenge
+        case 403:
+            .unauthorized
+        default:
+            .serverError(statusCode: response.statusCode)
+        }
+    }
+
+    private static func isCloudflareChallenge(response: HTTPURLResponse, data: Data) -> Bool {
+        if response.value(forHTTPHeaderField: "cf-mitigated")?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare("challenge") == .orderedSame
+        {
+            return true
+        }
+
+        guard let bodyPrefix = String(bytes: data.prefix(64 * 1024), encoding: .utf8) else { return false }
+        return bodyPrefix.localizedCaseInsensitiveContains("Just a moment")
+    }
+
     private static func persistSessionKeyIfNeeded(
         source: (initialSessionKey: String, label: String),
         renewedCookieHeader: String?,

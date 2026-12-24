@@ -1,3 +1,10 @@
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 import Foundation
 
 public struct ClaudeStatusSnapshot: Sendable {
@@ -91,6 +98,7 @@ public struct ClaudeStatusProbe: Sendable {
     static let accountScopedSessionReuseEnabled = true
     private static let log = CodexBarLog.logger(LogCategories.provider(.claude, scope: "probe"))
     #if DEBUG
+    @TaskLocal static var dedicatedProbeDirectoryOverrideForTesting: URL?
     public typealias FetchOverride = @Sendable (String, TimeInterval, Bool) async throws -> ClaudeStatusSnapshot
     @TaskLocal static var fetchOverride: FetchOverride?
 
@@ -1411,50 +1419,87 @@ extension ClaudeStatusProbe {
     private static let isolatedProbeDirectory = TestFixtureScratch.root
         .appendingPathComponent("claude-probe-tests-\(UUID().uuidString)", isDirectory: true)
 
-    static func probeWorkingDirectoryURL() -> URL {
-        let fm = FileManager.default
-        if TestProcessSafety.isRunningUnderTests()
+    private static var isIsolatedForTests: Bool {
+        TestProcessSafety.isRunningUnderTests()
             || ProcessInfo.processInfo.environment["CODEXBAR_TEST_SESSION_FILE_ISOLATION"] == "1"
+    }
+
+    private static let fallbackDirectoryLock = NSLock()
+    private nonisolated(unsafe) static var fallbackDirectory: URL?
+
+    static func probeWorkingDirectoryURL() -> URL {
+        let directory = self.dedicatedProbeWorkingDirectoryURL()
+        if self.isDedicatedProbeWorkingDirectory(directory),
+           (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil
         {
-            let directory = self.isolatedProbeDirectory
-            do {
-                try fm.createDirectory(at: directory, withIntermediateDirectories: true)
-            } catch {
-                fatalError("Cannot create contained Claude test working directory: \(error)")
-            }
             return directory
         }
+        // Claude reads project settings from its working directory, so a shared folder is no substitute.
+        let root = self.isIsolatedForTests ? TestFixtureScratch.root : FileManager.default.temporaryDirectory
+        return self.fallbackDirectoryLock.withLock {
+            self.privateProbeDirectory(in: root, cached: &self.fallbackDirectory)
+        }
+    }
+
+    /// CodexBar's own probe directory. `probeWorkingDirectoryURL()` falls back to a new private directory when this
+    /// one is unusable; only this directory may have Claude's workspace trust accepted on the user's behalf.
+    static func dedicatedProbeWorkingDirectoryURL() -> URL {
+        #if DEBUG
+        if let override = self.dedicatedProbeDirectoryOverrideForTesting {
+            return override
+        }
+        #endif
+        if self.isIsolatedForTests {
+            return self.isolatedProbeDirectory
+        }
+        let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
-        let dir = base
+        return base
             .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
             .appendingPathComponent("ClaudeProbe", isDirectory: true)
-        return self.usableProbeDirectory(dir, fallback: self.temporaryProbeWorkingDirectory)
     }
 
-    /// Claude reads project settings from its working directory, so an existing shared folder is no substitute.
-    private static let temporaryProbeWorkingDirectory = ClaudeStatusProbe.makePrivateProbeDirectory(
-        in: FileManager.default.temporaryDirectory)
-
-    static func usableProbeDirectory(_ directory: URL, fallback: @autoclosure () -> URL) -> URL {
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            return directory
-        } catch {
-            return fallback()
+    /// Rejects any other directory, and the dedicated one when it or its parent is a link to somewhere else.
+    static func isDedicatedProbeWorkingDirectory(_ directory: URL) -> Bool {
+        let expected = self.dedicatedProbeWorkingDirectoryURL()
+        guard directory.path == expected.path else { return false }
+        return [expected.deletingLastPathComponent(), expected].allSatisfy { url in
+            // This reads the link itself. A folder that does not exist yet is not redirected.
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            return attributes?[.type] as? FileAttributeType != .typeSymbolicLink
         }
     }
 
-    static func makePrivateProbeDirectory(in root: URL) -> URL {
+    /// The returned path may not exist when creation fails. Callers must not create it with ordinary permissions;
+    /// launching there fails instead, and the next call tries again.
+    static func privateProbeDirectory(in root: URL, cached: inout URL?) -> URL {
+        if let cached, self.isPrivateDirectory(cached) { return cached }
+        cached = nil
         let directory = root.appendingPathComponent("CodexBar-ClaudeProbe-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: false,
-            attributes: [.posixPermissions: 0o700])
+        do {
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700])
+            cached = directory
+        } catch {
+            Self.log.warning("Could not create private Claude probe directory")
+        }
         return directory
+    }
+
+    private static func isPrivateDirectory(_ directory: URL) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: directory.path),
+              attributes[.type] as? FileAttributeType == .typeDirectory,
+              let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue,
+              let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value
+        else { return false }
+        return permissions & 0o077 == 0 && owner == getuid()
     }
 
     static func preparedProbeWorkingDirectoryURL() -> URL {
         let directory = self.probeWorkingDirectoryURL()
+        guard self.isDedicatedProbeWorkingDirectory(directory) else { return directory }
         do {
             try self.prepareProbeWorkingDirectory(at: directory)
         } catch {

@@ -445,22 +445,25 @@ actor HistoricalUsageHistoryStore {
                 resetsAt: key.resetsAt,
                 windowMinutes: key.windowMinutes,
                 curve: curve)
-            switch coverage {
-            case .full where samples.contains(where: { $0.source == .backfill }):
+            if let depletedAt = coverage.depletedAt {
+                depletions.append((key.windowMinutes, windowStart..<depletedAt))
+            }
+            if samples.contains(where: { $0.source == .backfill }) {
                 estimates.append((week, windowStart..<key.resetsAt))
-            case .full:
-                weeks.append(week)
-            case let .depleted(at):
-                depletions.append((key.windowMinutes, windowStart..<at))
+            } else {
                 weeks.append(week)
             }
         }
 
         // Backfill follows the new reset schedule and can cover the same usage under a different reset date.
         for (week, interval) in estimates {
-            if depletions.contains(where: { $0.minutes == week.windowMinutes && $0.observed.overlaps(interval) }) {
-                continue
+            // Neighboring weeks can overlap by the rounding of their reset dates.
+            let isCounted = depletions.contains {
+                let shared = $0.observed.clamped(to: interval)
+                return $0.minutes == week.windowMinutes
+                    && shared.upperBound.timeIntervalSince(shared.lowerBound) > Self.resetBucketSeconds
             }
+            if isCounted { continue }
             weeks.append(week)
         }
         weeks.sort { $0.resetsAt < $1.resetsAt }
@@ -562,9 +565,9 @@ actor HistoricalUsageHistoryStore {
         return curve
     }
 
-    private enum WeekCoverage {
-        case full
-        case depleted(at: Date)
+    private struct WeekCoverage {
+        /// When live samples first show the week depleted, even if sampling also covers the final day.
+        let depletedAt: Date?
     }
 
     private static func weekCoverage(
@@ -576,23 +579,26 @@ actor HistoricalUsageHistoryStore {
         let endBoundary = resetsAt.addingTimeInterval(-Self.boundaryCoverageWindow)
         let hasEndCoverage = samples.contains { $0.sampledAt >= endBoundary && $0.sampledAt <= resetsAt }
         // Early resets can leave just one first-day reading. Allow for rounding the reset in either direction.
-        let tolerance = hasEndCoverage ? 0 : Self.resetBucketSeconds / 2
+        let rounding = Self.resetBucketSeconds / 2
+        let tolerance = hasEndCoverage ? 0 : rounding
         let earliestStart = windowStart.addingTimeInterval(-tolerance)
         let startBoundary = windowStart.addingTimeInterval(Self.boundaryCoverageWindow + tolerance)
         let hasStartCoverage = samples.contains { sample in
             sample.sampledAt >= earliestStart && sample.sampledAt <= startBoundary
         }
         guard hasStartCoverage else { return nil }
-        if hasEndCoverage { return .full }
 
         // An early reset can end sampling at depletion. The forecast extrapolates from the first 100%,
         // so require an observed rise to the cap with no later drop, even if records arrived out of order.
-        guard let firstCap = samples.filter({ $0.usedPercent == 100 }).map(\.sampledAt).min(),
-              let lastBelow = samples.filter({ $0.usedPercent < 100 }).map(\.sampledAt).max(),
-              firstCap > windowStart, lastBelow < firstCap,
-              samples.allSatisfy({ $0.source == .live && $0.sampledAt >= earliestStart && $0.sampledAt <= resetsAt })
-        else { return nil }
-        return .depleted(at: firstCap)
+        let observable = windowStart.addingTimeInterval(-rounding)...resetsAt
+        if let firstCap = samples.filter({ $0.usedPercent == 100 }).map(\.sampledAt).min(),
+           let lastBelow = samples.filter({ $0.usedPercent < 100 }).map(\.sampledAt).max(),
+           firstCap > windowStart, lastBelow < firstCap,
+           samples.allSatisfy({ $0.source == .live && observable.contains($0.sampledAt) })
+        {
+            return WeekCoverage(depletedAt: firstCap)
+        }
+        return hasEndCoverage ? WeekCoverage(depletedAt: nil) : nil
     }
 
     private nonisolated static func scopedRawKeysRelevantToCodexUnscopedHistory(

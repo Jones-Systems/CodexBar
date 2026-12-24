@@ -56,25 +56,72 @@ struct ClaudeProbeWorkingDirectoryTests {
     }
 
     @Test
-    func `unavailable probe folder falls back to a new private folder`() throws {
-        let shared = try Self.makeTemporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: shared) }
-        try ClaudeStatusProbe.prepareProbeWorkingDirectory(at: shared)
+    func `unavailable probe folder falls back to a private folder that never starts a session`() throws {
+        let root = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let usual = root.appendingPathComponent("ClaudeProbe", isDirectory: true)
+        try ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(usual) {
+            #expect(ClaudeStatusProbe.probeWorkingDirectoryURL() == usual)
+            #expect(try ClaudeCLISession.isolatedProbeWorkingDirectoryURL() == usual)
+            #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(root))
+        }
+
         // A plain file in the path makes the usual folder impossible to create.
-        let blocker = shared.appendingPathComponent("blocker")
+        let blocker = root.appendingPathComponent("blocker")
         try Data().write(to: blocker)
+        let unavailable = blocker.appendingPathComponent("ClaudeProbe", isDirectory: true)
+        try ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(unavailable) {
+            let fallback = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
+            #expect(fallback.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
+            #expect(fallback == ClaudeStatusProbe.probeWorkingDirectoryURL())
+            #expect(try FileManager.default.contentsOfDirectory(atPath: fallback.path).isEmpty)
+            #expect(try Self.permissions(of: fallback) == 0o700)
+            #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(fallback))
+            #expect(throws: ClaudeCLISession.SessionError.self) {
+                try ClaudeCLISession.isolatedProbeWorkingDirectoryURL()
+            }
+        }
+    }
 
-        let usual = shared.appendingPathComponent("ClaudeProbe", isDirectory: true)
-        #expect(ClaudeStatusProbe.usableProbeDirectory(usual, fallback: shared) == usual)
-        #expect(FileManager.default.fileExists(atPath: usual.path))
+    @Test(arguments: [false, true])
+    func `redirected probe paths are never trusted or prepared`(redirectParent: Bool) throws {
+        let root = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let project = root.appendingPathComponent("user-project", isDirectory: true)
+        let parent = root.appendingPathComponent("CodexBar", isDirectory: true)
+        let dedicated = parent.appendingPathComponent("ClaudeProbe", isDirectory: true)
+        let target = redirectParent ? project.appendingPathComponent("ClaudeProbe", isDirectory: true) : project
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        if redirectParent {
+            try FileManager.default.createSymbolicLink(atPath: parent.path, withDestinationPath: project.path)
+        } else {
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(atPath: dedicated.path, withDestinationPath: project.path)
+        }
+        ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(dedicated) {
+            let prepared = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
+            #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(dedicated))
+            #expect(prepared.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
+        }
+        #expect(!FileManager.default.fileExists(atPath: target.appendingPathComponent(".claude").path))
+    }
 
-        let fallback = ClaudeStatusProbe.usableProbeDirectory(
-            blocker.appendingPathComponent("ClaudeProbe", isDirectory: true),
-            fallback: ClaudeStatusProbe.makePrivateProbeDirectory(in: shared))
-        #expect(fallback.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: fallback.path).isEmpty)
-        let attributes = try FileManager.default.attributesOfItem(atPath: fallback.path)
-        #expect(attributes[.posixPermissions] as? Int == 0o700)
+    @Test
+    func `private folder is replaced once it is missing or no longer private`() throws {
+        let root = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var cached: URL?
+        let missingParent = root.appendingPathComponent("missing", isDirectory: true)
+        let failed = ClaudeStatusProbe.privateProbeDirectory(in: missingParent, cached: &cached)
+        #expect(cached == nil)
+        #expect(!FileManager.default.fileExists(atPath: failed.path))
+
+        let first = ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached)
+        #expect(ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached) == first)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: first.path)
+        let second = ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached)
+        #expect(second != first)
+        #expect(try Self.permissions(of: second) == 0o700)
     }
 
     @Test
@@ -203,6 +250,11 @@ struct ClaudeProbeWorkingDirectoryTests {
             .appendingPathComponent("codexbar-claude-probe-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
+    }
+
+    private static func permissions(of directory: URL) throws -> Int? {
+        let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+        return (attributes[.posixPermissions] as? NSNumber)?.intValue
     }
 
     private static func readSettings(from directory: URL) throws -> [String: Any] {
