@@ -537,6 +537,17 @@ snapshot replacement, saturation, exact spelling, and report-only repricing agai
 The shared pricing source changes the generated Codex parser hash, but Codex algorithms are unchanged;
 `6366caa15c925349` remains an explicitly tested compatible predecessor.
 
+### Subprocess exit observation
+
+`SubprocessRunner` launches through `SpawnedProcessGroup`, so each child leads a process group created at spawn
+and its exit is observed with `waitid`/`waitpid`, independently of output EOF. Explicit stdin (a `Pipe` or
+`FileHandle`) and working directories are preserved; omitted stdin is `/dev/null`. A dedicated waiter thread keeps
+blocking waits off the dispatch pool that delivers timeouts. Timeout and cancellation cleanup hold the exited
+leader unreaped through TERM/KILL escalation, so its process-group ID cannot be reused, and a child whose exit was
+already observed is never reclassified as a timeout. DEBUG-only seams (`scheduleTimeoutForTesting`,
+`cancellationWillAbortForTesting` and the `SpawnedProcessGroup` hook helpers) let fixtures order these races
+without sleeps. Fixtures use synthetic shell or Python children only.
+
 ### Adaptive refresh fixtures
 
 Heuristics and timer tests seed disabled providers through `testSettingsStore(config:)`, which saves the

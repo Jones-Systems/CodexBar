@@ -68,29 +68,40 @@ struct AntigravityQuotaTests {
         let namelessGroup = Self.agy1522QuotaOutput.replacingOccurrences(
             of: #""name": "Claude and GPT models", "#,
             with: "")
-        let untouched = try AntigravityQuota.parse(namelessGroup, now: afterReset)
+        let expired = try AntigravityQuota.parse(namelessGroup, now: afterReset)
+        #expect(expired.primary == nil)
+        #expect(expired.secondary?.usedPercent == (1 - 0.4327886402606964) * 100)
+        #expect(expired.secondary?.windowMinutes == 10080)
+        #expect(expired.secondary?.resetsAt == weeklyReset)
+
+        let untouchedGemini = namelessGroup.replacingOccurrences(
+            of: "2026-12-02T20:37:12Z",
+            with: "1970-01-01T00:00:00Z")
+        let untouched = try AntigravityQuota.parse(untouchedGemini, now: afterReset)
         #expect(untouched.primary?.usedPercent == 0)
         #expect(untouched.primary?.windowMinutes == 300)
         #expect(untouched.primary?.resetsAt == nil)
-        #expect(untouched.secondary?.usedPercent == (1 - 0.4327886402606964) * 100)
-        #expect(untouched.secondary?.windowMinutes == 10080)
-        #expect(untouched.secondary?.resetsAt == weeklyReset)
     }
 
-    @Test
-    func `parses reported quota buckets and preserves unknown identity`() throws {
+    @Test(arguments: [0.25, 0.75])
+    func `pins the displayed pools to Gemini regardless of competing usage`(geminiRemaining: Double) throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let output = """
         {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
             {"name":"Gemini Models","buckets":[
-                {"id":"gemini-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.75,
+                {"id":"gemini-weekly","name":"Weekly","window":"weekly","remaining_fraction":\(geminiRemaining),
                  "reset_time":"2030-01-01T00:00:00.456Z"},
-                {"id":"gemini-5h","name":"Five-hour","window":"5h","remaining_fraction":0},
+                {"id":"gemini-5h","name":"Five-hour","window":"5h","remaining_fraction":0.75,
+                 "reset_time":"2030-01-01T05:00:00Z"},
+                {"id":"other-5h","name":"Other five-hour","window":"5h","remaining_fraction":0.125},
                 {"id":"credits","name":"Credits","window":"rolling","remaining_amount":30}
             ]},
-            {"name":"Other models","buckets":[
-                {"id":"other-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.5,
-                 "reset_time":"2030-01-01T00:00:00.456Z"},
+            {"name":"Claude and GPT models","buckets":[
+                {"id":"3p-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.5,
+                 "reset_time":"2030-01-02T00:00:00Z"},
+                {"id":"3p-5h","name":"Five-hour","window":"5h","remaining_fraction":0,
+                 "reset_time":"2030-01-01T10:00:00Z"},
+                {"id":"other-weekly","name":"Weekly","window":"weekly","remaining_fraction":0.125},
                 {"id":"disabled","name":"Disabled","window":"weekly","remaining_fraction":0.1,"disabled":true},
                 {"id":"expired","name":"Expired","window":"weekly","remaining_fraction":0,
                  "reset_time":"2025-01-01T00:00:00Z"}
@@ -101,10 +112,46 @@ struct AntigravityQuotaTests {
         let snapshot = try AntigravityQuota.parse(output, now: now)
         #expect(snapshot.updatedAt == now)
         #expect(snapshot.identity == nil)
-        #expect(snapshot.primary?.usedPercent == 100)
-        #expect(snapshot.secondary?.usedPercent == 50)
+        #expect(snapshot.primary == RateWindow(
+            usedPercent: 25,
+            windowMinutes: 300,
+            resetsAt: Date(timeIntervalSince1970: 1_893_474_000),
+            resetDescription: nil))
+        #expect(snapshot.secondary?.usedPercent == (1 - geminiRemaining) * 100)
+        #expect(snapshot.secondary?.windowMinutes == 10080)
         #expect(snapshot.secondary?.resetsAt?.timeIntervalSince1970 == 1_893_456_000.456)
         #expect(snapshot.extraRateWindows == nil)
+    }
+
+    @Test
+    func `excludes third party quotas from both cadence fallbacks`() throws {
+        let output = """
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+            {"buckets":[
+                {"id":"legacy-session","window":"5h","remaining_fraction":0.5},
+                {"id":"3p-5h","window":"5h","remaining_fraction":0},
+                {"id":"3p-weekly","window":"weekly","remaining_fraction":0}
+            ]}
+        ]}}}
+        """
+
+        let snapshot = try AntigravityQuota.parse(output)
+        #expect(snapshot.primary?.usedPercent == 50)
+        #expect(snapshot.primary?.windowMinutes == 300)
+        #expect(snapshot.secondary == nil)
+        #expect(snapshot.extraRateWindows == nil)
+
+        let weeklyFallback = output.replacingOccurrences(
+            of: #"{"id":"legacy-session","window":"5h""#,
+            with: #"{"id":"legacy-weekly","window":"weekly""#)
+        let weekly = try AntigravityQuota.parse(weeklyFallback)
+        #expect(weekly.primary == nil)
+        #expect(weekly.secondary?.usedPercent == 50)
+        #expect(weekly.secondary?.windowMinutes == 10080)
+        #expect(weekly.extraRateWindows == nil)
+
+        let thirdPartyOnly = output.replacingOccurrences(of: "legacy-session", with: "3p-legacy-session")
+        #expect(throws: AntigravityQuotaError.noQuota) { try AntigravityQuota.parse(thirdPartyOnly) }
     }
 
     @Test
@@ -157,12 +204,15 @@ struct AntigravityQuotaTests {
             "FIXTURE_QUOTA": output,
         ]
 
+        let cache = AntigravityVersionCache()
         switch version {
         case "1.1.10", "not found":
-            await #expect(throws: (any Error).self) { try await AntigravityQuota.fetch(environment: environment) }
+            await #expect(throws: AntigravityQuotaError.updateCLI) {
+                try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
+            }
             #expect(try String(contentsOf: invocations, encoding: .utf8) == "--version\n")
         default:
-            let snapshot = try await AntigravityQuota.fetch(environment: environment)
+            let snapshot = try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
             #expect(snapshot.identity == nil)
             #expect(snapshot.primary?.usedPercent == 25)
             #expect(snapshot.secondary?.usedPercent == 50)
@@ -170,9 +220,13 @@ struct AntigravityQuotaTests {
             #expect(try String(contentsOf: invocations, encoding: .utf8) == "--version\n\(expected)\n")
             if direct {
                 environment["FAIL_DIRECT"] = "true"
-                await #expect(throws: (any Error).self) { try await AntigravityQuota.fetch(environment: environment) }
+                await #expect(throws: AntigravityQuotaError.commandFailed) {
+                    try await AntigravityQuota.fetch(environment: environment, versionCache: cache)
+                }
+                // The unchanged executable's version is reused, and the failed direct command is not
+                // retried through the headless prompt route.
                 let log = try String(contentsOf: invocations, encoding: .utf8)
-                #expect(log == "--version\nusage --json\n--version\nusage --json\n")
+                #expect(log == "--version\nusage --json\nusage --json\n")
             }
         }
     }

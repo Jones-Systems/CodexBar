@@ -1,0 +1,9 @@
+[2mSettings:[22m  Status   Config   [1mUsage[22m   Stats
+What's contributing to your usage?
+Approximate · sessions on this computer only
+Last 24h · shares overlap
+80% Start fresh when you switch tasks
+[1mUsage credits[22m
+[38;5;153m█████[39m 57% used
+$57.00 / $100.00 spent · Resets Dec 1 (Asia/Calcutta)
+Esc to close

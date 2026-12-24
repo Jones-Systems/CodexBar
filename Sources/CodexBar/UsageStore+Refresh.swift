@@ -673,7 +673,7 @@ extension UsageStore {
                     ? nil
                     : self.codexResetBackfillSource(matching: context.codexExpectedGuard, current: accountScoped)
             } else {
-                self.lastKnownResetSnapshots[provider.instanceID]
+                self.cachedResetBackfillSource(for: provider)
             }
             let backfilled = accountScoped.backfillingResetTimes(from: resetBackfillSource)
             let warningAccountDiscriminator = Self.warningAccountDiscriminator(
@@ -1508,5 +1508,12 @@ extension UsageStore {
             title: L("%@ is waiting for permission", providerName),
             body: error.localizedDescription,
             soundEnabled: false)
+    }
+
+    private func cachedResetBackfillSource(for provider: UsageProvider) -> UsageSnapshot? {
+        // Provider-specific by design: Antigravity uses missing resets for untouched quota.
+        // Older snapshots also lacked pool identity for Session and Weekly.
+        guard provider != .antigravity else { return nil }
+        return self.lastKnownResetSnapshots[provider.instanceID]
     }
 }

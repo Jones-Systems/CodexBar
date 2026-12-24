@@ -364,6 +364,8 @@ def inspect_bundle(path, operations, expected_revision=None, allow_legacy=False)
     require(info.get("CFBundleExecutable") == "CodexBar", "identity", "Unexpected main executable.")
     build = info.get("CFBundleVersion")
     revision = info.get("JonesSourceRevision")
+    origin = info.get("JonesBuildOrigin")
+    run = info.get("JonesBuildRun")
     for key in ("JonesBuildRun", "JonesBuildOrigin", "JonesUpdateChannel"):
         value = info.get(key)
         require(value is None or (isinstance(value, str) and len(value) <= 256), "provenance",
@@ -374,8 +376,10 @@ def inspect_bundle(path, operations, expected_revision=None, allow_legacy=False)
                 "Expected the monotonic <BUILD_NUMBER>.<first-parent-count> bundle version.")
         require(isinstance(revision, str) and SHA_RE.fullmatch(revision) is not None, "provenance",
                 "A complete lowercase 40-hex JonesSourceRevision is required.")
-        require(info.get("JonesBuildOrigin") == "ci-main" and isinstance(info.get("JonesBuildRun"), str)
-                and RUN_RE.fullmatch(info["JonesBuildRun"]) is not None, "provenance",
+        # Older candidate dispatches stamped local provenance on ad-hoc copies already in use.
+        existing_local = allow_legacy and not production and origin == "local" and run in (None, "")
+        require(existing_local or (origin == "ci-main" and isinstance(run, str)
+                                   and RUN_RE.fullmatch(run) is not None), "provenance",
                 "Only canonical-main CI candidates with a canonical run URL may be installed.")
         require(info.get("JonesUpdateChannel") in ("none", "stable"), "provenance",
                 "JonesUpdateChannel must explicitly identify the bootstrap or stable channel.")
@@ -422,7 +426,7 @@ def inspect_bundle(path, operations, expected_revision=None, allow_legacy=False)
             "architecture", "Widget architectures must match the app.")
     return {
         "identity": identity, "version": info["CFBundleShortVersionString"], "build": build,
-        "revision": revision, "origin": info.get("JonesBuildOrigin"), "run": info.get("JonesBuildRun"),
+        "revision": revision, "origin": origin, "run": run,
         "channel": info.get("JonesUpdateChannel"), "legacy_build_135": legacy,
         # Keep the existing thin-arm64 record byte-compatible for retained-bundle recovery.
         "architecture": "+".join(sorted(architectures)), "seal": main_seal, "widget_seal": widget_seal,

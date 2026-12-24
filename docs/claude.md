@@ -208,22 +208,50 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
 
 ## CLI PTY (fallback)
 - Runs `claude` in a PTY session (`ClaudeCLISession`).
+- The PTY and the parser's replay screen share a 160-column, 200-row viewport so tall inline `/usage` panels keep their
+  session, weekly and model-specific rows on screen.
+- All Claude probes set `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1` (the classic renderer), which overrides
+  `CLAUDE_CODE_NO_FLICKER` and the `tui` setting. The fullscreen renderer redraws only cells that changed from a startup
+  screen the capture has already dropped, losing headings such as "Current week (all models)". The variable affects
+  only the probe process; `CLAUDE_CONFIG_DIR`, wrapper routing and MCP isolation are unchanged.
 - Default behavior: exit after each probe; Debug → "Keep CLI sessions alive" keeps it running between probes.
+- When launched through the bundled `CodexBarClaudeWatchdog`, the Claude child is created in its own process group
+  atomically at spawn. Watchdog teardown signals only that child group (never the caller's group) and an orphaned
+  watchdog exits with the child's own status.
+- After each passive capture in the reusable PTY session, and when that session closes, CodexBar sends SIGTERM only to
+  `/usr/bin/caffeinate` processes the session owns: members of the live session tree, or processes still in a group
+  led by a live tree member (including the watchdog's isolated Claude group after an intermediate launcher shell
+  exited). The caller's own group, unrelated groups and other executables are left alone; there is no recurring
+  scan. The separate one-shot `/usage` and auth-status commands are not covered by this cleanup.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
   deep-link URL handler registration during headless probes.
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated
   `ClaudeProbe` project directory so background `/usage` polling does not clutter the user's Claude project history.
 - Command flow:
   1) Start CLI with `--allowed-tools ""` (no tools) and `--mcp-config '{"mcpServers":{}}' --strict-mcp-config`
-     (no MCP servers from `~/.claude.json`, project `.mcp.json`, or any other MCP configuration).
+     (no MCP servers from `~/.claude.json`, project `.mcp.json`, or any other MCP configuration), followed by
+     `--settings '{"remoteControlAtStartup":false,"disableAllHooks":true}'` so probes do not register empty Remote
+     Control sessions in claude.ai/code or the mobile app and cannot run the user's hooks (for example SessionStart
+     commands). This process-local override leaves saved settings unchanged; Claude's managed-settings policy still
+     applies.
   2) Auto-respond to first-run prompts (trust files, workspace, telemetry).
   3) Send `/usage`, wait for rendered panel; send Enter retries if needed.
   4) Optionally send `/status` to extract identity fields.
 - If the PTY `/usage` read times out or cannot load usage, a short headless `claude /usage` fallback runs with the
-  same MCP isolation flags.
+  same MCP isolation flags and probe settings.
 - Parsing (`ClaudeStatusProbe`):
-  - Strips ANSI, locates "Current session" + "Current week" headers.
+  - Replays cursor and erase operations into the shared screen, so differential redraws keep unchanged cells and a
+    redrawn value replaces the stale one; styling-only plain reports are read as plain text.
+  - `/status` draws the same Settings navigation header. Each header bounds one screen, and the newest screen that is a
+    usage panel (quota rows, a `Usage credits` block, or a loading, `No usage data`, failure or subscription state) is
+    parsed. A trailing `/status` screen or an older quota frame cannot stand in for it; headerless output is read whole.
+  - Locates "Current session" + "Current week" headers.
   - Extracts percent left/used and reset text near those headers.
+  - Reset dates ignore the CLI's trailing window-progress suffix (`· day 2 of 7` or `· 1h 15m of 5h`); the reset
+    description keeps it.
+  - A credits-only panel with a supported `Usage credits` spent/limit line is valid. It is shown like an OAuth
+    spend-limit-only account and leaves session and weekly quotas absent. An incomplete credits block still fails;
+    usage-insight shares are never read as quota. Credits beside quota rows do not change the quota snapshot.
   - When a reset date cannot be parsed, the menu preserves its description and normalizes leading `Reset` or `Resets` labels once, including scoped weekly limits.
   - Parses `Account:` and `Org:` lines when present.
   - A successful CLI quota read keeps the menu's Switch Account action even when optional identity fields are absent. Restored history and failed refreshes do not count as a successful sign-in.

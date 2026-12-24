@@ -692,6 +692,8 @@ extension UsageMenuCardView.Model {
         input: Input,
         percentStyle: PercentStyle) -> [Metric]
     {
+        // Provider-specific by design: Antigravity shows only its two Gemini pools, including for older snapshots.
+        guard input.provider != .antigravity else { return [] }
         guard let extraRateWindows = snapshot.extraRateWindows else { return [] }
         // Codex additional limits (e.g. Codex Spark) are optional extra usage and follow the
         // "optional credits and extra usage" setting. Claude's model-specific quotas stay visible.
