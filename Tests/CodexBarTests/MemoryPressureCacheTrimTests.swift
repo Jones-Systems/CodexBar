@@ -178,7 +178,7 @@ struct MemoryPressureCacheTrimTests {
 
     private func makeSettings() -> SettingsStore {
         let suite = "MemoryPressureCacheTrimTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

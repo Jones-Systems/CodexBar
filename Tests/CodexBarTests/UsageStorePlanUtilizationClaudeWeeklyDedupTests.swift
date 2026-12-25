@@ -212,7 +212,7 @@ extension UsageStorePlanUtilizationTests {
     @Test
     func `legacy reset detector state decodes without recovery state`() throws {
         let suiteName = "ClaudeWeeklyResetDedupLegacy-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let data = Data(
@@ -233,7 +233,7 @@ extension UsageStorePlanUtilizationTests {
     @Test
     func `legacy weekly states migrate Claude recovery and discard ambiguous Codex evidence`() throws {
         let suiteName = "ClaudeWeeklyResetDedupLowMigration-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let data = Data(

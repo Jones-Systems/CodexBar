@@ -27,7 +27,7 @@ struct ClaudeDailyRoutinesSettingsTests {
     @Test
     func `visibility defaults on persists and refreshes only menus`() async throws {
         let suite = "ClaudeDailyRoutinesSettingsTests-visibility"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(

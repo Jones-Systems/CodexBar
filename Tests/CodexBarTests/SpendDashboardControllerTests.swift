@@ -720,7 +720,7 @@ struct SpendDashboardControllerTests {
     @Test
     func `range selection persists only supported windows`() throws {
         let suite = "SpendDashboardControllerTests-days"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SpendDashboardController(

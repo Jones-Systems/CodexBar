@@ -80,11 +80,11 @@ struct ClaudeOAuthCredentialsStoreTests {
             return
         }
 
-        let domain = "ClaudeOAuthPendingCacheIsolationTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingCacheIsolationTests.\(UUID().uuidString)")
         let key = "ClaudeOAuthPendingCodexBarOAuthKeychainCacheClearV1"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let defaults = try #require(UserDefaults(suiteName: domain))
+        let defaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             defaults.removePersistentDomain(forName: domain)
             defaults.synchronize()

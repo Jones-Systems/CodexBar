@@ -9,7 +9,7 @@ struct TerminalAppTests {
     @MainActor
     func `default is terminal`() throws {
         let suite = "TerminalAppTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let store = SettingsStore(
             userDefaults: defaults,
@@ -21,7 +21,7 @@ struct TerminalAppTests {
     @MainActor
     func `setting terminal app persists it`() throws {
         let suite = "TerminalAppTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let store = SettingsStore(
             userDefaults: defaults,
@@ -35,7 +35,7 @@ struct TerminalAppTests {
     @MainActor
     func `invalid stored value falls back to terminal`() throws {
         let suite = "TerminalAppTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.set("nonexistent", forKey: "terminalApp")
         let store = SettingsStore(
             userDefaults: defaults,

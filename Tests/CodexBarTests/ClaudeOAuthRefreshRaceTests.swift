@@ -582,10 +582,10 @@ struct ClaudeOAuthRefreshRaceTests {
             @escaping @Sendable () throws -> Void,
             @escaping @Sendable () throws -> Void) async throws -> Void) async throws
     {
-        let domain = "ClaudeOAuthRefreshRaceTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthRefreshRaceTests.\(UUID().uuidString)")
         let lockURL = self.root.appendingPathComponent("cache.lock")
         let pending = ClaudeOAuthPendingCacheClearUserDefaultsStore(domain: domain, key: "pending", lockURL: lockURL)
-        defer { UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain) }
+        defer { ScratchUserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain) }
         try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
             try await operation(
                 pending,

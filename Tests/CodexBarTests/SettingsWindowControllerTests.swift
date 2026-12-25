@@ -97,7 +97,7 @@ struct SettingsWindowControllerTests {
 
     private func makeSelection(suffix: String) -> PreferencesSelection {
         let suiteName = "SettingsWindowControllerTests-\(suffix)"
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = ScratchUserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return PreferencesSelection(userDefaults: defaults)
     }

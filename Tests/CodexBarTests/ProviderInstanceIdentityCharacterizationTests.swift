@@ -66,7 +66,7 @@ struct ProviderInstanceIdentityCharacterizationTests {
     @Test
     func `settings pane selection persists the provider prefixed raw value`() throws {
         let suiteName = "ProviderInstanceIdentityCharacterizationTests-selection-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defaults.removePersistentDomain(forName: suiteName)
 

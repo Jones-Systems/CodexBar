@@ -40,7 +40,7 @@ struct CodexAccountFingerprintReconciliationTests {
     @MainActor
     func `auth fingerprint does not collapse explicit managed workspace into unresolved live owner`() throws {
         let suite = "CodexAccountFingerprintReconciliationTests-auth-fingerprint"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

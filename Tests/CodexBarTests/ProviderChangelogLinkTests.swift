@@ -41,7 +41,7 @@ struct ProviderChangelogLinkTests {
         suite: String,
         changelogLinksEnabled: Bool = false) -> MenuDescriptor
     {
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

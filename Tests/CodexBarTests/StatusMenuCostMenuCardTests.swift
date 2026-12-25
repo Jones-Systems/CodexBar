@@ -170,7 +170,7 @@ struct StatusMenuCostMenuCardTests {
 
     private func makeSettings() -> SettingsStore {
         let suite = "StatusMenuCostMenuCardTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         return SettingsStore(
             userDefaults: defaults,

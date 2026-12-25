@@ -92,6 +92,38 @@ final class InMemoryUserDefaults: UserDefaults, @unchecked Sendable {
     }
 }
 
+/// A named settings suite kept in the test folder. A plain name would leave a file in `~/Library/Preferences`,
+/// even after the suite is emptied.
+final class ScratchUserDefaults: UserDefaults, @unchecked Sendable {
+    private static let directory: URL = {
+        let url = TestFixtureScratch.root.appendingPathComponent("settings-suites", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+
+    /// The name to use when app code opens the suite itself.
+    static func storedName(_ name: String) -> String {
+        guard !name.hasPrefix("/") else { return name }
+        return self.directory.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-")).path
+    }
+
+    override init?(suiteName name: String?) {
+        super.init(suiteName: name.map(Self.storedName))
+    }
+
+    override func persistentDomain(forName name: String) -> [String: Any]? {
+        super.persistentDomain(forName: Self.storedName(name))
+    }
+
+    override func setPersistentDomain(_ domain: [String: Any], forName name: String) {
+        super.setPersistentDomain(domain, forName: Self.storedName(name))
+    }
+
+    override func removePersistentDomain(forName name: String) {
+        super.removePersistentDomain(forName: Self.storedName(name))
+    }
+}
+
 final class InMemoryCookieHeaderStore: CookieHeaderStoring, @unchecked Sendable {
     var value: String?
 

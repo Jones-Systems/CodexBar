@@ -201,17 +201,12 @@ extension CostUsageScanner {
 /// Claude retains its small transcript cache. Codex deliberately has no route
 /// through this JSON I/O boundary; its only persistence authority is `CostUsageStore`.
 enum CostUsageClaudeCacheIO {
-    private static func defaultCacheRoot() -> URL {
-        let root = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return root.appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
-    }
-
     // Provider-specific by design: Claude cost caching still uses the legacy JSON artifact pending its own
     // migration (see #2760).
 
     static func cacheFileURL(provider: UsageProvider, cacheRoot: URL? = nil) -> URL {
         precondition(provider == .claude)
-        let root = cacheRoot ?? self.defaultCacheRoot()
+        let root = cacheRoot ?? CostUsageCacheLocation.defaultRoot()
         return root
             .appendingPathComponent("cost-usage", isDirectory: true)
             .appendingPathComponent("\(provider.rawValue)-v6.json", isDirectory: false)

@@ -251,7 +251,7 @@ extension ProviderSettingsDescriptorTests {
         suite: String,
         environmentBase: [String: String] = [:]) throws -> ProviderSettingsFixture
     {
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

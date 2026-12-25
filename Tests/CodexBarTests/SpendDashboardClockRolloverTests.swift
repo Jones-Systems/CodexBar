@@ -198,7 +198,7 @@ struct SpendDashboardClockRolloverTests {
         codexAccountIdentities: ["rollover"])
 
     private static func isolatedDefaults(suiteName: String) throws -> UserDefaults {
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         return defaults
     }

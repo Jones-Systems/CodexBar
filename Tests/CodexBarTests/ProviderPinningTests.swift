@@ -120,7 +120,7 @@ struct ProviderPinningTests {
     @Test
     func `pin persists and clears when its provider is disabled`() throws {
         let suite = "ProviderPinningTests-persistence"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let configStore = testConfigStore(suiteName: suite)

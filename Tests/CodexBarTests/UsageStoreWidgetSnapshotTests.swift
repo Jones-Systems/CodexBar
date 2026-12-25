@@ -8,7 +8,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot preserves raw Codex windows for timeline projection`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-codex-weekly-cap"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -53,7 +53,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot includes known Claude model scoped weekly quotas only when enabled`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-claude-model-scoped-weekly-rows"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -119,7 +119,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot drops persisted Claude model scoped weekly rows once the setting is off`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-claude-model-scoped-weekly-fallback"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -205,7 +205,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot keeps Claude local cost without quota data`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-claude-local-cost-only"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -258,7 +258,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot preserves prior Claude quota rows during token only refresh`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-claude-token-only-preserves-quota"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -405,7 +405,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot uses Claude enterprise spend limit instead of placeholder quota`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-claude-enterprise-spend-limit"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -463,7 +463,7 @@ struct UsageStoreWidgetSnapshotVisibilityTests {
     @Test
     func `widget snapshot carries token usage age separately from entry freshness`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-token-usage-age"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
