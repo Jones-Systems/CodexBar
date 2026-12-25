@@ -204,9 +204,9 @@ struct DashboardWindowPayload: Encodable {
     let usedPercent: Double
     let remainingPercent: Double
     let resetAt: Date?
-    /// Whether a display client should skip this window. The producer sets it when the window belongs
-    /// to a model family that reports no usage at all, which a client cannot work out on its own
-    /// because a zero `usedPercent` also stands for a lane whose usage the provider never reported.
+    /// Whether a display client should skip this window. The producer sets it when the provider did not
+    /// report the limit, which a client cannot work out on its own because the window that stands in
+    /// for it has a zero `usedPercent`.
     /// Additive schema-v1 extension: the key appears only when it is `true`, so every payload that
     /// carries no idle window is byte-identical to the previous shape.
     let idle: Bool
@@ -257,16 +257,23 @@ struct DashboardCreditsPayload: Encodable {
 struct DashboardCostPayload: Encodable {
     let todayUSD: Double?
     let last30DaysUSD: Double?
+    /// Whether the scan has not read every session file yet, so the amounts are too low.
+    /// Additive schema-v1 extension: the key appears only when it is `true`.
+    let incomplete: Bool
 
     private enum CodingKeys: String, CodingKey {
         case todayUSD
         case last30DaysUSD
+        case incomplete
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.todayUSD, forKey: .todayUSD)
         try container.encode(self.last30DaysUSD, forKey: .last30DaysUSD)
+        if self.incomplete {
+            try container.encode(true, forKey: .incomplete)
+        }
     }
 }
 

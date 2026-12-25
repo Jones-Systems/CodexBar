@@ -109,7 +109,8 @@ struct DashboardSnapshotProducer: Sendable {
                     context: context.usage)
             },
             collectCost: { providers, config in
-                let costFetcher = CostUsageFetcher()
+                let calendar = CodexBarCLI.costBucketCalendar()
+                let costFetcher = CostUsageFetcher(calendar: calendar)
                 return await CodexBarCLI.collectConfiguredCostPayloads(
                     providers: providers,
                     config: config,
@@ -120,7 +121,11 @@ struct DashboardSnapshotProducer: Sendable {
                             provider: provider,
                             forceRefresh: false,
                             refreshPricingInBackground: context.costRefreshesPricingInBackground)
-                        return CodexBarCLI.makeCostPayload(provider: provider, snapshot: snapshot, error: nil)
+                        return CodexBarCLI.makeCostPayload(
+                            provider: provider,
+                            snapshot: snapshot,
+                            error: nil,
+                            calendar: calendar)
                     } catch {
                         return CodexBarCLI.makeCostPayload(provider: provider, snapshot: nil, error: error)
                     }

@@ -963,13 +963,13 @@ extension UsageMenuCardView.Model {
                 isClaudeAdminAPI: isClaudeAdminAPI,
                 preferredCurrencyCode: input.preferredCurrencyCode)
         }
-        let tokenUsageSnapshot = Self.tokenUsageSnapshot(input: input)
         let tokenUsage = Self.tokenUsageSection(
             provider: input.provider,
             enabled: input.tokenCostMenuSectionEnabled,
             isRefreshing: input.tokenCostIsRefreshing,
             comparisonPeriodsEnabled: input.costComparisonPeriodsEnabled,
-            snapshot: tokenUsageSnapshot,
+            calendar: input.costUsageBucketCalendar,
+            snapshot: Self.tokenUsageSnapshot(input: input),
             error: input.tokenError,
             preferredCurrencyCode: input.preferredCurrencyCode)
         let subtitle = input.subtitleOverride.map { (text: $0, style: SubtitleStyle.info) }

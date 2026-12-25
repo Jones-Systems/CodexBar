@@ -120,6 +120,49 @@ struct MenuCardCostComparisonTests {
         ])
     }
 
+    @Test(arguments: ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
+    func `comparison periods follow the saved time zone`(identifier: String) throws {
+        let calendar = CostUsageBucketTimeZone.calendar(identifier: identifier)
+        let updatedAt = try #require(calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 12)))
+        let snapshot = CostUsageTokenSnapshot(
+            sessionTokens: 400,
+            sessionCostUSD: 4,
+            last30DaysTokens: 700,
+            last30DaysCostUSD: 7,
+            historyDays: 30,
+            daily: [
+                Self.entry(day: "2026-06-24", cost: 1, tokens: 100),
+                Self.entry(day: "2026-06-25", cost: 2, tokens: 200),
+                Self.entry(day: "2026-07-01", cost: 4, tokens: 400),
+            ],
+            updatedAt: updatedAt)
+
+        let model = try UsageMenuCardView.Model.make(.init(
+            provider: .codex,
+            metadata: #require(ProviderDefaults.metadata[.codex]),
+            snapshot: nil,
+            credits: nil,
+            creditsError: nil,
+            dashboard: nil,
+            dashboardError: nil,
+            tokenSnapshot: snapshot,
+            tokenError: nil,
+            account: AccountInfo(email: nil, plan: nil),
+            isRefreshing: false,
+            lastError: nil,
+            usageBarsShowUsed: false,
+            resetTimeDisplayStyle: .countdown,
+            tokenCostUsageEnabled: true,
+            costComparisonPeriodsEnabled: true,
+            showOptionalCreditsAndExtraUsage: true,
+            hidePersonalInfo: false,
+            costUsageBucketCalendar: calendar,
+            now: updatedAt))
+
+        #expect(model.tokenUsage?.comparisonLines == ["Last 7 days: $6.00 · 600 tokens"])
+        #expect(model.inlineUsageDashboard?.detailLines.first == "Last 7 days: $6.00 · 600 tokens")
+    }
+
     private static func entry(day: String, cost: Double, tokens: Int) -> CostUsageDailyReport.Entry {
         CostUsageDailyReport.Entry(
             date: day,

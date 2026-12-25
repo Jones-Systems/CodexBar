@@ -4,7 +4,8 @@ enum ClaudeOAuthApplicationDefaults {
     static func resolve(
         domain: String,
         currentBundleIdentifier: String? = Bundle.main.bundleIdentifier,
-        suiteFactory: (String) -> UserDefaults? = { UserDefaults(suiteName: $0) }) -> UserDefaults
+        suiteFactory: (String) -> UserDefaults? = { UserDefaults(suiteName: TestLiveAccess.settingsDomain($0)) })
+        -> UserDefaults
     {
         // The app already owns its standard domain; child processes still need the shared suite.
         if domain == currentBundleIdentifier {

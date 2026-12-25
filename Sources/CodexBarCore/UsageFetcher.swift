@@ -802,7 +802,7 @@ private final class CodexRPCClient: @unchecked Sendable {
         }
 
         do {
-            try self.process.run()
+            try TestLiveAccess.run(self.process, tool: resolvedExec)
             Self.log.debug("Codex RPC started", metadata: ["binary": resolvedExec])
         } catch {
             let message = error.localizedDescription

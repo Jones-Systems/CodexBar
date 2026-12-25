@@ -59,6 +59,7 @@ struct CodexLoginRunner {
 
         var processGroup: pid_t?
         do {
+            try TestLiveAccess.checkTool(executable)
             try process.run()
             processGroup = self.attachProcessGroup(process)
         } catch {

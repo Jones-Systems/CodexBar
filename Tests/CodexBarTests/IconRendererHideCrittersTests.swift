@@ -42,6 +42,20 @@ struct IconRendererHideCrittersTests {
         #expect(try self.pixels(hidden) == self.pixels(reference))
     }
 
+    @Test(arguments: [0.0, 40])
+    func `an unreported session looks different from a used up one`(weeklyRemaining: Double) throws {
+        func claudeIcon(session: Double?) -> NSImage {
+            IconRenderer.makeIcon(
+                primaryRemaining: session,
+                weeklyRemaining: weeklyRemaining,
+                creditsRemaining: nil,
+                stale: false,
+                style: .claude)
+        }
+
+        #expect(try self.pixels(claudeIcon(session: nil)) != self.pixels(claudeIcon(session: 0)))
+    }
+
     @Test
     func `fill width tracks and clamps the reported percentage`() {
         #expect(IconRenderer.fillWidthPixels(remaining: 46, rectWidth: 30) == 14)

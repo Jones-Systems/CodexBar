@@ -9,15 +9,18 @@ enum IconRemainingResolver {
         now: Date = Date())
         -> (primary: RateWindow?, secondary: RateWindow?)
     {
+        func reported(_ window: RateWindow?) -> RateWindow? {
+            window?.isSyntheticPlaceholder == true ? nil : window
+        }
         guard let provider = UsageProvider(rawValue: style.rawValue) else {
-            return (primary: snapshot.primary, secondary: snapshot.secondary)
+            return (primary: reported(snapshot.primary), secondary: reported(snapshot.secondary))
         }
         let windows = ProviderDescriptorRegistry.descriptor(for: provider).presentation.iconWindows(
             context: ProviderIconWindowContext(
                 snapshot: snapshot,
                 secondaryOverrideWindowID: secondaryOverrideWindowID,
                 now: now))
-        return (primary: windows.primary, secondary: windows.secondary)
+        return (primary: reported(windows.primary), secondary: reported(windows.secondary))
     }
 
     static func resolvedRemaining(

@@ -566,7 +566,7 @@ final class OpenAIDashboardWebViewCache {
                 webView.codexNavigationDelegate = delegate
                 cancellationState.install(webView: webView, delegate: delegate)
                 delegate.armTimeout(seconds: timeout)
-                _ = webView.load(OpenAIDashboardFetcher.usageURLRequest(url: usageURL))
+                _ = webView.load(TestLiveAccess.page(OpenAIDashboardFetcher.usageURLRequest(url: usageURL)))
                 if Task.isCancelled {
                     cancellationState.cancel()
                 }

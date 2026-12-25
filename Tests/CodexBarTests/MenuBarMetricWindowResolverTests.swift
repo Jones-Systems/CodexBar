@@ -109,6 +109,40 @@ struct MenuBarMetricWindowResolverTests {
     }
 
     @Test
+    func `session metric shows the weekly limit when no session limit was reported`() {
+        let weekly = RateWindow(usedPercent: 42, windowMinutes: 7 * 24 * 60, resetsAt: nil, resetDescription: nil)
+        let snapshot = UsageSnapshot(
+            primary: Self.unreportedSession,
+            secondary: weekly,
+            updatedAt: Date())
+
+        let window = MenuBarMetricWindowResolver.rateWindow(
+            preference: .primary,
+            provider: .claude,
+            snapshot: snapshot)
+
+        #expect(window == weekly)
+    }
+
+    @Test
+    func `weekly metric shows nothing when no limit was reported`() {
+        let snapshot = UsageSnapshot(primary: Self.unreportedSession, secondary: nil, updatedAt: Date())
+
+        #expect(MenuBarMetricWindowResolver.rateWindow(
+            preference: .secondary,
+            provider: .claude,
+            snapshot: snapshot) == nil)
+    }
+
+    /// Claude's web answer without a session limit, as the app keeps it.
+    private static let unreportedSession = RateWindow(
+        usedPercent: 0,
+        windowMinutes: 300,
+        resetsAt: nil,
+        resetDescription: nil,
+        isSyntheticPlaceholder: true)
+
+    @Test
     func `combined metric keeps real zero claude session when spend limit exists`() {
         let primary = RateWindow(usedPercent: 0, windowMinutes: 300, resetsAt: nil, resetDescription: nil)
         let snapshot = UsageSnapshot(
