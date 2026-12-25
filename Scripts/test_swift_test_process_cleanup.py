@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Synthetic process ownership tests; never launch Swift or inspect provider data."""
 
+from contextlib import redirect_stderr
 import ctypes
 import errno
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -339,6 +341,33 @@ class ProcessCleanupTests(unittest.TestCase):
 
     def test_success_drains_observed_child_session_and_its_grandchild(self):
         self.exercise("success-session-tree", 0)
+
+    def test_progress_names_the_running_test_before_any_limit(self):
+        # CI can stop the whole step before the watchdog fires, so progress lines must carry the name.
+        with tempfile.TemporaryDirectory(prefix="codexbar-running-test-") as directory:
+            events = Path(directory) / "events.jsonl"
+            code = """if True:
+                import json, sys, time
+                def write(stream, kind, test):
+                    print(json.dumps({"kind": "event", "version": 0, "payload": {"kind": kind, "testID": test}}),
+                          file=stream, flush=True)
+                with open(sys.argv[2], "w") as stream:
+                    print(json.dumps({"kind": "test", "version": 0, "payload": {"id": "T.Suite"}}), file=stream)
+                    write(stream, "testStarted", "T.Suite")
+                    write(stream, "testStarted", "T.Suite/done()/File.swift:1:2")
+                    write(stream, "testEnded", "T.Suite/done()/File.swift:1:2")
+                    write(stream, "testStarted", "T.Suite/stuck()/File.swift:3:4")
+                    print("{partial", end="", file=stream, flush=True)
+                    time.sleep(60)
+            """
+            output = StringIO()
+            with patch.object(runner, "DIAGNOSTIC_SECONDS", 0.05), redirect_stderr(output):
+                status = runner.run_command(
+                    [sys.executable, "-c", code, "--event-stream-output-path", str(events)], timeout=2)
+        self.assertEqual(status, 124)
+        progress = [line for line in output.getvalue().splitlines() if line.startswith("Swift test command pid=")]
+        self.assertTrue(progress[-1].endswith(" running=T.Suite/stuck()/File.swift:3:4"), output.getvalue())
+        self.assertIn("Still running: T.Suite/stuck()/File.swift:3:4\n", output.getvalue())
 
     def test_signal_exit_status_is_preserved(self):
         self.assertEqual(runner.run_command(["/bin/sh", "-c", "kill -TERM $$"], timeout=2), -signal.SIGTERM)

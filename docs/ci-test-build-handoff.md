@@ -128,7 +128,11 @@ consecutive groups of its own (up to 72 selections) per fresh
 `swift test --skip-build` process, so launches drop from about 15 to 5 per shard. The watchdog stays 360 seconds per group
 (`max(120, 15 × group size)`), multiplied by the groups sharing the process. A
 timed-out process retries its selections one at a time, each with the per-group
-watchdog. Each process costs about 4 seconds of hosted startup (December 2026
+watchdog. Three groups can take 18 minutes to time out, longer than the 17-minute
+test step, and a stopped `swift test` loses its buffered output. So the runner also
+reads the event stream of each process and names the running Swift Testing test in
+the progress line it prints every 30 seconds. For the few XCTest classes, which have
+no event stream, the line says only that no Swift Testing test is running. Each process costs about 4 seconds of hosted startup (December 2026
 logs: wall time minus the reported Swift Testing run); four selections per process
 had spent about half of shard execution on startup. Manual campaigns may select
 4, 12 or 24 and always run one group per process.

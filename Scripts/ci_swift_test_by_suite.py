@@ -35,6 +35,8 @@ REFUSED_LIVE_ACCESS_LOG = "refused-live-access.log"
 _scratch_cleanup_safe = True
 _campaign: campaign.Capture | None = None
 CANCELLATION_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+DIAGNOSTIC_SECONDS = 30
+EVENT_STREAM_OPTION = "--event-stream-output-path"
 
 
 def canonical_directory(raw: str | None, key: str) -> Path:
@@ -540,6 +542,42 @@ class TestProcessOwnership:
             time.sleep(0.1)
 
 
+class RunningTests:
+    """The Swift Testing tests that a live command has started and not finished.
+
+    `swift test` buffers its console output, so a stuck command has shown nothing about the stuck
+    test and loses that text when it is stopped. Its event stream is written as each test starts.
+    """
+
+    def __init__(self, command: list[str]):
+        self.path = Path(command[command.index(EVENT_STREAM_OPTION) + 1]) if EVENT_STREAM_OPTION in command else None
+        self.offset = 0
+        self.tests: dict[str, None] = {}
+
+    def describe(self) -> str:
+        try:
+            with self.path.open("rb") as stream:
+                stream.seek(self.offset)
+                lines = stream.readlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            if not line.endswith(b"\n"):
+                break
+            self.offset += len(line)
+            try:
+                payload = json.loads(line)["payload"]
+                kind, test = payload.get("kind"), payload.get("testID")
+                # Suites start and end too; only a test's identifier ends in its source position.
+                if kind == "testStarted" and re.search(r"\.swift:\d+:\d+$", test):
+                    self.tests[test] = None
+                elif kind == "testEnded":
+                    self.tests.pop(test, None)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+        return ", ".join(self.tests) or "no Swift Testing test (starting, finishing or in an XCTest class)"
+
+
 def unreaped_exit_code(process: subprocess.Popen) -> int | None:
     result = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
     if result is None:
@@ -628,7 +666,8 @@ def _run_command(command: list[str], timeout: int | None = None, *, stdout=None,
             emit_evidence("process-start", launch_id=launch_id, attempt_id=_campaign.attempt_id,
                           pid=root.pid, birth=list(root.birth), session=root.session, command=command,
                           environment=_campaign.process_environment())
-        next_diagnostic = started + 30
+        next_diagnostic = started + DIAGNOSTIC_SECONDS
+        running_tests = RunningTests(command)
         poll = 0.01
         while True:
             if _campaign is not None:
@@ -641,11 +680,16 @@ def _run_command(command: list[str], timeout: int | None = None, *, stdout=None,
             now = time.monotonic()
             if timeout is not None and now - started >= timeout:
                 print(f"::warning::Command timed out after {timeout}s: {' '.join(command)}", file=sys.stderr, flush=True)
+                if running_tests.path is not None:
+                    print(f"Still running: {running_tests.describe()}", file=sys.stderr, flush=True)
                 result_code = 124
                 return 124
             if now >= next_diagnostic:
-                print(f"Swift test command pid={process.pid} elapsed={now - started:.1f}s owned={sorted(owned)}", file=sys.stderr, flush=True)
-                next_diagnostic = now + 30
+                # The step or job limit can end this process before the watchdog does: name the test now.
+                running = f" running={running_tests.describe()}" if running_tests.path is not None else ""
+                print(f"Swift test command pid={process.pid} elapsed={now - started:.1f}s owned={sorted(owned)}{running}",
+                      file=sys.stderr, flush=True)
+                next_diagnostic = now + DIAGNOSTIC_SECONDS
             # Back off from a short first poll: most commands exit well under the 0.5 s ceiling,
             # and a fixed 0.5 s quantum made every short probe cost at least that long.
             wait = min(poll, 0.5) if timeout is None else min(poll, 0.5, max(0, timeout - (now - started)))
@@ -976,7 +1020,16 @@ def filter_for(suites: list[TestSelection]) -> str:
 
 
 def run_test_command(command: list[str], timeout: int | None = None) -> int:
-    captured = run_captured_command(command, timeout=timeout)
+    events = None
+    if "--no-parallel" in command:
+        # Serial tests run one at a time, so the event stream names the one that is stuck.
+        events = fixture_scratch_parent(dict(os.environ)) / f".test-events-{time.monotonic_ns()}.jsonl"
+        command = [*command, "--event-stream-version", "0", EVENT_STREAM_OPTION, str(events)]
+    try:
+        captured = run_captured_command(command, timeout=timeout)
+    finally:
+        if events is not None and _scratch_cleanup_safe:
+            events.unlink(missing_ok=True)
     for output, stream in ((captured.stdout, sys.stdout), (captured.stderr, sys.stderr)):
         if output:
             print(output, end="" if output.endswith("\n") else "\n", file=stream, flush=True)
@@ -1005,7 +1058,7 @@ def run_group(
         else:
             directory = _campaign.begin_attempt(attempt)
             attempt_id = _campaign.attempt_id
-            command.extend(["--event-stream-version", "0", "--event-stream-output-path",
+            command.extend(["--event-stream-version", "0", EVENT_STREAM_OPTION,
                             str(directory / "swift-testing.jsonl")])
             # Regular files retain both native consoles without pipe backpressure.
             # The command owner still drains every descendant before these handles close.
