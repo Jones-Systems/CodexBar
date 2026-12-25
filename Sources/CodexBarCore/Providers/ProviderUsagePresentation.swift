@@ -542,7 +542,7 @@ public struct ProviderUsagePresentation: Sendable {
             case .secondary: snapshot.secondary
             case .tertiary: snapshot.tertiary
             }
-            if let window {
+            if let window, !window.isSyntheticPlaceholder {
                 return window
             }
         }
