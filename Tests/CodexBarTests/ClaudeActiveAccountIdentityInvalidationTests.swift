@@ -1474,13 +1474,95 @@ extension ClaudeActiveAccountIdentityInvalidationTests {
             }
         }
     }
+
+    /// `nil` stands for a reading that leaves out the session figure.
+    @Test(arguments: [
+        ("switching logins", [("account-a", 100.0), ("account-b", 40), ("account-a", 100)]),
+        ("a reading without the session", [("account-a", 100), ("account-a", nil), ("account-a", 100)]),
+    ] as [(String, [(login: String, usedPercent: Double?)])])
+    func `a used up Claude session is announced once`(
+        _ scenario: String,
+        readings: [(login: String, usedPercent: Double?)]) async throws
+    {
+        try await self.withMissingCredentialsFile { _ in
+            let notifier = await MainActor.run { ClaudeQuotaWarningSpy() }
+            let fixture = try await MainActor.run {
+                let fixture = try self.makeFixture(
+                    source: .cli,
+                    outcome: Self.transientFailureOutcome(),
+                    notifier: notifier)
+                fixture.settings.sessionQuotaNotificationsEnabled = true
+                fixture.settings.quotaWarningNotificationsEnabled = false
+                fixture.settings.predictivePaceWarningNotificationsEnabled = false
+                return fixture
+            }
+            await self.persistIdentity("account-a", in: fixture)
+            let start = Date(timeIntervalSince1970: 1_800_001_000)
+            let sessionEnd = start.addingTimeInterval(60 * 60)
+
+            for (step, reading) in readings.enumerated() {
+                await self.refreshSession(
+                    in: fixture,
+                    login: reading.login,
+                    usedPercent: reading.usedPercent,
+                    resetsAt: sessionEnd,
+                    at: start.addingTimeInterval(Double(step)))
+            }
+            #expect(await notifier.transitions == [.depleted], "\(scenario)")
+
+            // The next session of the same login is a new one, so running out again is news.
+            await self.refreshSession(
+                in: fixture,
+                login: "account-b",
+                usedPercent: 40,
+                resetsAt: sessionEnd,
+                at: sessionEnd.addingTimeInterval(1))
+            await self.refreshSession(
+                in: fixture,
+                login: "account-a",
+                usedPercent: 100,
+                resetsAt: sessionEnd.addingTimeInterval(5 * 60 * 60),
+                at: sessionEnd.addingTimeInterval(2))
+            #expect(await notifier.transitions == [.depleted, .depleted], "\(scenario)")
+        }
+    }
+
+    private func refreshSession(
+        in fixture: ClaudeIdentityFixture,
+        login: String,
+        usedPercent: Double?,
+        resetsAt: Date,
+        at updatedAt: Date) async
+    {
+        let snapshot = UsageSnapshot(
+            primary: usedPercent.map {
+                RateWindow(usedPercent: $0, windowMinutes: 300, resetsAt: resetsAt, resetDescription: nil)
+            },
+            secondary: RateWindow(
+                usedPercent: 10,
+                windowMinutes: 7 * 24 * 60,
+                resetsAt: resetsAt.addingTimeInterval(24 * 60 * 60),
+                resetDescription: nil),
+            updatedAt: updatedAt)
+        await MainActor.run {
+            fixture.store._test_providerFetchOutcomeOverride = { _ in Self.successOutcome(snapshot) }
+        }
+        await UsageStore.withActiveClaudeAccountUuidForTesting(login) {
+            await fixture.store.refreshProvider(.claude)
+        }
+        let published = await MainActor.run { fixture.store.snapshot(for: .claude)?.updatedAt }
+        #expect(published == updatedAt)
+    }
 }
 
 @MainActor
 private final class ClaudeQuotaWarningSpy: SessionQuotaNotifying {
     private(set) var warningCount = 0
+    private(set) var transitions: [SessionQuotaTransition] = []
 
-    func post(transition _: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {}
+    func post(transition: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {
+        self.transitions.append(transition)
+    }
 
     func postQuotaWarning(
         event _: QuotaWarningEvent,
