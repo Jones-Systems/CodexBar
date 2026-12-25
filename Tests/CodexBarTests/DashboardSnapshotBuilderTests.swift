@@ -548,6 +548,61 @@ struct DashboardSnapshotBuilderTests {
         #expect(costObject["todayUSD"] as? Double == 2.5)
     }
 
+    /// The app keeps counting cost days in the time zone where cost tracking was turned on, also after a trip.
+    @Test
+    func `dashboard takes today's cost from the day in the cost time zone`() throws {
+        // Noon UTC on the 24th is already the 25th on Kiritimati, and the 24th almost everywhere else.
+        let generatedAt = Date(timeIntervalSince1970: 1_798_113_600)
+        let calendar = CostUsageBucketTimeZone.calendar(identifier: "Pacific/Kiritimati")
+        let costs = CostUsageTokenSnapshot(
+            sessionTokens: nil,
+            sessionCostUSD: 2.5,
+            last30DaysTokens: nil,
+            last30DaysCostUSD: 9.5,
+            daily: [("2026-12-24", 7.0), ("2026-12-25", 2.5)].map { date, cost in
+                CostUsageDailyReport.Entry(
+                    date: date,
+                    inputTokens: nil,
+                    outputTokens: nil,
+                    totalTokens: nil,
+                    costUSD: cost,
+                    modelsUsed: nil,
+                    modelBreakdowns: nil)
+            },
+            updatedAt: generatedAt)
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [self.identityPayload(email: "user@example.com")],
+            costPayloads: [CodexBarCLI.makeCostPayload(
+                provider: .claude,
+                snapshot: costs,
+                error: nil,
+                calendar: calendar)],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: generatedAt,
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let cost = try #require(provider["cost"] as? [String: Any])
+
+        #expect(cost["todayUSD"] as? Double == 2.5)
+    }
+
+    /// A cost scan in another time zone also discards the scan that the app saved, so both read every file again.
+    @Test
+    func `every cost scan of the command line tool uses the app's cost time zone`() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/CodexBarCLI", isDirectory: true)
+        let offenders = try FileManager.default.contentsOfDirectory(atPath: sources.path).sorted().filter {
+            try $0.hasSuffix(".swift") && String(contentsOf: sources.appendingPathComponent($0), encoding: .utf8)
+                .contains("CostUsageFetcher()")
+        }
+        #expect(offenders.isEmpty, "Pass costBucketCalendar() to CostUsageFetcher")
+    }
+
     private func identityPayload(email: String) -> ProviderPayload {
         ProviderPayload(
             provider: .claude,
