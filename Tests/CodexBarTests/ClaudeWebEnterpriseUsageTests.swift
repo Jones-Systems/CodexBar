@@ -40,4 +40,21 @@ struct ClaudeWebEnterpriseUsageTests {
         #expect(parsed.extraUsageCost?.currencyCode == "USD")
         #expect(parsed.extraUsageCost?.period == "Monthly cap")
     }
+
+    @Test(arguments: [("false", false), ("true", true)])
+    func `extra usage counts only while it is switched on`(isEnabled: String, isShown: Bool) throws {
+        let json = """
+        {
+          "five_hour": { "utilization": 11 },
+          "extra_usage": {
+            "is_enabled": \(isEnabled),
+            "monthly_limit": 5000,
+            "used_credits": 1200
+          }
+        }
+        """
+        let parsed = try ClaudeWebAPIFetcher._parseUsageResponseForTesting(Data(json.utf8))
+
+        #expect((parsed.extraUsageCost != nil) == isShown)
+    }
 }
