@@ -33,8 +33,8 @@ extension CodexBarCLI {
         let forceRefresh = values.flags.contains("refresh")
         let includePiSessions = Self.decodeCostIncludePiSessions(from: values)
         let useColor = Self.shouldUseColor(noColor: values.flags.contains("noColor"), format: format)
-        let historyDays = Self.decodeCostHistoryDays(from: values)
-        let groupBy = Self.decodeCostGroupBy(from: values)
+        let historyDays = Self.costOption(output) { try Self.decodeCostHistoryDays(from: values) }
+        let groupBy = Self.costOption(output) { try Self.decodeCostGroupBy(from: values) }
         Self.warnSkippedGroupingProviders(groupBy: groupBy, providers: providers, jsonOnly: output.jsonOnly)
         // Provider-specific by design: this warning applies only when Codex is among the requested providers.
         if providers.contains(.codex),
@@ -552,10 +552,18 @@ extension CodexBarCLI {
         CostUsageBucketTimeZone.calendar(identifier: self.stringFromAppDefaults("tokenCostUsageBucketTimeZone"))
     }
 
-    static func decodeCostHistoryDays(from values: ParsedValues) -> Int {
-        guard let raw = values.options["days"]?.last,
-              let parsed = Int(raw)
-        else { return 30 }
+    /// The value of an option. Ends the command when it was mistyped, instead of answering another question.
+    private static func costOption<Value>(_ output: CLIOutputPreferences, _ decode: () throws -> Value) -> Value {
+        do {
+            return try decode()
+        } catch {
+            exit(code: .failure, message: "Error: \(error.localizedDescription)", output: output, kind: .args)
+        }
+    }
+
+    static func decodeCostHistoryDays(from values: ParsedValues) throws -> Int {
+        guard let raw = values.options["days"]?.last else { return 30 }
+        guard let parsed = Int(raw) else { throw CLIArgumentError("--days must be a whole number.") }
         return max(1, min(365, parsed))
     }
 
@@ -563,11 +571,14 @@ extension CodexBarCLI {
         !values.flags.contains("providerNativeOnly")
     }
 
-    static func decodeCostGroupBy(from values: ParsedValues) -> CostGroupBy {
+    static func decodeCostGroupBy(from values: ParsedValues) throws -> CostGroupBy {
         guard let raw = values.options["groupBy"]?.last?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty
         else { return .none }
-        return CostGroupBy(rawValue: raw.lowercased()) ?? .none
+        guard let groupBy = CostGroupBy(rawValue: raw.lowercased()) else {
+            throw CLIArgumentError("--group-by must be project or session.")
+        }
+        return groupBy
     }
 
     /// Human-readable list of providers that support a cost report, used by both `cost` and serve.
