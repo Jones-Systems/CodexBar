@@ -61,6 +61,45 @@ struct SpendDashboardExportTests {
         #expect(json.contains("\"provenance\""))
     }
 
+    @Test(arguments: [true, false])
+    func `export says when a total leaves out a subscription without a price`(isPartial: Bool) throws {
+        let now = Date(timeIntervalSince1970: 1_784_179_200)
+        func input(_ id: String, cost: Double?) -> SpendDashboardModel.ProviderInput {
+            SpendDashboardModel.ProviderInput(
+                id: id,
+                provider: .codex,
+                displayName: id,
+                snapshot: CostUsageTokenSnapshot(
+                    sessionTokens: 10,
+                    sessionCostUSD: cost,
+                    last30DaysTokens: 10,
+                    last30DaysCostUSD: cost,
+                    historyDays: 7,
+                    daily: [
+                        CostUsageDailyReport.Entry(
+                            date: "2026-07-16",
+                            inputTokens: 8,
+                            outputTokens: 2,
+                            totalTokens: 10,
+                            costUSD: cost,
+                            modelsUsed: nil,
+                            modelBreakdowns: nil),
+                    ],
+                    updatedAt: now))
+        }
+        let model = SpendDashboardModel.build(
+            inputs: [input("one", cost: 1), input("two", cost: isPartial ? nil : 2)],
+            requestedDays: 7,
+            now: now)
+
+        let data = try SpendDashboardJSONExporter.encodedData(model: model, hiddenSourceIDs: [])
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let group = try #require((object["groups"] as? [[String: Any]])?.first)
+        #expect(group["totalCost"] as? Double == (isPartial ? 1 : 3))
+        #expect(group["hasPartialCost"] as? Bool == isPartial)
+        #expect(group["hasPartialTokens"] as? Bool == false)
+    }
+
     @MainActor
     @Test
     func `copy writes JSON to the pasteboard`() throws {
