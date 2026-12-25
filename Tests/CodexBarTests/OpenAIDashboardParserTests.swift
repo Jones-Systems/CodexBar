@@ -85,6 +85,55 @@ struct OpenAIDashboardParserTests {
     }
 
     @Test
+    func `a limit without a figure does not take the next limit's figure`() {
+        let body = """
+        5 hour usage limit
+        Unavailable
+        Weekly usage limit
+        41% remaining
+        Resets Fri at 9:00 AM
+        """
+        let limits = OpenAIDashboardParser.parseRateLimits(bodyText: body)
+        #expect(limits.primary == nil)
+        #expect(limits.secondary?.usedPercent == 59)
+    }
+
+    @Test
+    func `a limit without a reset does not take the next limit's reset`() {
+        let body = """
+        5 hour usage limit
+        100% remaining
+        Weekly usage limit
+        41% remaining
+        Resets Fri at 9:00 AM
+        Code review
+        97% remaining
+        """
+        let limits = OpenAIDashboardParser.parseRateLimits(bodyText: body)
+        #expect(limits.primary?.usedPercent == 0)
+        #expect(limits.primary?.resetDescription == nil)
+        #expect(limits.primary?.resetsAt == nil)
+        #expect(limits.secondary?.resetDescription == "Resets Fri at 9:00 AM")
+        #expect(OpenAIDashboardParser.parseCodeReviewLimit(bodyText: body)?.usedPercent == 3)
+    }
+
+    @Test
+    func `a reset that names five hours or seven days stays with its limit`() {
+        let body = """
+        5 hour usage limit
+        72% remaining
+        Resets in 5h
+        Weekly usage limit
+        Resets in 7 days
+        41% remaining
+        """
+        let limits = OpenAIDashboardParser.parseRateLimits(bodyText: body)
+        #expect(limits.primary?.resetDescription == "Resets in 5h")
+        #expect(limits.secondary?.usedPercent == 59)
+        #expect(limits.secondary?.resetDescription == "Resets in 7 days")
+    }
+
+    @Test
     func `parses spaced five hour limit label`() {
         let body = """
         Limite 5 h

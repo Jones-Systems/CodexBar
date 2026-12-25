@@ -289,8 +289,9 @@ public enum OpenAIDashboardParser {
         now: Date) -> RateWindow?
     {
         for idx in lines.indices where match(lines[idx]) {
-            let end = min(lines.count - 1, idx + 5)
-            let windowLines = Array(lines[idx...end])
+            // Stop at the next limit, so a row without a figure or reset never shows the next row's.
+            let following = lines[(idx + 1)...].prefix(5).prefix { !self.startsLimitRow($0) }
+            let windowLines = [lines[idx]] + following
 
             var percentValue: Double?
             var isRemaining = true
@@ -353,6 +354,12 @@ public enum OpenAIDashboardParser {
         guard lower.contains("code review") || lower.contains("core review") else { return false }
         if lower.contains("github code review") { return false }
         return true
+    }
+
+    /// "Resets in 5h" and "Resets in 7 days" name a time, not a limit.
+    private static func startsLimitRow(_ line: String) -> Bool {
+        guard !line.lowercased().hasPrefix("reset") else { return false }
+        return self.isFiveHourLimitLine(line) || self.isWeeklyLimitLine(line) || self.isCodeReviewLimitLine(line)
     }
 
     private static func parseResetDate(from line: String, now: Date) -> Date? {
