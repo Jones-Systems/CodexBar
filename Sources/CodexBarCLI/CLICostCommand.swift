@@ -552,7 +552,7 @@ extension CodexBarCLI {
         CostUsageBucketTimeZone.calendar(identifier: self.stringFromAppDefaults("tokenCostUsageBucketTimeZone"))
     }
 
-    private static func decodeCostHistoryDays(from values: ParsedValues) -> Int {
+    static func decodeCostHistoryDays(from values: ParsedValues) -> Int {
         guard let raw = values.options["days"]?.last,
               let parsed = Int(raw)
         else { return 30 }

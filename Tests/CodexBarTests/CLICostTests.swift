@@ -32,13 +32,29 @@ struct CLICostTests {
         let parser = CommandParser(signature: CodexBarCLI._costSignatureForTesting())
 
         let sessionValues = try parser.parse(arguments: ["--group-by", "session"])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: sessionValues) == .session)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: sessionValues) == .session)
 
         let projectValues = try parser.parse(arguments: ["--group-by", "project"])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: projectValues) == .project)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: projectValues) == .project)
 
         let defaultValues = try parser.parse(arguments: [])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: defaultValues) == .none)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: defaultValues) == .none)
+    }
+
+    @Test
+    func `cost refuses a history length or grouping it does not know`() throws {
+        let parser = CommandParser(signature: CodexBarCLI._costSignatureForTesting())
+
+        for days in ["abc", "7d", "1.5"] {
+            let values = try parser.parse(arguments: ["--days", days])
+            #expect(throws: CLIArgumentError.self) { try CodexBarCLI.decodeCostHistoryDays(from: values) }
+        }
+        let typo = try parser.parse(arguments: ["--group-by", "projct"])
+        #expect(throws: CLIArgumentError.self) { try CodexBarCLI._decodeCostGroupByForTesting(from: typo) }
+
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: [])) == 30)
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: ["--days", "90"])) == 90)
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: ["--days", "999"])) == 365)
     }
 
     @Test
