@@ -524,7 +524,7 @@ enum MenuBarLayoutCostResolver {
     static func todayCostUSD(
         snapshot: CostUsageTokenSnapshot?,
         now: Date,
-        calendar: Calendar = .current)
+        calendar: Calendar)
         -> Double?
     {
         guard let snapshot else { return nil }
@@ -1007,5 +1007,14 @@ extension MenuBarLayoutToken {
         else { return }
         conditional.thenToken.appendFlattened(into: &tokens, conditionals: conditionals, depth: depth + 1)
         conditional.elseToken.appendFlattened(into: &tokens, conditionals: conditionals, depth: depth + 1)
+    }
+}
+
+extension MenuBarLayoutCostResolver {
+    /// `last30DaysCostUSD` covers as many days as the chosen history, so it is the 30-day cost only when that is 30.
+    static func last30DaysCostUSD(snapshot: CostUsageTokenSnapshot?, calendar: Calendar) -> Double? {
+        guard let snapshot, snapshot.historyDays >= 30 else { return nil }
+        guard snapshot.historyDays > 30 else { return snapshot.last30DaysCostUSD }
+        return snapshot.summary(forLastDays: 30, calendar: calendar).totalCostUSD
     }
 }
