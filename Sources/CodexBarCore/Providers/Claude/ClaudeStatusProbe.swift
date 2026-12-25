@@ -952,25 +952,20 @@ extension ClaudeStatusProbe {
         let startsWithDigit = (0x30...0x39).contains(firstByte)
         guard startsWithLetter || startsWithDigit else { return nil }
 
-        let targetTimeZone = timeZone ?? TimeZone.current
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = targetTimeZone
-        // Parse yearless Feb 29 independently of the current year, then resolve validated calendar occurrences.
-        let defaultDate = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))
+        calendar.timeZone = timeZone ?? TimeZone.current
 
         if startsWithLetter {
             return self.parseResetDateWithMonth(
                 raw,
                 now: now,
                 expectedWindow: expectedWindow,
-                calendar: calendar,
-                defaultDate: defaultDate)
+                calendar: calendar)
         }
         let hasMinutes = self.hasMinuteSeparator(raw)
         let formats = hasMinutes ? Self.resetTimeWithMinutes : Self.resetTimeHourOnly
-        guard let time = self.parseDate(raw, formats: formats, timeZone: targetTimeZone, defaultDate: defaultDate)
-        else { return nil }
-        let comps = calendar.dateComponents(hasMinutes ? [.hour, .minute] : [.hour], from: time)
+        guard let time = self.parseWallClock(raw, formats: formats) else { return nil }
+        let comps = Self.wallClockCalendar.dateComponents(hasMinutes ? [.hour, .minute] : [.hour], from: time)
         return self.resolveOccurrence(
             self.dailyOccurrences(for: comps, now: now, calendar: calendar),
             now: now,
@@ -981,16 +976,14 @@ extension ClaudeStatusProbe {
         _ raw: String,
         now: Date,
         expectedWindow: TimeInterval?,
-        calendar: Calendar,
-        defaultDate: Date?) -> Date?
+        calendar: Calendar) -> Date?
     {
-        let tz = calendar.timeZone
         let hasMinutes = self.hasMinuteSeparator(raw)
         if self.hasFourConsecutiveASCIIDigits(raw) {
             let formats = hasMinutes
                 ? Self.resetDateTimeWithExplicitYearWithMinutes
                 : Self.resetDateTimeWithExplicitYearHourOnly
-            if let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) {
+            if let date = self.parseWallClock(raw, formats: formats) {
                 return self.resolveOccurrence(
                     self.explicitOccurrences(for: date, calendar: calendar),
                     now: now,
@@ -998,10 +991,8 @@ extension ClaudeStatusProbe {
             }
         }
         let formats = hasMinutes ? Self.resetDateTimeWithMinutes : Self.resetDateTimeHourOnly
-        guard let date = self.parseDate(raw, formats: formats, timeZone: tz, defaultDate: defaultDate) else {
-            return nil
-        }
-        let comps = calendar.dateComponents(
+        guard let date = self.parseWallClock(raw, formats: formats) else { return nil }
+        let comps = Self.wallClockCalendar.dateComponents(
             hasMinutes ? [.month, .day, .hour, .minute] : [.month, .day, .hour],
             from: date)
         return self.resolveOccurrence(
@@ -1011,7 +1002,7 @@ extension ClaudeStatusProbe {
     }
 
     private static func explicitOccurrences(for date: Date, calendar: Calendar) -> [Date] {
-        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let components = Self.wallClockCalendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         guard let year = components.year,
               let month = components.month,
               let day = components.day,
@@ -1227,34 +1218,35 @@ extension ClaudeStatusProbe {
         return TimeZone(identifier: tzID)
     }
 
-    private static func resetDateFormatter(
-        format: String,
-        timeZone: TimeZone,
-        defaultDate: Date?) -> DateFormatter
-    {
+    /// Reset text is read as plain wall-clock fields in GMT, then resolved in the target zone by `Calendar`.
+    /// Linux Foundation traps when a `DateFormatter` gets a zone that has no tzdata file, such as the
+    /// `Asia/Calcutta` name Claude prints, and a real zone rejects times inside its year-2000 clock changes.
+    private static let wallClockCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    /// Parses yearless Feb 29 independently of the current year.
+    private static let wallClockDefaultDate = Self.wallClockCalendar.date(
+        from: DateComponents(year: 2000, month: 1, day: 1))
+
+    private static func resetDateFormatter(format: String) -> DateFormatter {
         let key = "ClaudeStatusProbe.resetDateFormatter.\(format)"
         let threadDict = Thread.current.threadDictionary
-        let formatter = threadDict[key] as? DateFormatter ?? {
-            let created = DateFormatter()
-            created.locale = Self.posixLocale
-            created.dateFormat = format
-            threadDict[key] = created
-            return created
-        }()
+        if let cached = threadDict[key] as? DateFormatter { return cached }
+        let formatter = DateFormatter()
         formatter.locale = Self.posixLocale
-        formatter.timeZone = timeZone
-        formatter.defaultDate = defaultDate
+        formatter.timeZone = .gmt
+        formatter.defaultDate = Self.wallClockDefaultDate
+        formatter.dateFormat = format
+        threadDict[key] = formatter
         return formatter
     }
 
-    private static func parseDate(
-        _ text: String,
-        formats: [String],
-        timeZone: TimeZone,
-        defaultDate: Date?) -> Date?
-    {
+    private static func parseWallClock(_ text: String, formats: [String]) -> Date? {
         for pattern in formats {
-            let formatter = self.resetDateFormatter(format: pattern, timeZone: timeZone, defaultDate: defaultDate)
+            let formatter = self.resetDateFormatter(format: pattern)
             if let date = formatter.date(from: text) {
                 return date
             }
