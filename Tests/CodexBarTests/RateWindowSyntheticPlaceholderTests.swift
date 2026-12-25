@@ -101,6 +101,25 @@ struct RateWindowSyntheticPlaceholderTests {
         #expect(primary.usedPercent == 11)
     }
 
+    @Test(arguments: [
+        #"{ "utilization": null, "resets_at": "2025-12-29T20:00:00.000Z" }"#,
+        #"{ "resets_at": "2025-12-29T20:00:00.000Z" }"#,
+        #"{ "utilization": { "percent": 88 }, "resets_at": "2025-12-29T20:00:00.000Z" }"#,
+    ])
+    func `web mapping does not show a session without a readable percentage as unused`(session: String) throws {
+        let json = """
+        {
+          "five_hour": \(session),
+          "seven_day": { "utilization": 42, "resets_at": "2025-12-29T23:00:00.000Z" }
+        }
+        """
+        let webData = try ClaudeWebAPIFetcher._parseUsageResponseForTesting(Data(json.utf8))
+        let primary = ClaudeUsageFetcher.webPrimaryWindow(from: webData)
+
+        #expect(primary.isSyntheticPlaceholder)
+        #expect(webData.weeklyPercentUsed == 42)
+    }
+
     @Test
     func `web mapping keeps fractional session and weekly utilization`() throws {
         let json = """
