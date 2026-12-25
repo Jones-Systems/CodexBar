@@ -381,11 +381,12 @@ def admission(command: list[str], kind: str = "swift", *, cleanup_proved=None):
         if time.monotonic() >= deadline:
             raise AdmissionError("admission deadline expired")
         record = json.dumps({"state": "in-progress", "owner_pid": os.getpid(), "jobs": jobs}) + "\n"
-        os.lseek(fd, 0, os.SEEK_SET)
-        os.write(fd, record.encode())
-        os.fsync(fd)
         returned = False
         try:
+            # Cancellation can arrive while recording; nothing has started yet, so it must not leave a fence.
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.write(fd, record.encode())
+            os.fsync(fd)
             # SwiftPM's WMO default precedes Xswiftc flags: keep each admitted job
             # single-threaded while retaining the per-file outputs enabled by positive 1.
             tail = (["--jobs", str(jobs), "-Xswiftc", "-num-threads", "-Xswiftc", "1"]

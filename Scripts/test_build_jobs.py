@@ -427,6 +427,17 @@ class BuildJobsTests(unittest.TestCase):
                 raise SystemExit(143)
         self.assertEqual((self.directory / "lock/compiler.lock").read_bytes(), b"")
 
+    def test_cancel_or_error_while_recording_leaves_no_fence(self):
+        for interruption in (SystemExit(143), OSError("disk full")):
+            with self.subTest(interruption=interruption):
+                with patch.object(jobs.os, "fsync", side_effect=[interruption, None]):
+                    with self.assertRaises(type(interruption)):
+                        with jobs.admission(["swift", "test", "--skip-build"], cleanup_proved=lambda: True):
+                            self.fail("launched without a durable record")
+                self.assertEqual((self.directory / "lock/compiler.lock").read_bytes(), b"")
+                with jobs.admission(["swift", "test", "--skip-build"], cleanup_proved=lambda: True):
+                    pass
+
     def test_malformed_and_abandoned_records_block(self):
         fd = jobs.open_lock()
         os.close(fd)
