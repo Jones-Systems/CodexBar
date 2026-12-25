@@ -12,20 +12,20 @@ enum SessionQuotaTransition: Equatable {
 struct SessionQuotaTransitionState: Equatable {
     let remaining: Double
     let source: UsageStore.SessionQuotaWindowSource
-    let observedAt: Date
+    var observedAt: Date
     let codexOwnerKey: CodexSessionQuotaOwnerKey?
     let trustedResetBoundary: Date?
     let pendingCodexRestoreObservationAt: Date?
 
+    /// The saved token account this reading came from. A reading from another account starts a new
+    /// baseline, so switching accounts is not reported as a session running out or coming back.
+    var tokenAccountID: UUID?
+
     func advancingObservationWatermark(to observedAt: Date) -> Self {
         guard observedAt > self.observedAt else { return self }
-        return Self(
-            remaining: self.remaining,
-            source: self.source,
-            observedAt: observedAt,
-            codexOwnerKey: self.codexOwnerKey,
-            trustedResetBoundary: self.trustedResetBoundary,
-            pendingCodexRestoreObservationAt: self.pendingCodexRestoreObservationAt)
+        var state = self
+        state.observedAt = observedAt
+        return state
     }
 }
 

@@ -881,21 +881,26 @@ enum WidgetFormat {
         "\(UsageFormatter.tokenCountString(value)) tokens"
     }
 
-    static func relativeDate(_ date: Date) -> String {
+    static func relativeDate(_ date: Date, now: Date = Date()) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.unitsStyle = .short
-        return formatter.localizedString(for: date, relativeTo: Date())
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 
     /// Suffixes the title with the token snapshot's own age once it lags the entry's
-    /// freshness signal past `TokenUsageSummary.staleLagThreshold`.
+    /// freshness signal past `TokenUsageSummary.staleLagThreshold`, or once the figures are from an earlier
+    /// day, when "Today" alone would name the wrong one.
     static func tokenRowTitle(
         _ base: String,
         summary: WidgetSnapshot.TokenUsageSummary,
-        entryUpdatedAt: Date) -> String
+        entryUpdatedAt: Date,
+        now: Date = Date()) -> String
     {
-        guard summary.isStale(comparedTo: entryUpdatedAt), let updatedAt = summary.updatedAt else { return base }
-        return "\(base) · \(self.relativeDate(updatedAt))"
+        guard let updatedAt = summary.updatedAt,
+              summary.isStale(comparedTo: entryUpdatedAt) ||
+              !Calendar.current.isDate(updatedAt, inSameDayAs: now)
+        else { return base }
+        return "\(base) · \(self.relativeDate(updatedAt, now: now))"
     }
 }

@@ -363,6 +363,51 @@ struct UsageStoreSessionQuotaTransitionTests {
     }
 
     @Test
+    func `quota warning fires again when a new window is first seen below the threshold`() {
+        let settings = self.makeSettings(suiteName: "UsageStoreSessionQuotaTransitionTests-warning-new-window")
+        settings.refreshFrequency = .manual
+        settings.statusChecksEnabled = false
+        settings.quotaWarningNotificationsEnabled = true
+        settings.quotaWarningThresholds = [50]
+        settings.setQuotaWarningWindowEnabled(.session, enabled: true)
+        settings.setQuotaWarningWindowEnabled(.weekly, enabled: true)
+
+        let notifier = SessionQuotaNotifierSpy()
+        let store = UsageStore(
+            fetcher: UsageFetcher(),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            sessionQuotaNotifier: notifier)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func observe(used: Double, afterHours hours: Double, resetsAfterHours reset: Double) {
+            store.handleQuotaWarningTransitions(
+                provider: .codex,
+                snapshot: UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: used,
+                        windowMinutes: 300,
+                        resetsAt: start.addingTimeInterval(reset * 3600),
+                        resetDescription: nil),
+                    secondary: nil,
+                    updatedAt: start.addingTimeInterval(hours * 3600)))
+        }
+
+        observe(used: 40, afterHours: 0, resetsAfterHours: 4)
+        observe(used: 55, afterHours: 1, resetsAfterHours: 4)
+        #expect(notifier.quotaWarningPosts.count == 1)
+
+        // The reported reset time can move while the same window is still running.
+        observe(used: 56, afterHours: 2, resetsAfterHours: 5)
+        #expect(notifier.quotaWarningPosts.count == 1)
+
+        // The Mac slept through the reset, and the next window is already past the threshold.
+        observe(used: 60, afterHours: 9, resetsAfterHours: 12)
+        #expect(notifier.quotaWarningPosts.count == 2)
+        observe(used: 65, afterHours: 10, resetsAfterHours: 12)
+        #expect(notifier.quotaWarningPosts.count == 2)
+    }
+
+    @Test
     func `quota warning provider override beats global thresholds`() {
         let settings = self.makeSettings(suiteName: "UsageStoreSessionQuotaTransitionTests-warning-override")
         settings.refreshFrequency = .manual

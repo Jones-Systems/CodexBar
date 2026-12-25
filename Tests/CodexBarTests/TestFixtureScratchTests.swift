@@ -66,9 +66,10 @@ struct TestFixtureScratchTests {
     }
 
     @Test
-    func `isolated defaults stay below the prepared parent`() {
+    func `isolated defaults stay below the prepared parent`() throws {
         let parent = TestFixtureScratch.root.pathComponents
-        let defaults = [
+        let defaults = try [
+            #require(OpenAIDashboardCacheStore.cacheURL),
             ProviderSessionStoreFile.url(for: "fixture-session.json"),
             CodexPriorityDatabasePath.defaultURL(),
             FileManagedCodexAccountStore.defaultURL(),

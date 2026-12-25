@@ -1278,7 +1278,7 @@ extension UsageStore {
         self.failureGates[.claude]?.reset()
         self.tokenFailureGates[.claude]?.reset()
         self.clearSessionQuotaTransitionState(provider: .claude)
-        self.quotaWarningState = self.quotaWarningState.filter { $0.key.provider != .claude }
+        self.clearUnownedQuotaWarningState(provider: .claude)
         self.lastTokenFetchAt.removeValue(forKey: .claude)
     }
 
