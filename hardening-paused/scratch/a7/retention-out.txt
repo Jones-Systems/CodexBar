@@ -1,0 +1,3 @@
+no ~/.local at all: discovery=missing retains=false
+~/.local/share, no host-tooling: discovery=missing retains=false
+~/.local is a symlink, no fleet installed: discovery=unavailable("Fleet binding cannot be read safely") retains=true

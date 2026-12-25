@@ -1,0 +1,115 @@
+diff --git a/Sources/CodexBar/UsageStore+PlanUtilization.swift b/Sources/CodexBar/UsageStore+PlanUtilization.swift
+index a641b391d..b493a477d 100644
+--- a/Sources/CodexBar/UsageStore+PlanUtilization.swift
++++ b/Sources/CodexBar/UsageStore+PlanUtilization.swift
+@@ -309,6 +309,12 @@ extension UsageStore {
+             guard providerBuckets != originalProviderBuckets else { return }
+             self.planUtilizationHistory[provider.instanceID] = providerBuckets
+             self.planUtilizationHistoryRevision &+= 1
++            // Every write re-encodes all accounts, so a repeated reading stays in memory until the next real change.
++            var bucketsWithOnlyThisSample = originalProviderBuckets
++            bucketsWithOnlyThisSample.setHistories(updatedHistories, for: accountKey)
++            guard bucketsWithOnlyThisSample != providerBuckets ||
++                !Self.repeatsNewestPlanUtilizationReadings(in: originalHistories, updated: updatedHistories)
++            else { return }
+             snapshotToPersist = self.planUtilizationHistory
+         }
+ 
+@@ -316,6 +322,23 @@ extension UsageStore {
+         await self.planUtilizationPersistenceCoordinator.enqueue(snapshotToPersist)
+     }
+ 
++    /// True when `updated` only refreshes the timestamps of each series' newest entry within its hour.
++    private nonisolated static func repeatsNewestPlanUtilizationReadings(
++        in original: [PlanUtilizationSeriesHistory],
++        updated: [PlanUtilizationSeriesHistory]) -> Bool
++    {
++        original.count == updated.count && zip(original, updated).allSatisfy { old, new in
++            guard old.name == new.name, old.windowMinutes == new.windowMinutes, old.entries.count == new.entries.count,
++                  let oldLast = old.entries.last, let newLast = new.entries.last
++            else { return false }
++            return oldLast.usedPercent == newLast.usedPercent
++                && (oldLast.resetsAt == nil) == (newLast.resetsAt == nil)
++                && self.planUtilizationHourBucket(for: oldLast.capturedAt)
++                == self.planUtilizationHourBucket(for: newLast.capturedAt)
++                && old.entries.dropLast() == new.entries.dropLast()
++        }
++    }
++
+     private func shouldRecordPlanUtilizationHistory(for provider: UsageProvider) -> Bool {
+         ProviderDescriptorRegistry.descriptor(for: provider).history.alwaysTracksPlanUtilization ||
+             self.settings.historicalTrackingEnabled
+@@ -1617,6 +1640,14 @@ actor PlanUtilizationHistoryPersistenceCoordinator {
+         self.isPersisting = false
+     }
+ 
++    #if DEBUG
++    func _waitUntilIdleForTesting() async {
++        while self.isPersisting {
++            await Task.yield()
++        }
++    }
++    #endif
++
+     private func saveAsync(_ snapshot: [ProviderInstanceID: PlanUtilizationHistoryBuckets]) async {
+         let store = self.store
+         await Task.detached(priority: .utility) {
+diff --git a/Tests/CodexBarTests/UsageStorePlanUtilizationAsyncLoadTests.swift b/Tests/CodexBarTests/UsageStorePlanUtilizationAsyncLoadTests.swift
+index 59a491a63..73a063345 100644
+--- a/Tests/CodexBarTests/UsageStorePlanUtilizationAsyncLoadTests.swift
++++ b/Tests/CodexBarTests/UsageStorePlanUtilizationAsyncLoadTests.swift
+@@ -398,6 +398,54 @@ struct UsageStorePlanUtilizationAsyncLoadTests {
+         #expect(persisted == inMemory)
+     }
+ 
++    @MainActor
++    @Test
++    func `repeated reading within the hour leaves the history file alone until usage changes`() async throws {
++        let suiteName = "UsageStorePlanUtilizationAsyncLoad-repeat-\(UUID().uuidString)"
++        let historyStore = testPlanUtilizationHistoryStore(suiteName: suiteName, reset: true)
++        let settings = Self.makeSettings(suiteName: suiteName)
++        defer { ScratchUserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
++        let store = UsageStore(
++            fetcher: UsageFetcher(),
++            browserDetection: BrowserDetection(cacheTTL: 0),
++            settings: settings,
++            planUtilizationHistoryStore: historyStore,
++            startupBehavior: .testing)
++        await store._waitForPlanUtilizationHistoryLoadForTesting()
++        let fileURL = try #require(historyStore.directoryURL).appendingPathComponent("claude.json")
++        let firstCapture = Date(timeIntervalSince1970: 1_700_000_000)
++
++        func recordAndRead(usedPercent: Double, at capturedAt: Date) async throws -> Data {
++            let snapshot = UsageSnapshot(
++                primary: RateWindow(
++                    usedPercent: usedPercent,
++                    windowMinutes: 300,
++                    resetsAt: firstCapture.addingTimeInterval(7200),
++                    resetDescription: nil),
++                secondary: nil,
++                updatedAt: capturedAt,
++                identity: nil)
++            await store.recordPlanUtilizationHistorySample(provider: .claude, snapshot: snapshot, now: capturedAt)
++            await store.planUtilizationPersistenceCoordinator._waitUntilIdleForTesting()
++            return try Data(contentsOf: fileURL)
++        }
++        func newestCapture() -> Date? {
++            findSeries(
++                store.planUtilizationHistory[.claude]?.unscoped ?? [],
++                name: .session,
++                windowMinutes: 300)?.entries.last?.capturedAt
++        }
++
++        let first = try await recordAndRead(usedPercent: 20, at: firstCapture)
++        let repeated = try await recordAndRead(usedPercent: 20, at: firstCapture.addingTimeInterval(300))
++        #expect(repeated == first)
++        #expect(newestCapture() == firstCapture.addingTimeInterval(300))
++
++        let changed = try await recordAndRead(usedPercent: 21, at: firstCapture.addingTimeInterval(600))
++        #expect(changed != first)
++        #expect(historyStore.load() == store.planUtilizationHistory)
++    }
++
+     @MainActor
+     @Test
+     func `init work is independent of history size`() throws {

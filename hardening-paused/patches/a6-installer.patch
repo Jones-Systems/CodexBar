@@ -1,0 +1,142 @@
+diff --git a/Scripts/jones_install_app.py b/Scripts/jones_install_app.py
+index 8ef4554a4..f331bc470 100644
+--- a/Scripts/jones_install_app.py
++++ b/Scripts/jones_install_app.py
+@@ -6,7 +6,7 @@ there is deliberately no CLI/environment switch that disables verification.
+ """
+ 
+ import argparse
+-from contextlib import contextmanager
++from contextlib import contextmanager, nullcontext
+ import fcntl
+ import hashlib
+ import importlib.util
+@@ -25,6 +25,7 @@ import time
+ import unicodedata
+ import uuid
+ import zipfile
++import zlib
+ from xml.parsers.expat import ExpatError
+ 
+ # The shell wrapper uses Python -I; load only this adjacent owned helper without
+@@ -1181,7 +1182,9 @@ def execute(args, operations):
+     target = target_path(args.target)
+     state = State(target)
+     parent = nearest_directory(target.parent)
+-    state.load(operations)
++    # A live transaction by another installer must read as busy, not as an abandoned journal.
++    with state.lock() if exists(state.root / "lock") else nullcontext():
++        state.load(operations)
+     if args.bootstrap_launch or args.bootstrap_rollback:
+         return Bootstrap(state, args.bootstrap_receipt, args.receipt_sha256).finish(args, operations)
+     if not (args.bootstrap_prepare or args.bootstrap_resume or args.bootstrap_receipt):
+@@ -1375,7 +1378,7 @@ def main(argv=None):
+         print(json.dumps({"schema": SCHEMA, "status": "refused" if error.exit_code == 2 else "failed",
+                           "code": error.code, "message": str(error), **error.details}, sort_keys=True))
+         return error.exit_code
+-    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
++    except (OSError, ValueError, EOFError, zipfile.BadZipFile, zlib.error, RuntimeError) as error:
+         print(json.dumps({"schema": SCHEMA, "status": "failed", "code": "io_or_archive",
+                           "message": str(error)}, sort_keys=True))
+         return 3
+diff --git a/Scripts/test_jones_install_app.py b/Scripts/test_jones_install_app.py
+index e1a520183..04726f63b 100644
+--- a/Scripts/test_jones_install_app.py
++++ b/Scripts/test_jones_install_app.py
+@@ -6,9 +6,11 @@ directory. The default is the repository directory, never the system temp root.
+ """
+ 
+ import argparse
++import contextlib
+ import copy
+ import hashlib
+ import importlib.util
++import io
+ import json
+ import os
+ from pathlib import Path
+@@ -461,6 +463,25 @@ class InstallerTests(unittest.TestCase):
+             args.receipt_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+             self.assert_error("bootstrap_receipt", lambda: installer.execute(args, self.ops))
+ 
++    def test_second_invocation_during_a_live_transaction_reports_busy(self):
++        self.old()
++        self.run_install()
++        change_plist(self.bundle, CFBundleVersion="135.3")
++        change_plist(self.bundle / "Contents/PlugIns/CodexBarWidget.appex", CFBundleVersion="135.3")
++        self.repack()
++        checkpoint, observed = self.ops.checkpoint, []
++
++        def second_invocation(phase):
++            checkpoint(phase)
++            if (installer.State(self.target).root / "journal.json").exists():
++                observed.append(phase)
++                for args in (self.args(True), installer.arguments(["--prune-previous", "--target", str(self.target)])):
++                    self.assert_error("busy", lambda: installer.execute(args, FakeOperations()))
++
++        self.ops.checkpoint = second_invocation
++        self.assertEqual(self.run_install()["status"], "installed")
++        self.assertIn("will_move_previous", observed)
++
+     def test_bootstrap_concurrent_invocation_refuses_before_native_data_command(self):
+         args = self.bootstrap_fixture()
+         bootstrap = installer.Bootstrap(installer.State(self.target), args.bootstrap_receipt, args.receipt_sha256)
+@@ -1091,6 +1112,58 @@ class InstallerTests(unittest.TestCase):
+         restored = self.restore()
+         self.assertEqual(restored["candidate"]["build"], "135")
+ 
++    def test_app_that_exits_during_readback_is_not_reported_installed(self):
++        self.old()
++        self.ops.pause = lambda: setattr(self.ops, "running", [])
++        self.assert_error("installed_launch_unverified", self.run_install)
++        self.assertEqual(installer.State(self.target).load(self.ops)["current"]["bundle"]["build"], "135.2")
++
++    def test_staged_copy_that_differs_from_the_candidate_never_replaces_the_target(self):
++        before = installer.tree_hash(self.old())
++        clone = self.ops.clone
++
++        def altered(source, destination):
++            clone(source, destination)
++            (destination / "Contents/extra").write_text("altered", encoding="ascii")
++
++        self.ops.clone = altered
++        self.assert_error("copy_changed", self.run_install)
++        self.assertEqual(installer.tree_hash(self.target), before)
++
++    def test_archive_with_writable_or_privileged_modes_is_refused(self):
++        for mode in (0o775, 0o757, 0o4755, 0o2755):
++            with self.subTest(mode=oct(mode)):
++                (self.bundle / "Contents/MacOS/CodexBar").chmod(mode)
++                self.repack()
++                self.assert_error("archive_mode", lambda: self.run_install(preflight=True))
++
++    def test_unsafe_target_paths_are_refused(self):
++        for target, code in (("CodexBar Jones.app", "target_path"), (self.root / "a/../CodexBar Jones.app", "target_path"),
++                             (self.root / "CodexBar Jones", "target_path"),
++                             (self.root / "Library/CodexBar Jones.app", "target_path"),
++                             (self.root / "Other.app/CodexBar Jones.app", "target_path"),
++                             (self.root / "AppTranslocation/CodexBar Jones.app", "translocated")):
++            with self.subTest(target=str(target)):
++                self.assert_error(code, lambda: installer.target_path(str(target)))
++
++    def test_corrupt_compressed_link_reports_json_instead_of_a_traceback(self):
++        name = "CodexBar.app/Contents/link"
++        with zipfile.ZipFile(self.archive, "a", compression=zipfile.ZIP_DEFLATED) as output:
++            entry = zipfile.ZipInfo(name)
++            entry.create_system, entry.compress_type = 3, zipfile.ZIP_DEFLATED
++            entry.external_attr = (stat.S_IFLNK | 0o777) << 16
++            output.writestr(entry, "MacOS/CodexBar")
++            offset = entry.header_offset + 30 + len(name)
++        with self.archive.open("r+b") as raw:
++            raw.seek(offset)
++            raw.write(b"\xff\xff")
++        output = io.StringIO()
++        with patch.object(installer, "MacOperations", lambda _mode: self.ops), contextlib.redirect_stdout(output):
++            status = installer.main(["--archive", str(self.archive), "--sha256", "0" * 64,
++                                     "--expect-revision", REVISION, "--target", str(self.target), "--preflight"])
++        self.assertEqual(status, 3)
++        self.assertEqual(json.loads(output.getvalue())["code"], "io_or_archive")
++
+     def test_unowned_recovery_state_and_tampered_manifest_are_not_cleaned(self):
+         state = installer.State(self.target)
+         state.root.mkdir(parents=True, mode=0o700)

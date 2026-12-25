@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# warm WORKTREE : normalise mtimes and copy the warmed .build so the first swift build is incremental.
+set -euo pipefail
+WT="$(cd "$1" && pwd)"
+[ -d "$WT/.build" ] || cp -a --reflink=auto /tmp/claude-0/s/709415252679/scratchpad/wt/base/.build "$WT/.build"
+cd "$WT" && git ls-files -z | while IFS= read -r -d '' f; do [ -f "$f" ] && [ ! -L "$f" ] && cmp -s "$f" "/tmp/claude-0/s/709415252679/scratchpad/wt/base/$f" && printf '%s\0' "$f"; done | xargs -0 touch -d '2026-12-01 00:00:00'

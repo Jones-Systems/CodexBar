@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# swiftbox WORKTREE CMD... : run CMD in the Swift 6.3.3 Linux container with WORKTREE mounted at /work.
+# Holds one of the two heavy slots. No network, no accounts, no Keychain.
+set -euo pipefail
+WT="$(cd "$1" && pwd)"; shift
+NET=${SWIFTBOX_NET:-none}
+exec /tmp/claude-0/s/709415252679/scratchpad/bin/heavy docker run --rm --init --network "$NET" \
+  ${SWIFTBOX_NET:+-e HTTPS_PROXY=$HTTPS_PROXY -e https_proxy=$HTTPS_PROXY -e GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt} \
+  -v "$WT":/work -v /home/user/CodexBar/.git:/home/user/CodexBar/.git:ro -v /tmp/claude-0/s/709415252679/scratchpad/cache:/root/.cache \
+  -e CODEXBAR_DISABLE_KEYCHAIN_ACCESS=1 -e CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS=1 \
+  -w /work swiftbox "$@"

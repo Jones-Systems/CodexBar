@@ -1,0 +1,5 @@
+#!/bin/bash
+# hb HOME args... : run release CLI on the host with an isolated home
+S=/tmp/claude-0/s/709415252679/scratchpad
+H=$1; shift
+exec env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=$H CODEX_HOME=$H/.codex CLAUDE_CONFIG_DIR=$H/.claude XDG_CACHE_HOME=$H/.cache XDG_CONFIG_HOME=$H/.config XDG_DATA_HOME=$H/.local/share TZ=${TZ_OVERRIDE:-America/New_York} CODEXBAR_DISABLE_KEYCHAIN_ACCESS=1 LD_LIBRARY_PATH=$S/n5/swiftlibs $XENV $WRAP ${BIN:-$S/wt/a5/.build/rel5/release/CodexBarCLI} "$@"

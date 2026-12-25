@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# heavy CMD... : run a CPU/RAM-heavy command holding one of two machine-wide slots.
+set -uo pipefail
+L=/tmp/claude-0/s/709415252679/scratchpad/locks
+while :; do
+  for i in 1 2; do
+    exec 9>"$L/slot$i"
+    if flock -n 9; then
+      "$@" 9>&-
+      exit $?
+    fi
+  done
+  sleep 2
+done

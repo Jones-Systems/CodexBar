@@ -1,0 +1,266 @@
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/ar.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/de.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/en.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/es.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/fa.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/fr.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/gl.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/id.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/it.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/ja.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/ko.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/nl.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/pl.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/pt-BR.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/ru.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/sv.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/th.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/tr.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/uk.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/vi.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/zh-Hans.lproj/Localizable.strings ['Projects'] 1
+DUP /tmp/claude-0/s/709415252679/scratchpad/wt/a7/Sources/CodexBar/Resources/zh-Hant.lproj/Localizable.strings ['Projects'] 1
+en 1556
+ar.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'يرسل إشعارًا عندما تصل حصة جلسة الخمس ساعات إلى 0% وعندما تصبح ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'يرسل إشعارًا عندما تصل حصة جلسة الخمس ساعات إلى 0% وعندما تصبح متاحة مجددًا.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'المتبقي 0%. سنبلغك عندما تصبح الحصة متاحة مجددًا.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'استُخدم أكثر من 50٪ من الجلسة')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'استُخدم أكثر من 90٪ من الأسبوع')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'نافذة الطراز الأسبوعية فوق 60٪')
+ca.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Avisa quan la quota de sessió de 5 hores arriba al 0% i quan torna a estar ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Avisa quan la quota de sessió de 5 hores arriba al 0% i quan torna a estar disponible.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Queda un 0%. Es notificarà quan torni a estar disponible.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% automàtic')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Setmanal amb àmbit per damunt del 60%')
+de.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Benachrichtigt, wenn das 5-Stunden-Sitzungskontingent 0 % erreicht und wenn dies der Fall ist')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Benachrichtigt, wenn das 5-Stunden-Sitzungslimit 0 % erreicht und wenn es wieder verfügbar ist.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0 % übrig. Werde benachrichtigen, wenn es wieder verfügbar ist.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Sitzung über 50 % genutzt')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Woche über 90 % genutzt')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Modellfenster über 60 % genutzt')
+en.lproj 1556 missing 0 extra 0 specmismatch 0
+es.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Avisa cuando la cuota de sesión de 5 horas llega al 0 % y cuando vuelve a estar ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Avisa cuando la cuota de sesión de 5 horas llega al 0 % y cuando vuelve a estar disponible.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Queda un 0%. Se te avisará cuando vuelva a estar disponible.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% automático')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Semana por modelo por encima del 60 %')
+fa.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'هنگامی که سهمیه جلسه پنج\u200cساعته به 0% می\u200cرسد و دوباره ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'هنگامی که سهمیه جلسه پنج\u200cساعته به 0% می\u200cرسد و دوباره در دسترس قرار می\u200cگیرد، اطلاع می\u200cدهد.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% باقی مانده است. وقتی دوباره در دسترس قرار گیرد اطلاع می\u200cدهیم.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'بیش از ۵۰٪ نشست مصرف شده')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'بیش از ۹۰٪ هفته مصرف شده')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'پنجره هفتگی مدل بیش از ۶۰٪')
+fr.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', "Avertit lorsque le quota de session de 5\xa0heures atteint 0\xa0% et lorsqu'il devient")
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', "Vous avertit lorsque le quota de session sur 5\xa0heures atteint 0\xa0% puis lorsqu'il redevient disponible.")
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0\xa0% restant. Vous serez notifié quand elle redeviendra disponible.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% auto')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Semaine par modèle au-delà de 60 %')
+gl.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Avisa cando a cota de sesión de 5 horas chega ao 0% e cando volve estar ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Avisa cando a cota de sesión de 5 horas chega ao 0% e cando volve estar dispoñible.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Queda un 0%. Avisarémoste cando volva estar dispoñible.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% automática')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Semana por modelo por riba do 60 %')
+id.lproj 1556 missing 1 extra 1 specmismatch 7
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Memberi tahu saat kuota sesi 5 jam mencapai 0% dan saat menjadi ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Memberi tahu saat kuota sesi 5 jam mencapai 0% dan saat tersedia kembali.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% tersisa. Akan memberi tahu saat tersedia kembali.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% otomatis')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Sesi di atas 50% terpakai')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Mingguan di atas 90% terpakai')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Mingguan per model di atas 60%')
+   miss ['CodexBar will ask macOS Keychain for “%@” so it can decrypt browser cookies and authenticate your account. Click OK to continue.']
+   extra ['CodexBar will ask macOS Keychain for \\U201c%@\\U201d so it can decrypt browser cookies and authenticate your account. Click OK to continue.']
+it.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifica quando la quota di sessione di 5 ore raggiunge lo 0% e quando torna ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Notifica quando la quota sessione di 5 ore arriva allo 0% e quando torna disponibile.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Rimane lo 0%. Ti avviseremo quando tornerà disponibile.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% automatica')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Settimana per modello oltre il 60%')
+ja.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', '5時間セッションのクォータが 0% になったとき、および再び利用可能になったときに通知します ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', '5 時間のセッションクォータが 0% になったとき、および再び利用可能になったときに通知します。')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '残り 0% です。再び利用可能になったら通知します。')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'セッション使用率 50% 超')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', '週間使用率 90% 超')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'モデル別週間の使用率 60% 超')
+ko.lproj 1558 missing 0 extra 2 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', '5시간 세션 할당량이 0%에 도달하거나 다시 사용 가능해질 때 알립니다 ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', '5시간 세션 할당량이 0%에 도달할 때와 다시 사용할 수 있게 될 때 알립니다.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% 남음. 다시 사용할 수 있게 되면 알립니다.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', '세션 50% 초과 사용')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', '주간 90% 초과 사용')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', '모델별 주간 60% 초과 사용')
+   extra ['Local session cost estimates', "Uses this Mac's Codex sessions instead of the selected managed account's session history. Works with organization API keys and does not require OpenAI billing or administrator access. Uses locally cached or bundled model prices without making a network request. This provider-specific toggle does not enable cost summaries for other providers."]
+nl.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Geeft een melding wanneer het sessiequotum van 5 uur 0% bereikt en wanneer dit wordt bereikt')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Geeft een melding wanneer het sessiequotum van 5 uur 0% bereikt en wanneer het weer beschikbaar komt.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% over. Zal op de hoogte stellen wanneer het weer beschikbaar is.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Sessie boven 50% gebruikt')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Week boven 90% gebruikt')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Modelweek boven 60% gebruikt')
+pl.lproj 1556 missing 0 extra 0 specmismatch 7
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Powiadamia, gdy limit 5-godzinnej sesji spadnie do 0% i gdy znów stanie się ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Powiadamia, gdy limit 5-godzinnej sesji spadnie do 0% i gdy znów będzie dostępny.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Pozostało 0%. Powiadomimy, gdy limit będzie ponownie dostępny.')
+    ('menu_bar_reset_when_exhausted_subtitle', 'At 0% remaining, show the time until reset instead of the percentage', 'Przy 0% pozostałych pokazuje czas do resetu zamiast wartości procentowej')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Sesja powyżej 50% zużycia')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Tydzień powyżej 90% zużycia')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Tydzień modelu powyżej 60% zużycia')
+pt-BR.lproj 1556 missing 0 extra 0 specmismatch 5
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifica quando a cota de sessão de 5 horas chega a 0% e quando fica ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Notifica quando a cota de sessão de 5 horas chega a 0% e quando fica disponível novamente.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% restante. Avisaremos quando estiver disponível novamente.')
+    ('menu_bar_layout_token_auto', 'Auto %', '% automático')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Semana por modelo acima de 60%')
+ru.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Уведомляет, когда квота 5-часового сеанса достигает 0% и когда она становится ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Уведомляет, когда квота 5-часового сеанса достигает 0 % и когда она снова становится доступной.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Осталось 0%. Сообщим, когда квота снова станет доступна.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Сессия использована более 50 %')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Неделя использована более 90 %')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Недельное окно модели более 60 %')
+sv.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Aviserar när femtimmarssessionens kvot når 0 % och när den blir ')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Aviserar när femtimmarssessionens kvot når 0 % och när den blir tillgänglig igen.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0 % kvar. Du får en avisering när den är tillgänglig igen.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Session över 50 % använt')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Vecka över 90 % använt')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Modellvecka över 60 % använt')
+th.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'แจ้งเตือนเมื่อโควตาเซสชัน 5 ชั่วโมงเหลือ 0% และเมื่อกลับมา')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'แจ้งเตือนเมื่อโควตาเซสชัน 5 ชั่วโมงเหลือ 0% และเมื่อกลับมาใช้งานได้อีกครั้ง')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'เหลือ 0% จะแจ้งเตือนเมื่อกลับมาใช้งานได้อีกครั้ง')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'ใช้เซสชันเกิน 50%')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'ใช้รายสัปดาห์เกิน 90%')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'รายสัปดาห์ตามโมเดลเกิน 60%')
+tr.lproj 1556 missing 0 extra 0 specmismatch 4
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '0% kaldı. Tekrar kullanılabilir olduğunda bildirilecek.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', "Oturumun %50'sinden fazlası kullanıldı")
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', "Haftanın %90'ından fazlası kullanıldı")
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', "Model haftasının %60'ından fazlası kullanıldı")
+uk.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Повідомляє, коли 5-годинна квота сеансу досягає 0% і коли вона стає')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Повідомляє, коли 5-годинна квота сеансу досягає 0% і коли вона знову стає доступною.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'Залишилося 0%. Надішле сповіщення, коли знову стане доступним.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Сесію використано понад 50 %')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Тиждень використано понад 90 %')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Тижневе вікно моделі понад 60 %')
+vi.lproj 1556 missing 0 extra 0 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Thông báo khi phiên 5 giờ Hạn mức đạt 0% và khi nó trở thành')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', 'Thông báo khi phiên 5 giờ Hạn mức đạt 0% và khi phiên này khả dụng trở lại.')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", 'còn lại 0%. Sẽ thông báo khi có lại.')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', 'Phiên đã dùng trên 50%')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', 'Tuần đã dùng trên 90%')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', 'Tuần theo mô hình đã dùng trên 60%')
+zh-Hans.lproj 1591 missing 0 extra 35 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', '当 5 小时会话配额降至 0% 以及重新')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', '当 5 小时会话配额用完及恢复时发送通知。')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '剩余 0%。可用时会通知你。')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', '会话已用超过 50%')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', '每周已用超过 90%')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', '模型专属每周已用超过 60%')
+   extra ['%@ (Paid: %@ / Granted: %@)', '%@ limit', '%@ limit · %@ remaining', '%@ remaining', '%@ used', '%@ — add credits at %@', '5-hour', 'Balance unavailable for API calls']
+zh-Hant.lproj 1609 missing 0 extra 53 specmismatch 6
+    ('Notifies when the 5-hour session quota hits 0% and when it becomes ', 'Notifies when the 5-hour session quota hits 0% and when it becomes ', '當 5 小時工作階段配額降至 0% 或')
+    ('session_quota_notifications_subtitle', 'Notifies when the 5-hour session quota hits 0% and when it becomes available again.', '當 5 小時工作階段配額用完或恢復可用時傳送通知。')
+    ('session_depleted_notification_body', "0% left. Will notify when it's available again.", '剩餘 0%。恢復可用時會再通知。')
+    ('menu_bar_layout_conditional_default_session_busy', 'Session over 50% used', '工作階段已用超過 50%')
+    ('menu_bar_layout_conditional_default_weekly_high', 'Weekly over 90% used', '每週已用超過 90%')
+    ('menu_bar_layout_conditional_default_scoped_weekly', 'Scoped weekly over 60% used', '模型專屬每週已用超過 60%')
+   extra ['%.0f%% %@', '%d percent', '<1%% %@', 'Account Added', 'Cached values from %@.', 'Cached: %1$@ • %2$@', 'Codex CLI is not signed in. Run `codex login --device-auth`, then refresh.', 'Codex CLI missing. Install via `npm i -g @openai/codex` (or bun install) and restart.']
+used keys 897
+used missing from en 86
+   '%.0f%% %@' [('Sources/CodexBarCore/UsageFormatter.swift', 92)]
+   '%@ percent remaining' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 199)]
+   '%@ percent remaining across reporting accounts' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 198)]
+   '%@ remaining' [('Sources/CodexBar/MenuCardCompactAccountRow.swift', 200)]
+   '%@ used' [('Sources/CodexBar/MenuCardView+Costs.swift', 160), ('Sources/CodexBar/Providers/Codex/CodexProviderImplementation.swift', 261)]
+   '%d accounts' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 179)]
+   '%d days' [('Sources/CodexBar/PreferencesMenuPicker.swift', 88)]
+   '%d more accounts ready' [('Sources/CodexBar/MenuCardCompactAccountRow.swift', 223)]
+   '%d of %d reporting' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 178)]
+   '%d percent' [('Sources/CodexBar/UsageProgressBar.swift', 173)]
+   '<1%% %@' [('Sources/CodexBarCore/UsageFormatter.swift', 90)]
+   'All accounts at 0 now' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 105)]
+   'Assumes demand moves across accounts' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 102)]
+   'Beyond 28 days' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 75)]
+   'Cached values from %@.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 67), ('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 75)]
+   'Cached: %1$@ • %2$@' [('Sources/CodexBar/Providers/Shared/ProviderCookieSourceUI.swift', 16)]
+   'Codex CLI is not signed in. Run `codex login --device-auth`, then refresh.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 6)]
+   'Codex CLI missing. Install via `npm i -g @openai/codex` (or bun install) and restart.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 24)]
+   'Codex account changed; importing browser cookies…' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 879), ('Sources/CodexBar/Providers/Codex/UsageStore+CodexAccountState.swift', 826)]
+   'Codex credits are still loading; will retry shortly.' [('Sources/CodexBar/Providers/Codex/UsageStore+CodexRefresh.swift', 152)]
+   'Codex session expired. Sign in again.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 32)]
+   'Codex usage is temporarily unavailable. Try refreshing.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 50)]
+   'CodexBar found another managed account that already uses the current system account. ' [('Sources/CodexBar/CodexAccountPromotionCoordinator.swift', 162)]
+   'Collapsed' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 92)]
+   'Could not start Claude Code login' [('Sources/CodexBar/StatusItemController+Actions.swift', 710)]
+   'Deficit' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 87)]
+   'Estimate beyond 28 days' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 113)]
+   'Estimate ignores refills' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 99)]
+   'Estimate needs all accounts' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 110)]
+   'Estimate timing unavailable' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 111)]
+   'Estimated empty at pooled pace' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 99)]
+   'Expanded' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 92)]
+   'Expires' [('Sources/CodexBar/MenuBarResetCreditCountdown.swift', 41)]
+   'First reset' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 118)]
+   'Fix the managed account store before importing OpenAI cookies.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1088)]
+   'Fix the managed account store before refreshing OpenAI web data.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1098)]
+   'Hide pace details' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 94)]
+   'Low Power Mode' [('Sources/CodexBar/PreferencesGeneralPane.swift', 190)]
+   'Managed Codex account data is unavailable.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1087), ('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1097)]
+   'Managed Codex login in progress…' [('Sources/CodexBar/StatusItemController+MenuActionMapping.swift', 39)]
+   'Managed account storage unavailable' [('Sources/CodexBar/StatusItemController+MenuActionMapping.swift', 36)]
+   'Monthly credit limit' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 425)]
+   'Most usable account' [('Sources/CodexBar/MenuCardCompactAccountRow.swift', 89)]
+   'Needs all accounts' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 55), ('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 72)]
+   'No matching OpenAI web session found for %@.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1627)]
+   'No matching OpenAI web session found.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1625)]
+   'No usage' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 71)]
+   'No usage · lasts until reset' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 107)]
+   'Now' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 70)]
+   'On-pace target %d of %d percent' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 205)]
+   'OpenAI cookies are for %1$@, not %2$@.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1632)]
+   'OpenAI cookies are for %@.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1630)]
+   'OpenAI web dashboard refresh timed out. CodexBar will retry after the refresh cooldown.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 663)]
+   'OpenAI web refresh hit a network error. ' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 44)]
+   'OpenAI web refresh timed out. Refresh OpenAI cookies and try again.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 40)]
+   'OpenAI web refresh was interrupted. Refresh OpenAI cookies and try again.' [('Sources/CodexBar/Providers/Codex/CodexConsumerProjection.swift', 36)]
+   'Pace timing unavailable' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 94)]
+   'Pace unavailable' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 55)]
+   'Pacing unavailable' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 204)]
+   'Pick another Codex account before importing OpenAI cookies.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1107)]
+   'Pick another Codex account before refreshing OpenAI web data.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1117)]
+   'Plan expires: %@' [('Sources/CodexBar/MenuCardView+ModelHelpers.swift', 518)]
+   'Refresh the profile before importing OpenAI cookies.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1126)]
+   'Refresh the profile before refreshing OpenAI web data.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1136)]
+   'Renews: %@' [('Sources/CodexBar/MenuCardView+ModelHelpers.swift', 515)]
+   'Requesting login…' [('Sources/CodexBar/StatusItemController.swift', 894)]
+   'Reserve' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 87)]
+   'Resets at %@' [('Sources/CodexBar/MenuCardMetricTiming.swift', 34)]
+   'Resets begin before this estimate' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 103)]
+   'Runs out ≈' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 76)]
+   'Scoped weekly' [('Sources/CodexBar/MenuBarLayoutRenderer.swift', 556)]
+   'Show pace details' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 94)]
+   'Shows the hidden accounts' [('Sources/CodexBar/MenuCardCompactAccountRow.swift', 244)]
+   'That managed account uses a workspace that differs from its saved Codex auth default. ' [('Sources/CodexBar/CodexAccountPromotionCoordinator.swift', 152)]
+   'The selected Codex profile has no verified account email.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1125), ('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1135)]
+   'The selected managed Codex account is unavailable.' [('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1106), ('Sources/CodexBar/UsageStore+OpenAIWeb.swift', 1116)]
+   'Timing unavailable' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 73)]
+   'Too early' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 74)]
+   'Too early to estimate' [('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 112)]
+   'Total remaining' [('Sources/CodexBar/MenuCardAccountAggregateRowView.swift', 13), ('Sources/CodexBar/Jones/JonesAccountAggregate.swift', 194)]
+   'Waiting in browser…' [('Sources/CodexBar/StatusItemController.swift', 895)]
+   'When on, runs automatic provider, local usage, and storage refreshes no more ' [('Sources/CodexBar/PreferencesGeneralPane.swift', 191)]
+   'claude auth login exited with status %d.' [('Sources/CodexBar/StatusItemController+Actions.swift', 716)]
+   'macOS Tahoe can block menu bar apps in System Settings → Menu Bar → Allow in the Menu Bar. ' [('Sources/CodexBar/MenuBarVisibilityWatcher.swift', 232)]
+   'now' [('Sources/CodexBar/MenuCardView+CodexResetCredits.swift', 95)]
+   'resets %@' [('Sources/CodexBar/MenuCardView+Costs.swift', 163), ('Sources/CodexBar/Providers/Codex/CodexProviderImplementation.swift', 264)]
+interpolated keys 0

@@ -1,0 +1,192 @@
+diff --git a/Sources/CodexBarCore/Providers/Claude/ClaudeCLIRateLimitGate.swift b/Sources/CodexBarCore/Providers/Claude/ClaudeCLIRateLimitGate.swift
+index 5c06ec0ea..c98d6059d 100644
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeCLIRateLimitGate.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeCLIRateLimitGate.swift
+@@ -1,40 +1,47 @@
+ import Foundation
+ 
+ enum ClaudeCLIRateLimitGate {
+-    private static let blockedUntilKey = "claudeCLIUsageRateLimitBlockedUntilV1"
++    private static let blockedUntilKeyPrefix = "claudeCLIUsageRateLimitBlockedUntilV1.profile."
+     private static let defaultCooldown: TimeInterval = 60 * 5
+ 
+     static let message = "Claude CLI usage endpoint is rate limited right now. Please try again later."
+ 
+     static func blockedUntil(
++        environment: [String: String],
+         interaction: ProviderInteraction = ProviderInteractionContext.current,
+         now: Date = Date()) -> Date?
+     {
+         guard interaction != .userInitiated else { return nil }
+-        return self.currentBlockedUntil(now: now)
++        return self.currentBlockedUntil(environment: environment, now: now)
+     }
+ 
+-    static func currentBlockedUntil(now: Date = Date()) -> Date? {
+-        guard let raw = UserDefaults.standard.object(forKey: self.blockedUntilKey) as? Double else {
++    static func currentBlockedUntil(environment: [String: String], now: Date = Date()) -> Date? {
++        let key = self.blockedUntilKey(environment: environment)
++        guard let raw = UserDefaults.standard.object(forKey: key) as? Double else {
+             return nil
+         }
+ 
+         let blockedUntil = Date(timeIntervalSince1970: raw)
+         guard blockedUntil > now else {
+-            UserDefaults.standard.removeObject(forKey: self.blockedUntilKey)
++            UserDefaults.standard.removeObject(forKey: key)
+             return nil
+         }
+         return blockedUntil
+     }
+ 
+-    static func recordRateLimit(now: Date = Date()) {
++    static func recordRateLimit(environment: [String: String], now: Date = Date()) {
+         UserDefaults.standard.set(
+             now.addingTimeInterval(self.defaultCooldown).timeIntervalSince1970,
+-            forKey: self.blockedUntilKey)
++            forKey: self.blockedUntilKey(environment: environment))
+     }
+ 
+-    static func recordSuccess() {
+-        UserDefaults.standard.removeObject(forKey: self.blockedUntilKey)
++    static func recordSuccess(environment: [String: String]) {
++        UserDefaults.standard.removeObject(forKey: self.blockedUntilKey(environment: environment))
++    }
++
++    /// The limit belongs to one signed-in account, so another profile must neither inherit nor end its pause.
++    private static func blockedUntilKey(environment: [String: String]) -> String {
++        self.blockedUntilKeyPrefix + ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(environment: environment)
+     }
+ 
+     static func isRateLimitError(_ error: Error) -> Bool {
+@@ -57,8 +64,8 @@ enum ClaudeCLIRateLimitGate {
+     }
+ 
+     #if DEBUG
+-    static func resetForTesting() {
+-        UserDefaults.standard.removeObject(forKey: self.blockedUntilKey)
++    static func resetForTesting(environment: [String: String]) {
++        self.recordSuccess(environment: environment)
+     }
+     #endif
+ }
+diff --git a/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthDelegatedRefreshCoordinator.swift b/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthDelegatedRefreshCoordinator.swift
+index 2887a5802..609dffb86 100644
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthDelegatedRefreshCoordinator.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeOAuth/ClaudeOAuthDelegatedRefreshCoordinator.swift
+@@ -346,7 +346,8 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
+         self.loadCooldownIfNeededLocked(profileIdentifier: profileIdentifier, state: state)
+         guard let lastAttemptAt = state.cooldownByProfile[profileIdentifier]?.lastAttemptAt else { return false }
+         let cooldown = state.cooldownByProfile[profileIdentifier]?.interval ?? self.defaultCooldownInterval
+-        return now.timeIntervalSince(lastAttemptAt) < cooldown
++        // A clock that was corrected backwards leaves a date in the future, which must not hold refreshes back.
++        return (0..<cooldown).contains(now.timeIntervalSince(lastAttemptAt))
+     }
+ 
+     public static func cooldownRemainingSeconds(
+@@ -360,8 +361,9 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
+         self.loadCooldownIfNeededLocked(profileIdentifier: profileIdentifier, state: state)
+         guard let lastAttemptAt = state.cooldownByProfile[profileIdentifier]?.lastAttemptAt else { return nil }
+         let cooldown = state.cooldownByProfile[profileIdentifier]?.interval ?? self.defaultCooldownInterval
+-        let remaining = cooldown - now.timeIntervalSince(lastAttemptAt)
+-        guard remaining > 0 else { return nil }
++        let age = now.timeIntervalSince(lastAttemptAt)
++        guard (0..<cooldown).contains(age) else { return nil }
++        let remaining = cooldown - age
+         return Int(remaining.rounded(.up))
+     }
+ 
+@@ -617,7 +619,7 @@ public enum ClaudeOAuthDelegatedRefreshCoordinator {
+         let cooldown = profileState?.interval ?? self.defaultCooldownInterval
+         if !bypassCooldown,
+            let lastAttemptAt = profileState?.lastAttemptAt,
+-           now.timeIntervalSince(lastAttemptAt) < cooldown
++           (0..<cooldown).contains(now.timeIntervalSince(lastAttemptAt))
+         {
+             return false
+         }
+diff --git a/Sources/CodexBarCore/Providers/Claude/ClaudeUsageFetcher.swift b/Sources/CodexBarCore/Providers/Claude/ClaudeUsageFetcher.swift
+index 4187725a3..65005d586 100644
+--- a/Sources/CodexBarCore/Providers/Claude/ClaudeUsageFetcher.swift
++++ b/Sources/CodexBarCore/Providers/Claude/ClaudeUsageFetcher.swift
+@@ -706,7 +706,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
+         }
+ 
+         private func loadViaCLI(model: String, timeout: TimeInterval) async throws -> ClaudeUsageSnapshot {
+-            if ClaudeCLIRateLimitGate.blockedUntil() != nil {
++            if ClaudeCLIRateLimitGate.blockedUntil(environment: self.fetcher.environment) != nil {
+                 throw ClaudeUsageError.parseFailed(ClaudeCLIRateLimitGate.message)
+             }
+ 
+@@ -718,7 +718,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
+                     throw error
+                 }
+                 if ClaudeUsageFetcher.isCLIRateLimitError(error) {
+-                    ClaudeCLIRateLimitGate.recordRateLimit()
++                    ClaudeCLIRateLimitGate.recordRateLimit(environment: self.fetcher.environment)
+                     throw error
+                 }
+                 guard Self.shouldTryDirectCLIUsage(after: error) else { throw error }
+@@ -731,14 +731,14 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
+                         throw directError
+                     }
+                     if ClaudeUsageFetcher.isCLIRateLimitError(directError) {
+-                        ClaudeCLIRateLimitGate.recordRateLimit()
++                        ClaudeCLIRateLimitGate.recordRateLimit(environment: self.fetcher.environment)
+                         throw directError
+                     }
+                     guard Self.directCLIErrorShouldReplacePTYError(directError) else { throw ptyError }
+                     throw directError
+                 }
+             }
+-            ClaudeCLIRateLimitGate.recordSuccess()
++            ClaudeCLIRateLimitGate.recordSuccess(environment: self.fetcher.environment)
+             snapshot = try await self.fetcher.applyWebExtrasIfNeeded(to: snapshot)
+             return snapshot
+         }
+diff --git a/Tests/CodexBarTests/ClaudeCLITimeoutRetryTests.swift b/Tests/CodexBarTests/ClaudeCLITimeoutRetryTests.swift
+index b31d7a6c7..2a49ee756 100644
+--- a/Tests/CodexBarTests/ClaudeCLITimeoutRetryTests.swift
++++ b/Tests/CodexBarTests/ClaudeCLITimeoutRetryTests.swift
+@@ -233,8 +233,8 @@ struct ClaudeCLITimeoutRetryTests {
+ 
+     @Test
+     func `cli usage records background cooldown after rate limit`() async {
+-        ClaudeCLIRateLimitGate.resetForTesting()
+-        defer { ClaudeCLIRateLimitGate.resetForTesting() }
++        ClaudeCLIRateLimitGate.resetForTesting(environment: [:])
++        defer { ClaudeCLIRateLimitGate.resetForTesting(environment: [:]) }
+ 
+         let attempts = AttemptRecorder()
+         let fetcher = ClaudeUsageFetcher(
+@@ -260,7 +260,7 @@ struct ClaudeCLITimeoutRetryTests {
+         let recordedAfterRateLimit = await attempts.snapshot()
+         #expect(recordedAfterRateLimit.count == 1)
+         #expect(recordedAfterRateLimit.timeouts == [24])
+-        #expect(ClaudeCLIRateLimitGate.currentBlockedUntil() != nil)
++        #expect(ClaudeCLIRateLimitGate.currentBlockedUntil(environment: [:]) != nil)
+ 
+         await ProviderInteractionContext.$current.withValue(.background) {
+             await #expect(throws: ClaudeUsageError.self) {
+@@ -279,9 +279,9 @@ struct ClaudeCLITimeoutRetryTests {
+ 
+     @Test
+     func `user initiated cli usage bypasses rate limit cooldown`() async throws {
+-        ClaudeCLIRateLimitGate.resetForTesting()
+-        defer { ClaudeCLIRateLimitGate.resetForTesting() }
+-        ClaudeCLIRateLimitGate.recordRateLimit()
++        ClaudeCLIRateLimitGate.resetForTesting(environment: [:])
++        defer { ClaudeCLIRateLimitGate.resetForTesting(environment: [:]) }
++        ClaudeCLIRateLimitGate.recordRateLimit(environment: [:])
+ 
+         let attempts = AttemptRecorder()
+         let fetcher = ClaudeUsageFetcher(
+@@ -330,7 +330,7 @@ struct ClaudeCLITimeoutRetryTests {
+         #expect(snapshot.primary.usedPercent == 11)
+         #expect(snapshot.secondary?.usedPercent == 17)
+         #expect(snapshot.accountEmail == "manual-cli@example.com")
+-        #expect(ClaudeCLIRateLimitGate.currentBlockedUntil() == nil)
++        #expect(ClaudeCLIRateLimitGate.currentBlockedUntil(environment: [:]) == nil)
+     }
+ 
+     private func withNoOAuthCredentials<T>(operation: () async throws -> T) async rethrows -> T {

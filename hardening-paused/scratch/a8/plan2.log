@@ -1,0 +1,11 @@
+BEFORE
+codex 1 acct, claude 1 acct, 60 days: saves=24 rewritten=8 MB  cpu=0.61 s  main-actor=0.001 s  -> per day 193 MB, 15 s cpu
+codex 1 acct, claude 1 acct, 365 days: saves=24 rewritten=49 MB  cpu=3.72 s  main-actor=0.005 s  -> per day 1177 MB, 89 s cpu
+codex 5 acct, claude 3 acct, 60 days: saves=24 rewritten=30 MB  cpu=2.27 s  main-actor=0.001 s  -> per day 728 MB, 55 s cpu
+codex 5 acct, claude 3 acct, 365 days: saves=24 rewritten=184 MB  cpu=14.00 s  main-actor=0.006 s  -> per day 4428 MB, 336 s cpu
+AFTER
+codex 1 acct, claude 1 acct, 60 days: saves=2 rewritten=1 MB  cpu=0.05 s  main-actor=0.001 s  -> per day 24 MB, 1 s cpu
+codex 1 acct, claude 1 acct, 365 days: saves=2 rewritten=6 MB  cpu=0.29 s  main-actor=0.006 s  -> per day 149 MB, 7 s cpu
+codex 5 acct, claude 3 acct, 60 days: saves=2 rewritten=3 MB  cpu=0.18 s  main-actor=0.001 s  -> per day 86 MB, 4 s cpu
+codex 5 acct, claude 3 acct, 365 days: saves=2 rewritten=21 MB  cpu=1.15 s  main-actor=0.006 s  -> per day 523 MB, 28 s cpu
+equivalence: 200 random runs x 400 refreshes, mismatches=0, saves old=79875 new=24713

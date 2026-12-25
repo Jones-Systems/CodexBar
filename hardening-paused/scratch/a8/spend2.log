@@ -1,0 +1,10 @@
+1 codex + 1 claude, no projects      best=3.4 ms mean=4.0 ms cost=300.0 tokens=2400000 projects=0 activity=365 hash=5146451926973694870
+1 codex + 1 claude, 20 proj x 40 day best=3.8 ms mean=4.1 ms cost=300.0 tokens=2400000 projects=40 activity=365 hash=13664398582283760712
+5 codex + 1 claude, 20 proj x 40 day best=7.9 ms mean=8.5 ms cost=900.0 tokens=7200000 projects=120 activity=365 hash=12266589592845548388
+claude, 20 proj x 40 day claude snapshotRevision=3.4 ms 640
+ORIGINAL
+1 codex + 1 claude, no projects      best=13.6 ms mean=14.6 ms cost=300.0 tokens=2400000 projects=0 activity=365 hash=5146451926973694870
+1 codex + 1 claude, 20 proj x 40 day best=18.9 ms mean=19.9 ms cost=300.0 tokens=2400000 projects=40 activity=365 hash=13664398582283760712
+5 codex + 1 claude, 20 proj x 40 day best=56.8 ms mean=59.7 ms cost=900.0 tokens=7200000 projects=120 activity=365 hash=12266589592845548388
+claude, 20 proj x 40 day claude snapshotRevision=3.3 ms 640
+done

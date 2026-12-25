@@ -1,0 +1,39 @@
+diff --git a/Sources/CodexBarCore/Providers/Codex/CodexProviderDescriptor.swift b/Sources/CodexBarCore/Providers/Codex/CodexProviderDescriptor.swift
+index 7c77c138f..d72578eda 100644
+--- a/Sources/CodexBarCore/Providers/Codex/CodexProviderDescriptor.swift
++++ b/Sources/CodexBarCore/Providers/Codex/CodexProviderDescriptor.swift
+@@ -484,6 +484,8 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
+             usage: usage,
+             credentials: credentials,
+             context: context)
++        // Launching the CLI for every account on every refresh cannot find a limit that personal plans do not have.
++        guard !CodexSpendControlsMonthlyUsageGate.isPersonalPlan(usage.planType) else { return spendControlsResult }
+         return try await Self.replacingWithCLIMonthlyLimitIfAvailable(spendControlsResult, context: context)
+     }
+ 
+diff --git a/Sources/CodexBarCore/Providers/Codex/CodexSpendControlsMonthlyUsage.swift b/Sources/CodexBarCore/Providers/Codex/CodexSpendControlsMonthlyUsage.swift
+index af3ff4153..45589e6e2 100644
+--- a/Sources/CodexBarCore/Providers/Codex/CodexSpendControlsMonthlyUsage.swift
++++ b/Sources/CodexBarCore/Providers/Codex/CodexSpendControlsMonthlyUsage.swift
+@@ -142,11 +142,18 @@ enum CodexSpendControlsMonthlyUsageGate {
+               response.spendControlPresent
+         else { return false }
+ 
+-        return switch response.planType {
++        return !self.isPersonalPlan(response.planType)
++    }
++
++    /// Personal plans have no monthly credit limit. A missing or unknown plan may have one.
++    static func isPersonalPlan(_ planType: CodexUsageResponse.PlanType?) -> Bool {
++        switch planType {
+         case .guest, .free, .go, .plus, .pro:
+-            false
+-        case .team, .business, .education, .quorum, .k12, .enterprise, .edu, .freeWorkspace, .unknown, nil:
+             true
++        case let .unknown(name):
++            ["prolite", "pro_lite", "pro-lite"].contains(name.lowercased())
++        case .team, .business, .education, .quorum, .k12, .enterprise, .edu, .freeWorkspace, nil:
++            false
+         }
+     }
+ }

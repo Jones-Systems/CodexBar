@@ -1,0 +1,110 @@
+diff --git a/Sources/CodexBar/CodexbarApp.swift b/Sources/CodexBar/CodexbarApp.swift
+index 4a5ef62be..1b9777211 100644
+--- a/Sources/CodexBar/CodexbarApp.swift
++++ b/Sources/CodexBar/CodexbarApp.swift
+@@ -83,7 +83,8 @@ struct CodexBarApp: App {
+         // JONES(managed-home-retention): configured profile homes are never removed by managed-account cleanup.
+         let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator(service: ManagedCodexAccountService(
+             protectedHomePaths: {
+-                JonesManagedCodexHomeRetention.discoveredProtectedHomePaths() + settings.codexProfileHomePaths
++                JonesManagedCodexHomeRetention.discoveredProtectedHomePaths()
++                    .map { $0 + settings.codexProfileHomePaths }
+             }))
+         managedCodexAccountCoordinator.onManagedAccountsDidChange = {
+             _ = settings.refreshCodexAccountReconciliationAfterManagedAccountsDidChange()
+diff --git a/Sources/CodexBar/Jones/JonesManagedCodexHomeRetention.swift b/Sources/CodexBar/Jones/JonesManagedCodexHomeRetention.swift
+index 0e5b62870..ab702cf0e 100644
+--- a/Sources/CodexBar/Jones/JonesManagedCodexHomeRetention.swift
++++ b/Sources/CodexBar/Jones/JonesManagedCodexHomeRetention.swift
+@@ -8,14 +8,16 @@ import Foundation
+ /// symlink-resolved paths and retains any home that overlaps another reference.
+ @MainActor
+ struct JonesManagedCodexHomeRetention {
+-    let protectedHomePaths: @MainActor () -> [String]
++    /// `nil` when a reference source exists but cannot be read, so no home is provably unreferenced.
++    let protectedHomePaths: @MainActor () -> [String]?
+ 
+-    init(protectedHomePaths: @escaping @MainActor () -> [String] = Self.discoveredProtectedHomePaths) {
++    init(protectedHomePaths: @escaping @MainActor () -> [String]? = { Self.discoveredProtectedHomePaths() }) {
+         self.protectedHomePaths = protectedHomePaths
+     }
+ 
+     func retains(_ home: URL, remainingAccounts: [ManagedCodexAccount]) -> Bool {
+-        let references = remainingAccounts.map(\.managedHomePath) + self.protectedHomePaths()
++        guard let protectedHomePaths = self.protectedHomePaths() else { return true }
++        let references = remainingAccounts.map(\.managedHomePath) + protectedHomePaths
+         return references.contains {
+             JonesCodexFleetPromotionAdmission.overlaps(home, URL(fileURLWithPath: $0, isDirectory: true))
+         }
+@@ -23,8 +25,16 @@ struct JonesManagedCodexHomeRetention {
+ 
+     /// Discovery consults only fleet and Jones Code metadata; both are disabled under tests. System homes are
+     /// path-only and are named only where the existing Codex credential-file boundary permits that home.
+-    static func discoveredProtectedHomePaths() -> [String] {
+-        var paths = JonesCodexFleetPromotionAdmission.discoverHomePaths() ?? []
++    static func discoveredProtectedHomePaths(
++        fleet: CodexFleetProfileDiscovery.Result = TestProcessSafety.isRunningUnderTests()
++            ? .missing : CodexFleetProfileDiscovery.discover()) -> [String]?
++    {
++        var paths: [String]
++        switch fleet {
++        case let .available(homes): paths = homes
++        case .missing: paths = []
++        case .unavailable: return nil
++        }
+         paths += JonesCodeProviderDiscovery.discover().codexHomePaths
+         return paths + self.systemHomePaths(environments: [ProcessInfo.processInfo.environment, [:]])
+     }
+diff --git a/Sources/CodexBar/ManagedCodexAccountService.swift b/Sources/CodexBar/ManagedCodexAccountService.swift
+index a04cafe5a..ca5406ad3 100644
+--- a/Sources/CodexBar/ManagedCodexAccountService.swift
++++ b/Sources/CodexBar/ManagedCodexAccountService.swift
+@@ -217,8 +217,9 @@ final class ManagedCodexAccountService {
+         workspaceResolver: any ManagedCodexWorkspaceResolving = DefaultManagedCodexWorkspaceResolver(),
+         workspaceSelector: any ManagedCodexWorkspaceSelecting = CodexWorkspaceAlertSelector(),
+         fileManager: FileManager = .default,
+-        protectedHomePaths: @escaping @MainActor () -> [String] =
+-            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths)
++        protectedHomePaths: @escaping @MainActor () -> [String]? = {
++            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths()
++        })
+     {
+         self.store = store
+         self.homeFactory = homeFactory
+@@ -232,8 +233,9 @@ final class ManagedCodexAccountService {
+ 
+     convenience init(
+         fileManager: FileManager = .default,
+-        protectedHomePaths: @escaping @MainActor () -> [String] =
+-            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths)
++        protectedHomePaths: @escaping @MainActor () -> [String]? = {
++            JonesManagedCodexHomeRetention.discoveredProtectedHomePaths()
++        })
+     {
+         self.init(
+             store: FileManagedCodexAccountStore(fileManager: fileManager),
+diff --git a/Tests/CodexBarTests/Jones/JonesManagedCodexHomeRetentionTests.swift b/Tests/CodexBarTests/Jones/JonesManagedCodexHomeRetentionTests.swift
+index 639a784bd..a34ee24fc 100644
+--- a/Tests/CodexBarTests/Jones/JonesManagedCodexHomeRetentionTests.swift
++++ b/Tests/CodexBarTests/Jones/JonesManagedCodexHomeRetentionTests.swift
+@@ -77,6 +77,20 @@ struct JonesManagedCodexHomeRetentionTests {
+         #expect(FileManager.default.fileExists(atPath: ownHome.path) == false)
+     }
+ 
++    @Test
++    func `an unreadable fleet binding retains every home while a missing one does not`() {
++        let home = CodexCredentialFixtures.root.appendingPathComponent("managed/own", isDirectory: true)
++        let retains = { (fleet: CodexFleetProfileDiscovery.Result) in
++            JonesManagedCodexHomeRetention(protectedHomePaths: {
++                JonesManagedCodexHomeRetention.discoveredProtectedHomePaths(fleet: fleet)
++            }).retains(home, remainingAccounts: [])
++        }
++
++        #expect(retains(.unavailable("Fleet binding is invalid")))
++        #expect(retains(.available([home.path])))
++        #expect(retains(.missing) == false)
++    }
++
+     @Test
+     func `System home discovery names only homes inside the credential boundary`() {
+         let root = CodexCredentialFixtures.root
