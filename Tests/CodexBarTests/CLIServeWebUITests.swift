@@ -1,5 +1,6 @@
 import Commander
 import Foundation
+import JavaScriptCore
 import Testing
 @testable import CodexBarCLI
 
@@ -70,6 +71,53 @@ struct CLIServeWebUITests {
         #expect(html.contains("state.costHistories[provider.id]"))
         #expect(html.contains("fetch(\"/cost\""))
         #expect(html.contains("provider.cost?.incomplete === true"))
+    }
+
+    @Test
+    func `daily spend chart does not show an unknown cost as zero dollars`() throws {
+        let context = try #require(JSContext())
+        context.evaluateScript("""
+        function element(tag) {
+          return {
+            tag, children: [], classList: { add() {} }, setAttribute() {},
+            append(...items) { this.children.push(...items); }
+          };
+        }
+        const document = { createElement: element, createElementNS: (_, tag) => element(tag) };
+        const state = { costHistories: {} };
+        const daily = [
+          { date: "2026-07-01", totalCost: 2 }, { date: "2026-07-02" }, { date: "2026-07-03", totalCost: 0 }
+        ];
+        const fetch = () => Promise.resolve({
+          ok: true, json: () => Promise.resolve([{ provider: "codex", daily }])
+        });
+        """)
+        for name in ["function finiteNumber", "function dollars", "function node", "function renderCostChart"] {
+            try context.evaluateScript(self.pageFunction(name))
+        }
+        try context.evaluateScript(self.pageFunction("async function refreshCostHistory") + "refreshCostHistory({});")
+        let texts = context.evaluateScript("""
+        const [chart, caption] = renderCostChart(state.costHistories.codex).children;
+        [...chart.children.map(bar => bar.children[0]), ...caption.children].map(item => item.textContent);
+        """)?.toArray() as? [String]
+        let two = context.evaluateScript("dollars(2)")?.toString() ?? ""
+        let zero = context.evaluateScript("dollars(0)")?.toString() ?? ""
+
+        #expect(context.exception == nil)
+        #expect(texts == [
+            "2026-07-01 · \(two)",
+            "2026-07-02 · unknown",
+            "2026-07-03 · \(zero)",
+            "Daily spend · 3d · 1d unknown",
+            "peak \(two)",
+        ])
+    }
+
+    private func pageFunction(_ start: String) throws -> String {
+        let html = self.html
+        let from = try #require(html.range(of: "\n    \(start)("))
+        let to = try #require(html.range(of: "\n    }\n", range: from.upperBound..<html.endIndex))
+        return String(html[from.lowerBound..<to.upperBound])
     }
 
     @Test
