@@ -293,6 +293,8 @@ struct PlanUtilizationHistoryStore: Sendable {
             guard let data = try? Data(contentsOf: fileURL),
                   let decoded = try? decoder.decode(ProviderHistoryDocument.self, from: data)
             else {
+                // The next save deletes or replaces the file of a provider missing from the loaded result.
+                _ = try? UnreadableSavedFile.moveAside(fileURL)
                 continue
             }
 
