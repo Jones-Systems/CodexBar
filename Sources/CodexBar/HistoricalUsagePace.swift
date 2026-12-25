@@ -418,10 +418,8 @@ actor HistoricalUsageHistoryStore {
             WeekKey(resetsAt: $0.resetsAt, windowMinutes: $0.windowMinutes)
         }
 
-        var weeks: [HistoricalWeekProfile] = []
         var estimates: [(week: HistoricalWeekProfile, interval: Range<Date>, hasLiveReadings: Bool)] = []
-        var countedUsage: [(minutes: Int, observed: Range<Date>)] = []
-        weeks.reserveCapacity(grouped.count)
+        var counted: [(week: HistoricalWeekProfile, observed: Range<Date>)] = []
 
         for (key, samples) in grouped {
             let duration = TimeInterval(key.windowMinutes) * 60
@@ -449,8 +447,7 @@ actor HistoricalUsageHistoryStore {
                 let hasLiveReadings = samples.contains { $0.source == .live }
                 estimates.append((week, windowStart..<key.resetsAt, hasLiveReadings))
             } else {
-                countedUsage.append((key.windowMinutes, windowStart..<max(windowStart, coverage.usageEnd)))
-                weeks.append(week)
+                counted.append((week, windowStart..<max(windowStart, coverage.usageEnd)))
             }
         }
 
@@ -461,19 +458,31 @@ actor HistoricalUsageHistoryStore {
             return $0.week.resetsAt < $1.week.resetsAt
         }
         for (week, interval, _) in estimates {
-            // Neighboring weeks can overlap by the rounding of their reset dates.
-            let isCounted = countedUsage.contains {
-                let shared = $0.observed.clamped(to: interval)
-                return $0.minutes == week.windowMinutes
-                    && shared.upperBound.timeIntervalSince(shared.lowerBound) > Self.resetBucketSeconds
+            let isCounted = counted.contains { other in
+                guard other.week.windowMinutes == week.windowMinutes else { return false }
+                let shared = other.observed.clamped(to: interval)
+                return Self.holdsUsage(of: week, during: shared) || Self.holdsUsage(of: other.week, during: shared)
             }
-            if isCounted { continue }
-            countedUsage.append((week.windowMinutes, interval))
-            weeks.append(week)
+            if !isCounted { counted.append((week, interval)) }
         }
+        var weeks = counted.map(\.week)
         weeks.sort { $0.resetsAt < $1.resetsAt }
         if weeks.isEmpty { return nil }
         return CodexHistoricalDataset(weeks: weeks)
+    }
+
+    /// Whether a period holds more than a trace of the week's usage. Weeks may share idle days, or the few minutes by
+    /// which their reset dates are rounded, without counting any usage twice.
+    private static func holdsUsage(of week: HistoricalWeekProfile, during period: Range<Date>) -> Bool {
+        let duration = TimeInterval(week.windowMinutes) * 60
+        let windowStart = week.resetsAt.addingTimeInterval(-duration)
+        func usage(at date: Date) -> Double {
+            CodexHistoricalPaceEvaluator.interpolate(
+                curve: week.curve,
+                at: self.clamp(date.timeIntervalSince(windowStart) / duration, lower: 0, upper: 1))
+        }
+        let shared = usage(at: period.upperBound) - usage(at: period.lowerBound)
+        return shared > 0.01 * (week.curve.last ?? 0)
     }
 
     private nonisolated static func isCodexSecondaryRecord(_ record: HistoricalUsageRecord) -> Bool {
@@ -488,8 +497,10 @@ actor HistoricalUsageHistoryStore {
     {
         guard gridPointCount >= 2 else { return nil }
 
-        // The forecast extrapolates from the first 100%, so leave out one that a later reading corrected.
-        let lastBelow = samples.filter { $0.usedPercent < 100 }.map(\.sampledAt).max() ?? .distantPast
+        // The forecast extrapolates from the first 100%, so leave out one that a later live reading corrected.
+        // An estimate cannot correct a reading.
+        let lastBelow = samples.filter { $0.source == .live && $0.usedPercent < 100 }.map(\.sampledAt).max()
+            ?? .distantPast
         let confirmed = samples.filter { $0.usedPercent < 100 || $0.sampledAt >= lastBelow }
         var points = confirmed.map { sample -> (u: Double, value: Double) in
             let offset = sample.sampledAt.timeIntervalSince(windowStart)
@@ -984,7 +995,7 @@ enum CodexHistoricalPaceEvaluator {
         return nil
     }
 
-    private static func interpolate(curve: [Double], at u: Double) -> Double {
+    fileprivate static func interpolate(curve: [Double], at u: Double) -> Double {
         guard !curve.isEmpty else { return 0 }
         if curve.count == 1 { return curve[0] }
 

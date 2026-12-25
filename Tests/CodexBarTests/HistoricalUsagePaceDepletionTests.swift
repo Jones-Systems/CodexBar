@@ -128,10 +128,12 @@ extension HistoricalUsagePaceTests {
             referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: scheduledReset),
             now: firstImport,
             accountKey: nil)
-        await Self.recordWeek(
-            into: store,
-            resetsAt: scheduledReset,
-            samples: (0...5).map { (u: 6.5 / 7 * Double($0) / 5, used: Double($0) * 20) })
+        let depletedAt = 6.5 / 7
+        let samples: [(u: Double, used: Double)] = (0...5).map { step in
+            let progress = Double(step) / 5
+            return (u: depletedAt * progress, used: 100 * progress)
+        }
+        await Self.recordWeek(into: store, resetsAt: scheduledReset, samples: samples)
 
         // The second import follows a schedule that starts half a day earlier.
         let earlyReset = scheduledReset.addingTimeInterval(-day / 2)
@@ -145,25 +147,89 @@ extension HistoricalUsagePaceTests {
     }
 
     @Test
+    func `estimated weeks that share only an idle day both count`() async throws {
+        let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
+        let day: TimeInterval = 86400
+        let weekStart = Date(timeIntervalSince1970: 1_770_000_000)
+
+        // The first import estimates days -7 to 0.
+        let firstImport = weekStart.addingTimeInterval(2 * day)
+        _ = await store.backfillCodexWeeklyFromUsageBreakdown(
+            Self.syntheticBreakdown(
+                endingAt: firstImport,
+                days: 10,
+                dailyCredits: 10,
+                overridesByDayOffset: [2: 0, 3: 0]),
+            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: weekStart.addingTimeInterval(7 * day)),
+            now: firstImport,
+            accountKey: nil)
+
+        // The second import follows a reset on day 6 and estimates days -1 to 6.
+        let earlyReset = weekStart.addingTimeInterval(6 * day)
+        let nextReset = earlyReset.addingTimeInterval(7 * day)
+        let secondImport = earlyReset.addingTimeInterval(2 * day)
+        _ = await store.backfillCodexWeeklyFromUsageBreakdown(
+            Self.syntheticBreakdown(
+                endingAt: secondImport,
+                days: 12,
+                dailyCredits: 10,
+                overridesByDayOffset: [8: 0, 9: 0]),
+            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: nextReset),
+            now: secondImport,
+            accountKey: nil)
+
+        let samples: [(u: Double, used: Double)] = (0...6).map { step in
+            let progress = Double(step) / 6
+            return (u: progress, used: 60 * progress)
+        }
+        await Self.recordWeek(into: store, resetsAt: nextReset, samples: samples)
+        let dataset = try #require(await store.loadCodexDataset(accountKey: nil))
+        #expect(dataset.weeks.map(\.resetsAt) == [weekStart, earlyReset, nextReset])
+    }
+
+    @Test
+    func `an estimate does not correct a live depletion reading`() async throws {
+        let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
+        let day: TimeInterval = 86400
+        let reset = Date(timeIntervalSince1970: 1_770_000_000)
+        let samples: [(u: Double, used: Double)] = [(5.0 / 7, 100), (5.5 / 7, 100)]
+        await Self.recordWeek(into: store, resetsAt: reset, samples: samples)
+
+        // The same rate of use puts the estimate for the whole week at about 90%.
+        let now = reset.addingTimeInterval(3.5 * day)
+        let dataset = try #require(await store.backfillCodexWeeklyFromUsageBreakdown(
+            Self.syntheticBreakdown(endingAt: now, days: 18, dailyCredits: 10),
+            referenceWindow: Self.paceWindow(45, minutes: 10080, resetsAt: reset.addingTimeInterval(7 * day)),
+            now: now,
+            accountKey: nil))
+        let week = try #require(dataset.weeks.first { $0.resetsAt == reset })
+        // Day 5 is grid point 120.
+        #expect(week.curve[119] < 100)
+        #expect(week.curve[121] == 100)
+    }
+
+    @Test
     func `a corrected depletion reading does not predict running out`() async throws {
         let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
         let duration: TimeInterval = 7 * 24 * 60 * 60
         let currentReset = Date(timeIntervalSince1970: 1_770_000_000)
         let depletedAt = 48.0 / 168
+        let correctedAt = depletedAt + 180 / duration
+        let samples: [(u: Double, used: Double)] = [
+            (0, 0),
+            (0.1, 40),
+            (0.2, 80),
+            (0.28, 99.9),
+            (depletedAt, 100),
+            (correctedAt, 99.9),
+            (0.6, 99.9),
+            (0.93, 99.9),
+        ]
         for weeksBack in (1...5).reversed() {
             await Self.recordWeek(
                 into: store,
                 resetsAt: currentReset.addingTimeInterval(-duration * Double(weeksBack)),
-                samples: [
-                    (0, 0),
-                    (0.1, 40),
-                    (0.2, 80),
-                    (0.28, 99.9),
-                    (depletedAt, 100),
-                    (depletedAt + 180 / duration, 99.9),
-                    (0.6, 99.9),
-                    (6.5 / 7, 99.9),
-                ])
+                samples: samples)
         }
 
         let dataset = try #require(await store.loadCodexDataset(accountKey: nil))
@@ -181,10 +247,17 @@ extension HistoricalUsagePaceTests {
         let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
         // The reset is stored a minute early, so a reading 30 seconds before it falls after the stored time.
         let reset = Date(timeIntervalSince1970: 1_770_000_000 + 60)
-        await Self.recordWeek(
-            into: store,
-            resetsAt: reset,
-            samples: [(0, 0), (0.1, 20), (0.2, 40), (0.3, 60), (0.4, 80), (0.5, 100), (1 - 30.0 / 604800, 100)])
+        let confirmedAt = 1 - 30.0 / 604800
+        let samples: [(u: Double, used: Double)] = [
+            (0, 0),
+            (0.1, 20),
+            (0.2, 40),
+            (0.3, 60),
+            (0.4, 80),
+            (0.5, 100),
+            (confirmedAt, 100),
+        ]
+        await Self.recordWeek(into: store, resetsAt: reset, samples: samples)
         #expect(await store.loadCodexDataset(accountKey: nil)?.weeks.count == 1)
     }
 
