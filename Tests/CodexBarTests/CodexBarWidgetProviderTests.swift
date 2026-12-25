@@ -468,6 +468,24 @@ struct CodexBarWidgetProviderTests {
 
 extension CodexBarWidgetProviderTests {
     @Test
+    func `widget token titles disclose their age once the figures are from an earlier day`() {
+        let lateYesterday = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-60)
+        let token = WidgetSnapshot.TokenUsageSummary(
+            sessionCostUSD: 1.25,
+            sessionTokens: 4200,
+            last30DaysCostUSD: 12.50,
+            last30DaysTokens: 42000,
+            updatedAt: lateYesterday)
+
+        let title = WidgetFormat.tokenRowTitle(
+            token.sessionLabel,
+            summary: token,
+            entryUpdatedAt: lateYesterday)
+
+        #expect(title.hasPrefix("Today · "))
+    }
+
+    @Test
     func `widget token titles disclose stale age for today and history rows`() {
         let entryUpdatedAt = Date()
         let staleToken = WidgetSnapshot.TokenUsageSummary(
