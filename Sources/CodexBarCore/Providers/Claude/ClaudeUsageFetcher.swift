@@ -1223,10 +1223,10 @@ extension ClaudeUsageFetcher {
 
     /// The 5-hour session (`primary`) window for a Claude web usage payload.
     ///
-    /// When `five_hour` is null the web fetcher reports a synthesized 0% session (an account with no live
-    /// session window). Flag that placeholder so lane classifiers — e.g. the combined Session + Weekly
+    /// When `five_hour` is null or has no readable percentage, the web fetcher reports a synthesized 0%
+    /// session. Flag that placeholder so lane classifiers — e.g. the combined Session + Weekly
     /// menu-bar metric — surface the weekly lane instead of a phantom 5h session. The flag keys off the
-    /// reported presence of the session object, so a real session that is merely idle (0% used, possibly
+    /// reported percentage, so a real session that is merely idle (0% used, possibly
     /// with no reset) stays unflagged and keeps rendering.
     static func webPrimaryWindow(from webData: ClaudeWebAPIFetcher.WebUsageData) -> RateWindow {
         RateWindow(
