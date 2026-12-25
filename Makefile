@@ -34,7 +34,7 @@ test:
 	./Scripts/test.sh
 
 test-tty:
-	CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS=1 python3 Scripts/build_jobs.py -- swift test --filter TTYIntegrationTests
+	./Scripts/test.sh --command swift test --filter TTYIntegrationTests
 
 test-live:
 	LIVE_TEST=1 CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS=1 python3 Scripts/build_jobs.py -- swift test --filter LiveAccountTests
