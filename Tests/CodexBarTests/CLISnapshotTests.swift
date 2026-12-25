@@ -174,6 +174,27 @@ struct CLISnapshotTests {
         #expect(!output.contains("Weekly:"))
     }
 
+    /// Claude leaves the session limit out for some accounts. The window that stands in for it reads 0% used.
+    @Test
+    func `text leaves out a session limit that Claude did not report`() {
+        let snap = UsageSnapshot(
+            primary: .init(
+                usedPercent: 0,
+                windowMinutes: 300,
+                resetsAt: nil,
+                resetDescription: nil,
+                isSyntheticPlaceholder: true),
+            secondary: .init(usedPercent: 96, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+            tertiary: nil,
+            updatedAt: Date(timeIntervalSince1970: 0))
+        let context = RenderContext(header: "Claude (web)", status: nil, useColor: false, resetStyle: .absolute)
+
+        let output = CLIRenderer.renderText(provider: .claude, snapshot: snap, credits: nil, context: context)
+
+        #expect(!output.contains("Session:"))
+        #expect(output.contains("Weekly: 4% left"))
+    }
+
     @Test
     func `renders Claude Max multiplier without uppercasing x`() {
         let identity = ProviderIdentitySnapshot(
