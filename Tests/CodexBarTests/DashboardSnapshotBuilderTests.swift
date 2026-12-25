@@ -378,6 +378,44 @@ struct DashboardSnapshotBuilderTests {
         #expect(domainlessIdentity["accountEmail"] as? String == "redacted")
     }
 
+    /// Codex sends no balance for an account with a monthly credit limit. The menu shows what is left of the limit.
+    @Test
+    func `dashboard shows what is left of a monthly credit limit`() throws {
+        let updatedAt = Date(timeIntervalSince1970: 0)
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [ProviderPayload(
+                provider: .codex,
+                account: nil,
+                version: nil,
+                source: "oauth",
+                status: nil,
+                usage: nil,
+                credits: CreditsSnapshot(
+                    remaining: 0,
+                    events: [],
+                    updatedAt: updatedAt,
+                    codexCreditLimit: CodexCreditLimitSnapshot(
+                        used: 400,
+                        limit: 1000,
+                        remainingPercent: 60,
+                        resetsAt: nil,
+                        updatedAt: updatedAt)),
+                openaiDashboard: nil,
+                error: nil)],
+            costPayloads: [],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .codex, enabled: true)]),
+            identityMode: .none,
+            generatedAt: updatedAt,
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let credits = try #require(provider["credits"] as? [String: Any])
+
+        #expect(credits["remaining"] as? Double == 600)
+    }
+
     @Test
     func `claude swap account keeps email when usage fetch fails`() throws {
         let snapshot = self.claudeSwapSnapshot(
