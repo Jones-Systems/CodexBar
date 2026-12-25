@@ -455,9 +455,7 @@ enum DashboardSnapshotBuilder {
     }
 
     private static func todayCostUSD(_ cost: CostPayload, referenceDate: Date) -> Double? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        let components = calendar.dateComponents([.year, .month, .day], from: referenceDate)
+        let components = cost.bucketCalendar.dateComponents([.year, .month, .day], from: referenceDate)
         guard let year = components.year, let month = components.month, let day = components.day else { return nil }
         let dayKey = String(format: "%04d-%02d-%02d", year, month, day)
         return cost.daily.first { String($0.date.prefix(10)) == dayKey }?.costUSD
