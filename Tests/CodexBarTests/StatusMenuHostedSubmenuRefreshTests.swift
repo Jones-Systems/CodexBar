@@ -489,7 +489,7 @@ struct StatusMenuHostedSubmenuRefreshTests {
 
     private static func makeSettings() -> SettingsStore {
         let suite = "StatusMenuHostedSubmenuRefreshTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         return SettingsStore(
             userDefaults: defaults,

@@ -405,7 +405,7 @@ struct CodexDashboardWorkedExampleParityTests {
     }
 
     private func makeAppStore(suite: String) -> UsageStore {
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

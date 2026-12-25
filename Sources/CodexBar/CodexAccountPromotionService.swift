@@ -196,6 +196,8 @@ final class CodexSharedAuthWriter {
 
 @MainActor
 final class CodexAccountPromotionService {
+    private static let maximumPreparationAttempts = 3
+
     let sharedAuthWriter: CodexSharedAuthWriter
     private let store: any ManagedCodexAccountStoring
     private let homeFactory: any ManagedCodexHomeProducing
@@ -281,8 +283,7 @@ final class CodexAccountPromotionService {
             baseEnvironment: self.baseEnvironment,
             fileManager: self.fileManager,
             fleetAdmission: self.fleetAdmission)
-        let context = try await contextBuilder.build(target: target)
-        try Task.checkCancellation()
+        let context = try await self.preparedContext(target: target, contextBuilder: contextBuilder)
 
         // Fleet selection must validate and copy the canonical bytes even for the same identity.
         if case .managedAccount = target, let resultingActiveSource = self.convergedActiveSource(for: context) {
@@ -342,6 +343,42 @@ final class CodexAccountPromotionService {
             displacedLiveDisposition: executionResult.displacedLiveDisposition,
             didMutateLiveAuth: true,
             resultingActiveSource: .liveSystem)
+    }
+
+    /// Workspace lookups suspend preparation, and Codex can save refreshed tokens meanwhile. Installing or preserving
+    /// the bytes read before that would bring back a used refresh token, so prepare again from the current files.
+    private func preparedContext(
+        target: JonesCodexSystemPromotionTarget,
+        contextBuilder: PreparedPromotionContextBuilder) async throws -> PreparedPromotionContext
+    {
+        for _ in 0..<Self.maximumPreparationAttempts {
+            let context = try await contextBuilder.build(target: target)
+            try Task.checkCancellation()
+            if self.savedLoginsAreCurrent(in: context) { return context }
+        }
+        throw CodexAccountPromotionError.liveAuthSwapFailed
+    }
+
+    /// Fleet sources are compared by `promote`, which rejects a rotated one instead of reading it again.
+    private func savedLoginsAreCurrent(in context: PreparedPromotionContext) -> Bool {
+        do {
+            if case let .readable(target)? = context.target.managedAccount?.homeState,
+               try self.authMaterialReader.readAuthData(homeURL: target.homeURL) != target.rawData
+            {
+                return false
+            }
+            switch context.live.homeState {
+            case let .readable(live), let .apiKeyOnly(live):
+                return try self.authMaterialReader.readAuthData(homeURL: live.homeURL) == live.rawData
+            case let .missing(homeURL):
+                return try self.authMaterialReader.readAuthData(homeURL: homeURL) == nil
+            case .unreadable:
+                // The preservation planner already refuses to replace an unreadable live login.
+                return true
+            }
+        } catch {
+            return false
+        }
     }
 
     nonisolated static func authFileURL(for homeURL: URL) -> URL {

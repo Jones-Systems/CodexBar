@@ -86,7 +86,7 @@ struct ClaudeProviderImplementationTests {
         showOptionalUsage: Bool) throws -> ProviderMenuUsageContext
     {
         let suite = "ClaudeProviderImplementationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

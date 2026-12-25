@@ -198,9 +198,10 @@ public enum UsageFormatter {
             return self.localized("Updated %@h ago", String(wholeHours))
             #endif
         } else {
+            // Without the date, a figure from days ago reads as today's.
             return self.localized(
                 "Updated absolute %@",
-                date.formatted(.dateTime.hour().minute().locale(self.currentLocale())))
+                date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(self.currentLocale())))
         }
     }
 

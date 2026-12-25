@@ -8,8 +8,11 @@ struct UsageStoreAccountQuotaWarningTests {
     @MainActor
     private final class NotifierSpy: SessionQuotaNotifying {
         private(set) var quotaWarnings: [QuotaWarningEvent] = []
+        private(set) var transitions: [SessionQuotaTransition] = []
 
-        func post(transition _: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {}
+        func post(transition: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {
+            self.transitions.append(transition)
+        }
 
         func postQuotaWarning(
             event: QuotaWarningEvent,
@@ -116,6 +119,52 @@ struct UsageStoreAccountQuotaWarningTests {
 
         #expect(notifier.quotaWarnings.map(\.accountDisplayName) == ["First", "Second"])
         #expect(notifier.quotaWarnings.allSatisfy { $0.threshold == 50 })
+    }
+
+    @Test(arguments: [false, true])
+    func `switching token accounts does not report a session used up or restored`(
+        usesSelectedOutcome: Bool) async throws
+    {
+        let settings = self.makeSettingsStore(
+            suiteName: "UsageStoreAccountQuotaWarningTests-session-switch-\(usesSelectedOutcome)")
+        defer { settings.configFileWatcher?.stop() }
+        settings.multiAccountMenuLayout = .segmented
+        settings.refreshFrequency = .manual
+        settings.statusChecksEnabled = false
+        settings.sessionQuotaNotificationsEnabled = true
+        settings.quotaWarningNotificationsEnabled = false
+        settings.predictivePaceWarningNotificationsEnabled = false
+        settings.addTokenAccount(provider: .claude, label: "First", token: "fixture")
+        settings.addTokenAccount(provider: .claude, label: "Second", token: "fixture")
+
+        let notifier = NotifierSpy()
+        let store = try self.makeStore(settings: settings, notifier: notifier)
+        let sequence: [(accountIndex: Int, usedPercent: Double, expected: [SessionQuotaTransition])] = [
+            (0, 100, [.depleted]),
+            (1, 40, [.depleted]),
+            (0, 100, [.depleted]),
+            (0, 10, [.depleted, .restored]),
+            (1, 40, [.depleted, .restored]),
+            (1, 100, [.depleted, .restored, .depleted]),
+        ]
+
+        for (step, observation) in sequence.enumerated() {
+            settings.setActiveTokenAccountIndex(observation.accountIndex, for: .claude)
+            let outcome = Self.outcome(
+                usedPercent: observation.usedPercent,
+                updatedAt: Date(timeIntervalSince1970: 1_780_000_000 + Double(step)))
+            if usesSelectedOutcome {
+                await store.applySelectedOutcome(
+                    outcome,
+                    provider: .claude,
+                    account: settings.selectedTokenAccount(for: .claude),
+                    fallbackSnapshot: nil)
+            } else {
+                store._test_providerFetchOutcomeOverride = { _ in outcome }
+                await store.refreshProvider(.claude, allowDisabled: true)
+            }
+            #expect(notifier.transitions == observation.expected, "step \(step)")
+        }
     }
 
     private func makeSettingsStore(suiteName: String) -> SettingsStore {

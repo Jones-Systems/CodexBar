@@ -552,7 +552,7 @@ extension UsageStore {
             if activeAccountMismatch, successfulOAuthCredentialOwner == .claudeCLI {
                 await Self.quarantineClaudeCredentialsFileForOAuth(environment: input.environment)
             }
-            await Self.invalidateClaudeOAuthCache(environment: input.environment)
+            await Self.invalidateClaudeOAuthCache(usedFor: input.outcome, environment: input.environment)
             guard self.isCurrentProviderRefreshGeneration(input.provider, generation: input.generation) else {
                 return ClaudeRefreshReconciliation(
                     disposition: .discard,
@@ -682,12 +682,12 @@ extension UsageStore {
                 result: result,
                 context: context)
             self.handleQuotaWarningTransitions(
-                provider: provider,
-                snapshot: backfilled,
-                accountDiscriminator: warningAccountDiscriminator)
+                provider: provider, snapshot: backfilled, accountDiscriminator: warningAccountDiscriminator)
+            // The login keeps a used-up session from being announced again after a switch away and back.
             self.handleSessionQuotaTransition(
                 provider: provider,
                 snapshot: backfilled,
+                login: warningAccountDiscriminator,
                 codexOwnerKey: provider == .codex ? context.codexSessionQuotaOwnerKey : nil)
             self.handlePredictivePaceWarningTransitions(
                 provider: provider,
@@ -1248,10 +1248,17 @@ extension UsageStore {
         _ = await self.invalidateClaudeCredentialsFileCacheIfChanged(environment: environment)
     }
 
-    private nonisolated static func invalidateClaudeOAuthCache(environment: [String: String]) async {
+    /// Nobody asked for this removal, so it takes only the login behind the mismatched result.
+    private nonisolated static func invalidateClaudeOAuthCache(
+        usedFor outcome: ProviderFetchOutcome,
+        environment: [String: String]) async
+    {
+        guard case let .success(result) = outcome.result else { return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
-                ClaudeOAuthCredentialsStore.invalidateCache(environment: environment)
+                ClaudeOAuthCredentialsStore.invalidateCache(
+                    environment: environment,
+                    ifHistoryOwner: result.claudeOAuthHistoryOwnerIdentifier)
             }
             await group.waitForAll()
         }
@@ -1271,7 +1278,7 @@ extension UsageStore {
         self.failureGates[.claude]?.reset()
         self.tokenFailureGates[.claude]?.reset()
         self.clearSessionQuotaTransitionState(provider: .claude)
-        self.quotaWarningState = self.quotaWarningState.filter { $0.key.provider != .claude }
+        self.clearUnownedQuotaWarningState(provider: .claude)
         self.lastTokenFetchAt.removeValue(forKey: .claude)
     }
 

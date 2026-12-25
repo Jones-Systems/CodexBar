@@ -8,7 +8,7 @@ struct MenuDescriptorCodexManagedFallbackTests {
     @Test(CodexCredentialFixtures())
     func `codex account section prefers managed fallback over ambient account`() throws {
         let suite = "MenuDescriptorCodexManagedFallbackTests"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(
@@ -73,7 +73,7 @@ struct MenuDescriptorCodexManagedFallbackTests {
     @Test
     func `codex weekly only window renders without session row`() throws {
         let suite = "MenuDescriptorCodexManagedFallbackTests-weekly-only"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
 
         let settings = SettingsStore(

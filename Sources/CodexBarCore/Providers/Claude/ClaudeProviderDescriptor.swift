@@ -591,6 +591,17 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
         }
     }
 
+    /// For Auto only. The usage service may reject a login that stays saved, while Claude Code holds a working one
+    /// that CodexBar cannot read. Explicit OAuth keeps the strict check above.
+    func directCredentialIsMissingOrRejected(environment: [String: String]) -> Bool {
+        if self.directCredentialIsMissing(environment: environment) { return true }
+        #if DEBUG
+        guard Self.directCredentialIsMissingOverride == nil, Self.nonInteractiveCredentialRecordOverride == nil
+        else { return false }
+        #endif
+        return ClaudeOAuthRejectedLogin.isOnlyLoginRejected(environment: environment)
+    }
+
     private func isClaudeCLIAvailable(environment: [String: String]) -> Bool {
         #if DEBUG
         if let override = Self.claudeCLIAvailableOverride {
@@ -922,23 +933,26 @@ struct ClaudeWebFetchStrategy: ProviderFetchStrategy {
             try Task.checkCancellation()
             throw ClaudeWebFetchStrategyError.timedOut(seconds: timeout)
         }
+        let deadline = ContinuousClock.now.advanced(by: remainingBudget)
         let sourceTask = Task<ClaudeUsageSnapshot, Error> {
-            if let usageLoader = self.usageLoader {
-                return try await usageLoader(context)
+            try await ClaudeWebHTTPTransport.$callerDeadline.withValue(deadline) {
+                if let usageLoader = self.usageLoader {
+                    return try await usageLoader(context)
+                }
+                #if DEBUG
+                if let usageLoader = Self.usageLoaderOverrideForTesting {
+                    return try await usageLoader(context)
+                }
+                #endif
+                let fetcher = ClaudeUsageFetcher(
+                    browserDetection: self.browserDetection,
+                    dataSource: .web,
+                    useWebExtras: false,
+                    manualCookieHeader: Self.manualCookieHeader(from: context),
+                    webOrganizationID: context.settings?.claude?.organizationID,
+                    includePrepaidBalance: context.includeOptionalUsage)
+                return try await fetcher.loadLatestUsage(model: "sonnet")
             }
-            #if DEBUG
-            if let usageLoader = Self.usageLoaderOverrideForTesting {
-                return try await usageLoader(context)
-            }
-            #endif
-            let fetcher = ClaudeUsageFetcher(
-                browserDetection: self.browserDetection,
-                dataSource: .web,
-                useWebExtras: false,
-                manualCookieHeader: Self.manualCookieHeader(from: context),
-                webOrganizationID: context.settings?.claude?.organizationID,
-                includePrepaidBalance: context.includeOptionalUsage)
-            return try await fetcher.loadLatestUsage(model: "sonnet")
         }
         let race = BoundedTaskJoin(sourceTask: sourceTask)
         switch await race.value(joinGrace: remainingBudget) {
@@ -1032,7 +1046,7 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
                 binary: binary,
                 environment: context.env,
                 oauthCredentialsConfirmedAbsent: {
-                    ClaudeOAuthFetchStrategy().directCredentialIsMissing(environment: context.env)
+                    ClaudeOAuthFetchStrategy().directCredentialIsMissingOrRejected(environment: context.env)
                 })
         }
 
@@ -1065,6 +1079,8 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
         let backgroundAvailabilityMarker = binary.flatMap {
             ClaudeCLIBackgroundAvailability.captureMarker(binary: $0, environment: context.env)
         }
+        // Captured before launch so a login that lands during a failing check still counts as new.
+        let loginStamp = ClaudeAccountProfile.loginStamp(environment: context.env)
         let usage: ClaudeUsageSnapshot
         do {
             usage = try await fetcher.loadLatestUsage(model: "sonnet")
@@ -1075,9 +1091,12 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
             if let backgroundAvailabilityMarker,
                !Self.isTransientBackgroundFailure(error)
             {
-                ClaudeCLIBackgroundAvailability.revoke(backgroundAvailabilityMarker)
+                ClaudeCLIBackgroundAvailability.revoke(backgroundAvailabilityMarker, loginStamp: loginStamp)
             }
             throw error
+        }
+        if let backgroundAvailabilityMarker {
+            ClaudeCLIBackgroundAvailability.clearRevocation(backgroundAvailabilityMarker)
         }
         if context.runtime == .app,
            ProviderInteractionContext.current == .userInitiated,
@@ -1136,10 +1155,25 @@ enum ClaudeCLIBackgroundAvailability {
         let accountScope: String
     }
 
+    /// Background refreshes skipped after a failed check before one automatic recovery check.
+    static let skippedRefreshesBeforeRecoveryCheck = 5
+
+    /// A failed check pauses background launches for its marker. One recovery check runs after enough
+    /// skipped refreshes; if that also fails, only a new login or a successful manual Refresh resumes them.
+    private struct Revocation {
+        let loginStamp: Double?
+        var skippedRefreshes = 0
+        var recoveryCheckFailed = false
+
+        var isRecoveryCheckDue: Bool {
+            self.skippedRefreshes >= ClaudeCLIBackgroundAvailability.skippedRefreshesBeforeRecoveryCheck
+        }
+    }
+
     final class Store: @unchecked Sendable {
         private let lock = NSLock()
         private var markers: Set<Marker> = []
-        private var revokedMarkers: Set<Marker> = []
+        private var revocations: [Marker: Revocation] = [:]
 
         func contains(_ marker: Marker) -> Bool {
             self.lock.withLock { self.markers.contains(marker) }
@@ -1148,19 +1182,45 @@ enum ClaudeCLIBackgroundAvailability {
         func insert(_ marker: Marker) {
             self.lock.withLock {
                 _ = self.markers.insert(marker)
-                self.revokedMarkers.remove(marker)
+                self.revocations.removeValue(forKey: marker)
             }
         }
 
-        func remove(_ marker: Marker) {
+        func revoke(_ marker: Marker, loginStamp: Double?) {
             self.lock.withLock {
                 self.markers.remove(marker)
-                _ = self.revokedMarkers.insert(marker)
+                var revocation = Revocation(loginStamp: loginStamp)
+                if let previous = self.revocations[marker], previous.loginStamp == loginStamp {
+                    revocation.recoveryCheckFailed = previous.recoveryCheckFailed || previous.isRecoveryCheckDue
+                }
+                self.revocations[marker] = revocation
             }
+        }
+
+        func clearRevocation(_ marker: Marker) {
+            self.lock.withLock { _ = self.revocations.removeValue(forKey: marker) }
         }
 
         func isRevoked(_ marker: Marker) -> Bool {
-            self.lock.withLock { self.revokedMarkers.contains(marker) }
+            self.lock.withLock { self.revocations[marker] != nil }
+        }
+
+        /// Decides one background refresh for this marker, counting it when it is skipped.
+        func allowsBackgroundAttempt(_ marker: Marker, loginStamp: Double?) -> Bool {
+            self.lock.withLock {
+                guard var revocation = self.revocations[marker] else { return true }
+                if revocation.loginStamp != loginStamp {
+                    self.revocations.removeValue(forKey: marker)
+                    return true
+                }
+                if revocation.recoveryCheckFailed { return false }
+                // Stays due until the check succeeds or definitively fails, so a cancelled or timed-out
+                // check does not use up the only automatic recovery.
+                if revocation.isRecoveryCheckDue { return true }
+                revocation.skippedRefreshes += 1
+                self.revocations[marker] = revocation
+                return false
+            }
         }
     }
 
@@ -1228,9 +1288,11 @@ enum ClaudeCLIBackgroundAvailability {
             return oauthCredentialsConfirmedAbsent()
         }
         // Disable Keychain explicitly permits one owner-CLI usage attempt on a cold profile. A failed attempt
-        // records revocation below, preventing each background timer tick from retrying until a foreground success.
+        // records a revocation, so background timer ticks do not relaunch Claude until `Revocation` allows it.
         guard let marker = self.captureMarker(binary: binary, environment: environment) else { return false }
-        return !self.store.isRevoked(marker)
+        return self.store.allowsBackgroundAttempt(
+            marker,
+            loginStamp: ClaudeAccountProfile.loginStamp(environment: environment))
     }
 
     static func establish(binary: String, environment: [String: String]) {
@@ -1242,8 +1304,12 @@ enum ClaudeCLIBackgroundAvailability {
         self.store.insert(marker)
     }
 
-    static func revoke(_ marker: Marker) {
-        self.store.remove(marker)
+    static func revoke(_ marker: Marker, loginStamp: Double?) {
+        self.store.revoke(marker, loginStamp: loginStamp)
+    }
+
+    static func clearRevocation(_ marker: Marker) {
+        self.store.clearRevocation(marker)
     }
 
     static func captureMarker(binary: String, environment: [String: String]) -> Marker? {

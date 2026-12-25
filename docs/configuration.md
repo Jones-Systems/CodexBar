@@ -20,6 +20,7 @@ retain their existing Keychain boundaries.
 - New installs default to `~/.config/codexbar/config.json`.
 - Existing `~/.codexbar/config.json` installs retain that legacy path when no XDG config exists.
 - Writes create the directory as needed and apply `0600` file permissions.
+- If the existing file cannot be read, a write first renames it to `config.json.unreadable-<id>` beside the new file.
 
 ## Root shape
 

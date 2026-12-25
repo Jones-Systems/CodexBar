@@ -61,6 +61,25 @@ Admin API key setup:
 - Web extras are internal-only (not exposed in the Providers pane).
 
 ## OAuth API (preferred)
+- Overlapping refreshes of the same CodexBar-owned Claude login share one token request per process. The request
+  finishes, and saves or records its result, even when every caller has been cancelled. The app and the bundled CLI
+  can still send separate requests. Claude Code still manages its own refresh tokens.
+- After a load, every change to the saved login goes through `changeSavedLogin`. Under the lock shared with the CLI, it
+  compares what is saved with what the caller read, and changes nothing if they differ or the entry cannot be read.
+  A refresh also leaves an entry alone that cannot be decoded. Only a deliberate sign-out skips the comparison.
+- Once a refresh has succeeded, its callers return only after the save, however long another process holds the lock.
+  A failed save is retried for a few seconds. After that the login stays usable in memory per profile until the app
+  quits, and each load tries to save it again. It gives way to another saved login or a sign-out, not to a missing entry.
+- A deliberate sign-out leaves a marker per profile that the app and the CLI share, set under the same lock as the
+  removal. A refresh whose login was loaded before the sign-out saves nothing.
+- After an account mismatch, only the login behind the mismatched result is removed.
+- A login rejected with `invalid_grant` stays saved but is not sent again until it or the credentials file changes.
+- A login the usage endpoint rejects is not sent again until it changes, in Auto, explicit OAuth and after a delegated
+  refresh. The last eight rejected logins of a profile are remembered. A 401 does not prove the login is gone: it is
+  tried again after an hour or when the user refreshes, and never removes the login. Meanwhile Auto uses a different
+  login from the credentials file, or else falls back to the Claude CLI under the same conditions as for a missing
+  login. A successful request ends the pause. After a final rejection (revoked, or missing the scope), Auto also
+  removes that exact login so another source can be found.
 - Credentials:
   - CodexBar OAuth cache when available.
   - File fallback: `~/.claude/.credentials.json`.
@@ -95,6 +114,11 @@ Admin API key setup:
   allowed CodexBar to read it. Auto treats that as a failed OAuth source, reuses a recent successful CLI result or
   continues to CLI/Web, and does not misreport the existing credentials as missing. A manual Refresh can re-grant
   Keychain access; selecting CLI or Web avoids the foreign-Keychain dependency.
+- With Keychain access disabled, a failed background CLI check (other than a timeout, rate limit, or unfinished load)
+  pauses later background launches for that account. After five skipped refreshes CodexBar tries once more; if that
+  fails, it waits for a new login or a successful manual Refresh. It notices a login, without touching the Keychain,
+  from `oauthAccount.profileFetchedAt` in Claude's account config. Claude also renews that value occasionally, which
+  allows an extra check.
 - When every live Auto source fails, CodexBar keeps the last captured session/weekly percentages from
   `history/claude.json` visible as stale data and shows their capture age instead of blanking the quota bars.
   Restored history and CLI-scraped percentages both show “Limited usage detail”: the warning describes reduced
@@ -133,6 +157,12 @@ Admin API key setup:
   - Extra usage spend/limit (if enabled).
   - Remaining Usage credits balance (if enabled).
   - Account email + inferred plan.
+- An unpinned Web session whose first organization has no quotas, spend, or balance tries up to four other eligible
+  organizations in the same session. Chat organizations come first and API-only organizations are excluded. The
+  fallback takes at most five seconds of the caller's remaining timeout. An explicit organization choice and a
+  spend-only result stay authoritative. If every organization is empty, the first one's result is kept. Usage, plan and
+  organization name always come from the same organization. A rate limit, including on the account request, stops further
+  organizations. Optional billing timeouts or rate limits keep quotas already recovered from that organization.
 - A Cloudflare challenge on `claude.ai` is a network-path restriction, not a stale-cookie signal. CodexBar keeps the
   cached cookie and prior quota snapshot, identifies the challenge, and links to Settings. Select OAuth for live
   quota windows on that network (the web-only Usage credits balance is unavailable), or try a different network.
@@ -223,8 +253,18 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
   led by a live tree member (including the watchdog's isolated Claude group after an intermediate launcher shell
   exited). The caller's own group, unrelated groups and other executables are left alone; there is no recurring
   scan. The separate one-shot `/usage` and auth-status commands are not covered by this cleanup.
+- After `/exit`, CodexBar keeps the terminal open and keeps reading it for up to three seconds so Claude Code can save a
+  renewed login. It sends SIGTERM only if Claude is still running then, and SIGKILL up to one second later. The wait
+  delays that read's result but does not block the app.
+- One-shot Claude commands (login, `--version`, headless `/usage` and `claude auth status --json`) get the same three
+  seconds before they are stopped. A cancelled auth or headless `/usage` read returns at once while its command finishes.
+  Auth checks run one at a time within each CodexBar process.
+- Quitting the app ends any remaining wait and kills these processes immediately.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
-  deep-link URL handler registration during headless probes.
+  deep-link URL handler registration during headless probes. CodexBar answers Claude's
+  workspace trust prompt only there. If the folder cannot be created, or it or its parent is a link to another place,
+  usage probes do not start. Version and sign-in checks then use a new, empty folder that only the current user can
+  open and only this run uses, never the shared temporary folder.
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated
   `ClaudeProbe` project directory so background `/usage` polling does not clutter the user's Claude project history.
 - Command flow:

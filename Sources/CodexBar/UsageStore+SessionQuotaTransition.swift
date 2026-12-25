@@ -6,6 +6,7 @@ extension UsageStore {
     func handleSessionQuotaTransition(
         provider: UsageProvider,
         snapshot: UsageSnapshot,
+        login: String? = nil,
         codexOwnerKey: CodexSessionQuotaOwnerKey? = nil,
         now: Date = Date())
     {
@@ -42,7 +43,6 @@ extension UsageStore {
         guard !sessionWindow.window.isSyntheticPlaceholder else { return }
         let currentRemaining = sessionWindow.window.remainingPercent
         let currentSource = sessionWindow.source
-        let currentResetBoundary = sessionWindow.window.resetsAt
         if provider == .codex,
            let requirement = self.codexSessionQuotaBaselineRequirement,
            !requirement.admits(observedAt: snapshot.updatedAt)
@@ -58,16 +58,23 @@ extension UsageStore {
                 provider: provider,
                 remaining: currentRemaining,
                 source: currentSource,
-                resetBoundary: currentResetBoundary,
+                resetBoundary: sessionWindow.window.resetsAt,
                 observedAt: snapshot.updatedAt,
                 evaluationTime: now,
                 codexOwnerKey: codexOwnerKey),
             notificationsEnabled: notificationsEnabled,
-            forceBaseline: forceBaseline)
+            forceBaseline: forceBaseline || self.startsQuietly(after: previousState, provider, snapshot, login: login))
         self.sessionQuotaTransitionStates[provider.instanceID] = evaluation.state
         if provider == .codex {
             self.codexSessionQuotaBaselineRequirement = nil
         }
+        self.sessionQuotaTransitionStates[provider.instanceID]?.tokenAccountID =
+            self.settings.effectiveSelectedTokenAccount(for: provider)?.id
+        self.rememberClaudeSessionAnnouncement(
+            evaluation.outcome,
+            window: sessionWindow.window,
+            provider: provider,
+            login: login)
 
         let providerText = provider.rawValue
         let previousRemaining = previousState?.remaining
@@ -109,6 +116,21 @@ extension UsageStore {
                 snapshot: snapshot,
                 notificationsEnabled: notificationsEnabled)
         }
+    }
+
+    /// Whether a reading must not be compared with the last one: that one came from another saved account, or it was
+    /// cleared after this login heard that its session is used up. A refresh publishes only while the account it
+    /// fetched is still selected, so the selected account owns the current reading.
+    private func startsQuietly(
+        after previous: SessionQuotaTransitionState?,
+        _ provider: UsageProvider,
+        _ snapshot: UsageSnapshot,
+        login: String?) -> Bool
+    {
+        guard let previous else {
+            return self.wasToldClaudeSessionIsUsedUp(provider: provider, login: login, at: snapshot.updatedAt)
+        }
+        return previous.tokenAccountID != self.settings.effectiveSelectedTokenAccount(for: provider)?.id
     }
 
     /// Posts the OS notification when session quota notifications are enabled.

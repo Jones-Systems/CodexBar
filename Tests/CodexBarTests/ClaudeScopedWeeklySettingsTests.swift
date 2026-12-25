@@ -27,7 +27,7 @@ struct ClaudeScopedWeeklySettingsTests {
     @Test
     func `Claude model scoped widget usage defaults off persists and refreshes only menus`() async throws {
         let suite = "ClaudeScopedWeeklySettingsTests-claude-model-scoped-widget-usage-visible"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(

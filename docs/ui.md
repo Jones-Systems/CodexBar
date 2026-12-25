@@ -15,6 +15,9 @@ read_when:
 ## Menu bar
 - LSUIElement app: no Dock icon; status item uses custom NSImage.
 - Merge Icons toggle combines providers into one status item with a switcher.
+- Right-click (or Control-click) a provider tab in the switcher to pin or unpin it. A pinned provider keeps the merged
+  status icon even when another tab was viewed last or highest-usage selection is on. Disabling the provider removes
+  its pin. The action appears inside the switcher because AppKit will not open a second menu during menu tracking.
 - Provider status items use stable autosave names and are reused across provider toggles so macOS can preserve icon
   positions.
 - When Overview has selected providers, the switcher includes an Overview tab that renders up to 6 provider rows.
@@ -154,6 +157,12 @@ is recorded in the [work note](work-notes/aggregate-account-usage.md).
 Pace compares your actual usage against the expected consumption rate for the current window. Most providers use an even-consumption budget; Codex can use historical pace data when historical tracking is available.
 
 The **Work days** setting selects the weekly pace model. **Automatic** uses Codex historical pace when enough data is available. Selecting 4, 5, or 7 days uses that explicit schedule for pace and ETA instead; CodexBar continues collecting history in the background, but does not use historical predictions until the setting returns to Automatic.
+
+Automatic pace uses at least three qualifying Codex weeks for forecasts and five to show run-out risk.
+A week needs at least six samples, including one in the first 24 hours. If an early reset cuts off sampling
+before the final day, the week still counts when recorded usage rose to 100% and stayed there until sampling stopped.
+A 100% reading that a later one corrects is ignored; a dashboard estimate corrects nothing.
+CodexBar skips a dashboard estimate that covers usage already counted in another week. Sharing idle days is fine.
 
 - **On pace** – usage matches the expected rate.
 - **X% in deficit** – you're consuming faster than the even rate; at this pace you'll run out before the window resets.

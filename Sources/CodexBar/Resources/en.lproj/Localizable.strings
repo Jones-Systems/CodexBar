@@ -1612,3 +1612,5 @@
 
 "No system observations are available." = "No system observations are available.";
 "Historical provider cache; not a billing receipt or an identified account." = "Historical provider cache; not a billing receipt or an identified account.";
+"Pin %@ to Menu Bar" = "Pin %@ to Menu Bar";
+"Unpin %@ from Menu Bar" = "Unpin %@ from Menu Bar";

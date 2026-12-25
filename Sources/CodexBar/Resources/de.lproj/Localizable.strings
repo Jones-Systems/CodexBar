@@ -1611,3 +1611,5 @@
 "jones_updates_size_failure" = "Dieses Update kann nicht sicher geladen werden. Installiere einen verifizierten Jones-Build.";
 "jones_updates_capacity_unknown" = "Der freie Speicherplatz konnte nicht geprüft werden. Prüfe deine Laufwerke und versuche es erneut.";
 "jones_updates_capacity_low" = "Updates benötigen mindestens %@ freien Speicherplatz. Gib Speicherplatz frei und versuche es erneut.";
+"Pin %@ to Menu Bar" = "%@ in der Menüleiste fixieren";
+"Unpin %@ from Menu Bar" = "%@ in der Menüleiste nicht mehr fixieren";

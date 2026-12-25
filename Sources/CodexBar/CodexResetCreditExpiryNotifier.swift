@@ -25,15 +25,21 @@ struct CodexResetCreditExpiryNotifier {
         }
         guard !expiringCredits.isEmpty else { return }
 
-        let fingerprint = Self.summaryFingerprint(expiringCredits)
-        // Account-scoped refreshes can alternate inventories, so remember more than the latest summary.
+        // Remember each credit, not the list: the list also changes when a credit is used or expires, and
+        // the credits left in it were already announced.
         var notifiedFingerprints = self.userDefaults.stringArray(forKey: Self.summaryFingerprintsKey) ?? []
-        guard !notifiedFingerprints.contains(fingerprint) else { return }
-        notifiedFingerprints.append(fingerprint)
+        let newFingerprints = expiringCredits
+            .map { Self.summaryFingerprint([$0]) }
+            .filter { !notifiedFingerprints.contains($0) }
+        guard !newFingerprints.isEmpty else { return }
+        // Earlier versions remembered one fingerprint for the whole list.
+        let wasAnnouncedAsList = notifiedFingerprints.contains(Self.summaryFingerprint(expiringCredits))
+        notifiedFingerprints.append(contentsOf: newFingerprints)
         if notifiedFingerprints.count > Self.maximumRememberedSummaries {
             notifiedFingerprints.removeFirst(notifiedFingerprints.count - Self.maximumRememberedSummaries)
         }
         self.userDefaults.set(notifiedFingerprints, forKey: Self.summaryFingerprintsKey)
+        guard !wasAnnouncedAsList else { return }
 
         let expiringSnapshot = CodexRateLimitResetCreditsSnapshot(
             credits: expiringCredits,

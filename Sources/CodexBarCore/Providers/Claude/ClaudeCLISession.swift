@@ -7,7 +7,7 @@ import Musl
 #endif
 import Foundation
 
-private actor ClaudeCLISessionOperationGate {
+actor ClaudeCLISessionOperationGate {
     private struct Waiter {
         let id: UUID
         let continuation: CheckedContinuation<Bool, Never>
@@ -235,6 +235,9 @@ actor ClaudeCLISession {
             await self.operationGate.release(id: operationID)
             return output
         } catch {
+            if case SessionError.outputTooLarge = error {
+                await self.cleanup()
+            }
             await self.operationGate.release(id: operationID)
             throw error
         }
@@ -254,7 +257,7 @@ actor ClaudeCLISession {
         let settleAfterStop = request.settleAfterStop
         let sendEnterEvery = request.sendEnterEvery
 
-        try self.ensureStarted(binary: binary, accountScope: accountScope, environment: environment)
+        try await self.ensureStarted(binary: binary, accountScope: accountScope, environment: environment)
         if let startedAt {
             let sinceStart = Date().timeIntervalSince(startedAt)
             let requiredStartupDelay = Self.resolvedStartupDelay
@@ -290,10 +293,7 @@ actor ClaudeCLISession {
 
         var buffer = BoundedOutputBuffer()
         func appendOutput(_ data: Data) throws {
-            guard buffer.append(data) else {
-                self.cleanup()
-                throw SessionError.outputTooLarge
-            }
+            guard buffer.append(data) else { throw SessionError.outputTooLarge }
         }
         var scanTailText = ""
         var normalizedScan = ""
@@ -415,17 +415,19 @@ actor ClaudeCLISession {
         utf8Carry = Data(combined.suffix(12))
     }
 
+    /// Closes the session and returns once Claude has exited. Waiting suspends the caller instead of blocking a
+    /// thread, so a CodexBar command cannot quit while Claude is still saving its login.
     func reset() async {
         let operationID = UUID()
         _ = await self.operationGate.acquire(id: operationID, rejectIfCancelled: false)
-        self.cleanup()
+        await self.cleanup()
         await self.operationGate.release(id: operationID)
     }
 
     private func ensureStarted(
         binary: String,
         accountScope: String?,
-        environment: [String: String]) throws
+        environment: [String: String]) async throws
     {
         let sessionIdentity = SessionIdentity(
             binaryPath: binary,
@@ -435,7 +437,12 @@ actor ClaudeCLISession {
             Self.log.debug("Claude CLI session reused")
             return
         }
-        self.cleanup()
+        // The next launch reuses the probe session ID and clears its transcript, so the previous CLI must be gone.
+        await self.cleanup()
+        try Task.checkCancellation()
+
+        // This session answers Claude's workspace trust prompts, so it may only start in CodexBar's own directory.
+        let workingDirectory = try Self.isolatedProbeWorkingDirectoryURL()
 
         var primaryFD: Int32 = -1
         var secondaryFD: Int32 = -1
@@ -456,7 +463,6 @@ actor ClaudeCLISession {
 
         let proc = Process()
         let resolvedURL = URL(fileURLWithPath: binary)
-        let workingDirectory = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
         // A crashed probe can leave a JSONL behind. Claude treats `--session-id` as creation-only when that local
         // transcript exists, so clear the probe-owned artifact before reusing the account-side identifier.
         ClaudeProbeSessionArtifactCleaner.cleanupProbeSessionArtifacts(
@@ -545,6 +551,14 @@ actor ClaudeCLISession {
     /// register empty cloud/mobile sessions, and disable the user's hooks so polling cannot run SessionStart or other
     /// hook commands. Saved user settings are unchanged and managed policy still applies.
     static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#]
+
+    static func isolatedProbeWorkingDirectoryURL() throws -> URL {
+        let directory = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
+        guard ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(directory) else {
+            throw SessionError.ioFailed("Cannot prepare Claude's isolated probe directory.")
+        }
+        return directory
+    }
 
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps
@@ -690,50 +704,22 @@ actor ClaudeCLISession {
         #endif
     }
 
-    private func cleanup() {
+    /// Callers hold the operation gate, so no other capture or reset can run while this waits.
+    private func cleanup() async {
+        guard let proc = self.process else { return }
         self.releaseSleepInhibitors()
-        if self.process != nil {
-            Self.log.debug("Claude CLI session stopping")
-        }
-        if let proc = self.process, proc.isRunning {
+        Self.log.debug("Claude CLI session stopping")
+        // Signal descendants by launch identity, so a recycled PID is never targeted after they exit.
+        let descendants = TTYProcessTreeTerminator.descendantPIDs(of: proc.processIdentifier)
+            .compactMap { TTYProcessTreeTerminator.processIdentity(for: $0) }
+        if proc.isRunning {
             try? self.writeAllToPrimary(Data("/exit\r".utf8))
         }
-        try? self.primaryHandle?.close()
         try? self.secondaryHandle?.close()
 
-        let descendants = self.process.map { TTYProcessTreeTerminator.descendantPIDs(of: $0.processIdentifier) } ?? []
-        // Signal descendants by launch identity, so a recycled PID is never targeted after they exit.
-        let descendantIdentities = descendants.compactMap { TTYProcessTreeTerminator.processIdentity(for: $0) }
-        if let proc = self.process, proc.isRunning {
-            proc.terminate()
-        }
-        if let proc = self.process {
-            TTYProcessTreeTerminator.terminateProcessTree(
-                rootPID: proc.processIdentifier,
-                processGroup: self.processGroup,
-                signal: SIGTERM,
-                knownDescendants: descendantIdentities.filter(TTYProcessTreeTerminator.isCurrent).map(\.pid))
-        }
-        let waitDeadline = Date().addingTimeInterval(1.0)
-        if let proc = self.process {
-            while proc.isRunning, Date() < waitDeadline {
-                usleep(20000)
-            }
-            let liveDescendants = descendantIdentities.filter(TTYProcessTreeTerminator.isCurrent).map(\.pid)
-            if proc.isRunning {
-                TTYProcessTreeTerminator.terminateProcessTree(
-                    rootPID: proc.processIdentifier,
-                    processGroup: self.processGroup,
-                    signal: SIGKILL,
-                    knownDescendants: liveDescendants)
-            } else {
-                for pid in liveDescendants where pid > 0 {
-                    kill(pid, SIGKILL)
-                }
-            }
-            TTYCommandRunner.unregisterActiveProcessForAppShutdown(pid: proc.processIdentifier)
-        }
-
+        let primaryFD = self.primaryFD
+        let primaryHandle = self.primaryHandle
+        let processGroup = self.processGroup
         self.process = nil
         self.primaryHandle = nil
         self.secondaryHandle = nil
@@ -742,6 +728,53 @@ actor ClaudeCLISession {
         self.rootProcessIdentity = nil
         self.sessionIdentity = nil
         self.startedAt = nil
+
+        // The process stays registered for app shutdown until it is gone, so quitting can still kill it at once.
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global(qos: .utility).async {
+                TTYCommandRunner.drainUntilExit(primaryFD: primaryFD, isRunning: { proc.isRunning })
+                Self.terminateRemaining(proc, processGroup: processGroup, descendants: descendants)
+                try? primaryHandle?.close()
+                continuation.resume()
+            }
+        }
+        TTYCommandRunner.unregisterActiveProcessForAppShutdown(pid: proc.processIdentifier)
+    }
+
+    /// Stops whatever this session still owns: SIGTERM, up to one second to exit, then SIGKILL.
+    private static func terminateRemaining(
+        _ proc: Process,
+        processGroup: pid_t?,
+        descendants: [TTYProcessTreeTerminator.ProcessIdentity])
+    {
+        func liveDescendants() -> [pid_t] {
+            descendants.filter(TTYProcessTreeTerminator.isCurrent).map(\.pid)
+        }
+        func signalRemaining(_ signal: Int32) {
+            if proc.isRunning {
+                TTYProcessTreeTerminator.terminateProcessTree(
+                    rootPID: proc.processIdentifier,
+                    processGroup: processGroup,
+                    signal: signal,
+                    knownDescendants: liveDescendants())
+                return
+            }
+            for pid in liveDescendants() {
+                kill(pid, signal)
+            }
+            // With its leader gone, the group can only hold processes this session left behind. A process that now
+            // has the leader's PID means the ID was reused, so leave that group alone.
+            if let processGroup, TTYProcessTreeTerminator.processIdentity(for: processGroup) == nil {
+                kill(-processGroup, signal)
+            }
+        }
+
+        signalRemaining(SIGTERM)
+        let deadline = Date().addingTimeInterval(1.0)
+        while proc.isRunning || !liveDescendants().isEmpty, Date() < deadline {
+            usleep(20000)
+        }
+        signalRemaining(SIGKILL)
     }
 
     private func readChunk() -> Data {

@@ -6,19 +6,18 @@ import Testing
 @MainActor
 struct UsageStorePathDebugTests {
     @Test
-    func `refresh path debug info populates snapshot`() async throws {
-        let suite = "UsageStorePathDebugTests-path"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: configStore)
+    func `refresh path debug info populates snapshot`() async {
+        // Full startup refreshes every enabled provider, which would run the person's own Codex and Claude tools.
+        let settings = testSettingsStore(
+            suiteName: "UsageStorePathDebugTests-path",
+            config: testConfigWithAllProvidersDisabled())
+        settings.providerDetectionCompleted = true
         let store = UsageStore(
             fetcher: UsageFetcher(),
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
             startupBehavior: .full)
+        #expect(store.enabledProviders().isEmpty)
 
         let deadline = Date().addingTimeInterval(2)
         while store.pathDebugInfo == .empty, Date() < deadline {

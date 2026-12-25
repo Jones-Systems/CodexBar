@@ -45,7 +45,7 @@ struct SettingsStoreTests {
     @Test
     func `persists refresh frequency across instances`() throws {
         let suite = "SettingsStoreTests-persist"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -54,7 +54,7 @@ struct SettingsStoreTests {
 
         storeA.refreshFrequency = .fifteenMinutes
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -66,7 +66,7 @@ struct SettingsStoreTests {
     @Test
     func `preserves an explicit five minute selection under the adaptive default`() throws {
         let suite = "SettingsStoreTests-explicit-five-minute"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(RefreshFrequency.fiveMinutes.rawValue, forKey: "refreshFrequency")
         let configStore = testConfigStore(suiteName: suite)
@@ -82,7 +82,7 @@ struct SettingsStoreTests {
     @Test
     func `refresh on open defaults off and persists`() throws {
         let suite = "SettingsStoreTests-refresh-on-open"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -101,7 +101,7 @@ struct SettingsStoreTests {
     @Test
     func `exhausted reset time display defaults off and persists`() throws {
         let suite = "SettingsStoreTests-exhausted-reset-time"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -120,7 +120,7 @@ struct SettingsStoreTests {
     @Test
     func `weekly confetti setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-weekly-confetti"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -130,7 +130,7 @@ struct SettingsStoreTests {
         #expect(storeA.confettiOnWeeklyLimitResetsEnabled == false)
         storeA.confettiOnWeeklyLimitResetsEnabled = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -141,7 +141,7 @@ struct SettingsStoreTests {
     @Test
     func `session confetti setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-session-confetti"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -151,7 +151,7 @@ struct SettingsStoreTests {
         #expect(storeA.confettiOnSessionLimitResetsEnabled == false)
         storeA.confettiOnSessionLimitResetsEnabled = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -162,7 +162,7 @@ struct SettingsStoreTests {
     @Test
     func `provider storage setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-provider-storage"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -173,7 +173,7 @@ struct SettingsStoreTests {
         #expect(defaultsA.bool(forKey: "providerStorageFootprintsEnabled") == false)
         storeA.providerStorageFootprintsEnabled = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -184,7 +184,7 @@ struct SettingsStoreTests {
     @Test
     func `provider changelog links setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-provider-changelog-links"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -195,7 +195,7 @@ struct SettingsStoreTests {
         #expect(defaultsA.bool(forKey: "providerChangelogLinksEnabled") == false)
         storeA.providerChangelogLinksEnabled = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -206,7 +206,7 @@ struct SettingsStoreTests {
     @Test
     func `hide critters setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-hide-critters"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -217,7 +217,7 @@ struct SettingsStoreTests {
         #expect(defaultsA.bool(forKey: "menuBarHidesCritters") == false)
         storeA.menuBarHidesCritters = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -228,7 +228,7 @@ struct SettingsStoreTests {
     @Test
     func `inactive display contrast setting defaults off and persists`() throws {
         let suite = "SettingsStoreTests-inactive-display-contrast"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -239,7 +239,7 @@ struct SettingsStoreTests {
         #expect(defaultsA.bool(forKey: "menuBarHighContrastOnInactiveDisplays") == false)
         storeA.menuBarHighContrastOnInactiveDisplays = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -250,7 +250,7 @@ struct SettingsStoreTests {
     @Test
     func `persists selected menu provider across instances`() throws {
         let suite = "SettingsStoreTests-selectedMenuProvider"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -259,7 +259,7 @@ struct SettingsStoreTests {
 
         storeA.selectedMenuProvider = .claude
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -270,7 +270,7 @@ struct SettingsStoreTests {
     @Test
     func `persists merged menu last selected was overview across instances`() throws {
         let suite = "SettingsStoreTests-merged-last-overview"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -279,7 +279,7 @@ struct SettingsStoreTests {
 
         storeA.mergedMenuLastSelectedWasOverview = true
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -290,7 +290,7 @@ struct SettingsStoreTests {
     @Test
     func `merged overview selected providers persists and normalizes across instances`() throws {
         let suite = "SettingsStoreTests-merged-overview-selection"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -301,7 +301,7 @@ struct SettingsStoreTests {
         let expectedProviders: [UsageProvider] = [.claude, .codex]
         #expect(storeA.mergedOverviewSelectedProviders == expectedProviders)
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -312,7 +312,7 @@ struct SettingsStoreTests {
     @Test
     func `merged overview selected providers ignores invalid raw values`() throws {
         let suite = "SettingsStoreTests-merged-overview-invalid-raw"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(
             ["codex", "cursor", "unknown-provider", "claude", "codex"],
@@ -328,7 +328,7 @@ struct SettingsStoreTests {
     @Test
     func `resolved merged overview providers defaults to retained providers when selection empty`() throws {
         let suite = "SettingsStoreTests-merged-overview-default-retained"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -344,7 +344,7 @@ struct SettingsStoreTests {
     @Test
     func `resolved merged overview providers honors explicit empty selection`() throws {
         let suite = "SettingsStoreTests-merged-overview-explicit-empty"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -367,7 +367,7 @@ struct SettingsStoreTests {
     @Test
     func `resolved merged overview providers uses provider order not selection order`() throws {
         let suite = "SettingsStoreTests-merged-overview-order"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -384,7 +384,7 @@ struct SettingsStoreTests {
     @Test
     func `reconcile merged overview selection does not clobber stored preference when six or fewer`() throws {
         let suite = "SettingsStoreTests-merged-overview-six-or-fewer"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -405,7 +405,7 @@ struct SettingsStoreTests {
         throws
     {
         let suite = "SettingsStoreTests-merged-overview-six-or-fewer-subset"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -424,7 +424,7 @@ struct SettingsStoreTests {
     @Test
     func `merged overview selection allows deselecting providers when six or fewer`() throws {
         let suite = "SettingsStoreTests-merged-overview-deselect-six-or-fewer"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -446,7 +446,7 @@ struct SettingsStoreTests {
     @Test
     func `merged overview selection applies when same active set is reordered`() throws {
         let suite = "SettingsStoreTests-merged-overview-ordered-context"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -468,7 +468,7 @@ struct SettingsStoreTests {
     @Test
     func `reconcile merged overview selection clears preference when no providers active`() throws {
         let suite = "SettingsStoreTests-merged-overview-clear-on-empty-active"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -495,7 +495,7 @@ struct SettingsStoreTests {
     func `defaults session quota notifications to enabled`() throws {
         let key = "sessionQuotaNotificationsEnabled"
         let suite = "SettingsStoreTests-sessionQuotaNotifications"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -508,7 +508,7 @@ struct SettingsStoreTests {
     @Test
     func `defaults quota warnings to disabled with global thresholds and sound`() throws {
         let suite = "SettingsStoreTests-quota-warning-defaults"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -533,7 +533,7 @@ struct SettingsStoreTests {
     @Test
     func `on-screen quota warning preference persists`() throws {
         let suite = "SettingsStoreTests-quota-warning-on-screen-alert"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -551,7 +551,7 @@ struct SettingsStoreTests {
     @Test
     func `global quota warning windows persist independently`() throws {
         let suite = "SettingsStoreTests-quota-warning-window-enabled"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -568,7 +568,7 @@ struct SettingsStoreTests {
     @Test
     func `sanitizes invalid quota warning thresholds from defaults`() throws {
         let suite = "SettingsStoreTests-quota-warning-sanitize"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set([120, 20, 20, -5, 50], forKey: "quotaWarningThresholds")
         let configStore = testConfigStore(suiteName: suite)
@@ -591,7 +591,7 @@ struct SettingsStoreTests {
     @Test
     func `provider quota warning override resolves before global thresholds`() throws {
         let suite = "SettingsStoreTests-quota-warning-provider-override"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -614,7 +614,7 @@ struct SettingsStoreTests {
     @Test
     func `provider quota warning stale editor save does not restore cleared override`() throws {
         let suite = "SettingsStoreTests-quota-warning-provider-cleared-override"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -637,7 +637,7 @@ struct SettingsStoreTests {
     @Test
     func `provider quota warning inherited thresholds stay inherited after no-op editor save`() throws {
         let suite = "SettingsStoreTests-quota-warning-provider-inherited-thresholds"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -663,7 +663,7 @@ struct SettingsStoreTests {
     @Test
     func `global quota warning thresholds resolve independently by window`() throws {
         let suite = "SettingsStoreTests-quota-warning-window-thresholds"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -682,7 +682,7 @@ struct SettingsStoreTests {
     @Test
     func `provider quota warning windows override global enablement independently`() throws {
         let suite = "SettingsStoreTests-quota-warning-provider-window-override"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -706,7 +706,7 @@ struct SettingsStoreTests {
     @Test
     func `defaults claude usage source to auto`() throws {
         let suite = "SettingsStoreTests-claude-source"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -720,7 +720,7 @@ struct SettingsStoreTests {
     @Test
     func `defaults codex usage source to auto`() throws {
         let suite = "SettingsStoreTests-codex-source"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -735,7 +735,7 @@ struct SettingsStoreTests {
     @MainActor
     func `apply external config does not broadcast`() throws {
         let suite = "SettingsStoreTests-external-config"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -777,7 +777,7 @@ struct SettingsStoreTests {
     @Test
     func `config notifications classify order and provider changes`() throws {
         let suite = "SettingsStoreTests-config-change-impact"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let store = SettingsStore(
             userDefaults: defaults,
@@ -801,7 +801,7 @@ struct SettingsStoreTests {
     @Test
     func `external config ignores order-only changes for background work`() throws {
         let suite = "SettingsStoreTests-external-config-impact"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let store = SettingsStore(
             userDefaults: defaults,
@@ -828,7 +828,7 @@ struct SettingsStoreTests {
     @Test
     func `defaults open AI web access to disabled`() throws {
         let suite = "SettingsStoreTests-openai-web"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: "debugDisableKeychainAccess")
         let configStore = testConfigStore(suiteName: suite)
@@ -847,7 +847,7 @@ struct SettingsStoreTests {
     @Test
     func `infers open AI web access enabled for legacy configured codex cookies`() throws {
         let suite = "SettingsStoreTests-openai-web-legacy"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.removeObject(forKey: "openAIWebAccessEnabled")
         defaults.set(false, forKey: "debugDisableKeychainAccess")
@@ -870,7 +870,7 @@ struct SettingsStoreTests {
     @Test
     func `imports legacy open AI web access defaults key`() throws {
         let suite = "SettingsStoreTests-openai-web-legacy-key"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.removeObject(forKey: "openAIWebAccessEnabled")
         defaults.set(false, forKey: "openAIWebAccess")
@@ -891,7 +891,7 @@ struct SettingsStoreTests {
     @Test
     func `infers open AI web access enabled for legacy codex config with implicit auto cookies`() throws {
         let suite = "SettingsStoreTests-openai-web-legacy-implicit-auto"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.removeObject(forKey: "openAIWebAccessEnabled")
         defaults.set(false, forKey: "debugDisableKeychainAccess")
@@ -914,7 +914,7 @@ struct SettingsStoreTests {
     @Test
     func `disabling open AI web access turns codex cookie source off`() throws {
         let suite = "SettingsStoreTests-openai-web-toggle"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: "debugDisableKeychainAccess")
         let configStore = testConfigStore(suiteName: suite)
@@ -938,7 +938,7 @@ struct SettingsStoreTests {
     @Test
     func `open AI web battery saver persists separately from extras availability`() throws {
         let suite = "SettingsStoreTests-openai-web-battery-saver"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: "debugDisableKeychainAccess")
         let configStore = testConfigStore(suiteName: suite)
@@ -959,7 +959,7 @@ struct SettingsStoreTests {
     @Test
     func `codex spark usage visibility defaults on persists and refreshes only menus`() throws {
         let suite = "SettingsStoreTests-codex-spark-usage-visible"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let store = SettingsStore(
@@ -987,7 +987,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token updates on defaults change`() throws {
         let suite = "SettingsStoreTests-observation-defaults"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1011,7 +1011,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token updates on cost summary display style changes`() throws {
         let suite = "SettingsStoreTests-observation-cost-summary-display-style"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1035,7 +1035,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token ignores merged switcher selection churn`() throws {
         let suite = "SettingsStoreTests-observation-switcher-selection"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1060,7 +1060,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token updates on per-window quota threshold changes`() throws {
         let suite = "SettingsStoreTests-observation-quota-threshold-windows"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1088,7 +1088,7 @@ struct SettingsStoreTests {
     @Test
     func `quota warning threshold setters ignore unchanged values`() throws {
         let suite = "SettingsStoreTests-observation-quota-threshold-noop"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1112,7 +1112,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token updates on workday display changes`() throws {
         let suite = "SettingsStoreTests-observation-weekly-progress-work-days"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1138,7 +1138,7 @@ struct SettingsStoreTests {
     @Test
     func `config backed settings trigger observation`() throws {
         let suite = "SettingsStoreTests-observation-config"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1162,7 +1162,7 @@ struct SettingsStoreTests {
     @Test
     func `menu observation token updates on codex active source change`() throws {
         let suite = "SettingsStoreTests-observation-codex-active-source"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1186,7 +1186,7 @@ struct SettingsStoreTests {
     @Test
     func `provider order defaults to all cases`() throws {
         let suite = "SettingsStoreTests-providerOrder-default"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -1200,7 +1200,7 @@ struct SettingsStoreTests {
     @Test
     func `legacy provider order and alphabetical sort are ignored by app presentation`() throws {
         let suite = "SettingsStoreTests-providerOrder-legacy"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(true, forKey: "providersSortedAlphabetically")
         let configStore = testConfigStore(suiteName: suite)
@@ -1220,7 +1220,7 @@ struct SettingsStoreTests {
     @Test
     func `cost comparison periods default off and persist`() throws {
         let suite = "SettingsStoreTests-cost-comparison-periods"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -1239,7 +1239,7 @@ struct SettingsStoreTests {
     @Test
     func `cost summary display style defaults to both and persists`() throws {
         let suite = "SettingsStoreTests-cost-summary-display-style"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -1250,7 +1250,7 @@ struct SettingsStoreTests {
 
         storeA.costSummaryDisplayStyle = .costSubmenu
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)
@@ -1264,7 +1264,7 @@ struct SettingsStoreTests {
     @Test
     func `missing cost summary display style preserves existing enabled cost summary`() throws {
         let suite = "SettingsStoreTests-cost-summary-display-style-upgrade"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(true, forKey: "tokenCostUsageEnabled")
         defaults.removeObject(forKey: "costSummaryDisplayStyle")
@@ -1281,7 +1281,7 @@ struct SettingsStoreTests {
     @Test
     func `enabling cost summary preserves both display style across relaunch`() throws {
         let suite = "SettingsStoreTests-cost-summary-display-style-enable"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
@@ -1296,7 +1296,7 @@ struct SettingsStoreTests {
         #expect(storeA.costSummaryDisplayStyle == .both)
         #expect(defaultsA.string(forKey: "costSummaryDisplayStyle") == nil)
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore)

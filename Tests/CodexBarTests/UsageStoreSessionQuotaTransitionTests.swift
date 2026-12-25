@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct UsageStoreSessionQuotaTransitionTests {
     private func makeSettings(suiteName: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = ScratchUserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return SettingsStore(
             userDefaults: defaults,
@@ -360,6 +360,99 @@ struct UsageStoreSessionQuotaTransitionTests {
         }
 
         #expect(notifier.quotaWarningPosts.map(\.event.threshold) == [50, 50])
+    }
+
+    @Test
+    func `quota warning fires again when a new window is first seen below the threshold`() {
+        let settings = self.makeSettings(suiteName: "UsageStoreSessionQuotaTransitionTests-warning-new-window")
+        settings.refreshFrequency = .manual
+        settings.statusChecksEnabled = false
+        settings.quotaWarningNotificationsEnabled = true
+        settings.quotaWarningThresholds = [50]
+        settings.setQuotaWarningWindowEnabled(.session, enabled: true)
+        settings.setQuotaWarningWindowEnabled(.weekly, enabled: true)
+
+        let notifier = SessionQuotaNotifierSpy()
+        let store = UsageStore(
+            fetcher: UsageFetcher(),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            sessionQuotaNotifier: notifier)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func observe(used: Double, afterHours hours: Double, resetsAfterHours reset: Double) {
+            store.handleQuotaWarningTransitions(
+                provider: .codex,
+                snapshot: UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: used,
+                        windowMinutes: 300,
+                        resetsAt: start.addingTimeInterval(reset * 3600),
+                        resetDescription: nil),
+                    secondary: nil,
+                    updatedAt: start.addingTimeInterval(hours * 3600)))
+        }
+
+        observe(used: 40, afterHours: 0, resetsAfterHours: 4)
+        observe(used: 55, afterHours: 1, resetsAfterHours: 4)
+        #expect(notifier.quotaWarningPosts.count == 1)
+
+        // The reported reset time can move while the same window is still running.
+        observe(used: 56, afterHours: 2, resetsAfterHours: 5)
+        #expect(notifier.quotaWarningPosts.count == 1)
+
+        // The Mac slept through the reset, and the next window is already past the threshold.
+        observe(used: 60, afterHours: 9, resetsAfterHours: 12)
+        #expect(notifier.quotaWarningPosts.count == 2)
+        observe(used: 65, afterHours: 10, resetsAfterHours: 12)
+        #expect(notifier.quotaWarningPosts.count == 2)
+    }
+
+    @Test
+    func `quota warning is not repeated after a reading without that window`() {
+        let settings = self.makeSettings(suiteName: "UsageStoreSessionQuotaTransitionTests-warning-missing-window")
+        settings.refreshFrequency = .manual
+        settings.statusChecksEnabled = false
+        settings.quotaWarningNotificationsEnabled = true
+        settings.quotaWarningThresholds = [50]
+        settings.setQuotaWarningWindowEnabled(.session, enabled: true)
+        settings.setQuotaWarningWindowEnabled(.weekly, enabled: true)
+
+        let notifier = SessionQuotaNotifierSpy()
+        let store = UsageStore(
+            fetcher: UsageFetcher(),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            sessionQuotaNotifier: notifier)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let sessionEnd = start.addingTimeInterval(60 * 60)
+        let weekEnd = start.addingTimeInterval(24 * 60 * 60)
+        func read(usedPercent: Double?, at updatedAt: Date, sessionEnd: Date, weekEnd: Date) {
+            func window(minutes: Int, resetsAt: Date) -> RateWindow? {
+                usedPercent.map {
+                    RateWindow(usedPercent: $0, windowMinutes: minutes, resetsAt: resetsAt, resetDescription: nil)
+                }
+            }
+            store.handleQuotaWarningTransitions(
+                provider: .claude,
+                snapshot: UsageSnapshot(
+                    primary: window(minutes: 300, resetsAt: sessionEnd),
+                    secondary: window(minutes: 7 * 24 * 60, resetsAt: weekEnd),
+                    updatedAt: updatedAt))
+        }
+
+        read(usedPercent: 55, at: start, sessionEnd: sessionEnd, weekEnd: weekEnd)
+        read(usedPercent: nil, at: start.addingTimeInterval(60), sessionEnd: sessionEnd, weekEnd: weekEnd)
+        read(usedPercent: 56, at: start.addingTimeInterval(120), sessionEnd: sessionEnd, weekEnd: weekEnd)
+        #expect(notifier.quotaWarningPosts.map(\.event.window) == [.session, .weekly])
+
+        // Both windows end during a gap in the figures, so the next ones are new.
+        read(usedPercent: nil, at: weekEnd.addingTimeInterval(60), sessionEnd: sessionEnd, weekEnd: weekEnd)
+        read(
+            usedPercent: 55,
+            at: weekEnd.addingTimeInterval(120),
+            sessionEnd: weekEnd.addingTimeInterval(5 * 60 * 60),
+            weekEnd: weekEnd.addingTimeInterval(7 * 24 * 60 * 60))
+        #expect(notifier.quotaWarningPosts.map(\.event.window) == [.session, .weekly, .session, .weekly])
     }
 
     @Test

@@ -223,15 +223,31 @@ extension SettingsStore {
         guard !self.configLoading else { return }
         self.configPersistTask?.cancel()
         if Self.isRunningTests {
-            do {
-                let data = try self.configStore.encodedData(for: self.config)
-                self.configFileWatcher?.noteAppWrite(data: data)
-                try self.configStore.saveEncodedData(data)
-            } catch {
-                CodexBarLog.logger(LogCategories.configStore).error("Failed to persist config: \(error)")
-            }
+            self.persistConfigNow()
             return
         }
+        self.persistConfigAfterDelay()
+    }
+
+    /// Quitting inside the save delay would otherwise drop the last change.
+    func persistPendingConfigNow() {
+        guard let pending = self.configPersistTask else { return }
+        pending.cancel()
+        self.configPersistTask = nil
+        self.persistConfigNow()
+    }
+
+    private func persistConfigNow() {
+        do {
+            let data = try self.configStore.encodedData(for: self.config)
+            self.configFileWatcher?.noteAppWrite(data: data)
+            try self.configStore.saveEncodedData(data)
+        } catch {
+            CodexBarLog.logger(LogCategories.configStore).error("Failed to persist config: \(error)")
+        }
+    }
+
+    func persistConfigAfterDelay() {
         let store = self.configStore
         let watcher = self.configFileWatcher
         self.configPersistTask = Task { @MainActor in
@@ -260,7 +276,11 @@ extension SettingsStore {
             }.value
             if let error {
                 CodexBarLog.logger(LogCategories.configStore).error("Failed to persist config: \(error)")
+                return
             }
+            // A later change cancels this task and owns the handle.
+            guard !Task.isCancelled else { return }
+            self.configPersistTask = nil
         }
     }
 }

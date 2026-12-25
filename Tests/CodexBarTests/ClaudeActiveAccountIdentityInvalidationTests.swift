@@ -676,7 +676,8 @@ struct ClaudeActiveAccountIdentityInvalidationTests {
     private func makeFixture(
         source: ClaudeUsageDataSource,
         outcome: ProviderFetchOutcome,
-        environment: [String: String] = [:]) throws -> ClaudeIdentityFixture
+        environment: [String: String] = [:],
+        notifier: any SessionQuotaNotifying = ClaudeQuotaWarningSpy()) throws -> ClaudeIdentityFixture
     {
         var config = testConfigWithAllProvidersDisabled()
         let claudeIndex = try #require(config.providers.firstIndex { $0.id == UsageProvider.claude.instanceID })
@@ -702,6 +703,7 @@ struct ClaudeActiveAccountIdentityInvalidationTests {
             fetcher: UsageFetcher(environment: environment),
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
+            sessionQuotaNotifier: notifier,
             startupBehavior: .testing,
             environmentBase: environment)
         store._test_providerFetchOutcomeOverride = { _ in outcome }
@@ -1419,5 +1421,155 @@ private actor ClaudeRefreshCompletionFlag {
 
     func isCompleted() -> Bool {
         self.completed
+    }
+}
+
+extension ClaudeActiveAccountIdentityInvalidationTests {
+    @Test
+    func `returning to a warned Claude login does not repeat its quota warning`() async throws {
+        try await self.withMissingCredentialsFile { _ in
+            let notifier = await MainActor.run { ClaudeQuotaWarningSpy() }
+            let fixture = try await MainActor.run {
+                let fixture = try self.makeFixture(
+                    source: .cli,
+                    outcome: Self.transientFailureOutcome(),
+                    notifier: notifier)
+                fixture.settings.quotaWarningNotificationsEnabled = true
+                fixture.settings.quotaWarningThresholds = [50]
+                fixture.settings.setQuotaWarningWindowEnabled(.session, enabled: true)
+                fixture.settings.setQuotaWarningWindowEnabled(.weekly, enabled: false)
+                fixture.settings.sessionQuotaNotificationsEnabled = false
+                fixture.settings.predictivePaceWarningNotificationsEnabled = false
+                return fixture
+            }
+            await self.persistIdentity("account-a", in: fixture)
+            let sequence: [(login: String, usedPercent: Double, warnings: Int)] = [
+                ("account-a", 40, 0),
+                ("account-a", 55, 1),
+                ("account-b", 40, 1),
+                ("account-a", 55, 1),
+                ("account-b", 55, 2),
+            ]
+
+            for (step, observation) in sequence.enumerated() {
+                let snapshot = UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: observation.usedPercent,
+                        windowMinutes: 300,
+                        resetsAt: nil,
+                        resetDescription: nil),
+                    secondary: nil,
+                    updatedAt: Date(timeIntervalSince1970: 1_800_001_000 + Double(step)))
+                await MainActor.run {
+                    fixture.store._test_providerFetchOutcomeOverride = { _ in Self.successOutcome(snapshot) }
+                }
+                await UsageStore.withActiveClaudeAccountUuidForTesting(observation.login) {
+                    await fixture.store.refreshProvider(.claude)
+                }
+                let result = await MainActor.run {
+                    (updatedAt: fixture.store.snapshot(for: .claude)?.updatedAt, warnings: notifier.warningCount)
+                }
+                #expect(result.updatedAt == snapshot.updatedAt)
+                #expect(result.warnings == observation.warnings, "step \(step)")
+            }
+        }
+    }
+
+    /// `nil` stands for a reading that leaves out the session figure.
+    @Test(arguments: [
+        ("switching logins", [("account-a", 100.0), ("account-b", 40), ("account-a", 100)]),
+        ("a reading without the session", [("account-a", 100), ("account-a", nil), ("account-a", 100)]),
+    ] as [(String, [(login: String, usedPercent: Double?)])])
+    func `a used up Claude session is announced once`(
+        _ scenario: String,
+        readings: [(login: String, usedPercent: Double?)]) async throws
+    {
+        try await self.withMissingCredentialsFile { _ in
+            let notifier = await MainActor.run { ClaudeQuotaWarningSpy() }
+            let fixture = try await MainActor.run {
+                let fixture = try self.makeFixture(
+                    source: .cli,
+                    outcome: Self.transientFailureOutcome(),
+                    notifier: notifier)
+                fixture.settings.sessionQuotaNotificationsEnabled = true
+                fixture.settings.quotaWarningNotificationsEnabled = false
+                fixture.settings.predictivePaceWarningNotificationsEnabled = false
+                return fixture
+            }
+            await self.persistIdentity("account-a", in: fixture)
+            let start = Date(timeIntervalSince1970: 1_800_001_000)
+            let sessionEnd = start.addingTimeInterval(60 * 60)
+
+            for (step, reading) in readings.enumerated() {
+                await self.refreshSession(
+                    in: fixture,
+                    login: reading.login,
+                    usedPercent: reading.usedPercent,
+                    resetsAt: sessionEnd,
+                    at: start.addingTimeInterval(Double(step)))
+            }
+            #expect(await notifier.transitions == [.depleted], "\(scenario)")
+
+            // The next session of the same login is a new one, so running out again is news.
+            await self.refreshSession(
+                in: fixture,
+                login: "account-b",
+                usedPercent: 40,
+                resetsAt: sessionEnd,
+                at: sessionEnd.addingTimeInterval(1))
+            await self.refreshSession(
+                in: fixture,
+                login: "account-a",
+                usedPercent: 100,
+                resetsAt: sessionEnd.addingTimeInterval(5 * 60 * 60),
+                at: sessionEnd.addingTimeInterval(2))
+            #expect(await notifier.transitions == [.depleted, .depleted], "\(scenario)")
+        }
+    }
+
+    private func refreshSession(
+        in fixture: ClaudeIdentityFixture,
+        login: String,
+        usedPercent: Double?,
+        resetsAt: Date,
+        at updatedAt: Date) async
+    {
+        let snapshot = UsageSnapshot(
+            primary: usedPercent.map {
+                RateWindow(usedPercent: $0, windowMinutes: 300, resetsAt: resetsAt, resetDescription: nil)
+            },
+            secondary: RateWindow(
+                usedPercent: 10,
+                windowMinutes: 7 * 24 * 60,
+                resetsAt: resetsAt.addingTimeInterval(24 * 60 * 60),
+                resetDescription: nil),
+            updatedAt: updatedAt)
+        await MainActor.run {
+            fixture.store._test_providerFetchOutcomeOverride = { _ in Self.successOutcome(snapshot) }
+        }
+        await UsageStore.withActiveClaudeAccountUuidForTesting(login) {
+            await fixture.store.refreshProvider(.claude)
+        }
+        let published = await MainActor.run { fixture.store.snapshot(for: .claude)?.updatedAt }
+        #expect(published == updatedAt)
+    }
+}
+
+@MainActor
+private final class ClaudeQuotaWarningSpy: SessionQuotaNotifying {
+    private(set) var warningCount = 0
+    private(set) var transitions: [SessionQuotaTransition] = []
+
+    func post(transition: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {
+        self.transitions.append(transition)
+    }
+
+    func postQuotaWarning(
+        event _: QuotaWarningEvent,
+        provider _: UsageProvider,
+        soundEnabled _: Bool,
+        onScreenAlertEnabled _: Bool)
+    {
+        self.warningCount += 1
     }
 }

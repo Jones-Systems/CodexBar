@@ -89,7 +89,6 @@ unchanged; fork roots start empty and never migrate stock state.
 | `MainThreadHangWatchdog` samples | `HOME/Library/Logs/CodexBar/` | `HOME/Library/Logs/CodexBar Jones/` |
 | `JonesDiagnosticDestination` export hooks | existing TEMP probe/purchase/dashboard filenames | same filenames under platform `Library/Logs/CodexBar Jones/Diagnostics/`; retained exports |
 | `MiMoLocalUsageFallback` | `HOME/.codexbar/mimo-local-usage.json` | `HOME/.codexbar-jones/mimo-local-usage.json`; explicit override retains precedence |
-| `JonesProviderScratchRoot` Gemini/Aliyun hooks | existing TEMP script/directory names | same names under `TEMP/CodexBar Jones/provider-scratch/`; cleanup ownership below |
 
 Atomic temporary files, lock files, SQLite WAL/SHM and other children inherit the
 parent directory in these rows. Existing test-only temporary isolation and explicit
@@ -145,16 +144,9 @@ it a fully qualified trial or launch it while these gates remain unresolved.
    ```
 
    This does not alter tracker inputs or authorize real-session access.
-3. **Provider scratch, source-addressed:** Gemini login scripts, Gemini curl
-   directories and Aliyun copied cookie databases now use
-   `TEMP/CodexBar Jones/provider-scratch/` under packaged Jones identity. Stock
-   paths stay exact. Aliyun registers cleanup before any database/sidecar copy;
-   curl keeps its immediate defer; Gemini login removes failed/cancelled scripts.
-   Successful login scripts retain the existing ten-second delayed cleanup owned
-   by GeminiLoginRunner. This callback survives function return; app termination
-   and removal failures remain unqualified. Twenty-two synthetic cases are
-   authored, not executed. Native qualification and this retention disposition
-   remain gates; no real browser, credential or Terminal operation was performed.
+3. **Provider scratch, removed:** the Gemini and Aliyun code that used a
+   provider scratch directory is no longer in the source, and its unused path
+   helper was removed on December 24, 2026. No scratch gate remains.
 4. **Framework-managed state, partially hardened:** OpenAI dashboard WebKit
    cache keys and persistent identifiers now include packaged fork identity,
    account and scope. Missing-email overlay stores also receive identifiers;

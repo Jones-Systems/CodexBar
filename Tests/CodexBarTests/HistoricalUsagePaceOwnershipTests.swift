@@ -5,6 +5,56 @@ import Testing
 
 extension HistoricalUsagePaceTests {
     @Test
+    func `weekly history survives a read failure while a new sample arrives`() async throws {
+        let fileURL = Self.makeTempURL()
+        let window = RateWindow(
+            usedPercent: 10,
+            windowMinutes: 10080,
+            resetsAt: Date().addingTimeInterval(3 * 86400),
+            resetDescription: nil)
+        let sampledAt = Date().addingTimeInterval(-7200)
+        _ = await HistoricalUsageHistoryStore(fileURL: fileURL)
+            .recordCodexWeekly(window: window, sampledAt: sampledAt, accountKey: nil)
+        let saved = try Data(contentsOf: fileURL)
+        #expect(!saved.isEmpty)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: fileURL.path)
+        let store = HistoricalUsageHistoryStore(fileURL: fileURL)
+        _ = await store.recordCodexWeekly(
+            window: window, sampledAt: sampledAt.addingTimeInterval(3600), accountKey: nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        #expect(try Data(contentsOf: fileURL) == saved)
+
+        // Once the file can be read again, the saved and the new samples are both kept.
+        _ = await store.recordCodexWeekly(
+            window: window, sampledAt: sampledAt.addingTimeInterval(7200), accountKey: nil)
+        let lines = try String(contentsOf: fileURL, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 3)
+    }
+
+    @Test
+    func `one damaged line does not discard the rest of the weekly history`() async throws {
+        let fileURL = Self.makeTempURL()
+        let window = RateWindow(
+            usedPercent: 10,
+            windowMinutes: 10080,
+            resetsAt: Date().addingTimeInterval(3 * 86400),
+            resetDescription: nil)
+        let sampledAt = Date().addingTimeInterval(-7200)
+        _ = await HistoricalUsageHistoryStore(fileURL: fileURL)
+            .recordCodexWeekly(window: window, sampledAt: sampledAt, accountKey: nil)
+        var damaged = try Data(contentsOf: fileURL)
+        damaged.append(contentsOf: [0xFF, 0xFE, 0x0A])
+        try damaged.write(to: fileURL)
+
+        _ = await HistoricalUsageHistoryStore(fileURL: fileURL).recordCodexWeekly(
+            window: window, sampledAt: sampledAt.addingTimeInterval(3600), accountKey: nil)
+
+        let lines = try String(contentsOf: fileURL, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 2)
+    }
+
+    @Test
     func `history store ownership aware load aliases legacy email hash into canonical email hash`() async {
         let fileURL = Self.makeTempURL()
         let store = HistoricalUsageHistoryStore(fileURL: fileURL)

@@ -144,9 +144,7 @@ private struct CacheClearResult: Encodable {
 extension CodexBarCLI {
     /// Mirrors the cost usage cache directory used by the app (UsageStore.costUsageCacheDirectory).
     static func costUsageCacheDirectory(fileManager: FileManager = .default) -> URL {
-        let root = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return root
-            .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
+        CostUsageCacheLocation.defaultRoot(fileManager: fileManager)
             .appendingPathComponent("cost-usage", isDirectory: true)
     }
 }

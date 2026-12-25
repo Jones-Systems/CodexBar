@@ -30,7 +30,7 @@ struct MenuCardOverrideIsolationTests {
     @Test
     func `nil snapshot account card does not inherit ambient Claude costs`() throws {
         let suite = "MenuCardOverrideIsolationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -68,7 +68,7 @@ struct MenuCardOverrideIsolationTests {
     @Test
     func `account card without its own error does not inherit the ambient Claude error`() throws {
         let suite = "MenuCardOverrideIsolationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -175,7 +175,7 @@ struct MenuCardOverrideIsolationTests {
     @Test
     func `failed stacked token account card keeps its configured label`() throws {
         let suite = "MenuCardOverrideIsolationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -213,7 +213,7 @@ struct MenuCardOverrideIsolationTests {
     @Test
     func `successful stacked token account card prefers fetched identity over configured label`() throws {
         let suite = "MenuCardOverrideIsolationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

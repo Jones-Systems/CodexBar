@@ -335,8 +335,8 @@ extension UsageStore {
         else {
             return false
         }
-        guard let tokenFetchTTL = self.tokenFetchTTL else { return false }
-        return now.timeIntervalSince(last) < tokenFetchTTL
+        guard let ttl = self.tokenFetchTTL, last <= now, now.timeIntervalSince(last) < ttl else { return false }
+        return self.settings.costUsageBucketCalendar.isDate(last, inSameDayAs: now)
     }
 
     func tokenRefreshPublicationIsCurrent(
@@ -359,12 +359,12 @@ extension UsageStore {
         return currentSignature == costScopeSignature
     }
 
+    /// The folder the cost scans write to, which clearing the cost cache removes. Tests get their own folder, so a
+    /// test that clears the cache leaves the app's own alone.
     nonisolated static func costUsageCacheDirectory(
         fileManager: FileManager = .default) -> URL
     {
-        let root = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return root
-            .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
+        CostUsageCacheLocation.defaultRoot(fileManager: fileManager)
             .appendingPathComponent("cost-usage", isDirectory: true)
     }
 

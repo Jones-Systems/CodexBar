@@ -292,7 +292,7 @@ struct ProviderStorageFootprintTests {
         try Data(repeating: 1, count: 32).write(to: sessions.appendingPathComponent("session.jsonl"))
 
         let suite = "ProviderStorageFootprintTests-storage-refresh-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -331,7 +331,7 @@ struct ProviderStorageFootprintTests {
         try Data(repeating: 1, count: 32).write(to: sessions.appendingPathComponent("session.jsonl"))
 
         let suite = "ProviderStorageFootprintTests-identity-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -377,7 +377,7 @@ struct ProviderStorageFootprintTests {
         try Data(repeating: 1, count: 16).write(to: codexHome.appendingPathComponent("session.jsonl"))
 
         let suite = "ProviderStorageFootprintTests-storage-opt-in-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -415,7 +415,7 @@ struct ProviderStorageFootprintTests {
         try FileManager.default.createDirectory(at: codexHome, withIntermediateDirectories: true)
 
         let suite = "ProviderStorageFootprintTests-storage-in-flight-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -458,7 +458,7 @@ struct ProviderStorageFootprintTests {
         try Data(repeating: 2, count: 32).write(to: secondManagedHome.appendingPathComponent("session.jsonl"))
 
         let suite = "ProviderStorageFootprintTests-managed-refresh-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

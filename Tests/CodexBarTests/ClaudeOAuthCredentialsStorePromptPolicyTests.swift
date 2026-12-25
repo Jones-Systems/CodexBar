@@ -18,9 +18,9 @@ struct ClaudeOAuthCredentialsStorePromptPolicyTests {
 
         #expect(ClaudeOAuthKeychainPromptPreference.currentTaskOverrideForTesting == nil)
 
-        let domain = "ClaudeOAuthPromptPolicyIsolationTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPromptPolicyIsolationTests.\(UUID().uuidString)")
         let key = "claudeOAuthKeychainPromptMode"
-        let defaults = try #require(UserDefaults(suiteName: domain))
+        let defaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             defaults.removePersistentDomain(forName: domain)
             defaults.synchronize()

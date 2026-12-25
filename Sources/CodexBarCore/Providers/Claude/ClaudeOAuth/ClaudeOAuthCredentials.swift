@@ -177,6 +177,85 @@ public enum ClaudeOAuthCredentialsStore {
         }
     }
 
+    /// The tokens a refresh started from. A missing access token matches any login with that refresh token.
+    struct RefreshSource {
+        let refreshToken: String?
+        let accessToken: String?
+
+        init(refreshToken: String?, accessToken: String?) {
+            self.refreshToken = refreshToken
+            self.accessToken = accessToken
+        }
+
+        init(_ credentials: ClaudeOAuthCredentials) {
+            self.init(refreshToken: credentials.refreshToken, accessToken: credentials.accessToken)
+        }
+
+        func matches(_ current: ClaudeOAuthCredentials) -> Bool {
+            current.refreshToken == self.refreshToken &&
+                (self.accessToken == nil || self.accessToken == current.accessToken)
+        }
+    }
+
+    /// A refreshed login that could not be saved. The token it replaced is spent, so this can be the only valid copy.
+    struct UnsavedRotation {
+        let entry: CacheEntry
+        let credentials: ClaudeOAuthCredentials
+        /// Saved logins this one may replace: its own source, then those of earlier rotations that were never saved.
+        let replaces: [RefreshSource]
+        /// The profile's sign-out marker before its login was loaded. A later sign-out discards the rotation.
+        let signOutMarker: String?
+    }
+
+    /// The saved login at the moment of a change.
+    enum CurrentLogin {
+        /// Nothing saved, or an entry whose Keychain consent was revoked.
+        case none
+        /// An entry that cannot be decoded. It may still be someone's login, so only a cleanup may remove it.
+        case undecodable
+        case login(CacheEntry, ClaudeOAuthCredentials)
+
+        init(_ entry: CacheEntry) {
+            if !ClaudeOAuthCredentialsStore.cacheEntrySurvivesDirectKeychainReadConsentRevocation(entry) {
+                self = .none
+            } else if let credentials = try? ClaudeOAuthCredentials.parse(data: entry.data) {
+                self = .login(entry, credentials)
+            } else {
+                self = .undecodable
+            }
+        }
+    }
+
+    /// What one caller read from the shared cache. Its copy of another source may replace only that.
+    enum SavedLogin: Equatable {
+        /// Nothing saved, or an entry without a usable login, which the load then removes.
+        case empty
+        case login(Data)
+        /// The entry could not be read, so nothing may be concluded from it.
+        case unknown
+
+        init(_ result: KeychainCacheStore.LoadResult<CacheEntry>) {
+            switch result {
+            case let .found(entry):
+                self = if case .login = CurrentLogin(entry) {
+                    .login(entry.data)
+                } else {
+                    .empty
+                }
+            case .missing, .invalid: self = .empty
+            case .interactionRequired, .temporarilyUnavailable: self = .unknown
+            }
+        }
+
+        func isStill(_ current: CurrentLogin) -> Bool {
+            switch current {
+            case .none: self == .empty
+            case .undecodable: false
+            case let .login(entry, _): self == .login(entry.data)
+            }
+        }
+    }
+
     #if DEBUG
     @TaskLocal private static var taskCredentialsURLOverride: URL?
     @TaskLocal private static var taskCredentialsProfileIdentifierOverride: String?
@@ -189,6 +268,8 @@ public enum ClaudeOAuthCredentialsStore {
     private nonisolated(unsafe) static var cachedCredentialRecord: ClaudeOAuthCredentialRecord?
     private nonisolated(unsafe) static var cacheTimestamp: Date?
     private nonisolated(unsafe) static var cachedProfileIdentifier: String?
+    /// Kept per profile, so using another profile never evicts the only copy.
+    private nonisolated(unsafe) static var unsavedRotations: [String: UnsavedRotation] = [:]
     private static let memoryCacheValidityDuration: TimeInterval = 1800
 
     private static func readMemoryCache()
@@ -232,6 +313,81 @@ public enum ClaudeOAuthCredentialsStore {
         self.cacheTimestamp = timestamp
         self.cachedProfileIdentifier = profileIdentifier
         self.memoryCacheLock.unlock()
+    }
+
+    /// Shared with the bundled CLI. A missing entry alone is no proof that someone signed out.
+    private static func signOutMarker(profileIdentifier: String) -> String? {
+        self.currentPendingCodexBarOAuthKeychainCacheClearStore.signOutMarker(profileIdentifier: profileIdentifier)
+    }
+
+    private static func unsavedRotation(profileIdentifier: String) -> UnsavedRotation? {
+        #if DEBUG
+        if let store = self.taskMemoryCacheStoreOverride {
+            return store.unsavedRotations[profileIdentifier]
+        }
+        #endif
+        return self.memoryCacheLock.withLock { self.unsavedRotations[profileIdentifier] }
+    }
+
+    private static func keepUnsavedRotation(_ rotation: UnsavedRotation, profileIdentifier: String) {
+        #if DEBUG
+        if let store = self.taskMemoryCacheStoreOverride {
+            store.unsavedRotations[profileIdentifier] = rotation
+            return
+        }
+        #endif
+        self.memoryCacheLock.withLock { self.unsavedRotations[profileIdentifier] = rotation }
+    }
+
+    /// Picks one login by its credentials and the history owner stored with it.
+    typealias LoginMatch = (ClaudeOAuthCredentials, String?) -> Bool
+
+    /// Forgets an unsaved rotation. With `ifMatching`, a newer rotation stored meanwhile is kept.
+    @discardableResult
+    private static func dropUnsavedRotation(
+        profileIdentifier: String,
+        ifMatching isMatch: LoginMatch = { _, _ in true }) -> Bool
+    {
+        func isDropped(_ rotation: UnsavedRotation?) -> Bool {
+            rotation.map { isMatch($0.credentials, $0.entry.historyOwnerIdentifier) } ?? false
+        }
+        #if DEBUG
+        if let store = self.taskMemoryCacheStoreOverride {
+            guard isDropped(store.unsavedRotations[profileIdentifier]) else { return false }
+            store.unsavedRotations[profileIdentifier] = nil
+            return true
+        }
+        #endif
+        return self.memoryCacheLock.withLock {
+            guard isDropped(self.unsavedRotations[profileIdentifier]) else { return false }
+            self.unsavedRotations[profileIdentifier] = nil
+            return true
+        }
+    }
+
+    /// Clears memory only while it still holds a matching login of this profile.
+    @discardableResult
+    private static func clearMemoryCache(profileIdentifier: String, ifMatching isMatch: LoginMatch) -> Bool {
+        func isHeld(_ profile: String?, _ record: ClaudeOAuthCredentialRecord?) -> Bool {
+            guard let record, profile == profileIdentifier else { return false }
+            return isMatch(record.credentials, record.historyOwnerIdentifier)
+        }
+        #if DEBUG
+        if let store = self.taskMemoryCacheStoreOverride {
+            guard isHeld(store.profileIdentifier, store.record) else { return false }
+            store.record = nil
+            store.timestamp = nil
+            store.profileIdentifier = nil
+            return true
+        }
+        #endif
+        self.memoryCacheLock.lock()
+        defer { self.memoryCacheLock.unlock() }
+        guard isHeld(self.cachedProfileIdentifier, self.cachedCredentialRecord) else { return false }
+        self.cachedCredentialRecord = nil
+        self.cacheTimestamp = nil
+        self.cachedProfileIdentifier = nil
+        return true
     }
 
     private struct CollaboratorContext {
@@ -313,6 +469,8 @@ public enum ClaudeOAuthCredentialsStore {
                     environment: environment)
                 let memory = ClaudeOAuthCredentialsStore.readMemoryCache(profileIdentifier: profileIdentifier)
                 if ClaudeOAuthCredentialsStore.shouldUseCodexBarOAuthKeychainCache,
+                   // An unsaved rotation is saved, or superseded, by the cache load below.
+                   ClaudeOAuthCredentialsStore.unsavedRotation(profileIdentifier: profileIdentifier) == nil,
                    !ClaudeOAuthCredentialsStore.hasPendingCodexBarOAuthKeychainCacheClear(
                        profileIdentifier: profileIdentifier),
                    let cachedRecord = memory.record,
@@ -342,11 +500,11 @@ public enum ClaudeOAuthCredentialsStore {
 
                 var lastError: Error?
                 var expiredRecord: ClaudeOAuthCredentialRecord?
-                var cacheTemporarilyUnavailable = false
-
-                switch ClaudeOAuthCredentialsStore.loadCodexBarOAuthKeychainCache(
+                let cached = ClaudeOAuthCredentialsStore.loadCodexBarOAuthKeychainCache(
                     profileIdentifier: profileIdentifier)
-                {
+                let observed = SavedLogin(cached)
+
+                switch cached {
                 case let .found(entry):
                     do {
                         let creds = try ClaudeOAuthCredentials.parse(data: entry.data)
@@ -391,13 +549,13 @@ public enum ClaudeOAuthCredentialsStore {
                         profileIdentifier: profileIdentifier,
                         clearInvalidCache: clearInvalidCache)
                 case .interactionRequired, .temporarilyUnavailable:
-                    cacheTemporarilyUnavailable = true
                     lastError = ClaudeOAuthCredentialsError.readFailed("CodexBar cache is temporarily unavailable.")
                 case .missing:
                     break
                 }
 
                 do {
+                    let file = ClaudeOAuthCredentialsStore.currentFileFingerprint(environment: environment)
                     let fileData = try ClaudeOAuthCredentialsStore.loadFromFile(environment: environment)
                     let creds = try ClaudeOAuthCredentials.parse(data: fileData)
                     let record = ClaudeOAuthCredentialRecord(
@@ -414,12 +572,13 @@ public enum ClaudeOAuthCredentialsStore {
                                 source: .memoryCache),
                             timestamp: Date(),
                             profileIdentifier: profileIdentifier)
-                        if !cacheTemporarilyUnavailable {
-                            ClaudeOAuthCredentialsStore.saveToCacheKeychain(
-                                fileData,
-                                owner: .claudeCLI,
-                                profileIdentifier: profileIdentifier)
-                        }
+                        ClaudeOAuthCredentialsStore.saveToCacheKeychain(
+                            fileData,
+                            replacing: observed,
+                            profileIdentifier: profileIdentifier,
+                            ifSourceUnchanged: {
+                                ClaudeOAuthCredentialsStore.currentFileFingerprint(environment: environment) == file
+                            })
                         return record
                     }
                 } catch let error as ClaudeOAuthCredentialsError {
@@ -435,7 +594,7 @@ public enum ClaudeOAuthCredentialsStore {
                     if let repaired = recovery.repairFromClaudeKeychainWithoutPromptIfAllowed(
                         now: Date(),
                         respectKeychainPromptCooldown: shouldRespectKeychainPromptCooldownForSilentProbes,
-                        allowCacheKeychainWrite: !cacheTemporarilyUnavailable)
+                        observed: observed)
                     {
                         return repaired
                     }
@@ -444,7 +603,7 @@ public enum ClaudeOAuthCredentialsStore {
                 if let prompted = self.loadFromClaudeKeychainWithPromptIfAllowed(
                     allowKeychainPrompt: allowKeychainPrompt,
                     respectKeychainPromptCooldown: respectKeychainPromptCooldown,
-                    allowCacheKeychainWrite: !cacheTemporarilyUnavailable,
+                    observed: observed,
                     environment: environment,
                     lastError: &lastError)
                 {
@@ -485,7 +644,13 @@ public enum ClaudeOAuthCredentialsStore {
             clearInvalidCache: Bool) -> Error?
         {
             if clearInvalidCache {
-                ClaudeOAuthCredentialsStore.clearCacheKeychain(profileIdentifier: profileIdentifier)
+                ClaudeOAuthCredentialsStore.changeSavedLogin(
+                    .delete,
+                    profileIdentifier: profileIdentifier,
+                    ifCurrent: { current in
+                        if case .login = current { return false }
+                        return true
+                    })
                 return nil
             }
             return error
@@ -520,7 +685,7 @@ public enum ClaudeOAuthCredentialsStore {
         private func loadFromClaudeKeychainWithPromptIfAllowed(
             allowKeychainPrompt: Bool,
             respectKeychainPromptCooldown: Bool,
-            allowCacheKeychainWrite: Bool,
+            observed: SavedLogin,
             environment: [String: String],
             lastError: inout Error?) -> ClaudeOAuthCredentialRecord?
         {
@@ -589,7 +754,7 @@ public enum ClaudeOAuthCredentialsStore {
                         promptMode: promptMode,
                         allowKeychainPrompt: allowKeychainPrompt,
                         respectKeychainPromptCooldown: respectKeychainPromptCooldown,
-                        allowCacheKeychainWrite: allowCacheKeychainWrite,
+                        observed: observed,
                         context: .init(profileIdentifier: profileIdentifier, environment: environment))
                     if let record {
                         promptAttemptResult = .record(record)
@@ -661,7 +826,7 @@ public enum ClaudeOAuthCredentialsStore {
             promptMode: ClaudeOAuthKeychainPromptMode,
             allowKeychainPrompt: Bool,
             respectKeychainPromptCooldown: Bool,
-            allowCacheKeychainWrite: Bool,
+            observed: SavedLogin,
             context: InteractiveReadContext) throws -> ClaudeOAuthCredentialRecord?
         {
             let profileIdentifier = context.profileIdentifier
@@ -670,7 +835,7 @@ public enum ClaudeOAuthCredentialsStore {
             if let readOverride = ClaudeOAuthCredentialsStore.taskInteractiveClaudeKeychainReadOverride {
                 return try self.recordClaudeKeychainData(
                     readOverride(),
-                    allowCacheKeychainWrite: allowCacheKeychainWrite,
+                    observed: observed,
                     profileIdentifier: profileIdentifier)
             }
             #endif
@@ -683,7 +848,7 @@ public enum ClaudeOAuthCredentialsStore {
             {
                 return try self.recordClaudeKeychainData(
                     keychainData,
-                    allowCacheKeychainWrite: allowCacheKeychainWrite,
+                    observed: observed,
                     profileIdentifier: profileIdentifier)
             }
 
@@ -724,13 +889,13 @@ public enum ClaudeOAuthCredentialsStore {
             }
             return try self.recordClaudeKeychainData(
                 keychainData,
-                allowCacheKeychainWrite: allowCacheKeychainWrite,
+                observed: observed,
                 profileIdentifier: profileIdentifier)
         }
 
         private func recordClaudeKeychainData(
             _ keychainData: Data,
-            allowCacheKeychainWrite: Bool,
+            observed: SavedLogin,
             profileIdentifier: String) throws -> ClaudeOAuthCredentialRecord
         {
             let credentials = try ClaudeOAuthCredentials.parse(data: keychainData)
@@ -745,12 +910,10 @@ public enum ClaudeOAuthCredentialsStore {
                     source: .memoryCache),
                 timestamp: Date(),
                 profileIdentifier: profileIdentifier)
-            if allowCacheKeychainWrite {
-                ClaudeOAuthCredentialsStore.saveToCacheKeychain(
-                    keychainData,
-                    owner: .claudeCLI,
-                    profileIdentifier: profileIdentifier)
-            }
+            ClaudeOAuthCredentialsStore.saveToCacheKeychain(
+                keychainData,
+                replacing: observed,
+                profileIdentifier: profileIdentifier)
             return record
         }
 
@@ -822,52 +985,73 @@ public enum ClaudeOAuthCredentialsStore {
                     timestamp: nil,
                     profileIdentifier: nil)
 
-                var shouldClearKeychainCache = false
-                var shouldSaveFileFingerprint = true
+                var isSettled = true
                 if ClaudeOAuthCredentialsStore.shouldUseCodexBarOAuthKeychainCache {
-                    if ClaudeOAuthCredentialsStore.hasPendingCodexBarOAuthKeychainCacheClear(
-                        profileIdentifier: profileIdentifier)
-                    {
-                        // Pending legacy cleanup is distinct from a pending profile-key clear. A file change must
-                        // still invalidate the profile entry before a later load can return it as authoritative.
-                        shouldClearKeychainCache = true
-                    } else if let current {
-                        if let modifiedAtMs = current.modifiedAtMs {
-                            let modifiedAt = Date(
-                                timeIntervalSince1970: TimeInterval(Double(modifiedAtMs) / 1000.0))
-                            switch ClaudeOAuthCredentialsStore.loadCodexBarOAuthKeychainCache(
-                                profileIdentifier: profileIdentifier)
-                            {
-                            case let .found(entry):
-                                if entry.storedAt < modifiedAt {
-                                    shouldClearKeychainCache = true
-                                }
-                            case .missing, .invalid:
-                                shouldClearKeychainCache = true
-                            case .interactionRequired, .temporarilyUnavailable:
-                                shouldClearKeychainCache = false
-                                shouldSaveFileFingerprint = false
-                            }
-                        } else {
-                            shouldClearKeychainCache = true
-                        }
-                    } else {
-                        shouldClearKeychainCache = true
-                    }
+                    isSettled = self.retireSavedLogin(
+                        olderThan: current,
+                        profileIdentifier: profileIdentifier,
+                        environment: environment)
                 } else {
                     ClaudeOAuthCredentialsStore.markPendingCodexBarOAuthKeychainCacheClear(
                         profileIdentifier: profileIdentifier)
                 }
-
-                if shouldClearKeychainCache {
-                    if !ClaudeOAuthCredentialsStore.clearCacheKeychain(profileIdentifier: profileIdentifier) {
-                        shouldSaveFileFingerprint = false
-                    }
-                }
-                if shouldSaveFileFingerprint {
+                // Otherwise the next load compares again.
+                if isSettled {
                     ClaudeOAuthCredentialsStore.saveFileFingerprint(current, profileIdentifier: profileIdentifier)
                 }
                 return true
+            }
+        }
+
+        /// Removes a saved login older than the changed credentials file. False when that could not be decided.
+        private func retireSavedLogin(
+            olderThan file: CredentialsFileFingerprint?,
+            profileIdentifier: String,
+            environment: [String: String]) -> Bool
+        {
+            // A removed or undated file cannot vouch for any saved login.
+            let modifiedAt = file?.modifiedAtMs.map { Date(timeIntervalSince1970: TimeInterval(Double($0) / 1000.0)) }
+            func isOutdated(_ entry: CacheEntry) -> Bool {
+                modifiedAt.map { entry.storedAt < $0 } ?? true
+            }
+            if modifiedAt != nil {
+                // Also saves a waiting rotation and migrates the older cache layout, so both are compared below.
+                switch ClaudeOAuthCredentialsStore.loadCodexBarOAuthKeychainCache(
+                    profileIdentifier: profileIdentifier)
+                {
+                case let .found(entry) where !isOutdated(entry): return true
+                case .missing: return true
+                case .interactionRequired, .temporarilyUnavailable: return false
+                case .found, .invalid: break
+                }
+            }
+            var fileChangedAgain = false
+            let change = ClaudeOAuthCredentialsStore.changeSavedLogin(
+                .delete,
+                profileIdentifier: profileIdentifier,
+                ifCurrent: { current in
+                    // The file may have changed again since it was compared.
+                    guard ClaudeOAuthCredentialsStore.currentFileFingerprint(environment: environment) == file else {
+                        fileChangedAgain = true
+                        return false
+                    }
+                    guard case let .login(entry, _) = current else { return true }
+                    return isOutdated(entry)
+                })
+            switch change {
+            case .changed:
+                if let unsaved = ClaudeOAuthCredentialsStore.unsavedRotation(profileIdentifier: profileIdentifier),
+                   isOutdated(unsaved.entry)
+                {
+                    ClaudeOAuthCredentialsStore.dropUnsavedRotation(
+                        profileIdentifier: profileIdentifier,
+                        ifMatching: { credentials, _ in RefreshSource(unsaved.credentials).matches(credentials) })
+                }
+                return true
+            case .differs:
+                return !fileChangedAgain
+            case .unknown:
+                return false
             }
         }
 
@@ -876,11 +1060,33 @@ public enum ClaudeOAuthCredentialsStore {
                 let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                     environment: environment)
                 ClaudeOAuthCredentialsStore.invalidatePromptAttemptOutcome()
+                ClaudeOAuthCredentialsStore.signOut(profileIdentifier: profileIdentifier)
+                // Last, because a load can copy the login to memory until it is removed.
                 ClaudeOAuthCredentialsStore.writeMemoryCache(
                     record: nil,
                     timestamp: nil,
                     profileIdentifier: nil)
-                ClaudeOAuthCredentialsStore.clearCacheKeychain(profileIdentifier: profileIdentifier)
+            }
+        }
+
+        func invalidateCache(environment: [String: String], ifMatching isMatch: @escaping LoginMatch) {
+            self.context.run {
+                let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
+                    environment: environment)
+                ClaudeOAuthCredentialsStore.invalidatePromptAttemptOutcome()
+                ClaudeOAuthCredentialsStore.clearMemoryCache(
+                    profileIdentifier: profileIdentifier,
+                    ifMatching: isMatch)
+                ClaudeOAuthCredentialsStore.dropUnsavedRotation(
+                    profileIdentifier: profileIdentifier,
+                    ifMatching: isMatch)
+                ClaudeOAuthCredentialsStore.changeSavedLogin(
+                    .delete,
+                    profileIdentifier: profileIdentifier,
+                    ifCurrent: { current in
+                        guard case let .login(entry, saved) = current else { return false }
+                        return isMatch(saved, entry.historyOwnerIdentifier)
+                    })
             }
         }
 
@@ -1098,6 +1304,7 @@ public enum ClaudeOAuthCredentialsStore {
                 environment: self.environment)
             guard currentFingerprint != storedFingerprint else { return nil }
 
+            let observed = ClaudeOAuthCredentialsStore.observeSavedLogin(profileIdentifier: self.profileIdentifier)
             do {
                 guard let data = try ClaudeOAuthCredentialsStore.loadFromClaudeKeychainNonInteractive(
                     environment: self.environment)
@@ -1131,7 +1338,7 @@ public enum ClaudeOAuthCredentialsStore {
                     profileIdentifier: self.profileIdentifier)
                 ClaudeOAuthCredentialsStore.saveToCacheKeychain(
                     data,
-                    owner: .claudeCLI,
+                    replacing: observed,
                     profileIdentifier: self.profileIdentifier)
                 return synced
             } catch let error as ClaudeOAuthCredentialsError {
@@ -1158,7 +1365,7 @@ public enum ClaudeOAuthCredentialsStore {
         func repairFromClaudeKeychainWithoutPromptIfAllowed(
             now: Date,
             respectKeychainPromptCooldown: Bool,
-            allowCacheKeychainWrite: Bool = true) -> ClaudeOAuthCredentialRecord?
+            observed: SavedLogin) -> ClaudeOAuthCredentialRecord?
         {
             #if os(macOS)
             let mode = ClaudeOAuthKeychainPromptPreference.current()
@@ -1199,12 +1406,10 @@ public enum ClaudeOAuthCredentialsStore {
                             source: .memoryCache),
                         timestamp: now,
                         profileIdentifier: self.profileIdentifier)
-                    if allowCacheKeychainWrite {
-                        ClaudeOAuthCredentialsStore.saveToCacheKeychain(
-                            securityData,
-                            owner: .claudeCLI,
-                            profileIdentifier: self.profileIdentifier)
-                    }
+                    ClaudeOAuthCredentialsStore.saveToCacheKeychain(
+                        securityData,
+                        replacing: observed,
+                        profileIdentifier: self.profileIdentifier)
 
                     ClaudeOAuthCredentialsStore.log.info(
                         "Claude keychain credentials loaded without prompt; syncing OAuth cache",
@@ -1247,12 +1452,10 @@ public enum ClaudeOAuthCredentialsStore {
                         source: .memoryCache),
                     timestamp: now,
                     profileIdentifier: self.profileIdentifier)
-                if allowCacheKeychainWrite {
-                    ClaudeOAuthCredentialsStore.saveToCacheKeychain(
-                        data,
-                        owner: .claudeCLI,
-                        profileIdentifier: self.profileIdentifier)
-                }
+                ClaudeOAuthCredentialsStore.saveToCacheKeychain(
+                    data,
+                    replacing: observed,
+                    profileIdentifier: self.profileIdentifier)
 
                 ClaudeOAuthCredentialsStore.log.info(
                     "Claude keychain credentials loaded without prompt; syncing OAuth cache",
@@ -1291,6 +1494,7 @@ public enum ClaudeOAuthCredentialsStore {
                     mode: mode,
                     allowKeychainPrompt: false) else { return false }
 
+                let observed = ClaudeOAuthCredentialsStore.observeSavedLogin(profileIdentifier: self.profileIdentifier)
                 if let data = ClaudeOAuthCredentialsStore.loadFromClaudeKeychainViaSecurityCLIIfEnabled(
                     interaction: ProviderInteractionContext.current,
                     environment: self.environment),
@@ -1306,7 +1510,7 @@ public enum ClaudeOAuthCredentialsStore {
                             profileIdentifier: self.profileIdentifier)
                         ClaudeOAuthCredentialsStore.saveToCacheKeychain(
                             data,
-                            owner: .claudeCLI,
+                            replacing: observed,
                             profileIdentifier: self.profileIdentifier)
                         return true
                     }
@@ -1347,7 +1551,7 @@ public enum ClaudeOAuthCredentialsStore {
                         profileIdentifier: self.profileIdentifier)
                     ClaudeOAuthCredentialsStore.saveToCacheKeychain(
                         override,
-                        owner: .claudeCLI,
+                        replacing: observed,
                         profileIdentifier: self.profileIdentifier)
                     return true
                 }
@@ -1383,7 +1587,7 @@ public enum ClaudeOAuthCredentialsStore {
                             profileIdentifier: self.profileIdentifier)
                         ClaudeOAuthCredentialsStore.saveToCacheKeychain(
                             data,
-                            owner: .claudeCLI,
+                            replacing: observed,
                             profileIdentifier: self.profileIdentifier)
                         return true
                     }
@@ -1414,7 +1618,7 @@ public enum ClaudeOAuthCredentialsStore {
                         profileIdentifier: self.profileIdentifier)
                     ClaudeOAuthCredentialsStore.saveToCacheKeychain(
                         legacyData,
-                        owner: .claudeCLI,
+                        replacing: observed,
                         profileIdentifier: self.profileIdentifier)
                     return true
                 }
@@ -1428,50 +1632,147 @@ public enum ClaudeOAuthCredentialsStore {
         }
     }
 
+    #if DEBUG
+    @TaskLocal static var refreshTransport: any ProviderHTTPTransport = ProviderHTTPClient.shared
+    @TaskLocal static var rotationSaveRetryDelays: [Duration] = Self.defaultRotationSaveRetryDelays
+    #else
+    private static let refreshTransport = ProviderHTTPClient.shared
+    private static let rotationSaveRetryDelays = Self.defaultRotationSaveRetryDelays
+    #endif
+    /// The process may exit once the caller has its login, so a short outage must not leave it unsaved.
+    private static let defaultRotationSaveRetryDelays: [Duration] = [
+        .milliseconds(250),
+        .milliseconds(500),
+        .seconds(1),
+        .seconds(2),
+    ]
+
+    /// Shares one token exchange between overlapping refreshes of a profile in this process.
     private struct Refresher {
+        private struct Group {
+            var readers = 0
+            var exchange: (token: String, isSaving: Bool, task: Task<ClaudeOAuthCredentialRecord, Error>)?
+        }
+
+        struct Request {
+            let refreshToken: String
+            /// The access token this caller observed next to the refresh token.
+            let accessToken: String?
+            let scopes: [String]
+            let rateLimitTier: String?
+            let subscriptionType: String?
+            let historyOwnerIdentifier: String?
+            /// Read before the login was loaded.
+            let signOutMarker: String?
+
+            var source: RefreshSource {
+                RefreshSource(refreshToken: self.refreshToken, accessToken: self.accessToken)
+            }
+
+            /// Identifies this exact login, so its rejection never blocks another one.
+            var fingerprint: String {
+                let login = [self.refreshToken, self.accessToken].compactMap(\.self).joined(separator: "\n")
+                return ClaudeOAuthCredentialsStore.sha256Hex(Data(login.utf8))
+            }
+        }
+
+        /// The request itself times out after 30 seconds. Saving its result is not limited.
+        private static let waitLimit: Duration = .seconds(60)
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var groups: [String: Group] = [:]
+
         let context: CollaboratorContext
         let profileIdentifier: String
         let environment: [String: String]
 
-        func refreshAccessToken(
-            refreshToken: String,
-            existingScopes: [String],
-            existingRateLimitTier: String?,
-            existingSubscriptionType: String? = nil,
-            historyOwnerIdentifier: String?) async throws -> ClaudeOAuthCredentials
-        {
-            try await self.context.run {
-                let newCredentials = try await self.refreshAccessTokenCore(
-                    refreshToken: refreshToken,
-                    existingScopes: existingScopes,
-                    existingRateLimitTier: existingRateLimitTier,
-                    existingSubscriptionType: existingSubscriptionType)
+        /// Register before the synchronous load. A slow reader can reach the exchange after its peer has saved.
+        func beginLoad() {
+            Self.lock.withLock { Self.groups[self.profileIdentifier, default: Group()].readers += 1 }
+        }
 
-                ClaudeOAuthCredentialsStore.saveRefreshedCredentialsToCache(
-                    newCredentials,
-                    historyOwnerIdentifier: historyOwnerIdentifier,
-                    profileIdentifier: self.profileIdentifier)
-                ClaudeOAuthCredentialsStore.writeMemoryCache(
-                    record: ClaudeOAuthCredentialRecord(
-                        credentials: newCredentials,
-                        owner: .codexbar,
-                        source: .memoryCache,
-                        historyOwnerIdentifier: historyOwnerIdentifier),
-                    timestamp: Date(),
-                    profileIdentifier: self.profileIdentifier)
-                ClaudeOAuthRefreshFailureGate.recordSuccess(environment: self.environment)
-
-                return newCredentials
+        func endLoad() {
+            Self.lock.withLock {
+                Self.groups[self.profileIdentifier]?.readers -= 1
+                if Self.groups[self.profileIdentifier]?.readers == 0 { Self.groups[self.profileIdentifier] = nil }
             }
         }
 
-        private func refreshAccessTokenCore(
-            refreshToken: String,
-            existingScopes: [String],
-            existingRateLimitTier: String?,
-            existingSubscriptionType: String?) async throws -> ClaudeOAuthCredentials
-        {
-            let refreshTokenHash = ClaudeOAuthCredentialsStore.sha256Hex(Data(refreshToken.utf8))
+        func refresh(_ request: Request) async throws -> ClaudeOAuthCredentialRecord {
+            let task: Task<ClaudeOAuthCredentialRecord, Error> = try Self.lock.withLock {
+                if let exchange = Self.groups[self.profileIdentifier]?.exchange {
+                    guard exchange.token == request.refreshToken else {
+                        throw ClaudeOAuthCredentialsError.refreshFailed("Claude credentials changed during refresh.")
+                    }
+                    return exchange.task
+                }
+                // Unstructured on purpose: cancelling one waiter must not lose the rotated token for the others.
+                // The exchange counts as a reader, so a load that starts after every waiter left still joins it
+                // instead of spending the same refresh token again.
+                Self.groups[self.profileIdentifier, default: Group()].readers += 1
+                let task = Task<ClaudeOAuthCredentialRecord, Error> {
+                    defer { self.endLoad() }
+                    return try await self.context.run { try await self.exchange(request) }
+                }
+                Self.groups[self.profileIdentifier]?.exchange = (request.refreshToken, false, task)
+                return task
+            }
+            // The join cancels only this waiter's own task, so a cancelled caller returns while the exchange goes on.
+            let waiter = Task { try await task.value }
+            let outcome = await BoundedTaskJoin(sourceTask: waiter).value(joinGrace: Self.waitLimit)
+            // The old token is spent once the response is in. Leaving now could end the process before the new
+            // login is saved, so wait for the save, however long another process holds the lock.
+            if Self.lock.withLock({ Self.groups[self.profileIdentifier]?.exchange?.isSaving == true }) {
+                let result = await task.result
+                try Task.checkCancellation()
+                return try result.get()
+            }
+            switch outcome {
+            case let .value(record):
+                try Task.checkCancellation()
+                return record
+            case let .failure(error):
+                try Task.checkCancellation()
+                throw error
+            case .timedOut:
+                throw ClaudeOAuthCredentialsError.refreshFailed("Timed out waiting for the Claude login refresh.")
+            }
+        }
+
+        /// A valid login that took the place of the rejected one: another process saved it, or it waits to be saved.
+        private func newerLogin(than rejected: RefreshSource) -> ClaudeOAuthCredentialRecord? {
+            guard case let .found(entry) = ClaudeOAuthCredentialsStore.loadCodexBarOAuthKeychainCache(
+                profileIdentifier: self.profileIdentifier),
+                let newer = self.replacement(from: entry),
+                !rejected.matches(newer.credentials)
+            else { return nil }
+            return self.resolvingOwner(newer)
+        }
+
+        private func replacement(from entry: CacheEntry) -> ClaudeOAuthCredentialRecord? {
+            guard let current = try? ClaudeOAuthCredentials.parse(data: entry.data), !current.isExpired
+            else { return nil }
+            return ClaudeOAuthCredentialRecord(
+                credentials: current,
+                owner: entry.owner ?? .claudeCLI,
+                source: .cacheKeychain,
+                historyOwnerIdentifier: entry.historyOwnerIdentifier)
+        }
+
+        /// Ownership evidence reads other stores, so resolve it outside the cache transaction.
+        private func resolvingOwner(_ record: ClaudeOAuthCredentialRecord) -> ClaudeOAuthCredentialRecord {
+            ClaudeOAuthCredentialRecord(
+                credentials: record.credentials,
+                owner: Repository(context: self.context).resolvedCacheOwner(
+                    record.owner,
+                    credentials: record.credentials,
+                    environment: self.environment),
+                source: record.source,
+                historyOwnerIdentifier: record.historyOwnerIdentifier)
+        }
+
+        private func exchange(_ input: Request) async throws -> ClaudeOAuthCredentialRecord {
+            let refreshToken = input.refreshToken
+            let refreshTokenHash = input.fingerprint
             guard ClaudeOAuthRefreshFailureGate.shouldAttempt(
                 environment: self.environment,
                 refreshTokenHash: refreshTokenHash)
@@ -1506,8 +1807,14 @@ public enum ClaudeOAuthCredentialsStore {
             ]
             request.httpBody = (components.percentEncodedQuery ?? "").data(using: .utf8)
 
-            let response = try await ProviderHTTPClient.shared.response(for: request)
+            let response = try await ClaudeOAuthCredentialsStore.refreshTransport.response(for: request)
             let data = response.data
+            if response.statusCode == 200 {
+                Self.lock.withLock {
+                    guard Self.groups[self.profileIdentifier]?.exchange != nil else { return }
+                    Self.groups[self.profileIdentifier]?.exchange?.isSaving = true
+                }
+            }
             guard response.statusCode == 200 else {
                 if let disposition = ClaudeOAuthCredentialsStore.refreshFailureDisposition(
                     statusCode: response.statusCode,
@@ -1524,14 +1831,15 @@ public enum ClaudeOAuthCredentialsStore {
 
                     switch disposition {
                     case .terminalInvalidGrant:
+                        // Settled here, inside the shared task, so it happens even when every caller has left.
+                        // The saved login stays: a peer that won this race may still have to replace it.
+                        if let newer = self.newerLogin(than: input.source) { return newer }
                         ClaudeOAuthRefreshFailureGate.recordTerminalAuthFailure(
                             environment: self.environment,
                             refreshTokenHash: refreshTokenHash)
-                        Repository(context: self.context).invalidateCache(environment: self.environment)
-                        let message = "HTTP \(response.statusCode) invalid_grant. " +
-                            ClaudeOAuthCredentialsStore.reauthenticateHint
                         throw ClaudeOAuthCredentialsError.refreshFailed(
-                            message)
+                            "HTTP \(response.statusCode) invalid_grant. " +
+                                ClaudeOAuthCredentialsStore.reauthenticateHint)
                     case .transientBackoff:
                         ClaudeOAuthRefreshFailureGate.recordTransientFailure(
                             environment: self.environment,
@@ -1544,15 +1852,52 @@ public enum ClaudeOAuthCredentialsStore {
             }
 
             let tokenResponse = try JSONDecoder().decode(TokenRefreshResponse.self, from: data)
-            let expiresAt = Date(timeIntervalSinceNow: TimeInterval(tokenResponse.expiresIn))
-
-            return ClaudeOAuthCredentials(
+            let credentials = ClaudeOAuthCredentials(
                 accessToken: tokenResponse.accessToken,
                 refreshToken: tokenResponse.refreshToken ?? refreshToken,
-                expiresAt: expiresAt,
-                scopes: existingScopes,
-                rateLimitTier: existingRateLimitTier,
-                subscriptionType: existingSubscriptionType)
+                expiresAt: Date(timeIntervalSinceNow: TimeInterval(tokenResponse.expiresIn)),
+                scopes: input.scopes,
+                rateLimitTier: input.rateLimitTier,
+                subscriptionType: input.subscriptionType)
+            let record = ClaudeOAuthCredentialRecord(
+                credentials: credentials,
+                owner: .codexbar,
+                source: .memoryCache,
+                historyOwnerIdentifier: input.historyOwnerIdentifier)
+            ClaudeOAuthRefreshFailureGate.recordSuccess(environment: self.environment)
+            var save = RotationSave.saved
+            if let rotation = ClaudeOAuthCredentialsStore.rotation(
+                to: credentials,
+                request: input,
+                profileIdentifier: self.profileIdentifier)
+            {
+                save = ClaudeOAuthCredentialsStore.commit(rotation, profileIdentifier: self.profileIdentifier)
+                for delay in ClaudeOAuthCredentialsStore.rotationSaveRetryDelays {
+                    guard case .unsaved = save else { break }
+                    try? await Task.sleep(for: delay)
+                    save = ClaudeOAuthCredentialsStore.commit(rotation, profileIdentifier: self.profileIdentifier)
+                }
+            }
+            switch save {
+            case .saved:
+                if input.signOutMarker == ClaudeOAuthCredentialsStore.signOutMarker(
+                    profileIdentifier: self.profileIdentifier)
+                {
+                    ClaudeOAuthCredentialsStore.writeMemoryCache(
+                        record: record,
+                        timestamp: Date(),
+                        profileIdentifier: self.profileIdentifier)
+                }
+                return record
+            case .unsaved:
+                return record
+            case let .superseded(entry):
+                // Another login was saved, or this one was signed out, while the request ran.
+                guard let newer = entry.flatMap(self.replacement) else {
+                    throw ClaudeOAuthCredentialsError.refreshFailed("Claude credentials changed during refresh.")
+                }
+                return self.resolvingOwner(newer)
+            }
         }
     }
 
@@ -1632,6 +1977,9 @@ public enum ClaudeOAuthCredentialsStore {
             context: context,
             profileIdentifier: self.credentialsProfileIdentifier(environment: environment),
             environment: environment)
+        refresher.beginLoad()
+        defer { refresher.endLoad() }
+        let signOutMarker = self.signOutMarker(profileIdentifier: refresher.profileIdentifier)
         let record = try repository.loadRecord(
             environment: environment,
             allowKeychainPrompt: allowKeychainPrompt,
@@ -1693,29 +2041,34 @@ public enum ClaudeOAuthCredentialsStore {
         self.log.info("Access token expired, attempting auto-refresh")
 
         do {
-            let refreshed = try await refresher.refreshAccessToken(
+            let refreshed = try await refresher.refresh(.init(
                 refreshToken: refreshToken,
-                existingScopes: credentials.scopes,
-                existingRateLimitTier: credentials.rateLimitTier,
-                existingSubscriptionType: credentials.subscriptionType,
-                historyOwnerIdentifier: record.historyOwnerIdentifier)
-            self.log.info("Token refresh successful, expires in \(refreshed.expiresIn ?? 0) seconds")
-            return ClaudeOAuthCredentialRecord(
-                credentials: refreshed,
-                owner: .codexbar,
-                source: .memoryCache,
-                historyOwnerIdentifier: record.historyOwnerIdentifier)
+                accessToken: credentials.accessToken,
+                scopes: credentials.scopes,
+                rateLimitTier: credentials.rateLimitTier,
+                subscriptionType: credentials.subscriptionType,
+                historyOwnerIdentifier: record.historyOwnerIdentifier,
+                signOutMarker: signOutMarker))
+            self.log.info("Token refresh successful, expires in \(refreshed.credentials.expiresIn ?? 0) seconds")
+            return refreshed
         } catch {
             self.log.error("Token refresh failed: \(error.localizedDescription)")
             throw error
         }
     }
 
-    /// Save refreshed credentials to CodexBar's keychain cache
-    private static func saveRefreshedCredentialsToCache(
-        _ credentials: ClaudeOAuthCredentials,
-        historyOwnerIdentifier: String?,
-        profileIdentifier: String)
+    private enum RotationSave {
+        case saved
+        /// The saved login is no longer the one that was refreshed. Carries it when it is readable.
+        case superseded(CacheEntry?)
+        case unsaved
+    }
+
+    /// Prepares refreshed credentials for CodexBar's keychain cache. Nil when they are not to be saved there.
+    private static func rotation(
+        to credentials: ClaudeOAuthCredentials,
+        request: Refresher.Request,
+        profileIdentifier: String) -> UnsavedRotation?
     {
         var oauth: [String: Any] = [
             "accessToken": credentials.accessToken,
@@ -1737,15 +2090,69 @@ public enum ClaudeOAuthCredentialsStore {
 
         guard let jsonData = try? JSONSerialization.data(withJSONObject: oauthData) else {
             self.log.error("Failed to serialize refreshed credentials for cache")
-            return
+            return nil
+        }
+        guard self.shouldUseCodexBarOAuthKeychainCache else {
+            self.markPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
+            return nil
         }
 
-        self.saveToCacheKeychain(
-            jsonData,
-            owner: .codexbar,
-            historyOwnerIdentifier: historyOwnerIdentifier,
-            profileIdentifier: profileIdentifier)
-        self.log.debug("Saved refreshed credentials to CodexBar keychain cache")
+        // A source that was itself never saved leaves an older login on disk, which this rotation replaces too.
+        let source = request.source
+        let previous = self.unsavedRotation(profileIdentifier: profileIdentifier)
+        let earlier = previous.flatMap { source.matches($0.credentials) ? $0.replaces : nil } ?? []
+        let rotation = UnsavedRotation(
+            entry: CacheEntry(
+                data: jsonData,
+                storedAt: Date(),
+                owner: .codexbar,
+                historyOwnerIdentifier: request.historyOwnerIdentifier,
+                profileIdentifier: profileIdentifier),
+            credentials: credentials,
+            replaces: [source] + earlier,
+            signOutMarker: request.signOutMarker)
+        // Remember it before saving, so a failed save cannot lose it.
+        self.keepUnsavedRotation(rotation, profileIdentifier: profileIdentifier)
+        return rotation
+    }
+
+    /// Saves a rotation unless another login took the place of its source or the profile was signed out.
+    private static func commit(_ rotation: UnsavedRotation, profileIdentifier: String) -> RotationSave {
+        func isSignedOut() -> Bool {
+            rotation.signOutMarker != self.signOutMarker(profileIdentifier: profileIdentifier)
+        }
+        let change = self.changeSavedLogin(
+            .save(rotation.entry, retiresCurrentOnFailure: false),
+            profileIdentifier: profileIdentifier,
+            ifCurrent: { current in
+                guard !isSignedOut() else { return false }
+                // A missing entry was not signed out, so the rotation may be the only valid copy.
+                return switch current {
+                case .none: true
+                case .undecodable: false
+                case let .login(_, saved): rotation.replaces.contains { $0.matches(saved) }
+                }
+            })
+        let outcome: RotationSave = switch change {
+        case .changed: .saved
+        case let .differs(.login(entry, _)):
+            entry.data == rotation.entry.data ? .saved : .superseded(entry)
+        case .differs(.none): .superseded(nil)
+        case .differs(.undecodable), .unknown: isSignedOut() ? .superseded(nil) : .unsaved
+        }
+        let isRotation: LoginMatch = { credentials, _ in RefreshSource(rotation.credentials).matches(credentials) }
+        switch outcome {
+        case .saved:
+            self.dropUnsavedRotation(profileIdentifier: profileIdentifier, ifMatching: isRotation)
+            self.log.debug("Saved refreshed credentials to CodexBar keychain cache")
+        case .superseded:
+            self.dropUnsavedRotation(profileIdentifier: profileIdentifier, ifMatching: isRotation)
+            self.clearMemoryCache(profileIdentifier: profileIdentifier, ifMatching: isRotation)
+            self.log.info("Skipped saving refreshed credentials because the saved login changed")
+        case .unsaved:
+            self.log.warning("Refreshed credentials could not be saved; keeping them in memory")
+        }
+        return outcome
     }
 
     /// Response from the OAuth token refresh endpoint
@@ -2081,6 +2488,22 @@ public enum ClaudeOAuthCredentialsStore {
         environment: [String: String] = ProcessInfo.processInfo.environment)
     {
         Repository(context: self.currentCollaboratorContext()).invalidateCache(environment: environment)
+    }
+
+    /// Invalidates one rejected credential. A newer login saved for the same profile is kept.
+    static func invalidateCache(environment: [String: String], ifHolding credentials: ClaudeOAuthCredentials) {
+        let rejected = RefreshSource(credentials)
+        Repository(context: self.currentCollaboratorContext()).invalidateCache(
+            environment: environment,
+            ifMatching: { saved, _ in rejected.matches(saved) })
+    }
+
+    /// Invalidates the login that produced a usage result, named by the result's history owner. Any other is kept.
+    public static func invalidateCache(environment: [String: String], ifHistoryOwner identifier: String?) {
+        guard let owner = ClaudeOAuthCredentials.normalizedHistoryOwnerIdentifier(identifier) else { return }
+        Repository(context: self.currentCollaboratorContext()).invalidateCache(
+            environment: environment,
+            ifMatching: { saved, stored in (stored ?? saved.historyOwnerIdentifier) == owner })
     }
 
     /// Retires every Claude CLI-owned cache written before consent was revoked. Profile cache keys are one-way
@@ -2803,84 +3226,152 @@ public enum ClaudeOAuthCredentialsStore {
     }
     #endif
 
+    /// Copies a login from Claude Code's file or Keychain, if the cache still holds what this caller read.
     private static func saveToCacheKeychain(
         _ data: Data,
-        owner: ClaudeOAuthCredentialOwner? = nil,
-        historyOwnerIdentifier: String? = nil,
-        profileIdentifier: String)
+        replacing observed: SavedLogin,
+        profileIdentifier: String,
+        ifSourceUnchanged isSourceUnchanged: @escaping () -> Bool = { true })
     {
         guard self.shouldUseCodexBarOAuthKeychainCache else {
             self.markPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
             return
         }
+        guard observed != .unknown else { return }
         let entry = CacheEntry(
             data: data,
             storedAt: Date(),
-            owner: owner,
-            historyOwnerIdentifier: historyOwnerIdentifier,
+            owner: .claudeCLI,
             profileIdentifier: profileIdentifier)
-        self.currentPendingCodexBarOAuthKeychainCacheClearStore.withCacheTransaction(
+        self.changeSavedLogin(
+            .save(entry, retiresCurrentOnFailure: true),
             profileIdentifier: profileIdentifier,
-            includingLegacyState: { profilePending, legacyCleanupPending, _ in
-                if profilePending {
-                    if self.clearProfileCacheKeychain(profileIdentifier: profileIdentifier) {
-                        profilePending = false
-                    } else {
-                        return
-                    }
-                }
-                if legacyCleanupPending {
-                    legacyCleanupPending = !self.clearLegacyCacheKeychain()
-                }
-                profilePending = !KeychainCacheStore.storeResult(
-                    key: self.cacheKey(profileIdentifier: profileIdentifier),
-                    entry: entry)
-            })
+            ifCurrent: { observed.isStill($0) && isSourceUnchanged() })
     }
 
+    /// Reads the saved login before another source is read, for a later `saveToCacheKeychain`.
+    private static func observeSavedLogin(profileIdentifier: String) -> SavedLogin {
+        guard self.shouldUseCodexBarOAuthKeychainCache else { return .unknown }
+        // The next change removes a login whose removal is still pending, then finds nothing.
+        guard !self.hasPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
+        else { return .empty }
+        return SavedLogin(KeychainCacheStore.load(
+            key: self.cacheKey(profileIdentifier: profileIdentifier),
+            as: CacheEntry.self))
+    }
+
+    /// Removes whatever is saved, on purpose. The only change that does not compare first.
+    private static func signOut(profileIdentifier: String) {
+        let store = self.currentPendingCodexBarOAuthKeychainCacheClearStore
+        self.dropUnsavedRotation(profileIdentifier: profileIdentifier)
+        guard self.shouldUseCodexBarOAuthKeychainCache else {
+            store.markSignOut(profileIdentifier: profileIdentifier)
+            self.markPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
+            return
+        }
+        // The change sets the marker itself, unless it could not take the lock.
+        if case .unknown = self.changeSavedLogin(.delete, profileIdentifier: profileIdentifier, ifCurrent: nil) {
+            store.markSignOut(profileIdentifier: profileIdentifier)
+        }
+    }
+
+    private enum SavedLoginChange {
+        /// A failed save can leave a removal pending, so a login known to be outdated is not used again.
+        case save(CacheEntry, retiresCurrentOnFailure: Bool)
+        case delete
+    }
+
+    private enum SavedLoginChangeResult {
+        case changed
+        /// The saved login is not the expected one.
+        case differs(CurrentLogin)
+        /// The lock, the read or the write failed. Nothing may be concluded about the saved login.
+        case unknown
+    }
+
+    /// The one place that changes a profile's saved login after a load. It compares and changes under the lock shared
+    /// with the bundled CLI. `ifCurrent` receives what is saved now and is never asked about an entry that could not
+    /// be read. Only a deliberate sign-out passes nil.
     @discardableResult
-    private static func clearCacheKeychain(profileIdentifier: String) -> Bool {
-        if self.shouldUseCodexBarOAuthKeychainCache {
-            var profileCleared = false
-            self.currentPendingCodexBarOAuthKeychainCacheClearStore.withCacheTransaction(
-                profileIdentifier: profileIdentifier,
-                includingLegacyState: { profilePending, legacyCleanupPending, legacyRecheckPending in
-                    switch KeychainCacheStore.clearResult(key: self.cacheKey(profileIdentifier: profileIdentifier)) {
-                    case .removed, .missing:
+    private static func changeSavedLogin(
+        _ change: SavedLoginChange,
+        profileIdentifier: String,
+        ifCurrent isExpected: ((CurrentLogin) -> Bool)?) -> SavedLoginChangeResult
+    {
+        guard self.shouldUseCodexBarOAuthKeychainCache else { return .unknown }
+        let key = self.cacheKey(profileIdentifier: profileIdentifier)
+        var result = SavedLoginChangeResult.unknown
+        let store = self.currentPendingCodexBarOAuthKeychainCacheClearStore
+        store.withCacheTransaction(
+            profileIdentifier: profileIdentifier,
+            // Without the lock nothing was compared, so only a deliberate sign-out may queue a removal.
+            markPendingOnLockFailure: isExpected == nil,
+            includingLegacyState: { profilePending, legacyCleanupPending, legacyRecheckPending in
+                let hadPendingRemoval = profilePending
+                if let isExpected {
+                    var current = CurrentLogin.none
+                    if profilePending {
+                        guard self.clearProfileCacheKeychain(profileIdentifier: profileIdentifier) else { return }
                         profilePending = false
-                        profileCleared = true
-                    case .failed:
-                        profilePending = true
-                        profileCleared = false
+                    } else {
+                        switch KeychainCacheStore.load(key: key, as: CacheEntry.self) {
+                        case let .found(entry): current = CurrentLogin(entry)
+                        case .invalid: current = .undecodable
+                        case .missing: break
+                        case .interactionRequired, .temporarilyUnavailable: return
+                        }
                     }
+                    guard isExpected(current) else {
+                        result = .differs(current)
+                        return
+                    }
+                } else {
+                    store.markSignOut(profileIdentifier: profileIdentifier)
+                }
+                switch change {
+                case let .save(entry, retiresCurrentOnFailure):
                     if legacyCleanupPending {
                         legacyCleanupPending = !self.clearLegacyCacheKeychain()
                     }
-                    // Invalidation must retire an attributable entry from the released one-key layout before
-                    // a later load can migrate it back. A failed delete leaves a distinct cleanup tombstone.
-                    if !legacyCleanupPending {
-                        switch KeychainCacheStore.load(key: self.legacyCacheKey, as: CacheEntry.self) {
-                        case let .found(entry)
-                            where self.legacyCacheEntry(entry, isAttributableTo: profileIdentifier):
-                            legacyRecheckPending = false
-                            legacyCleanupPending = !self.clearLegacyCacheKeychain()
-                        case .invalid:
-                            legacyRecheckPending = false
-                            legacyCleanupPending = !self.clearLegacyCacheKeychain()
-                        case .found, .missing:
-                            legacyRecheckPending = false
-                        case .interactionRequired, .temporarilyUnavailable:
-                            legacyRecheckPending = true
-                        }
-                        if legacyCleanupPending {
-                            legacyRecheckPending = false
-                        }
+                    if KeychainCacheStore.storeResult(key: key, entry: entry) {
+                        result = .changed
+                    } else {
+                        profilePending = hadPendingRemoval || retiresCurrentOnFailure
                     }
-                })
-            return profileCleared
-        } else {
-            self.markPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
-            return false
+                case .delete:
+                    profilePending = !self.clearProfileCacheKeychain(profileIdentifier: profileIdentifier)
+                    if !profilePending { result = .changed }
+                    self.retireLegacyCacheEntry(
+                        profileIdentifier: profileIdentifier,
+                        cleanupPending: &legacyCleanupPending,
+                        recheckPending: &legacyRecheckPending)
+                }
+            })
+        return result
+    }
+
+    /// Invalidation must retire an attributable entry from the released one-key layout before a later load can
+    /// migrate it back. A failed delete leaves a distinct cleanup tombstone.
+    private static func retireLegacyCacheEntry(
+        profileIdentifier: String,
+        cleanupPending: inout Bool,
+        recheckPending: inout Bool)
+    {
+        if cleanupPending {
+            cleanupPending = !self.clearLegacyCacheKeychain()
+        }
+        guard !cleanupPending else { return }
+        switch KeychainCacheStore.load(key: self.legacyCacheKey, as: CacheEntry.self) {
+        case let .found(entry) where self.legacyCacheEntry(entry, isAttributableTo: profileIdentifier):
+            recheckPending = false
+            cleanupPending = !self.clearLegacyCacheKeychain()
+        case .invalid:
+            recheckPending = false
+            cleanupPending = !self.clearLegacyCacheKeychain()
+        case .found, .missing:
+            recheckPending = false
+        case .interactionRequired, .temporarilyUnavailable:
+            recheckPending = true
         }
     }
 
@@ -2888,9 +3379,25 @@ public enum ClaudeOAuthCredentialsStore {
         profileIdentifier: String) -> KeychainCacheStore.LoadResult<CacheEntry>
     {
         guard self.shouldUseCodexBarOAuthKeychainCache else { return .missing }
+        // A rotation that was never saved is the current login until it is saved or superseded.
+        if let unsaved = self.unsavedRotation(profileIdentifier: profileIdentifier) {
+            switch self.commit(unsaved, profileIdentifier: profileIdentifier) {
+            case .saved, .unsaved: return .found(unsaved.entry)
+            case .superseded: break
+            }
+        }
+        return self.loadSavedCodexBarOAuthKeychainCache(profileIdentifier: profileIdentifier)
+    }
+
+    private static func loadSavedCodexBarOAuthKeychainCache(
+        profileIdentifier: String) -> KeychainCacheStore.LoadResult<CacheEntry>
+    {
+        guard self.shouldUseCodexBarOAuthKeychainCache else { return .missing }
         var result: KeychainCacheStore.LoadResult<CacheEntry> = .temporarilyUnavailable
         self.currentPendingCodexBarOAuthKeychainCacheClearStore.withCacheTransaction(
             profileIdentifier: profileIdentifier,
+            // Without the lock nothing was compared, so a load or save must not queue a deletion.
+            markPendingOnLockFailure: false,
             includingLegacyState: { profilePending, legacyCleanupPending, legacyRecheckPending in
                 if profilePending {
                     if self.clearProfileCacheKeychain(profileIdentifier: profileIdentifier) {
@@ -3489,15 +3996,25 @@ extension ClaudeOAuthCredentialsStore {
     {
         let historyOwnerIdentifier = ClaudeOAuthCredentials.historyOwnerIdentifier(forRefreshToken: refreshToken)
         let environment = ProcessInfo.processInfo.environment
-        return try await Refresher(
+        let refresher = Refresher(
             context: self.currentCollaboratorContext(),
             profileIdentifier: self.credentialsProfileIdentifier(environment: environment),
-            environment: environment).refreshAccessToken(
+            environment: environment)
+        refresher.beginLoad()
+        defer { refresher.endLoad() }
+        let signOutMarker = self.signOutMarker(profileIdentifier: refresher.profileIdentifier)
+        let memory = self.readMemoryCache()
+        let observed = memory.profileIdentifier == refresher.profileIdentifier &&
+            memory.record?.owner == .codexbar &&
+            memory.record?.credentials.refreshToken == refreshToken
+        return try await refresher.refresh(.init(
             refreshToken: refreshToken,
-            existingScopes: existingScopes,
-            existingRateLimitTier: existingRateLimitTier,
-            existingSubscriptionType: existingSubscriptionType,
-            historyOwnerIdentifier: historyOwnerIdentifier)
+            accessToken: observed ? memory.record?.credentials.accessToken : nil,
+            scopes: existingScopes,
+            rateLimitTier: existingRateLimitTier,
+            subscriptionType: existingSubscriptionType,
+            historyOwnerIdentifier: historyOwnerIdentifier,
+            signOutMarker: signOutMarker)).credentials
     }
 
     private enum RefreshFailureDisposition: String {

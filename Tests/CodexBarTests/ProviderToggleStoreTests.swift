@@ -6,7 +6,7 @@ import Testing
 struct ProviderToggleStoreTests {
     @Test
     func `defaults match metadata`() throws {
-        let defaults = try #require(UserDefaults(suiteName: "ProviderToggleStoreTests-defaults"))
+        let defaults = try #require(ScratchUserDefaults(suiteName: "ProviderToggleStoreTests-defaults"))
         defaults.removePersistentDomain(forName: "ProviderToggleStoreTests-defaults")
         let store = ProviderToggleStore(userDefaults: defaults)
         let registry = ProviderRegistry.shared
@@ -20,7 +20,7 @@ struct ProviderToggleStoreTests {
     @Test
     func `persists changes`() throws {
         let suite = "ProviderToggleStoreTests-persist"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
+        let defaultsA = try #require(ScratchUserDefaults(suiteName: suite))
         defaultsA.removePersistentDomain(forName: suite)
         let storeA = ProviderToggleStore(userDefaults: defaultsA)
         let registry = ProviderRegistry.shared
@@ -28,7 +28,7 @@ struct ProviderToggleStoreTests {
 
         storeA.setEnabled(true, metadata: claudeMeta)
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = try #require(ScratchUserDefaults(suiteName: suite))
         let storeB = ProviderToggleStore(userDefaults: defaultsB)
         #expect(storeB.isEnabled(metadata: claudeMeta))
     }
@@ -36,7 +36,7 @@ struct ProviderToggleStoreTests {
     @Test
     func `purges legacy keys`() throws {
         let suite = "ProviderToggleStoreTests-purge"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: "showCodexUsage")
         defaults.set(true, forKey: "showClaudeUsage")

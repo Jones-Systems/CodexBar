@@ -1352,7 +1352,7 @@ extension UsageStorePlanUtilizationTests {
     @MainActor
     static func makeStore() -> UsageStore {
         let suiteName = "UsageStorePlanUtilizationTests-\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
+        guard let defaults = ScratchUserDefaults(suiteName: suiteName) else {
             fatalError("Failed to create isolated UserDefaults suite for tests")
         }
         defaults.removePersistentDomain(forName: suiteName)

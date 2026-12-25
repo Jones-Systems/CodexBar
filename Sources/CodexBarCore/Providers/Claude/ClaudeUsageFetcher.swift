@@ -330,19 +330,19 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         func load(allowDelegatedRetry: Bool) async throws -> ClaudeUsageSnapshot {
             do {
                 let promptPolicy = ClaudeUsageFetcher.currentClaudeOAuthInteractivePromptPolicy()
-                let credentialRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
+                let savedRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
                     environment: self.fetcher.environment,
                     allowKeychainPrompt: false,
                     respectKeychainPromptCooldown: promptPolicy.shouldRespectKeychainPromptCooldown,
                     safeCredentialSourcesOnly: self.fetcher.oauthSafeCredentialSourcesOnly,
                     clearInvalidCache: !self.fetcher.preserveInvalidOAuthCache)
+                try self.validateRequiredOAuthScope(savedRecord.credentials)
+                let (credentialRecord, usage) = try await ClaudeOAuthRejectedLogin.withFileLogin(
+                    insteadOf: savedRecord,
+                    environment: self.fetcher.environment,
+                    isAllowed: !self.fetcher.preserveInvalidOAuthCache,
+                    request: self.fetchUsage)
                 let credentials = credentialRecord.credentials
-
-                try self.validateRequiredOAuthScope(credentials)
-                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
-                    accessToken: credentials.accessToken,
-                    detectClaudeVersion: self.fetcher.runtime == .app,
-                    environment: self.fetcher.environment)
                 // History is scoped by the credential's one-way owner identifier. Do not compare the winning
                 // credential with Claude Code's foreign Keychain item after a successful request.
                 let keychainMatch: ClaudeKeychainCredentialMatch = credentialRecord.owner == .claudeCLI
@@ -374,26 +374,6 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 // its credential-owning CLI fallback. Every other credential error remains terminal.
                 if case .notFound = error {
                     throw error
-                }
-                throw ClaudeUsageError.oauthFailed(error.localizedDescription)
-            } catch let error as ClaudeOAuthFetchError {
-                if case .rateLimited = error {
-                    throw ClaudeUsageError.oauthFailed(error.localizedDescription)
-                }
-                // Explicit OAuth is an authority boundary. Retain a credential that reached the
-                // service but failed so a later retry cannot reinterpret it as absence and fall
-                // through to the ambient CLI. Auto retains its existing invalidation behavior.
-                if !self.fetcher.preserveInvalidOAuthCache {
-                    ClaudeOAuthCredentialsStore.invalidateCache(environment: self.fetcher.environment)
-                }
-                if case let .serverError(statusCode, body) = error,
-                   statusCode == 403,
-                   body?.contains("user:profile") ?? false
-                {
-                    throw ClaudeUsageError.oauthFailed(
-                        "Claude OAuth token does not meet scope requirement 'user:profile'. "
-                            + "Run `claude setup-token` to re-generate credentials, or switch Claude Source to "
-                            + "Web/CLI.")
                 }
                 throw ClaudeUsageError.oauthFailed(error.localizedDescription)
             } catch {
@@ -491,10 +471,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 }
 
                 try self.validateRequiredOAuthScope(refreshedCredentials)
-                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
-                    accessToken: refreshedCredentials.accessToken,
-                    detectClaudeVersion: self.fetcher.runtime == .app,
-                    environment: self.fetcher.environment)
+                let usage = try await self.fetchUsage(refreshedCredentials)
                 let keychainMatch: ClaudeKeychainCredentialMatch = refreshedRecord.owner == .claudeCLI
                     ? .unavailable
                     : .notApplicable
@@ -512,6 +489,9 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     oauthAccessToken: refreshedCredentials.accessToken)
             } catch let error where ClaudeOAuthFetchError.isCancellation(error) {
                 throw error
+            } catch let error as ClaudeOAuthRejectedLogin {
+                // Refreshing again cannot help, so say how to sign in instead.
+                throw ClaudeUsageError.oauthFailed(error.localizedDescription)
             } catch let error as ClaudeOAuthCredentialsError
                 where self.shouldPreserveOwnerCLIHandoff(error)
             {
@@ -531,6 +511,43 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                     for: delegatedResult,
                     retryError: error)
             }
+        }
+
+        /// Every usage request goes through here, so all paths treat a rejected login the same way: it is not sent
+        /// again, and a newer login is never blamed for it.
+        private func fetchUsage(_ credentials: ClaudeOAuthCredentials) async throws -> OAuthUsageResponse {
+            let environment = self.fetcher.environment
+            if let rejected = ClaudeOAuthRejectedLogin.recorded(for: credentials, environment: environment) {
+                self.discard(credentials, rejectedBy: rejected.reason)
+                throw rejected
+            }
+            do {
+                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
+                    accessToken: credentials.accessToken,
+                    detectClaudeVersion: self.fetcher.runtime == .app,
+                    environment: environment)
+                ClaudeOAuthRejectedLogin.clearTemporary(for: credentials, environment: environment)
+                return usage
+            } catch let error as ClaudeOAuthFetchError {
+                guard let reason = error.credentialRejection else { throw error }
+                let rejected = ClaudeOAuthRejectedLogin(reason: reason)
+                rejected.record(for: credentials, environment: environment)
+                self.discard(credentials, rejectedBy: reason)
+                throw rejected
+            }
+        }
+
+        /// Explicit OAuth is an authority boundary: it keeps the credential, so a later retry cannot take it for
+        /// absent and fall through to the ambient CLI. Auto removes it to let the next load find another source, but
+        /// only after a final rejection: a login that got a 401 may work again.
+        private func discard(
+            _ credentials: ClaudeOAuthCredentials,
+            rejectedBy reason: ClaudeOAuthRejectedLogin.Reason)
+        {
+            guard reason.isFinal, !self.fetcher.preserveInvalidOAuthCache else { return }
+            ClaudeOAuthCredentialsStore.invalidateCache(
+                environment: self.fetcher.environment,
+                ifHolding: credentials)
         }
 
         private func validateRequiredOAuthScope(_ credentials: ClaudeOAuthCredentials) throws {
@@ -1303,7 +1320,7 @@ extension ClaudeUsageFetcher {
             throw ClaudeUsageError.claudeNotInstalled
         }
 
-        let workingDirectory = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
+        let workingDirectory = try ClaudeCLISession.isolatedProbeWorkingDirectoryURL()
         var environment = ClaudeCLISession.launchEnvironment(baseEnv: self.environment)
         environment["PWD"] = workingDirectory.path
         defer {
@@ -1312,14 +1329,13 @@ extension ClaudeUsageFetcher {
                 environment: environment)
         }
 
-        let result = try await SubprocessRunner.run(
+        let command = ClaudeOneShotCommand(
             binary: claudeBinary,
             arguments: Self.directUsageArguments,
             environment: environment,
-            timeout: timeout,
-            standardInput: FileHandle.nullDevice,
             currentDirectoryURL: workingDirectory,
             label: "claude-direct-usage")
+        let result = try await command.run(timeout: timeout)
         let snap = try ClaudeStatusProbe.parse(text: result.stdout)
         return try Self.makeSnapshot(from: snap)
     }

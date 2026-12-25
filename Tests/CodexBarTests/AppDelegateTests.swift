@@ -14,15 +14,15 @@ struct AppDelegateTests {
     }
 
     @Test
-    func `builds status controller after launch`() {
+    func `builds status controller after launch`() throws {
         let appDelegate = AppDelegate()
         var factoryCalls = 0
         var ttyShutdowns = 0
         let dummyStatusController = DummyStatusController()
         let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator()
 
-        let settings = SettingsStore(
-            configStore: testConfigStore(suiteName: "AppDelegateTests"))
+        let configStore = testConfigStore(suiteName: "AppDelegateTests")
+        let settings = SettingsStore(configStore: configStore)
         let fetcher = UsageFetcher()
         let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
         let account = fetcher.loadAccountInfo()
@@ -62,10 +62,15 @@ struct AppDelegateTests {
         appDelegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         #expect(factoryCalls == 1)
 
+        // a settings change still waiting out the save delay must reach disk before the app exits
+        try configStore.deleteIfPresent()
+        settings.persistConfigAfterDelay()
+
         // production termination should ask the status controller to detach AppKit status/menu state
         appDelegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
         #expect(dummyStatusController.shutdowns == 1)
         #expect(ttyShutdowns == 1)
+        #expect(FileManager.default.fileExists(atPath: configStore.fileURL.path))
     }
 }
 

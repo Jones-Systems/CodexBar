@@ -920,6 +920,19 @@ extension SettingsStore {
         }
     }
 
+    /// Keeps the merged status icon on one provider regardless of which switcher tab was viewed last.
+    var pinnedMenuBarProvider: ProviderInstanceID? {
+        get { self.pinnedMenuBarProviderRawStorage.flatMap(ProviderInstanceID.init(rawValue:)) }
+        set {
+            self.pinnedMenuBarProviderRawStorage = newValue?.rawValue
+            if let raw = newValue?.rawValue {
+                self.userDefaults.set(raw, forKey: "pinnedMenuBarProvider")
+            } else {
+                self.userDefaults.removeObject(forKey: "pinnedMenuBarProvider")
+            }
+        }
+    }
+
     var mergedOverviewSelectedProviders: [UsageProvider] {
         get {
             Self.decodeProviders(

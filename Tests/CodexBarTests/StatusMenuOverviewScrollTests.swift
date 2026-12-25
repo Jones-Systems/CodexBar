@@ -48,7 +48,7 @@ struct StatusMenuOverviewScrollTests {
 
     private func makeController(suiteName: String) throws -> StatusItemController {
         let suite = "\(suiteName)-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         // Scroll navigation needs neither saved app-group data nor legacy account migration.
         defaults.set(AppGroupSupport.migrationVersion, forKey: AppGroupSupport.migrationVersionKey)
         defaults.set(true, forKey: "codexbar.legacySecretsMigrationCompleted")

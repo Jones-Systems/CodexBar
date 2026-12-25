@@ -175,6 +175,7 @@ struct ClaudeDirectUsageFallbackTests {
         let invocations = log.contents()
         #expect(invocations.contains("pty-usage"))
         #expect(invocations.contains("direct-usage"))
+        #expect(invocations.contains("direct-saved"))
     }
 
     private static func makeDirectFallbackClaudeCLI(logURL: URL, returnsQuota: Bool) throws -> URL {
@@ -255,7 +256,9 @@ struct ClaudeDirectUsageFallbackTests {
         for last; do :; done
         if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
-          exec /bin/sleep 5
+          /bin/sleep 1
+          printf 'direct-saved\\n' >> "$LOG_FILE"
+          exec /bin/sleep 30
         fi
         while IFS= read -r line; do
           case "$line" in

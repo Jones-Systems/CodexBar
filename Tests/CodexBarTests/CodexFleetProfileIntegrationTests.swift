@@ -13,7 +13,7 @@ struct CodexFleetProfileIntegrationTests {
         let home = root.appendingPathComponent("fleet-profile", isDirectory: true)
         try Self.writeAuth(home: home, email: "fleet@example.com", accountID: "acct-fleet")
         let defaultsName = "CodexFleetProfileIntegrationTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: defaultsName))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let configStore = CodexBarConfigStore(fileURL: root.appendingPathComponent("config.json"))
         let settings = Self.makeSettings(defaults: defaults, configStore: configStore)
@@ -59,7 +59,7 @@ struct CodexFleetProfileIntegrationTests {
         let home = root.appendingPathComponent("cached-profile", isDirectory: true)
         try Self.writeAuth(home: home, email: "cached@example.com", accountID: "acct-cached")
         let defaultsName = "CodexFleetProfileIntegrationTests-cache-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: defaultsName))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let settings = Self.makeSettings(
             defaults: defaults,
@@ -84,7 +84,7 @@ struct CodexFleetProfileIntegrationTests {
         let home = root.appendingPathComponent("explicit", isDirectory: true)
         try Self.writeAuth(home: home, email: "explicit@example.com", accountID: "acct-explicit")
         let defaultsName = "CodexFleetProfileIntegrationTests-explicit-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: defaultsName))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let settings = Self.makeSettings(
             defaults: defaults,
@@ -218,7 +218,7 @@ struct CodexFleetProfileIntegrationTests {
         let home = root.appendingPathComponent("preferred-fleet", isDirectory: true)
         try Self.writeAuth(home: home, email: "fleet@example.com", accountID: "acct-fleet")
         let defaultsName = "CodexFleetProfileIntegrationTests-preference-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let defaults = try #require(ScratchUserDefaults(suiteName: defaultsName))
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let settings = Self.makeSettings(
             defaults: defaults,

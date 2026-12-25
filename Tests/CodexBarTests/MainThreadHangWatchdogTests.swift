@@ -75,6 +75,12 @@ struct MainThreadHangWatchdogTests {
 
     @Test
     func `sample capture cannot inflate reported hang duration`() throws {
+        // The response is scheduled 15 ms after the sample attempt, so it lands while the fake
+        // capture is still running. The duration is timestamped when the ping responds, so it
+        // must stay far below the capture time. Shared macOS runners delayed the 15 ms response
+        // to 0.13-0.17 s, so the capture is long and the bound sits halfway, which still
+        // separates scheduler latency from counting the capture.
+        let captureDuration: TimeInterval = 1.0
         let sampleRequested = OSAllocatedBox(false)
         let watchdog = MainThreadHangWatchdog(
             pingInterval: 0.01,
@@ -84,7 +90,7 @@ struct MainThreadHangWatchdogTests {
             sampleCooldown: 3600,
             sampleCaptureOverride: {
                 sampleRequested.set(true)
-                Thread.sleep(forTimeInterval: 0.15)
+                Thread.sleep(forTimeInterval: captureDuration)
                 return "/tmp/codexbar-watchdog-test-sample.txt"
             })
 
@@ -101,7 +107,7 @@ struct MainThreadHangWatchdogTests {
         #expect(sampleRequested.get())
         #expect(report.1.contains("sampledStall"))
         #expect(report.0 >= 0.01)
-        #expect(report.0 < 0.10)
+        #expect(report.0 < captureDuration / 2)
     }
 
     @Test
