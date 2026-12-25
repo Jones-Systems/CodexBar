@@ -48,8 +48,8 @@ extension CodexBarCLI {
             Self.writeStderr("Warning: \(warning)\n")
         }
 
-        let bucketCalendar = CostUsageBucketTimeZone.calendar(
-            identifier: Self.stringFromAppDefaults("tokenCostUsageBucketTimeZone"))
+        // One calendar for every provider, so that all of them count the same days.
+        let bucketCalendar = Self.costBucketCalendar()
         let fetcher = CostUsageFetcher(calendar: bucketCalendar)
         var sections: [String] = []
         var payload: [CostPayload] = []
@@ -383,10 +383,11 @@ extension CodexBarCLI {
             meteredCostUSD: snapshot?.meteredCostUSD,
             daily: daily,
             projects: projects,
-            totals: snapshot.flatMap(Self.costTotals(from:)),
+            totals: snapshot.flatMap { Self.costTotals(from: $0, calendar: calendar) },
             provenance: summary?.provenance.rawValue,
             coverage: summary?.coverage,
-            error: error.map { Self.makeErrorPayload($0) })
+            error: error.map { Self.makeErrorPayload($0) },
+            bucketCalendar: calendar)
     }
 
     static func makeOpenCodexCostPayload(
@@ -408,7 +409,7 @@ extension CodexBarCLI {
             meteredCostUSD: nil,
             daily: snapshot.daily.map(self.costDailyPayload(from:)),
             projects: [],
-            totals: self.costTotals(from: snapshot),
+            totals: self.costTotals(from: snapshot, calendar: calendar),
             provenance: CostProvenance.listPriceEstimate.rawValue,
             coverage: summary.coverage,
             error: nil)
@@ -462,7 +463,7 @@ extension CodexBarCLI {
             totalTokens: breakdown.totalTokens)
     }
 
-    private static func costTotals(from snapshot: CostUsageTokenSnapshot) -> CostTotalsPayload? {
+    private static func costTotals(from snapshot: CostUsageTokenSnapshot, calendar: Calendar) -> CostTotalsPayload? {
         let entries = snapshot.daily
         guard !entries.isEmpty else {
             guard snapshot.last30DaysTokens != nil || snapshot.last30DaysCostUSD != nil else { return nil }
@@ -533,7 +534,7 @@ extension CodexBarCLI {
             }
         }
 
-        let summary = snapshot.summary(forLastDays: snapshot.historyDays)
+        let summary = snapshot.summary(forLastDays: snapshot.historyDays, calendar: calendar)
         return CostTotalsPayload(
             totalInputTokens: (sawInput && !overflowInput) ? totalInput : nil,
             totalOutputTokens: (sawOutput && !overflowOutput) ? totalOutput : nil,
@@ -544,6 +545,11 @@ extension CodexBarCLI {
             totalCostUSD: sawCost ? totalCost : snapshot.last30DaysCostUSD,
             provenance: summary.provenance.rawValue,
             coverage: summary.coverage)
+    }
+
+    /// The app's day boundaries for costs, read each time so that a running server follows the setting.
+    static func costBucketCalendar() -> Calendar {
+        CostUsageBucketTimeZone.calendar(identifier: self.stringFromAppDefaults("tokenCostUsageBucketTimeZone"))
     }
 
     private static func decodeCostHistoryDays(from values: ParsedValues) -> Int {
@@ -636,6 +642,28 @@ struct CostPayload: Encodable, Sendable {
     let provenance: String?
     let coverage: CostUsageCoverageCounts?
     let error: ProviderErrorPayload?
+    /// The day boundaries of `daily`. Not part of the JSON.
+    let bucketCalendar: Calendar
+
+    private enum CodingKeys: String, CodingKey {
+        case provider
+        case source
+        case updatedAt
+        case currencyCode
+        case sessionTokens
+        case sessionCostUSD
+        case historyDays
+        case historyCoverageIsEstablished
+        case last30DaysTokens
+        case last30DaysCostUSD
+        case meteredCostUSD
+        case daily
+        case projects
+        case totals
+        case provenance
+        case coverage
+        case error
+    }
 
     init(
         provider: String,
@@ -654,7 +682,8 @@ struct CostPayload: Encodable, Sendable {
         totals: CostTotalsPayload?,
         provenance: String? = nil,
         coverage: CostUsageCoverageCounts? = nil,
-        error: ProviderErrorPayload?)
+        error: ProviderErrorPayload?,
+        bucketCalendar: Calendar = CostUsageBucketTimeZone.calendar(identifier: nil))
     {
         self.provider = provider
         self.source = source
@@ -673,6 +702,7 @@ struct CostPayload: Encodable, Sendable {
         self.provenance = provenance
         self.coverage = coverage
         self.error = error
+        self.bucketCalendar = bucketCalendar
     }
 }
 
