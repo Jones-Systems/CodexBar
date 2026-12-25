@@ -170,6 +170,7 @@ extension UsageMenuCardView.Model {
         enabled: Bool,
         isRefreshing: Bool = false,
         comparisonPeriodsEnabled: Bool,
+        calendar: Calendar = .current,
         snapshot: CostUsageTokenSnapshot?,
         error: String?,
         preferredCurrencyCode: String = "auto") -> TokenUsageSection?
@@ -177,8 +178,7 @@ extension UsageMenuCardView.Model {
         guard ProviderDescriptorRegistry.descriptor(for: provider).tokenCost.supportsTokenCost else {
             return nil
         }
-        guard enabled else { return nil }
-        guard let snapshot else { return nil }
+        guard enabled, let snapshot else { return nil }
 
         let sessionCost = snapshot.sessionCostUSD.map {
             UsageFormatter.convertedCostString(
@@ -229,7 +229,7 @@ extension UsageMenuCardView.Model {
             sessionLine: sessionLine,
             monthLine: monthLine,
             comparisonLines: comparisonPeriodsEnabled
-                ? snapshot.comparisonSummaries().map {
+                ? snapshot.comparisonSummaries(calendar: calendar).map {
                     Self.costWindowLine(
                         summary: $0,
                         currencyCode: UsageFormatter.effectiveCurrencyCode(
