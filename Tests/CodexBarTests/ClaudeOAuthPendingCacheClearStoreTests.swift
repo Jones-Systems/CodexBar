@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import Testing
 @testable import CodexBarCore
@@ -46,43 +45,6 @@ struct ClaudeOAuthPendingCacheClearStoreTests {
                 legacyRecheckPending = false
             })
         #expect(!reloadedStore.isPending)
-    }
-
-    @Test
-    func `waiting for a held lock ends and leaves no tombstone`() throws {
-        let domain = "ClaudeOAuthPendingHeldLockTests.\(UUID().uuidString)"
-        let tempDirectory = TestFixtureScratch.root
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
-        defer {
-            userDefaults.removePersistentDomain(forName: domain)
-            userDefaults.synchronize()
-            try? FileManager.default.removeItem(at: tempDirectory)
-        }
-        let lockURL = tempDirectory.appendingPathComponent("cache.lock")
-        let store = ClaudeOAuthPendingCacheClearUserDefaultsStore(
-            domain: domain,
-            key: "pending",
-            lockURL: lockURL,
-            lockTimeout: 0.05)
-
-        // A second open file stands for another process holding the lock.
-        let holder = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
-        try #require(holder >= 0)
-        defer { close(holder) }
-        try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
-
-        var operationCalled = false
-        store.withCacheTransaction(
-            profileIdentifier: "profile-a",
-            markPendingOnLockFailure: false,
-            includingLegacyState: { _, _, _ in operationCalled = true })
-        #expect(!operationCalled)
-        #expect(store.isPending(profileIdentifier: "profile-a"))
-
-        try #require(flock(holder, LOCK_UN) == 0)
-        #expect(!store.isPending(profileIdentifier: "profile-a"))
     }
 
     @Test

@@ -515,7 +515,7 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         private func fetchUsage(_ credentials: ClaudeOAuthCredentials) async throws -> OAuthUsageResponse {
             let environment = self.fetcher.environment
             if let rejected = ClaudeOAuthRejectedLogin.recorded(for: credentials, environment: environment) {
-                self.discardRejectedLogin(credentials)
+                self.discard(credentials, rejectedBy: rejected.reason)
                 throw rejected
             }
             do {
@@ -527,15 +527,19 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 guard let reason = error.credentialRejection else { throw error }
                 let rejected = ClaudeOAuthRejectedLogin(reason: reason)
                 rejected.record(for: credentials, environment: environment)
-                self.discardRejectedLogin(credentials)
+                self.discard(credentials, rejectedBy: reason)
                 throw rejected
             }
         }
 
         /// Explicit OAuth is an authority boundary: it keeps the credential, so a later retry cannot take it for
-        /// absent and fall through to the ambient CLI. Auto removes it to let the next load find another source.
-        private func discardRejectedLogin(_ credentials: ClaudeOAuthCredentials) {
-            guard !self.fetcher.preserveInvalidOAuthCache else { return }
+        /// absent and fall through to the ambient CLI. Auto removes it to let the next load find another source, but
+        /// only after a final rejection: a login that got a 401 may work again.
+        private func discard(
+            _ credentials: ClaudeOAuthCredentials,
+            rejectedBy reason: ClaudeOAuthRejectedLogin.Reason)
+        {
+            guard reason.isFinal, !self.fetcher.preserveInvalidOAuthCache else { return }
             ClaudeOAuthCredentialsStore.invalidateCache(
                 environment: self.fetcher.environment,
                 ifHolding: credentials)

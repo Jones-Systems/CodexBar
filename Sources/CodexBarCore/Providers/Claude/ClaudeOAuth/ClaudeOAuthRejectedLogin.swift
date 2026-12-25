@@ -1,18 +1,25 @@
 import Foundation
 
-/// Remembers the last login per profile that Claude's usage service rejected, so it is not sent again. The record
-/// names one exact access token and stops applying as soon as the profile has another one.
+/// Remembers the latest logins of a profile that Claude's usage service rejected, so they are not sent again. Each
+/// record names one exact access token and applies to no other.
 struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
     enum Reason: String {
         case unauthorized
         case missingScope
         case revoked
+
+        /// Only a final rejection may remove a saved login.
+        var isFinal: Bool {
+            self != .unauthorized
+        }
     }
 
     let reason: Reason
 
-    /// A 401 does not say whether the login is gone for good, so it is tried again after this time.
+    /// A 401 does not say whether the login is gone for good. It is tried again after this time, or when the user asks.
     static let unauthorizedRetryInterval: TimeInterval = 60 * 60
+    static let recordLimit = 8
+    private static let recordLock = NSLock()
     private static let keyPrefix = "claudeOAuthRejectedLoginV1.profile."
 
     var errorDescription: String? {
@@ -33,11 +40,11 @@ struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
         environment: [String: String],
         now: Date = Date()) -> ClaudeOAuthRejectedLogin?
     {
-        guard let record = self.load(key: self.key(environment: environment)),
-              record["login"] == self.fingerprint(credentials),
+        guard let record = self.load(key: self.key(environment: environment))[self.fingerprint(credentials)],
               let reason = record["reason"].flatMap(Reason.init(rawValue:))
         else { return nil }
-        if reason == .unauthorized {
+        if !reason.isFinal {
+            guard ProviderInteractionContext.current != .userInitiated else { return nil }
             let age = record["at"].flatMap { TimeInterval($0) }.map { now.timeIntervalSince1970 - $0 }
             guard let age, age >= 0, age < self.unauthorizedRetryInterval else { return nil }
         }
@@ -45,13 +52,25 @@ struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
     }
 
     func record(for credentials: ClaudeOAuthCredentials, environment: [String: String], now: Date = Date()) {
-        Self.save(
-            [
-                "login": Self.fingerprint(credentials),
-                "reason": self.reason.rawValue,
-                "at": String(now.timeIntervalSince1970),
-            ],
-            key: Self.key(environment: environment))
+        let key = Self.key(environment: environment)
+        let login = Self.fingerprint(credentials)
+        Self.recordLock.withLock {
+            var records = Self.load(key: key)
+            let known = records[login]?["reason"].flatMap(Reason.init(rawValue:))
+            // A temporary error does not take back a final one.
+            if known?.isFinal == true, !self.reason.isFinal { return }
+            records[login] = ["reason": self.reason.rawValue, "at": String(now.timeIntervalSince1970)]
+            while records.count > Self.recordLimit {
+                let oldest = records.min { Self.time(of: $0.value) < Self.time(of: $1.value) }
+                guard let oldest else { break }
+                records[oldest.key] = nil
+            }
+            Self.save(records, key: key)
+        }
+    }
+
+    private static func time(of record: [String: String]) -> TimeInterval {
+        record["at"].flatMap { TimeInterval($0) } ?? 0
     }
 
     private static func key(environment: [String: String]) -> String {
@@ -65,9 +84,9 @@ struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
     #if DEBUG
     final class MemoryStore: @unchecked Sendable {
         private let lock = NSLock()
-        private var records: [String: [String: String]] = [:]
+        private var records: [String: [String: [String: String]]] = [:]
 
-        subscript(key: String) -> [String: String]? {
+        subscript(key: String) -> [String: [String: String]]? {
             get { self.lock.withLock { self.records[key] } }
             set { self.lock.withLock { self.records[key] = newValue } }
         }
@@ -77,22 +96,22 @@ struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
     @TaskLocal static var testStore: MemoryStore?
     #endif
 
-    private static func load(key: String) -> [String: String]? {
+    private static func load(key: String) -> [String: [String: String]] {
         #if DEBUG
-        if let store = self.testStore { return store[key] }
-        if KeychainTestSafety.shouldIsolateUserStateUnderTests() { return nil }
+        if let store = self.testStore { return store[key] ?? [:] }
+        if KeychainTestSafety.shouldIsolateUserStateUnderTests() { return [:] }
         #endif
-        return UserDefaults.standard.dictionary(forKey: key) as? [String: String]
+        return UserDefaults.standard.dictionary(forKey: key) as? [String: [String: String]] ?? [:]
     }
 
-    private static func save(_ record: [String: String], key: String) {
+    private static func save(_ records: [String: [String: String]], key: String) {
         #if DEBUG
         if let store = self.testStore {
-            store[key] = record
+            store[key] = records
             return
         }
         if KeychainTestSafety.shouldIsolateUserStateUnderTests() { return }
         #endif
-        UserDefaults.standard.set(record, forKey: key)
+        UserDefaults.standard.set(records, forKey: key)
     }
 }

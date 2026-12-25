@@ -41,6 +41,9 @@ extension ClaudeOAuthCredentialsStore {
         private var pendingProfileIdentifiers: Set<String> = []
         private var legacyCleanupProfileIdentifiers: Set<String> = []
         private var legacyRecheckProfileIdentifiers: Set<String> = []
+        /// Has its own lock, because a transaction reads the marker.
+        private let signOutLock = NSLock()
+        private var signOutMarkers: [String: String] = [:]
 
         init(isPending: Bool = false) {
             self.unscopedPending = isPending
@@ -111,6 +114,14 @@ extension ClaudeOAuthCredentialsStore {
                         legacyRecheckPending = false
                     }
                 })
+        }
+
+        func signOutMarker(profileIdentifier: String) -> String? {
+            self.signOutLock.withLock { self.signOutMarkers[profileIdentifier] }
+        }
+
+        func markSignOut(profileIdentifier: String) {
+            self.signOutLock.withLock { self.signOutMarkers[profileIdentifier] = UUID().uuidString }
         }
 
         func withCacheTransaction(

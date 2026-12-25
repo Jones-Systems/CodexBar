@@ -88,6 +88,53 @@ struct ClaudeOAuthRejectedLoginLinuxTests {
     }
 
     @Test
+    func theUserCanRetryAnUnauthorizedLoginButNotARevokedOne() {
+        ClaudeOAuthRejectedLogin.$testStore.withValue(ClaudeOAuthRejectedLogin.MemoryStore()) {
+            for (reason, isStillRejected) in [(.unauthorized, false), (.revoked, true)]
+                as [(ClaudeOAuthRejectedLogin.Reason, Bool)]
+            {
+                let login = Self.credentials(reason.rawValue)
+                ClaudeOAuthRejectedLogin(reason: reason).record(for: login, environment: self.environment)
+                ProviderInteractionContext.$current.withValue(.userInitiated) {
+                    let record = ClaudeOAuthRejectedLogin.recorded(for: login, environment: self.environment)
+                    #expect((record != nil) == isStillRejected)
+                }
+            }
+        }
+    }
+
+    @Test
+    func rejectionsAreKeptPerLoginUpToALimit() {
+        let now = Date()
+        ClaudeOAuthRejectedLogin.$testStore.withValue(ClaudeOAuthRejectedLogin.MemoryStore()) {
+            func record(_ reason: ClaudeOAuthRejectedLogin.Reason, _ token: String, at seconds: Int) {
+                ClaudeOAuthRejectedLogin(reason: reason).record(
+                    for: Self.credentials(token),
+                    environment: self.environment,
+                    now: now.addingTimeInterval(TimeInterval(seconds)))
+            }
+            func reason(_ token: String) -> ClaudeOAuthRejectedLogin.Reason? {
+                ClaudeOAuthRejectedLogin.recorded(
+                    for: Self.credentials(token),
+                    environment: self.environment,
+                    now: now)?.reason
+            }
+            record(.revoked, "first", at: 0)
+            record(.revoked, "second", at: 1)
+            // A temporary error does not take back a final one.
+            record(.unauthorized, "first", at: 2)
+            #expect(reason("first") == .revoked)
+            #expect(reason("second") == .revoked)
+
+            for index in 0..<(ClaudeOAuthRejectedLogin.recordLimit - 1) {
+                record(.revoked, "later-\(index)", at: 10 + index)
+            }
+            #expect(reason("first") == nil)
+            #expect(reason("second") == .revoked)
+        }
+    }
+
+    @Test
     func temporaryErrorsAreNotRejections() {
         let errors: [ClaudeOAuthFetchError] = [
             .serverError(500, "synthetic failure"),

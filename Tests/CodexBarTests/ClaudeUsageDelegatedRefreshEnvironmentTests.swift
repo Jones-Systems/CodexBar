@@ -106,10 +106,11 @@ struct ClaudeUsageDelegatedRefreshEnvironmentTests {
         (.serverError(500, "synthetic failure"), "profile-a-token", "profile-a-token"),
         (.networkError(URLError(.timedOut)), "profile-a-token", "profile-a-token"),
         (.serverError(403, "synthetic block page"), "profile-a-token", "profile-a-token"),
+        // A 401 can be temporary.
+        (.unauthorized, "profile-a-token", "profile-a-token"),
         (.serverError(403, "missing scope user:profile"), "profile-a-token", nil),
-        (.unauthorized, "profile-a-token", nil),
         // A newer login was saved while the older one was in use.
-        (.unauthorized, "older-token", "profile-a-token"),
+        (.serverError(403, "missing scope user:profile"), "older-token", "profile-a-token"),
     ] as [(ClaudeOAuthFetchError, String, String?)])
     func `oauth errors clear only the exact rejected credential`(
         error: ClaudeOAuthFetchError,

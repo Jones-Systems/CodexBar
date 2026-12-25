@@ -179,8 +179,9 @@ struct ClaudeOAuthRefreshRaceTests {
         }
     }
 
-    @Test
-    func `an unreadable entry is never overwritten`() async throws {
+    /// The second status means that the entry was found but could not be decoded.
+    @Test(arguments: [errSecAuthFailed, errSecDecode])
+    func `an unreadable entry is never overwritten`(status: OSStatus) async throws {
         try await self.withCache {
             let memory = Store.MemoryCacheStore()
             let transport = ProviderHTTPTransportStub { try self.response($0) }
@@ -190,7 +191,7 @@ struct ClaudeOAuthRefreshRaceTests {
                 }
                 try self.seed("one", replacement: "external")
                 let stores = self.count(.store)
-                try await KeychainCacheStore.withLoadFailureStatusOverrideForTesting(errSecAuthFailed) {
+                try await KeychainCacheStore.withLoadFailureStatusOverrideForTesting(status) {
                     let unsaved = try await self.load(memory: memory)
                     #expect(unsaved == "rotated-one")
                 }
@@ -488,6 +489,14 @@ struct ClaudeOAuthRefreshRaceTests {
             self.base.withCacheTransaction(operation)
         }
 
+        func signOutMarker(profileIdentifier: String) -> String? {
+            self.base.signOutMarker(profileIdentifier: profileIdentifier)
+        }
+
+        func markSignOut(profileIdentifier: String) {
+            self.base.markSignOut(profileIdentifier: profileIdentifier)
+        }
+
         func isPending(profileIdentifier: String) -> Bool {
             self.base.isPending(profileIdentifier: profileIdentifier)
         }
@@ -608,9 +617,12 @@ struct ClaudeOAuthRefreshRaceTests {
                         try await Store.withIsolatedCredentialsFileTrackingForTesting {
                             try await Store.withPendingCacheClearStoreOverrideForTesting(pending) {
                                 try self.seed("one")
-                                try await KeychainCacheStore.withOperationRecorderForTesting(
-                                    self.recorder,
-                                    operation: operation)
+                                // Simulated outages last for the whole refresh, so waiting for them is pointless.
+                                try await Store.$rotationSaveRetryDelays.withValue([]) {
+                                    try await KeychainCacheStore.withOperationRecorderForTesting(
+                                        self.recorder,
+                                        operation: operation)
+                                }
                             }
                         }
                     }

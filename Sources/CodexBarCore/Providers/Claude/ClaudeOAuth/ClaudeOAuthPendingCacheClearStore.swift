@@ -23,6 +23,10 @@ protocol ClaudeOAuthPendingCacheClearStore: Sendable {
         profileIdentifier: String,
         markPendingOnLockFailure: Bool,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+
+    /// Changes with every deliberate sign-out of the profile, in any process.
+    func signOutMarker(profileIdentifier: String) -> String?
+    func markSignOut(profileIdentifier: String)
 }
 
 extension ClaudeOAuthPendingCacheClearStore {
@@ -48,7 +52,6 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
     private let domain: String
     private let key: String
     private let lockURL: URL
-    private let lockTimeout: TimeInterval
     private let userDefaults: UserDefaults
 
     init(
@@ -56,13 +59,11 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
         key: String,
         lockURL: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent(JonesStateRoot.path(".codexbar"), isDirectory: true) // JONES(trial-identity)
-            .appendingPathComponent("claude-oauth-cache.lock"),
-        lockTimeout: TimeInterval = 5)
+            .appendingPathComponent("claude-oauth-cache.lock"))
     {
         self.domain = domain
         self.key = key
         self.lockURL = lockURL
-        self.lockTimeout = lockTimeout
         self.userDefaults = ClaudeOAuthApplicationDefaults.resolve(domain: domain)
     }
 
@@ -277,6 +278,22 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
         }
     }
 
+    // Neither takes the lock, so a transaction can read the marker. A sign-out sets it before the transaction that
+    // removes the login: a save sees the marker and stops, or it finishes first and its login is removed.
+    func signOutMarker(profileIdentifier: String) -> String? {
+        self.userDefaults.synchronize()
+        return self.userDefaults.string(forKey: self.signOutKey(profileIdentifier: profileIdentifier))
+    }
+
+    func markSignOut(profileIdentifier: String) {
+        self.userDefaults.set(UUID().uuidString, forKey: self.signOutKey(profileIdentifier: profileIdentifier))
+        self.userDefaults.synchronize()
+    }
+
+    private func signOutKey(profileIdentifier: String) -> String {
+        self.key + ".sign-out." + profileIdentifier
+    }
+
     private func persist(
         pending: Bool,
         initialGeneration: String?)
@@ -437,9 +454,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
     }
 
     private func withInterprocessLock<T>(_ operation: () throws -> T) throws -> T {
-        // Another holder may be stuck in a Keychain call, so waiting must end.
-        let deadline = Date(timeIntervalSinceNow: self.lockTimeout)
-        guard Self.processLock.lock(before: deadline) else { throw POSIXError(.ETIMEDOUT) }
+        Self.processLock.lock()
         defer { Self.processLock.unlock() }
 
         try FileManager.default.createDirectory(
@@ -454,13 +469,10 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             close(fd)
         }
 
-        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
-            let code = errno
-            guard code == EINTR || code == EWOULDBLOCK else {
-                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        while flock(fd, LOCK_EX) != 0 {
+            guard errno == EINTR else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
-            guard Date() < deadline else { throw POSIXError(.ETIMEDOUT) }
-            usleep(10000)
         }
         return try operation()
     }
