@@ -85,7 +85,11 @@ final class AppNotifications {
     }
 
     func ensureAuthorized() async -> Bool {
-        await self.ensureAuthorizationTask().value
+        if await self.ensureAuthorizationTask().value { return true }
+        // Permission can be granted later in System Settings, so a refusal is checked again for each alert.
+        // Only the setting is read here; the permission request is not shown a second time.
+        let status = await self.authorizationStatus()
+        return status == .authorized || status == .provisional
     }
 
     private func resolveAuthorization() async -> Bool {
