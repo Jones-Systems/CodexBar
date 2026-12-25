@@ -602,6 +602,8 @@ enum CLIRenderer {
         lines: inout [String])
     {
         if let primary = snapshot.primary {
+            // A session limit that Claude did not report is not "100% left".
+            guard !primary.isSyntheticPlaceholder else { return }
             self.appendRateWindowLines(
                 provider: provider,
                 title: labels.primary,
@@ -631,7 +633,7 @@ enum CLIRenderer {
         now: Date,
         lines: inout [String])
     {
-        guard let weekly = snapshot.secondary else { return }
+        guard let weekly = snapshot.secondary, !weekly.isSyntheticPlaceholder else { return }
         self.appendRateWindowLines(
             provider: provider,
             title: labels.secondary,
@@ -690,7 +692,8 @@ enum CLIRenderer {
         now: Date,
         lines: inout [String])
     {
-        guard labels.showsTertiary, let tertiary = snapshot.tertiary else { return }
+        guard labels.showsTertiary, let tertiary = snapshot.tertiary, !tertiary.isSyntheticPlaceholder
+        else { return }
         lines.append(self.rateLine(title: labels.tertiary, window: tertiary, useColor: context.useColor))
         if ProviderDescriptorRegistry.descriptor(for: provider).pace
             .allowsPace(dataConfidence: snapshot.dataConfidence),

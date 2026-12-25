@@ -274,6 +274,45 @@ struct DashboardSnapshotBuilderTests {
         #expect(display["priority"] as? String == "normal")
     }
 
+    /// The web page skips idle rows. Without the mark it draws the unreported limit as a real 0%.
+    @Test
+    func `dashboard marks a session limit that Claude did not report as idle`() throws {
+        let usage = UsageSnapshot(
+            primary: RateWindow(
+                usedPercent: 0,
+                windowMinutes: 300,
+                resetsAt: nil,
+                resetDescription: nil,
+                isSyntheticPlaceholder: true),
+            secondary: RateWindow(usedPercent: 96, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+            tertiary: nil,
+            updatedAt: Date(timeIntervalSince1970: 0))
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [ProviderPayload(
+                provider: .claude,
+                account: nil,
+                version: nil,
+                source: "web",
+                status: nil,
+                usage: usage,
+                credits: nil,
+                openaiDashboard: nil,
+                error: nil)],
+            costPayloads: [],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: Date(timeIntervalSince1970: 0),
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let windows = try #require(provider["windows"] as? [[String: Any]])
+
+        #expect(windows.map { $0["kind"] as? String } == ["session", "weekly"])
+        #expect(windows.map { $0["idle"] as? Bool } == [true, nil])
+    }
+
     @Test
     func `dashboard identity mode none emits null identity`() throws {
         let usage = UsageSnapshot(
