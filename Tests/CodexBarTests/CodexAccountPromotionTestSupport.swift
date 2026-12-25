@@ -116,6 +116,7 @@ final class CodexAccountPromotionTestContainer {
         accountScopedRefresher: (any CodexAccountScopedRefreshing)? = nil,
         sharedAuthWriter: CodexSharedAuthWriter = .shared,
         authMaterialReader: any CodexAuthMaterialReading = DefaultCodexAuthMaterialReader(),
+        workspaceResolver: (any ManagedCodexWorkspaceResolving)? = nil,
         fleetHomePaths: @escaping @MainActor () -> [String]? = { nil },
         baseEnvironment: [String: String]? = nil,
         defaultHomeURL: URL? = nil)
@@ -125,7 +126,7 @@ final class CodexAccountPromotionTestContainer {
             store: store ?? self.fileStore,
             homeFactory: homeFactory ?? self.homeFactory,
             identityReader: self.identityReader,
-            workspaceResolver: self.workspaceResolver,
+            workspaceResolver: workspaceResolver ?? self.workspaceResolver,
             snapshotLoader: snapshotLoader
                 ?? SettingsStoreCodexAccountReconciliationSnapshotLoader(settingsStore: self.settings),
             authMaterialReader: authMaterialReader,

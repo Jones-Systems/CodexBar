@@ -71,8 +71,32 @@ public struct CodexBarConfigStore: @unchecked Sendable {
         if !self.fileManager.fileExists(atPath: directory.path) {
             try self.fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
-        try data.write(to: self.fileURL, options: [.atomic])
+        let keptURL = try self.keepUnreadableFileIfNeeded()
+        do {
+            try data.write(to: self.fileURL, options: [.atomic])
+        } catch {
+            // Nothing replaced the original, for example on a full disk, so put it back.
+            if let keptURL {
+                try? self.fileManager.moveItem(at: keptURL, to: self.fileURL)
+            }
+            throw error
+        }
         try self.applySecurePermissionsIfNeeded()
+    }
+
+    /// A typo in a hand edit, a damaged file, or a value from a newer version leaves callers with defaults.
+    /// Saving those must not erase the accounts and keys in the file that failed to load.
+    private func keepUnreadableFileIfNeeded() throws -> URL? {
+        do {
+            _ = try self.load()
+            return nil
+        } catch {
+            let keptURL = try UnreadableSavedFile.moveAside(self.fileURL, fileManager: self.fileManager)
+            CodexBarLog.logger(LogCategories.configStore).error(
+                "Kept an unreadable config before replacing it",
+                metadata: ["file": keptURL.lastPathComponent])
+            return keptURL
+        }
     }
 
     public func deleteIfPresent() throws {

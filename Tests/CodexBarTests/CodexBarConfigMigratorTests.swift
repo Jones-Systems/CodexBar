@@ -63,6 +63,30 @@ struct CodexBarConfigMigratorTests {
     }
 
     @Test
+    func `launching with an unreadable config keeps it when migration saves defaults`() throws {
+        let suite = "CodexBarConfigMigratorTests-unreadable-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("off", forKey: "codexCookieSource")
+        let configStore = testConfigStore(suiteName: suite)
+        let directory = configStore.fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let original = Data(#"{"version": 1, "providers": [{"id": "claude", "apiKey": "fixture-key",}"#.utf8)
+        try original.write(to: configStore.fileURL)
+        let stores = Self.legacyStores(secrets: CountingLegacySecretStore(), accountStore: CountingTokenAccountStore())
+
+        _ = Self.migrate(configStore: configStore, defaults: defaults, stores: stores)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let keptName = try #require(names.first { $0.hasPrefix("config.json.") })
+        #expect(try Data(contentsOf: directory.appendingPathComponent(keptName)) == original)
+        let reloaded = try configStore.load()
+        #expect(reloaded?.providerConfig(for: .codex)?.cookieSource == .off)
+    }
+
+    @Test
     func `legacy migration completion waits for successful cleanup`() throws {
         let suite = "CodexBarConfigMigratorTests-cleanup-failure-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
