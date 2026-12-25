@@ -239,12 +239,22 @@ is limited, using additional rows when needed.
     - `~/.codex/sessions/YYYY/MM/DD/*.jsonl`
     - `~/.codex/archived_sessions/*.jsonl` (flat; date inferred from filename when present)
     - Or `$CODEX_HOME/sessions/...` + `$CODEX_HOME/archived_sessions/...` if `CODEX_HOME` is set.
+    - `sessions` and `archived_sessions` themselves may be symbolic links, and so may single session files inside them.
+      Linked folders inside them are not followed.
+    - Codex can replace an old session with a compressed `.jsonl.zst` copy. CodexBar does not read compressed sessions.
+      It keeps the usage it counted before the copy was made, for the home that owns the copy.
   - Supported pi-compatible sessions:
     - `~/.pi/agent/sessions/**/*.jsonl`
     - `~/.omp/agent/sessions/**/*.jsonl`
 - Scanner:
   - Native Codex logs parse `event_msg` token_count entries and `turn_context` model markers; when both are present,
     `turn_context` is authoritative for the model bucket.
+  - Newer Codex versions also write one `token_usage_record` per model request. Each request is counted once, and the
+    `token_count` entries that repeat it are not added again.
+  - Forked, subagent and continued (paginated) sessions start with their parent's running total. That inherited part
+    is subtracted, so only the session's own usage counts.
+  - Standard, Priority and Ultrafast prices follow the service tier in the session log, then the priority trace.
+    Long-context prices apply to a request above the model's threshold.
   - pi and OMP sessions count assistant-message usage rows and attribute `openai-codex` assistant usage to Codex.
   - pi-compatible assistant usage is bucketed by assistant-turn timestamp, so mixed-model sessions can contribute to
     multiple days/models correctly.
@@ -265,8 +275,11 @@ is limited, using additional rows when needed.
     authoritative costs (including zero), and standard/priority estimation buckets retain their existing meanings.
   - Fully read empty session fragments retain completion records even when another file contributes the same session.
     They contribute no usage and reparse from the start if they grow. Usage-bearing duplicates and incomplete fragments
-    keep their existing accounting and retry rules. Existing 0.56.4 cost caches are adopted without rebuilding
-    stored usage, retained reports, or partial-scan checkpoints.
+    keep their existing accounting and retry rules.
+  - The counting rules above changed in December 2026. A store written by an earlier version is recounted once from the
+    session files, so totals can be partial until that catch-up finishes. Days whose session files are gone cannot be
+    recounted.
+  - While a longer history is still being read, a shorter period shows only its own days from the last complete report.
   - Priority trace scans resume after ordinary log pruning when enough distributed content anchors still match;
     changed source rows, replaced databases, or insufficient matching anchors require a fresh scan. Temporary
     trace-database failures retain the last validated report pricing and leave scan freshness unchanged for retry.
