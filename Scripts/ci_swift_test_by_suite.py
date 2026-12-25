@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 
 SCRATCH_PARENT_KEY = "CODEXBAR_TEST_SCRATCH_PARENT"
 WORKSPACE_ROOT_KEY = "CODEXBAR_TEST_WORKSPACE_ROOT"
+# Written by Sources/CodexBarCore/TestLiveAccess.swift when a test asks a real website or starts an installed tool.
+REFUSED_LIVE_ACCESS_LOG = "refused-live-access.log"
 _scratch_cleanup_safe = True
 _campaign: campaign.Capture | None = None
 CANCELLATION_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
@@ -58,6 +60,7 @@ class FixtureScratchParent:
         self.path: Path | None = None
         self.identity: tuple[int, int] | None = None
         self.owned = False
+        self.earlier_refusals = 0
         self.previous = {key: os.environ.get(key) for key in (SCRATCH_PARENT_KEY, WORKSPACE_ROOT_KEY, "TMPDIR")}
 
     def prepare(self) -> None:
@@ -75,11 +78,19 @@ class FixtureScratchParent:
             self.identity = (info.st_dev, info.st_ino)
             os.environ[SCRATCH_PARENT_KEY] = str(self.path)
         os.environ["TMPDIR"] = str(self.path)
+        self.earlier_refusals = len(self.new_refusals())
         print(f"Fixture scratch parent ({'owned' if self.owned else 'borrowed'}): {self.path}", file=sys.stderr, flush=True)
         if _campaign is not None:
             _campaign.check_fixture(self.path)
             info = self.path.stat()
             emit_evidence("fixture-prepared", path=str(self.path), identity=[info.st_dev, info.st_ino], owned=self.owned)
+
+    def new_refusals(self) -> list[str]:
+        """What this run's tests tried to reach outside this computer, or tried to start."""
+        log = self.path / REFUSED_LIVE_ACCESS_LOG if self.path is not None else None
+        if log is None or not log.is_file():
+            return []
+        return log.read_text(errors="replace").splitlines()[self.earlier_refusals:]
 
     def cleanup(self) -> None:
         try:
@@ -1335,6 +1346,11 @@ def main() -> int:
     finally:
         for sig in CANCELLATION_SIGNALS:
             signal.signal(sig, signal.SIG_IGN)
+        # A retry that passes does not excuse an attempt: the next one may reach a real account.
+        if refusals := scratch.new_refusals():
+            print("Tests may not reach a real website or start an installed tool. Search the output above for "
+                  "'Refused:' to find the test.", *dict.fromkeys(refusals), sep="\n  ", file=sys.stderr, flush=True)
+            result = result or 1
         try:
             scratch.cleanup()
         except Exception as error:

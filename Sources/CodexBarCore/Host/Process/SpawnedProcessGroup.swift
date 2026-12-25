@@ -329,6 +329,7 @@ package final class SpawnedProcessGroup: @unchecked Sendable {
             stdoutPipe.fileHandleForWriting.closeFile()
             stderrPipe.fileHandleForWriting.closeFile()
         }
+        try TestLiveAccess.checkTool(binary, arguments: arguments)
         #if canImport(Darwin)
         var fileActions: posix_spawn_file_actions_t?
         #else
@@ -434,6 +435,7 @@ package final class SpawnedProcessGroup: @unchecked Sendable {
         workingDirectory: URL?,
         fileDescriptors: (primary: Int32, secondary: Int32)) throws -> SpawnedProcessGroup
     {
+        try TestLiveAccess.checkTool(binary, arguments: arguments)
         let primaryFD = fileDescriptors.primary
         let secondaryFD = fileDescriptors.secondary
         guard let outputTTY = OutputTTYIdentity.resolve(fileDescriptor: secondaryFD) else {
