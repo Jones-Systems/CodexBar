@@ -79,10 +79,15 @@ extension CodexBarCLI {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Ends the command with an error when there is no answer to print, so that a script never takes that for success.
     static func printJSON(_ payload: some Encodable, pretty: Bool) {
         if let output = self.encodeJSON(payload, pretty: pretty) {
             print(output)
+            return
         }
+        let message = "Error: Could not create the JSON output."
+        print(self.makeCLIErrorPayload(message: message, code: .failure, kind: .runtime, pretty: pretty) ?? message)
+        platformExit(ExitCode.failure.rawValue)
     }
 
     /// Renders as TOON when the caller requested `usage --format toon`, JSON otherwise. Error/exit
