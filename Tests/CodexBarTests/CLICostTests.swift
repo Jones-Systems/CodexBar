@@ -426,6 +426,35 @@ struct CLICostTests {
         #expect(output.contains("Claude Code /status"))
     }
 
+    /// One run reads at most 512 MB of new session files, so the first totals can cover only part of the history.
+    @Test(arguments: [CodexBarCLI.CostGroupBy.none, .project])
+    func `cost text says when the history is incomplete`(groupBy: CodexBarCLI.CostGroupBy) {
+        func output(isComplete: Bool) -> String {
+            CodexBarCLI.renderCostText(
+                provider: .codex,
+                snapshot: CostUsageTokenSnapshot(
+                    sessionTokens: 1200,
+                    sessionCostUSD: 1.25,
+                    last30DaysTokens: 9000,
+                    last30DaysCostUSD: 9.99,
+                    historyCoverageIsEstablished: isComplete,
+                    daily: [],
+                    projects: [CostUsageProjectBreakdown(
+                        name: "client-a",
+                        path: nil,
+                        totalTokens: 9000,
+                        totalCostUSD: 9.99,
+                        daily: [],
+                        modelBreakdowns: nil)],
+                    updatedAt: Date(timeIntervalSince1970: 0)),
+                groupBy: groupBy,
+                useColor: false)
+        }
+
+        #expect(output(isComplete: false).contains("Cost history is incomplete while the local scan catches up."))
+        #expect(!output(isComplete: true).contains("incomplete"))
+    }
+
     @Test
     func `renders codex project grouped cost text`() {
         let snap = CostUsageTokenSnapshot(

@@ -69,6 +69,7 @@ struct CLIServeWebUITests {
         #expect(html.contains("refreshCostHistory(headers)"))
         #expect(html.contains("state.costHistories[provider.id]"))
         #expect(html.contains("fetch(\"/cost\""))
+        #expect(html.contains("provider.cost?.incomplete === true"))
     }
 
     @Test

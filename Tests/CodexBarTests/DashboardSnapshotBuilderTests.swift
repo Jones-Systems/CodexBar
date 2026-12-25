@@ -507,6 +507,37 @@ struct DashboardSnapshotBuilderTests {
         #expect(snapshot.staleAfterSeconds == (Int.max / 3) * 3)
     }
 
+    @Test(arguments: [true, false, nil] as [Bool?])
+    func `dashboard says when the cost history is incomplete`(isComplete: Bool?) throws {
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [self.identityPayload(email: "user@example.com")],
+            costPayloads: [CostPayload(
+                provider: "claude",
+                source: "local",
+                updatedAt: nil,
+                sessionTokens: nil,
+                sessionCostUSD: nil,
+                historyDays: 30,
+                historyCoverageIsEstablished: isComplete,
+                last30DaysTokens: nil,
+                last30DaysCostUSD: 9.99,
+                daily: [],
+                totals: nil,
+                error: nil)],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: Date(timeIntervalSince1970: 0),
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let cost = try #require(provider["cost"] as? [String: Any])
+
+        #expect(cost["last30DaysUSD"] as? Double == 9.99)
+        #expect(cost["incomplete"] as? Bool == (isComplete == false ? true : nil))
+    }
+
     @Test
     func `dashboard daily cost uses generation day without update metadata`() throws {
         let generatedAt = Date(timeIntervalSince1970: 1_800_000_000)
