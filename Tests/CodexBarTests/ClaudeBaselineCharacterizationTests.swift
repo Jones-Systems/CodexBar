@@ -2,6 +2,13 @@ import Foundation
 import Testing
 @testable import CodexBarCore
 
+/// The app also asks for the prepaid balance with a test's made-up cookie, which claude.ai would turn down.
+private let rejectedCookieAnswer = ProviderHTTPTransportHandler { request in
+    let url = try #require(request.url)
+    let answer = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)
+    return try (Data("{}".utf8), #require(answer))
+}
+
 @Suite(.serialized)
 struct ClaudeBaselineCharacterizationTests {
     private enum ExpectedFetchError: Error {
@@ -561,12 +568,14 @@ struct ClaudeBaselineCharacterizationTests {
                     await self.withBackgroundKeychainAccess {
                         await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
                             await self.withNoOAuthCredentials {
-                                await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
-                                    await self.fetchOutcome(
-                                        runtime: .app,
-                                        sourceMode: .auto,
-                                        env: env,
-                                        settings: settings)
+                                await ClaudeWebHTTPTransport.$overrideForTesting.withValue(rejectedCookieAnswer) {
+                                    await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
+                                        await self.fetchOutcome(
+                                            runtime: .app,
+                                            sourceMode: .auto,
+                                            env: env,
+                                            settings: settings)
+                                    }
                                 }
                             }
                         }

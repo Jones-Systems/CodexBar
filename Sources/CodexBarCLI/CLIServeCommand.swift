@@ -1468,7 +1468,8 @@ extension CodexBarCLI {
                 message: "cost is only supported for \(Self.costSupportedProviderNames())")
         }
 
-        let fetcher = CostUsageFetcher()
+        let calendar = Self.costBucketCalendar()
+        let fetcher = CostUsageFetcher(calendar: calendar)
         let payload = await Self.collectConfiguredCostPayloads(
             providers: providers,
             config: context.config,
@@ -1479,7 +1480,7 @@ extension CodexBarCLI {
                     provider: provider,
                     forceRefresh: false,
                     refreshPricingInBackground: Self.serveCostRefreshesPricingInBackground)
-                return Self.makeCostPayload(provider: provider, snapshot: snapshot, error: nil)
+                return Self.makeCostPayload(provider: provider, snapshot: snapshot, error: nil, calendar: calendar)
             } catch {
                 return Self.makeCostPayload(provider: provider, snapshot: nil, error: error)
             }

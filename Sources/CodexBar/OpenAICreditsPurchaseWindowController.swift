@@ -452,7 +452,7 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
     private func load(url: URL) {
         guard let webView else { return }
         let request = URLRequest(url: url)
-        webView.load(request)
+        webView.load(TestLiveAccess.page(request))
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

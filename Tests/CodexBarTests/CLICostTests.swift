@@ -32,13 +32,29 @@ struct CLICostTests {
         let parser = CommandParser(signature: CodexBarCLI._costSignatureForTesting())
 
         let sessionValues = try parser.parse(arguments: ["--group-by", "session"])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: sessionValues) == .session)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: sessionValues) == .session)
 
         let projectValues = try parser.parse(arguments: ["--group-by", "project"])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: projectValues) == .project)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: projectValues) == .project)
 
         let defaultValues = try parser.parse(arguments: [])
-        #expect(CodexBarCLI._decodeCostGroupByForTesting(from: defaultValues) == .none)
+        #expect(try CodexBarCLI._decodeCostGroupByForTesting(from: defaultValues) == .none)
+    }
+
+    @Test
+    func `cost refuses a history length or grouping it does not know`() throws {
+        let parser = CommandParser(signature: CodexBarCLI._costSignatureForTesting())
+
+        for days in ["abc", "7d", "1.5"] {
+            let values = try parser.parse(arguments: ["--days", days])
+            #expect(throws: CLIArgumentError.self) { try CodexBarCLI.decodeCostHistoryDays(from: values) }
+        }
+        let typo = try parser.parse(arguments: ["--group-by", "projct"])
+        #expect(throws: CLIArgumentError.self) { try CodexBarCLI._decodeCostGroupByForTesting(from: typo) }
+
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: [])) == 30)
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: ["--days", "90"])) == 90)
+        #expect(try CodexBarCLI.decodeCostHistoryDays(from: parser.parse(arguments: ["--days", "999"])) == 365)
     }
 
     @Test
@@ -424,6 +440,35 @@ struct CLICostTests {
         #expect(output.contains("Last 90 days: $9.99 · 9K tokens"))
         #expect(output.contains("cache read/write tokens"))
         #expect(output.contains("Claude Code /status"))
+    }
+
+    /// One run reads at most 512 MB of new session files, so the first totals can cover only part of the history.
+    @Test(arguments: [CodexBarCLI.CostGroupBy.none, .project])
+    func `cost text says when the history is incomplete`(groupBy: CodexBarCLI.CostGroupBy) {
+        func output(isComplete: Bool) -> String {
+            CodexBarCLI.renderCostText(
+                provider: .codex,
+                snapshot: CostUsageTokenSnapshot(
+                    sessionTokens: 1200,
+                    sessionCostUSD: 1.25,
+                    last30DaysTokens: 9000,
+                    last30DaysCostUSD: 9.99,
+                    historyCoverageIsEstablished: isComplete,
+                    daily: [],
+                    projects: [CostUsageProjectBreakdown(
+                        name: "client-a",
+                        path: nil,
+                        totalTokens: 9000,
+                        totalCostUSD: 9.99,
+                        daily: [],
+                        modelBreakdowns: nil)],
+                    updatedAt: Date(timeIntervalSince1970: 0)),
+                groupBy: groupBy,
+                useColor: false)
+        }
+
+        #expect(output(isComplete: false).contains("Cost history is incomplete while the local scan catches up."))
+        #expect(!output(isComplete: true).contains("incomplete"))
     }
 
     @Test

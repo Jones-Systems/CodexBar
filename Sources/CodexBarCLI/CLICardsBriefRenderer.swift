@@ -13,6 +13,8 @@ struct CLICardsBriefRow: Sendable, Equatable {
     let usedPercent: Double?
     let resetLabel: String?
     let resetAt: Date?
+    /// Every limit of the card that is nearly used up, also those the table has no room for.
+    let highLimits: [String]
 }
 
 private struct CLICardsBriefColumns {
@@ -51,7 +53,12 @@ enum CLICardsBriefRenderer {
                 metricLabel: metric?.label,
                 usedPercent: usedPercent,
                 resetLabel: resetLabel,
-                resetAt: metric?.resetAt)
+                resetAt: metric?.resetAt,
+                highLimits: card.metrics.compactMap { metric in
+                    let used = max(0, min(100, 100 - metric.remainingPercent))
+                    guard used >= Self.warningUsedThreshold else { return nil }
+                    return "\(metric.label): \(Int(used.rounded()))% used"
+                })
         }
     }
 
@@ -439,11 +446,7 @@ enum CLICardsBriefRenderer {
         terminalWidth: Int,
         useColor: Bool) -> [String]
     {
-        let warnings = rows.compactMap { row -> String? in
-            guard let used = row.usedPercent, used >= Self.warningUsedThreshold else { return nil }
-            let label = row.metricLabel ?? "Usage"
-            return "\(row.providerName) \(label): \(Int(used.rounded()))% used"
-        }
+        let warnings = rows.flatMap { row in row.highLimits.map { "\(row.providerName) \($0)" } }
         guard !warnings.isEmpty else { return [] }
         let lines = Self.wrapText(
             warnings.joined(separator: "; "),

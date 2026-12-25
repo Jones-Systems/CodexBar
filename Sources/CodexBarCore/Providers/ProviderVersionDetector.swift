@@ -262,6 +262,7 @@ public enum ProviderVersionDetector {
         }
 
         do {
+            try TestLiveAccess.checkTool(path, arguments: args)
             try proc.run()
         } catch {
             outputCapture.stop()

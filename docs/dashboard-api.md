@@ -257,13 +257,15 @@ while leaving the ambient Claude row intact.
 - `providers[].windows`: Session, weekly, tertiary, or provider-specific rate windows. Antigravity drops its
   duplicated representative rows here and emits one row per quota bucket instead.
 - `providers[].windows[].idle`: `true` when a display client should skip the row, because the window belongs to a
-  model family that reports no usage. The key appears only when it is `true`, so a payload with no idle window keeps
-  its previous shape. This is an additive schema-v1 extension. A client that wants every window, such as a script or
-  an adapter, ignores the key and keeps the row. The built-in web UI drops these rows so the page matches the app
-  menu, which hides an untouched Antigravity model family. Only the producer can set this: a zero `usedPercent` also
-  stands for a lane whose usage the provider never reported, and the payload does not carry that distinction.
+  model family that reports no usage, or because Claude did not report its session limit and the zero only stands in
+  for it. The key appears only when it is `true`, so a payload with no idle window keeps its previous shape. This is an
+  additive schema-v1 extension. A client that wants every window, such as a script or an adapter, ignores the key and
+  keeps the row. The built-in web UI drops these rows so the page matches the app menu, which hides an untouched
+  Antigravity model family and an unreported session limit. Only the producer can set this: a client cannot tell a real
+  zero `usedPercent` from one that stands for missing usage.
 - `providers[].credits`: Remaining credits or balance when available.
-- `providers[].cost`: Local cost data when available.
+- `providers[].cost`: Local cost data when available. `incomplete` is `true` while the scan has not read every session
+  file yet, so the amounts are too low. The key appears only when it is `true` (additive schema-v1 extension).
 - `providers[].display`: UI hints for ordering and coloring.
 - `providers[].error`: Provider error payload when the latest fetch failed.
 - `providers[].updatedAt`: Best-known update timestamp for the provider row.

@@ -187,7 +187,7 @@ public final class ProviderHTTPClient: ProviderHTTPTransport, @unchecked Sendabl
     private static func sharedSession() -> URLSession {
         if self.isRunningTests {
             // XCTest URLProtocol.registerClass stubs only intercept URLSession.shared on macOS.
-            return .shared
+            return TestLiveAccess.sharedSession
         }
         return self.redirectGuardedSession()
     }
@@ -196,7 +196,7 @@ public final class ProviderHTTPClient: ProviderHTTPTransport, @unchecked Sendabl
         configuration: URLSessionConfiguration = ProviderHTTPClient.defaultConfiguration()) -> URLSession
     {
         URLSession(
-            configuration: configuration,
+            configuration: TestLiveAccess.offline(configuration),
             delegate: ProviderHTTPRedirectGuardDelegate(),
             delegateQueue: nil)
     }

@@ -362,6 +362,8 @@ enum IconRenderer {
                 let hasWeekly = (bottomValue != nil)
                 let weeklyAvailable = hasWeekly && (bottomValue ?? 0) > 0
                 let creditsAlpha: CGFloat = 1.0
+                // An unavailable lane is dimmed, so that it does not look like a used up one.
+                let missingTopAlpha: CGFloat = topValue == nil ? 0.45 : 1.0
                 let topRectPx = RectPx(x: barXPx, y: 19, w: barWidthPx, h: 12)
                 let bottomRectPx = RectPx(x: barXPx, y: 5, w: barWidthPx, h: 8)
                 let creditsRectPx = RectPx(x: barXPx, y: 14, w: barWidthPx, h: 16)
@@ -389,6 +391,7 @@ enum IconRenderer {
                     drawBar(
                         rectPx: topRectPx,
                         remaining: topValue,
+                        alpha: missingTopAlpha,
                         addNotches: twistNotches,
                         addFace: twistFace,
                         blink: blink)
@@ -440,6 +443,7 @@ enum IconRenderer {
                         drawBar(
                             rectPx: topRectPx,
                             remaining: topValue,
+                            alpha: missingTopAlpha,
                             addNotches: twistNotches,
                             addFace: twistFace,
                             blink: blink)

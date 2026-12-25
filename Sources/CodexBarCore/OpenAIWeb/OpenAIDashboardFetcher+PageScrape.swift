@@ -84,7 +84,7 @@ extension OpenAIDashboardFetcher {
                 workspacePicker: probe.workspacePicker,
                 cloudflareInterstitial: probe.cloudflareInterstitial)
             {
-                _ = webView.load(Self.usageURLRequest(url: self.usageURL))
+                _ = webView.load(TestLiveAccess.page(Self.usageURLRequest(url: self.usageURL)))
                 try await Self.sleepForDashboardPoll(.milliseconds(500))
                 continue
             }
