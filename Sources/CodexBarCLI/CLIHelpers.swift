@@ -141,7 +141,9 @@ extension CodexBarCLI {
             "com.steipete.codexbar.debug",
         ])
         for domain in domains {
-            if let value = UserDefaults(suiteName: domain)?.object(forKey: "resetTimesShowAbsolute") as? Bool {
+            if let value = UserDefaults(suiteName: TestLiveAccess.settingsDomain(domain))?
+                .object(forKey: "resetTimesShowAbsolute") as? Bool
+            {
                 return value ? .absolute : .countdown
             }
         }
@@ -155,7 +157,9 @@ extension CodexBarCLI {
             "com.steipete.codexbar.debug",
         ])
         for domain in domains {
-            if let value = UserDefaults(suiteName: domain)?.object(forKey: "weeklyProgressWorkDays") as? Int {
+            if let value = UserDefaults(suiteName: TestLiveAccess.settingsDomain(domain))?
+                .object(forKey: "weeklyProgressWorkDays") as? Int
+            {
                 return value
             }
         }
@@ -175,7 +179,9 @@ extension CodexBarCLI {
             "com.steipete.codexbar.debug",
         ])
         for domain in domains {
-            if let value = UserDefaults(suiteName: domain)?.object(forKey: key) as? Bool {
+            if let value = UserDefaults(suiteName: TestLiveAccess.settingsDomain(domain))?
+                .object(forKey: key) as? Bool
+            {
                 return value
             }
         }
@@ -188,7 +194,9 @@ extension CodexBarCLI {
             "com.steipete.codexbar.debug",
         ])
         for domain in domains {
-            if let value = UserDefaults(suiteName: domain)?.string(forKey: key), !value.isEmpty {
+            if let value = UserDefaults(suiteName: TestLiveAccess.settingsDomain(domain))?.string(forKey: key),
+               !value.isEmpty
+            {
                 return value
             }
         }
@@ -403,8 +411,8 @@ extension CodexBarCLI {
         self.decodeFormat(from: values)
     }
 
-    static func _decodeCostGroupByForTesting(from values: ParsedValues) -> CostGroupBy {
-        self.decodeCostGroupBy(from: values)
+    static func _decodeCostGroupByForTesting(from values: ParsedValues) throws -> CostGroupBy {
+        try self.decodeCostGroupBy(from: values)
     }
 
     static func _decodeWebTimeoutForTesting(from values: ParsedValues) throws -> TimeInterval? {

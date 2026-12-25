@@ -173,13 +173,13 @@ extension StatusItemController {
     {
         let snapshot = self.store.tokenSnapshotForCurrentProviderConfig(for: provider)?.snapshot
         let sourceCurrencyCode = snapshot?.currencyCode ?? "USD"
-        let preferredCurrencyCode = self.settings.preferredCurrencyCode
-        let todayAmount = MenuBarLayoutCostResolver.todayCostUSD(snapshot: snapshot, now: now)
-        let last30DaysAmount = snapshot?.last30DaysCostUSD
+        let calendar = self.settings.costUsageBucketCalendar
+        let todayAmount = MenuBarLayoutCostResolver.todayCostUSD(snapshot: snapshot, now: now, calendar: calendar)
+        let last30DaysAmount = MenuBarLayoutCostResolver.last30DaysCostUSD(snapshot: snapshot, calendar: calendar)
         let display = { (value: Double) in
             UsageFormatter.convertedCostString(
                 value,
-                preferredCurrency: preferredCurrencyCode,
+                preferredCurrency: self.settings.preferredCurrencyCode,
                 providerCurrency: sourceCurrencyCode)
         }
         // Thresholds are USD. `convertedCost` hands back the source amount unchanged when no rate exists,

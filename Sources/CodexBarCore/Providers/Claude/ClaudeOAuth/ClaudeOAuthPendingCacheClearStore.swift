@@ -61,7 +61,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             .appendingPathComponent(JonesStateRoot.path(".codexbar"), isDirectory: true) // JONES(trial-identity)
             .appendingPathComponent("claude-oauth-cache.lock"))
     {
-        self.domain = domain
+        self.domain = TestLiveAccess.settingsDomain(domain)
         self.key = key
         self.lockURL = lockURL
         self.userDefaults = ClaudeOAuthApplicationDefaults.resolve(domain: domain)

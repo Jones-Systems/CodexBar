@@ -831,6 +831,7 @@ public enum ShellCommandLocator {
 
     private static func runShellCapture(_ shell: String?, _ timeout: TimeInterval, _ command: String) -> String? {
         let shellPath = (shell?.isEmpty == false) ? shell! : "/bin/zsh"
+        guard !TestLiveAccess.skipsShell(shellPath) else { return nil }
         let isCI = ["1", "true"].contains(ProcessInfo.processInfo.environment["CI"]?.lowercased())
         // Interactive login shell to pick up PATH mutations from shell init (nvm/fnm/mise).
         // CI runners can have shell init hooks that emit missing CLI errors; avoid them in CI.
@@ -975,6 +976,7 @@ enum LoginShellPathCapturer {
         timeout: TimeInterval = Self.defaultTimeout) -> [String]?
     {
         let shellPath = (shell?.isEmpty == false) ? shell! : "/bin/zsh"
+        guard !TestLiveAccess.skipsShell(shellPath) else { return nil }
         let isCI = ["1", "true"].contains(ProcessInfo.processInfo.environment["CI"]?.lowercased())
         let marker = "__CODEXBAR_PATH__"
         // Skip interactive login shells in CI to avoid noisy init hooks.

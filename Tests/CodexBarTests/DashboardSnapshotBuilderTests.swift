@@ -274,6 +274,45 @@ struct DashboardSnapshotBuilderTests {
         #expect(display["priority"] as? String == "normal")
     }
 
+    /// The web page skips idle rows. Without the mark it draws the unreported limit as a real 0%.
+    @Test
+    func `dashboard marks a session limit that Claude did not report as idle`() throws {
+        let usage = UsageSnapshot(
+            primary: RateWindow(
+                usedPercent: 0,
+                windowMinutes: 300,
+                resetsAt: nil,
+                resetDescription: nil,
+                isSyntheticPlaceholder: true),
+            secondary: RateWindow(usedPercent: 96, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+            tertiary: nil,
+            updatedAt: Date(timeIntervalSince1970: 0))
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [ProviderPayload(
+                provider: .claude,
+                account: nil,
+                version: nil,
+                source: "web",
+                status: nil,
+                usage: usage,
+                credits: nil,
+                openaiDashboard: nil,
+                error: nil)],
+            costPayloads: [],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: Date(timeIntervalSince1970: 0),
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let windows = try #require(provider["windows"] as? [[String: Any]])
+
+        #expect(windows.map { $0["kind"] as? String } == ["session", "weekly"])
+        #expect(windows.map { $0["idle"] as? Bool } == [true, nil])
+    }
+
     @Test
     func `dashboard identity mode none emits null identity`() throws {
         let usage = UsageSnapshot(
@@ -337,6 +376,44 @@ struct DashboardSnapshotBuilderTests {
         let domainlessIdentity = try #require(self.firstIdentity(domainless))
         #expect(identity["accountEmail"] as? String == "redacted@example.com")
         #expect(domainlessIdentity["accountEmail"] as? String == "redacted")
+    }
+
+    /// Codex sends no balance for an account with a monthly credit limit. The menu shows what is left of the limit.
+    @Test
+    func `dashboard shows what is left of a monthly credit limit`() throws {
+        let updatedAt = Date(timeIntervalSince1970: 0)
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [ProviderPayload(
+                provider: .codex,
+                account: nil,
+                version: nil,
+                source: "oauth",
+                status: nil,
+                usage: nil,
+                credits: CreditsSnapshot(
+                    remaining: 0,
+                    events: [],
+                    updatedAt: updatedAt,
+                    codexCreditLimit: CodexCreditLimitSnapshot(
+                        used: 400,
+                        limit: 1000,
+                        remainingPercent: 60,
+                        resetsAt: nil,
+                        updatedAt: updatedAt)),
+                openaiDashboard: nil,
+                error: nil)],
+            costPayloads: [],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .codex, enabled: true)]),
+            identityMode: .none,
+            generatedAt: updatedAt,
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let credits = try #require(provider["credits"] as? [String: Any])
+
+        #expect(credits["remaining"] as? Double == 600)
     }
 
     @Test
@@ -507,6 +584,37 @@ struct DashboardSnapshotBuilderTests {
         #expect(snapshot.staleAfterSeconds == (Int.max / 3) * 3)
     }
 
+    @Test(arguments: [true, false, nil] as [Bool?])
+    func `dashboard says when the cost history is incomplete`(isComplete: Bool?) throws {
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [self.identityPayload(email: "user@example.com")],
+            costPayloads: [CostPayload(
+                provider: "claude",
+                source: "local",
+                updatedAt: nil,
+                sessionTokens: nil,
+                sessionCostUSD: nil,
+                historyDays: 30,
+                historyCoverageIsEstablished: isComplete,
+                last30DaysTokens: nil,
+                last30DaysCostUSD: 9.99,
+                daily: [],
+                totals: nil,
+                error: nil)],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: Date(timeIntervalSince1970: 0),
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let cost = try #require(provider["cost"] as? [String: Any])
+
+        #expect(cost["last30DaysUSD"] as? Double == 9.99)
+        #expect(cost["incomplete"] as? Bool == (isComplete == false ? true : nil))
+    }
+
     @Test
     func `dashboard daily cost uses generation day without update metadata`() throws {
         let generatedAt = Date(timeIntervalSince1970: 1_800_000_000)
@@ -546,6 +654,61 @@ struct DashboardSnapshotBuilderTests {
         let costObject = try #require(provider["cost"] as? [String: Any])
 
         #expect(costObject["todayUSD"] as? Double == 2.5)
+    }
+
+    /// The app keeps counting cost days in the time zone where cost tracking was turned on, also after a trip.
+    @Test
+    func `dashboard takes today's cost from the day in the cost time zone`() throws {
+        // Noon UTC on the 24th is already the 25th on Kiritimati, and the 24th almost everywhere else.
+        let generatedAt = Date(timeIntervalSince1970: 1_798_113_600)
+        let calendar = CostUsageBucketTimeZone.calendar(identifier: "Pacific/Kiritimati")
+        let costs = CostUsageTokenSnapshot(
+            sessionTokens: nil,
+            sessionCostUSD: 2.5,
+            last30DaysTokens: nil,
+            last30DaysCostUSD: 9.5,
+            daily: [("2026-12-24", 7.0), ("2026-12-25", 2.5)].map { date, cost in
+                CostUsageDailyReport.Entry(
+                    date: date,
+                    inputTokens: nil,
+                    outputTokens: nil,
+                    totalTokens: nil,
+                    costUSD: cost,
+                    modelsUsed: nil,
+                    modelBreakdowns: nil)
+            },
+            updatedAt: generatedAt)
+        let snapshot = DashboardSnapshotBuilder.makeSnapshot(
+            usagePayloads: [self.identityPayload(email: "user@example.com")],
+            costPayloads: [CodexBarCLI.makeCostPayload(
+                provider: .claude,
+                snapshot: costs,
+                error: nil,
+                calendar: calendar)],
+            config: CodexBarConfig(providers: [ProviderConfig(id: .claude, enabled: true)]),
+            identityMode: .none,
+            generatedAt: generatedAt,
+            refreshInterval: 60,
+            codexBarVersion: nil)
+
+        let object = try self.jsonObject(snapshot)
+        let provider = try #require((object["providers"] as? [[String: Any]])?.first)
+        let cost = try #require(provider["cost"] as? [String: Any])
+
+        #expect(cost["todayUSD"] as? Double == 2.5)
+    }
+
+    /// A cost scan in another time zone also discards the scan that the app saved, so both read every file again.
+    @Test
+    func `every cost scan of the command line tool uses the app's cost time zone`() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/CodexBarCLI", isDirectory: true)
+        let offenders = try FileManager.default.contentsOfDirectory(atPath: sources.path).sorted().filter {
+            try $0.hasSuffix(".swift") && String(contentsOf: sources.appendingPathComponent($0), encoding: .utf8)
+                .contains("CostUsageFetcher()")
+        }
+        #expect(offenders.isEmpty, "Pass costBucketCalendar() to CostUsageFetcher")
     }
 
     private func identityPayload(email: String) -> ProviderPayload {

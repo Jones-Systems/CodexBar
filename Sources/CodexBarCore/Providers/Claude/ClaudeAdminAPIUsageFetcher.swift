@@ -57,7 +57,7 @@ public enum ClaudeAdminAPIUsageFetcher {
             range: range,
             transport: transport)
 
-        return Self.makeSnapshot(costs: costs, messages: messages, now: now, calendar: calendar)
+        return try Self.makeSnapshot(costs: costs, messages: messages, now: now, calendar: calendar)
     }
 
     static func _parseSnapshotForTesting(
@@ -68,7 +68,7 @@ public enum ClaudeAdminAPIUsageFetcher {
     {
         let costs = try Self.decodeCosts(costs)
         let messages = try Self.decodeMessages(messages)
-        return Self.makeSnapshot(costs: costs, messages: messages, now: now, calendar: calendar)
+        return try Self.makeSnapshot(costs: costs, messages: messages, now: now, calendar: calendar)
     }
 
     private static func fetchCostReport(
@@ -150,7 +150,7 @@ public enum ClaudeAdminAPIUsageFetcher {
         costs: CostReportResponse,
         messages: MessagesUsageResponse,
         now: Date,
-        calendar: Calendar) -> ClaudeAdminAPIUsageSnapshot
+        calendar: Calendar) throws -> ClaudeAdminAPIUsageSnapshot
     {
         var accumulators: [String: DailyAccumulator] = [:]
 
@@ -160,7 +160,7 @@ public enum ClaudeAdminAPIUsageFetcher {
                 endingAt: bucket.endingAt)
             for result in bucket.results {
                 // Anthropic Usage & Cost API docs define `amount` as a decimal string in lowest USD units.
-                let value = Self.usdFromAnthropicLowestUnitAmount(result.amount)
+                let value = try Self.usdFromAnthropicLowestUnitAmount(result.amount)
                 accumulator.costUSD += value
                 let item = Self.displayName(result.description ?? result.costType, fallback: "Claude API")
                 accumulator.costItems[item, default: 0] += value
@@ -208,8 +208,11 @@ public enum ClaudeAdminAPIUsageFetcher {
         return trimmed
     }
 
-    private static func usdFromAnthropicLowestUnitAmount(_ raw: String) -> Double {
-        (Double(raw) ?? 0) / 100
+    private static func usdFromAnthropicLowestUnitAmount(_ raw: String) throws -> Double {
+        guard let amount = Double(raw), amount.isFinite else {
+            throw ClaudeAdminAPIUsageError.parseFailed(endpoint: "cost_report", message: "a cost has an unknown form")
+        }
+        return amount / 100
     }
 
     private static func url(baseURL: URL, range: DateRange, queryItems extraItems: [URLQueryItem]) -> URL {

@@ -41,6 +41,8 @@ final class StatusMenuTokenAccountSwitcherTests: XCTestCase {
         store.providerSpecs[.claude] = Self.makeClaudeProviderSpec(baseSpec: baseSpec) {
             try await blocker.awaitResult()
         }
+        // Without a known version, choosing an account asks the installed Claude for one.
+        store.versions[.claude] = "test"
     }
 
     private func installRotatingProvider(

@@ -1148,6 +1148,9 @@ struct SpendDashboardExportPayload: Encodable, Sendable {
         let currencyCode: String
         let totalTokens: Int?
         let totalCost: Double?
+        /// The total leaves out a provider without a known figure. The dashboard shows "~" for these.
+        let hasPartialTokens: Bool
+        let hasPartialCost: Bool
         let meteredCost: Double?
         let provenance: String
         let coverage: CostUsageCoverageCounts
@@ -1180,6 +1183,8 @@ struct SpendDashboardExportPayload: Encodable, Sendable {
                     currencyCode: group.currencyCode,
                     totalTokens: group.totalTokens,
                     totalCost: group.totalCost,
+                    hasPartialTokens: group.hasPartialTokens,
+                    hasPartialCost: group.hasPartialCost,
                     meteredCost: group.meteredCost,
                     provenance: group.provenance.rawValue,
                     coverage: group.coverage,

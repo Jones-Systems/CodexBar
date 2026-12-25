@@ -971,7 +971,9 @@ struct MenuBarLayoutPreview: View {
         let runsOut = pace
             .flatMap { UsagePaceText.weeklyDetail(provider: provider, pace: $0, now: now).rightLabel }
         let cost = self.store.tokenSnapshotForCurrentProviderConfig(for: provider)?.snapshot
-        let costToday = MenuBarLayoutCostResolver.todayCostUSD(snapshot: cost, now: now)
+        let calendar = self.settings.costUsageBucketCalendar
+        let costToday = MenuBarLayoutCostResolver.todayCostUSD(snapshot: cost, now: now, calendar: calendar)
+        let cost30d = MenuBarLayoutCostResolver.last30DaysCostUSD(snapshot: cost, calendar: calendar)
         // Thresholds are USD, and `convertedCost` returns the source amount unchanged when no rate
         // exists, so keep the datum only when the conversion actually landed in USD.
         let toUSD = { (value: Double) -> Double? in
@@ -1017,7 +1019,7 @@ struct MenuBarLayoutPreview: View {
             costToday: costToday.map {
                 UsageFormatter.currencyString($0, currencyCode: cost?.currencyCode ?? "USD")
             },
-            cost30d: cost?.last30DaysCostUSD.map {
+            cost30d: cost30d.map {
                 UsageFormatter.currencyString($0, currencyCode: cost?.currencyCode ?? "USD")
             },
             metrics: MenuBarLayoutRenderMetrics(
@@ -1039,7 +1041,7 @@ struct MenuBarLayoutPreview: View {
                     now: now),
                 runsOutMinutes: pace?.etaSeconds.map { Int(($0 / 60).rounded()) },
                 costTodayUSD: costToday.flatMap(toUSD),
-                cost30dUSD: cost?.last30DaysCostUSD.flatMap(toUSD)),
+                cost30dUSD: cost30d.flatMap(toUSD)),
             resetCreditExpiresAt: MenuBarResetCreditCountdown.preferredExpiry(
                 provider: provider, snapshot: snapshot, resetAt: automatic?.resetsAt, now: now))
     }

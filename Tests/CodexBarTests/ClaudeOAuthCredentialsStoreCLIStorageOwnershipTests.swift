@@ -50,6 +50,7 @@ struct ClaudeOAuthCredentialsStoreCLIStorageOwnershipTests {
         handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data),
         operation: () async throws -> T) async rethrows -> T
     {
+        _ = TestLiveAccess.sharedSession // The class registered last answers first.
         let registered = URLProtocol.registerClass(ClaudeOAuthTokenRefreshStubURLProtocol.self)
         ClaudeOAuthTokenRefreshStubURLProtocol.reset()
         ClaudeOAuthTokenRefreshStubURLProtocol.handler = handler

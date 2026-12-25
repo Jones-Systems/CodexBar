@@ -53,6 +53,9 @@ with open(os.environ["CI_COMMAND_RECORD"], "a") as output:
                              "parent": str(parent)}) + "\\n")
 if sys.argv[1:] == ["test", "list", "--skip-build"]:
     print("CodexBarTests.Synthetic/test_one()")
+if "CI_COMMAND_REFUSAL" in os.environ:
+    with open(parent / "refused-live-access.log", "a") as log:
+        print(os.environ["CI_COMMAND_REFUSAL"], file=log)
 sys.exit(int(os.environ.get("CI_COMMAND_EXIT", "0")))
 ''')
         swift.chmod(0o700)
@@ -131,6 +134,22 @@ sys.exit(int(os.environ.get("CI_COMMAND_EXIT", "0")))
         self.assertEqual(status, 37, self.output)
         self.assertEqual(sibling.read_text(), "retain")
         self.assertEqual(self.records()[0]["parent"], str(parent))
+
+    def test_attempt_to_reach_a_real_website_fails_a_passing_run(self):
+        self.env["CI_COMMAND_REFUSAL"] = "A test asked a real website: GET https://live-access.invalid/usage."
+        status = self.invoke([str(self.workspace / "Scripts/test.sh"), "--command", "swift", "test", "--parallel"])
+        self.assertEqual(status, 1, self.output)
+        self.assertIn(self.env["CI_COMMAND_REFUSAL"], self.output)
+        self.assert_owned_cleanup(self.records())
+
+    def test_attempt_of_an_earlier_run_in_a_borrowed_parent_is_not_counted(self):
+        parent = self.workspace / "borrowed"
+        parent.mkdir()
+        (parent / "refused-live-access.log").write_text("earlier attempt\n")
+        self.env["CODEXBAR_TEST_SCRATCH_PARENT"] = str(parent)
+        status = self.invoke([str(self.workspace / "Scripts/test.sh"), "--command", "swift", "test", "--parallel"])
+        self.assertEqual(status, 0, self.output)
+        self.assertNotIn("earlier attempt", self.output)
 
     def test_command_rejects_sharding_without_launch(self):
         status = self.invoke([

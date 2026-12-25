@@ -500,6 +500,7 @@ actor ClaudeCLISession {
         defer { TTYCommandRunner.endActiveProcessLaunchForAppShutdown() }
 
         do {
+            try TestLiveAccess.checkTool(binary)
             try proc.run()
             Self.log.debug(
                 "Claude CLI session started",

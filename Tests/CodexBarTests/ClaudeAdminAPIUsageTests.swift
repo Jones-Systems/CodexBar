@@ -49,6 +49,31 @@ struct ClaudeAdminAPIUsageTests {
         #expect(strategies.map(\.id) == ["claude.admin-api"])
     }
 
+    @Test(arguments: ["", "12,345.00", "$123.45", "nan"])
+    func `a cost in an unknown form is an error and not zero dollars`(amount: String) {
+        let costs = """
+        {
+          "data": [
+            {
+              "starting_at": "2023-11-14T00:00:00Z",
+              "ending_at": "2023-11-15T00:00:00Z",
+              "results": [{ "currency": "USD", "amount": "\(amount)", "description": "Claude Usage" }]
+            }
+          ]
+        }
+        """
+
+        #expect(throws: ClaudeAdminAPIUsageError.parseFailed(
+            endpoint: "cost_report",
+            message: "a cost has an unknown form"))
+        {
+            try ClaudeAdminAPIUsageFetcher._parseSnapshotForTesting(
+                costs: Data(costs.utf8),
+                messages: Data(#"{ "data": [] }"#.utf8),
+                now: Date(timeIntervalSince1970: 1_700_179_200))
+        }
+    }
+
     @Test
     func `parses Anthropic admin cost and messages usage into daily summaries`() throws {
         let now = Date(timeIntervalSince1970: 1_700_179_200)
