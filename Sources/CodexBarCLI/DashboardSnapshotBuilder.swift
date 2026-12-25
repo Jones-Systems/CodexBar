@@ -137,7 +137,7 @@ enum DashboardSnapshotBuilder {
             status: self.makeStatus(payload.status),
             identity: self.makeIdentity(provider: provider, usage: payload.usage, mode: identityMode),
             windows: self.makeWindows(provider: provider, metadata: metadata, usage: payload.usage),
-            credits: self.makeCredits(payload.credits),
+            credits: self.makeCredits(payload.credits, presentation: descriptor?.presentation),
             cost: self.makeCost(cost, referenceDate: generatedAt),
             display: presentation.display,
             error: error,
@@ -440,9 +440,15 @@ enum DashboardSnapshotBuilder {
         min(100, max(0, value))
     }
 
-    private static func makeCredits(_ credits: CreditsSnapshot?) -> DashboardCreditsPayload? {
+    private static func makeCredits(
+        _ credits: CreditsSnapshot?,
+        presentation: ProviderUsagePresentation?) -> DashboardCreditsPayload?
+    {
         guard let credits else { return nil }
-        return DashboardCreditsPayload(remaining: credits.remaining, unit: "credits")
+        // The balance is 0 when Codex only sent a monthly limit, so ask for the figure that the menu shows.
+        return DashboardCreditsPayload(
+            remaining: presentation?.creditRemaining(credits) ?? credits.remaining,
+            unit: "credits")
     }
 
     private static func makeCost(_ cost: CostPayload?, referenceDate: Date) -> DashboardCostPayload? {
