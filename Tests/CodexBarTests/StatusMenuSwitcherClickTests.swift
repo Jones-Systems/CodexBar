@@ -14,7 +14,7 @@ struct StatusMenuSwitcherClickTests {
 
     private func makeSettings() -> SettingsStore {
         let suite = "StatusMenuSwitcherClickTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(

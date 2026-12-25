@@ -38,7 +38,13 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
     }
 
     private let root = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    #if canImport(Darwin)
+    /// A plain name would leave a settings file in `~/Library/Preferences`.
+    private let domain = TestFixtureScratch.root
+        .appendingPathComponent("ClaudeOAuthRefreshSaveLinuxTests.\(UUID().uuidString)").path
+    #else
     private let domain = "ClaudeOAuthRefreshSaveLinuxTests.\(UUID().uuidString)"
+    #endif
 
     /// `main` waits for the lock and saves. The process may exit as soon as the caller returns.
     @Test(arguments: [false, true])

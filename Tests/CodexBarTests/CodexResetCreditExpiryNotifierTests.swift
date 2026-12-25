@@ -9,7 +9,7 @@ struct CodexResetCreditExpiryNotifierTests {
     @Test
     func `posts one bounded summary without persisting or logging raw credit IDs`() throws {
         let suite = "CodexResetCreditExpiryNotifierTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_781_726_400)
         let rawID = "private-provider-credit-id"
@@ -45,7 +45,7 @@ struct CodexResetCreditExpiryNotifierTests {
     @Test
     func `switching account inventories does not repeat either notification`() throws {
         let suite = "CodexResetCreditExpiryNotifierAccountTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_781_726_400)
         var postCount = 0
@@ -73,7 +73,7 @@ struct CodexResetCreditExpiryNotifierTests {
     @Test
     func `using or losing one credit does not announce the remaining ones again`() throws {
         let suite = "CodexResetCreditExpiryNotifierRemainingTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_781_726_400)
         var bodies: [String] = []
@@ -112,7 +112,7 @@ struct CodexResetCreditExpiryNotifierTests {
     @Test
     func `credits announced by an earlier version are not announced again after one is used`() throws {
         let suite = "CodexResetCreditExpiryNotifierUpgradeTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_781_726_400)
         var postCount = 0
@@ -146,7 +146,7 @@ struct CodexResetCreditExpiryNotifierTests {
     @Test
     func `no-expiry inventory does not trigger an expiry notification`() throws {
         let suite = "CodexResetCreditExpiryNotifierNoExpiryTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date(timeIntervalSince1970: 1_781_726_400)
         var postCount = 0

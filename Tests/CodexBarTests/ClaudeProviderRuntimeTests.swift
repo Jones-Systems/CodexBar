@@ -274,7 +274,7 @@ struct ClaudeProviderRuntimeTests {
 
     private func makeStore() -> (SettingsStore, UsageStore) {
         let suite = "ClaudeProviderRuntimeTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = ScratchUserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

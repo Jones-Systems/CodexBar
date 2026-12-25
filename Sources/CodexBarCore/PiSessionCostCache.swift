@@ -4,13 +4,8 @@ enum PiSessionCostCacheIO {
     /// Artifact schema version. Pricing changes are tracked separately by `pricingKey`.
     private static let artifactVersion = 8
 
-    private static func defaultCacheRoot() -> URL {
-        let root = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return root.appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
-    }
-
     static func cacheFileURL(cacheRoot: URL? = nil) -> URL {
-        let root = cacheRoot ?? self.defaultCacheRoot()
+        let root = cacheRoot ?? CostUsageCacheLocation.defaultRoot()
         return root
             .appendingPathComponent("cost-usage", isDirectory: true)
             .appendingPathComponent("pi-sessions-v\(Self.artifactVersion).json", isDirectory: false)

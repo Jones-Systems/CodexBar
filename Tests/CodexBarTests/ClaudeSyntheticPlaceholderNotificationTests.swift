@@ -180,7 +180,7 @@ struct ClaudeSyntheticPlaceholderNotificationTests {
     }
 
     private func makeStore(suiteName: String, notifier: NotifierSpy) -> UsageStore {
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = ScratchUserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         let settings = SettingsStore(
             userDefaults: defaults,

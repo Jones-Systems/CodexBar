@@ -10,6 +10,7 @@ struct CostUsageCancellationTests {
             await gate.wait()
             _ = try await CostUsageFetcher.loadTokenSnapshot(
                 provider: .codex,
+                allowPricingRefresh: false,
                 scannerOptions: CostUsageScanner.Options())
         }
         await gate.waitUntilBlocked()

@@ -8,7 +8,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `provider ordering and caching`() throws {
         let suite = "SettingsStoreCoverageTests-ordering"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
         let config = CodexBarConfig(providers: [
@@ -79,7 +79,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `agent sessions default off and persist explicit opt in`() throws {
         let suite = "SettingsStoreCoverageTests-agent-sessions"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -102,7 +102,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `background low power mode defaults off persists and drives effective web saver`() throws {
         let suite = "SettingsStoreCoverageTests-background-low-power"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -130,7 +130,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `background low power mode migrates legacy enabled flag to on preference`() throws {
         let suite = "SettingsStoreCoverageTests-background-low-power-migration"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(true, forKey: "backgroundWorkLowPowerModeEnabled")
         let configStore = testConfigStore(suiteName: suite)
@@ -361,7 +361,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude keychain prompt mode persists across store reload`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-prompt-mode"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -378,7 +378,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude keychain prompt mode invalid raw falls back to only on user action`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-prompt-mode-invalid"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set("invalid-mode", forKey: "claudeOAuthKeychainPromptMode")
         let configStore = testConfigStore(suiteName: suite)
@@ -396,7 +396,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude keychain read strategy persists across store reload`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-read-strategy"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -413,7 +413,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude legacy security CLI read strategy preserves no prompt intent`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-read-strategy-migration"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(
             ClaudeOAuthKeychainReadStrategy.securityCLIExperimental.rawValue,
@@ -436,7 +436,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude legacy security CLI migration preserves explicit prompt policy`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-explicit-prompt-migration"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set(
             ClaudeOAuthKeychainReadStrategy.securityCLIExperimental.rawValue,
@@ -456,7 +456,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `claude keychain read strategy invalid raw falls back to security framework`() throws {
         let suite = "SettingsStoreCoverageTests-claude-keychain-read-strategy-invalid"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defaults.set("invalid-strategy", forKey: "claudeOAuthKeychainReadStrategy")
         let configStore = testConfigStore(suiteName: suite)
@@ -482,7 +482,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `weekly progress work days defaults to nil and persists across store reload`() throws {
         let suite = "SettingsStoreCoverageTests-weekly-progress-work-days"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -514,7 +514,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `workday tick appearance defaults to subtle and persists valid choices`() throws {
         let suite = "SettingsStoreCoverageTests-workday-tick-appearance"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -535,7 +535,7 @@ struct SettingsStoreCoverageTests {
     @Test
     func `preferred currency defaults to USD and persists an explicit selection`() throws {
         let suite = "SettingsStoreCoverageTests-preferred-currency"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         let configStore = testConfigStore(suiteName: suite)
 
@@ -565,7 +565,7 @@ struct SettingsStoreCoverageTests {
         suiteName: String = "SettingsStoreCoverageTests")
         -> SettingsStore
     {
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = ScratchUserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         defaults.set(false, forKey: "debugDisableKeychainAccess")
         let configStore = testConfigStore(suiteName: suiteName)

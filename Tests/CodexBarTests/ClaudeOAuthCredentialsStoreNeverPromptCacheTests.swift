@@ -501,12 +501,12 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
 
     @Test
     func `shared tombstone propagates across process boundaries`() throws {
-        let domain = "ClaudeOAuthPendingCacheTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingCacheTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let lockURL = tempDirectory.appendingPathComponent("cache.lock")
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()
@@ -540,12 +540,12 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
 
     @Test
     func `newer tombstone survives an older cache transaction`() throws {
-        let domain = "ClaudeOAuthPendingCacheRaceTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingCacheRaceTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let lockURL = tempDirectory.appendingPathComponent("cache.lock")
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()
@@ -573,11 +573,11 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
 
     @Test
     func `legacy boolean tombstone remains pending until cache resolution`() throws {
-        let domain = "ClaudeOAuthPendingCacheLegacyTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingCacheLegacyTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()
@@ -599,14 +599,14 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
 
     @Test
     func `cache transaction fails closed when its lock is unavailable`() throws {
-        let domain = "ClaudeOAuthPendingCacheLockFailureTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingCacheLockFailureTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
         let nonDirectoryURL = tempDirectory.appendingPathComponent("not-a-directory")
         try Data().write(to: nonDirectoryURL)
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()

@@ -379,7 +379,7 @@ public struct CostUsageFetcher: Sendable {
         scannerOptions overrideScannerOptions: CostUsageScanner.Options? = nil,
         piScannerOptions overridePiScannerOptions: PiSessionCostScanner
             .Options? = nil,
-        modelsDevClient: ModelsDevClient = ModelsDevClient(),
+        modelsDevClient: ModelsDevClient = Self.defaultModelsDevClient,
         retryUnknownPricing: Bool = true) async throws -> CostUsageTokenSnapshot
     {
         guard self.supportsTokenSnapshot(provider) else {

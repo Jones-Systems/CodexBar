@@ -189,7 +189,7 @@ struct MenuBarVisibilityWatcherTests {
 
     @Test
     func `guidance shows once then repeats after a day`() throws {
-        let defaults = try #require(UserDefaults(suiteName: "MenuBarVisibilityWatcherTests"))
+        let defaults = try #require(ScratchUserDefaults(suiteName: "MenuBarVisibilityWatcherTests"))
         defaults.removePersistentDomain(forName: "MenuBarVisibilityWatcherTests")
         let now = Date(timeIntervalSince1970: 1000)
 

@@ -6,11 +6,11 @@ import Testing
 struct ClaudeOAuthPendingCacheClearStoreTests {
     @Test
     func `legacy ownership recheck persists for only its invalidated profile`() throws {
-        let domain = "ClaudeOAuthPendingLegacyRecheckTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingLegacyRecheckTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()
@@ -49,14 +49,14 @@ struct ClaudeOAuthPendingCacheClearStoreTests {
 
     @Test
     func `profile lock failure remains owned by the invalidated profile`() throws {
-        let domain = "ClaudeOAuthPendingProfileLockFailureTests.\(UUID().uuidString)"
+        let domain = ScratchUserDefaults.storedName("ClaudeOAuthPendingProfileLockFailureTests.\(UUID().uuidString)")
         let key = "pending"
         let tempDirectory = TestFixtureScratch.root
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
         let blockedLockDirectory = tempDirectory.appendingPathComponent("not-a-directory")
         try Data().write(to: blockedLockDirectory)
-        let userDefaults = try #require(UserDefaults(suiteName: domain))
+        let userDefaults = try #require(ScratchUserDefaults(suiteName: domain))
         defer {
             userDefaults.removePersistentDomain(forName: domain)
             userDefaults.synchronize()

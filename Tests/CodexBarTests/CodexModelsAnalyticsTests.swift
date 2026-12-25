@@ -468,7 +468,7 @@ struct CodexModelsAnalyticsTests {
     @Test
     func `feature flag defaults on and supports rollback`() throws {
         let name = "CodexModelsAnalyticsTests.featureFlag.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(ScratchUserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
 
         #expect(CodexModelsRollout.isEnabled(defaults: defaults))
