@@ -303,25 +303,24 @@ actor HistoricalUsageHistoryStore {
     }
 
     private func ensureLoaded() {
-        guard !self.loaded else { return }
+        guard !self.loaded, let saved = self.readRecordsFromDisk() else { return }
         self.loaded = true
-        self.records = self.readRecordsFromDisk()
+        self.records = saved + self.records
         self.pruneOldRecords(now: .init())
     }
 
-    private func readRecordsFromDisk() -> [HistoricalUsageRecord] {
-        guard let data = try? Data(contentsOf: self.fileURL), !data.isEmpty else { return [] }
-        guard let text = String(data: data, encoding: .utf8) else { return [] }
+    /// Returns nil when saved history exists but cannot be read; it must not be overwritten then.
+    private func readRecordsFromDisk() -> [HistoricalUsageRecord]? {
+        guard FileManager.default.fileExists(atPath: self.fileURL.path) else { return [] }
+        guard let data = try? Data(contentsOf: self.fileURL) else { return nil }
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var decoded: [HistoricalUsageRecord] = []
-        decoded.reserveCapacity(text.count / 80)
+        decoded.reserveCapacity(data.count / 80)
 
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty, let lineData = line.data(using: .utf8) else { continue }
-            guard var record = try? decoder.decode(HistoricalUsageRecord.self, from: lineData) else { continue }
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            guard var record = try? decoder.decode(HistoricalUsageRecord.self, from: line) else { continue }
             record = HistoricalUsageRecord(
                 v: record.v,
                 provider: record.provider,
@@ -338,6 +337,7 @@ actor HistoricalUsageHistoryStore {
     }
 
     private func persist() {
+        guard self.loaded else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
