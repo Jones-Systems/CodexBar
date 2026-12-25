@@ -247,17 +247,16 @@ public enum ClaudeWebAPIFetcher {
         public fileprivate(set) var accountOrganizationID: String?
         public fileprivate(set) var accountEmail: String?
         public fileprivate(set) var loginMethod: String?
-        /// Whether the API reported a `five_hour` session object. When `false` (the API sent
-        /// `five_hour: null`, as enterprise/credit accounts with no live session do), `sessionPercentUsed`
-        /// is the synthesized `0` placeholder rather than a real reading. Distinguishing this from a real
-        /// session that happens to be at `0%` (with or without a reset) lets lane classifiers drop the
-        /// placeholder without hiding a genuine empty session.
+        /// Whether the API reported a `five_hour` session with a readable percentage. When `false` (the API sent
+        /// `five_hour: null`, as enterprise/credit accounts with no live session do, or a session whose
+        /// percentage is missing or in an unknown form), `sessionPercentUsed` is the synthesized `0`
+        /// placeholder rather than a real reading. Distinguishing this from a real session that happens
+        /// to be at `0%` (with or without a reset) lets lane classifiers drop the placeholder without
+        /// hiding a genuine empty session.
         public let hasLiveSessionWindow: Bool
-        /// Whether the session object carried a percentage, so `sessionPercentUsed` is a reading, not a default.
-        fileprivate var hasSessionReading = false
 
         fileprivate var hasUsableUsage: Bool {
-            self.hasSessionReading
+            self.hasLiveSessionWindow
                 || self.weeklyPercentUsed != nil
                 || self.opusPercentUsed != nil
                 || !self.extraRateWindows.isEmpty
@@ -774,18 +773,17 @@ extension ClaudeWebAPIFetcher {
         // Parse five_hour (session) usage
         var sessionPercent: Double?
         var sessionResets: Date?
-        let fiveHour = json["five_hour"] as? [String: Any]
-        if let fiveHour {
+        if let fiveHour = json["five_hour"] as? [String: Any] {
             sessionPercent = Self.percentValue(from: fiveHour["utilization"])
             if let resetsAt = fiveHour["resets_at"] as? String {
                 sessionResets = self.parseISO8601Date(resetsAt)
             }
         }
         // Enterprise/credit-based accounts return null for five_hour; treat as 0% rather than an error.
-        // Track the object's presence so a real 0% session (with or without a reset) is not mistaken for
-        // the synthesized null-session placeholder downstream.
+        // Track whether a percentage was read so a real 0% session (with or without a reset) is not mistaken
+        // for the synthesized placeholder downstream, and a session without a readable one is not shown as 0%.
         let resolvedSessionPercent = sessionPercent ?? 0.0
-        let hasLiveSessionWindow = fiveHour != nil
+        let hasLiveSessionWindow = sessionPercent != nil
 
         // Parse seven_day (weekly) usage
         var weeklyPercent: Double?
@@ -810,7 +808,7 @@ extension ClaudeWebAPIFetcher {
         }
         let extraUsageCost = ClaudeWebExtraUsageCost.parse(from: json["extra_usage"])
 
-        var usage = WebUsageData(
+        return WebUsageData(
             sessionPercentUsed: resolvedSessionPercent,
             sessionResetsAt: sessionResets,
             weeklyPercentUsed: weeklyPercent,
@@ -822,8 +820,6 @@ extension ClaudeWebAPIFetcher {
             accountEmail: nil,
             loginMethod: nil,
             hasLiveSessionWindow: hasLiveSessionWindow)
-        usage.hasSessionReading = sessionPercent != nil
-        return usage
     }
 
     private static func percentValue(from value: Any?) -> Double? {
