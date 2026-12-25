@@ -422,8 +422,7 @@ enum DashboardSnapshotBuilder {
     private static func makeWindow(
         kind: String,
         label: String,
-        window: RateWindow,
-        idle: Bool = false) -> DashboardWindowPayload
+        window: RateWindow) -> DashboardWindowPayload
     {
         let used = self.clampedPercent(window.usedPercent)
         let remaining = self.clampedPercent(100 - used)
@@ -433,7 +432,7 @@ enum DashboardSnapshotBuilder {
             usedPercent: used,
             remainingPercent: remaining,
             resetAt: window.resetsAt,
-            idle: idle)
+            idle: window.isSyntheticPlaceholder)
     }
 
     private static func clampedPercent(_ value: Double) -> Double {
