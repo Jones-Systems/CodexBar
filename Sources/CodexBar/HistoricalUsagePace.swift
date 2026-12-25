@@ -224,7 +224,7 @@ actor HistoricalUsageHistoryStore {
                     $0.accountKey == accountKey &&
                     $0.resetsAt == reset
             }
-            if Self.isCompleteWeek(samples: existingForWeek, windowStart: start, resetsAt: reset) {
+            if Self.weekCoverage(samples: existingForWeek, windowStart: start, resetsAt: reset) != nil {
                 continue
             }
             var existingRecordKeys = Set(existingForWeek.map {
@@ -291,6 +291,7 @@ actor HistoricalUsageHistoryStore {
         }
 
         if prior.resetsAt != sample.resetsAt { return true }
+        if (prior.usedPercent == 100) != (sample.usedPercent == 100) { return true }
         if sample.sampledAt.timeIntervalSince(prior.sampledAt) >= Self.writeInterval { return true }
         if abs(sample.usedPercent - prior.usedPercent) >= Self.writeDeltaThreshold { return true }
         return false
@@ -417,14 +418,15 @@ actor HistoricalUsageHistoryStore {
             WeekKey(resetsAt: $0.resetsAt, windowMinutes: $0.windowMinutes)
         }
 
-        var weeks: [HistoricalWeekProfile] = []
-        weeks.reserveCapacity(grouped.count)
+        var estimates: [(week: HistoricalWeekProfile, interval: Range<Date>, hasLiveReadings: Bool)] = []
+        var counted: [(week: HistoricalWeekProfile, observed: Range<Date>)] = []
 
         for (key, samples) in grouped {
             let duration = TimeInterval(key.windowMinutes) * 60
             guard duration > 0 else { continue }
             let windowStart = key.resetsAt.addingTimeInterval(-duration)
-            guard Self.isCompleteWeek(samples: samples, windowStart: windowStart, resetsAt: key.resetsAt) else {
+            guard let coverage = Self.weekCoverage(samples: samples, windowStart: windowStart, resetsAt: key.resetsAt)
+            else {
                 continue
             }
 
@@ -437,15 +439,50 @@ actor HistoricalUsageHistoryStore {
                 continue
             }
 
-            weeks.append(HistoricalWeekProfile(
+            let week = HistoricalWeekProfile(
                 resetsAt: key.resetsAt,
                 windowMinutes: key.windowMinutes,
-                curve: curve))
+                curve: curve)
+            if samples.contains(where: { $0.source == .backfill }) {
+                let hasLiveReadings = samples.contains { $0.source == .live }
+                estimates.append((week, windowStart..<key.resetsAt, hasLiveReadings))
+            } else {
+                counted.append((week, windowStart..<max(windowStart, coverage.usageEnd)))
+            }
         }
 
+        // Backfill follows the reset schedule at import time, so an early reset can cover the same usage under
+        // different reset dates. Prefer weeks with live readings, then the earliest reset, so the result is stable.
+        estimates.sort {
+            if $0.hasLiveReadings != $1.hasLiveReadings { return $0.hasLiveReadings }
+            return $0.week.resetsAt < $1.week.resetsAt
+        }
+        for (week, interval, _) in estimates {
+            let isCounted = counted.contains { other in
+                guard other.week.windowMinutes == week.windowMinutes else { return false }
+                let shared = other.observed.clamped(to: interval)
+                return Self.holdsUsage(of: week, during: shared) || Self.holdsUsage(of: other.week, during: shared)
+            }
+            if !isCounted { counted.append((week, interval)) }
+        }
+        var weeks = counted.map(\.week)
         weeks.sort { $0.resetsAt < $1.resetsAt }
         if weeks.isEmpty { return nil }
         return CodexHistoricalDataset(weeks: weeks)
+    }
+
+    /// Whether a period holds more than a trace of the week's usage. Weeks may share idle days, or the few minutes by
+    /// which their reset dates are rounded, without counting any usage twice.
+    private static func holdsUsage(of week: HistoricalWeekProfile, during period: Range<Date>) -> Bool {
+        let duration = TimeInterval(week.windowMinutes) * 60
+        let windowStart = week.resetsAt.addingTimeInterval(-duration)
+        func usage(at date: Date) -> Double {
+            CodexHistoricalPaceEvaluator.interpolate(
+                curve: week.curve,
+                at: self.clamp(date.timeIntervalSince(windowStart) / duration, lower: 0, upper: 1))
+        }
+        let shared = usage(at: period.upperBound) - usage(at: period.lowerBound)
+        return shared > 0.01 * (week.curve.last ?? 0)
     }
 
     private nonisolated static func isCodexSecondaryRecord(_ record: HistoricalUsageRecord) -> Bool {
@@ -460,7 +497,12 @@ actor HistoricalUsageHistoryStore {
     {
         guard gridPointCount >= 2 else { return nil }
 
-        var points = samples.map { sample -> (u: Double, value: Double) in
+        // The forecast extrapolates from the first 100%, so leave out one that a later live reading corrected.
+        // An estimate cannot correct a reading.
+        let lastBelow = samples.filter { $0.source == .live && $0.usedPercent < 100 }.map(\.sampledAt).max()
+            ?? .distantPast
+        let confirmed = samples.filter { $0.usedPercent < 100 || $0.sampledAt >= lastBelow }
+        var points = confirmed.map { sample -> (u: Double, value: Double) in
             let offset = sample.sampledAt.timeIntervalSince(windowStart)
             let u = Self.clamp(offset / windowDuration, lower: 0, upper: 1)
             return (u: u, value: Self.clamp(sample.usedPercent, lower: 0, upper: 100))
@@ -542,17 +584,43 @@ actor HistoricalUsageHistoryStore {
         return curve
     }
 
-    private static func isCompleteWeek(samples: [HistoricalUsageRecord], windowStart: Date, resetsAt: Date) -> Bool {
-        guard samples.count >= self.minimumWeekSamples else { return false }
-        let startBoundary = windowStart.addingTimeInterval(Self.boundaryCoverageWindow)
+    private struct WeekCoverage {
+        /// When live samples first show the week depleted, otherwise its last reading.
+        let usageEnd: Date
+    }
+
+    private static func weekCoverage(
+        samples: [HistoricalUsageRecord],
+        windowStart: Date,
+        resetsAt: Date) -> WeekCoverage?
+    {
+        guard samples.count >= self.minimumWeekSamples else { return nil }
         let endBoundary = resetsAt.addingTimeInterval(-Self.boundaryCoverageWindow)
-        let hasStartCoverage = samples.contains { sample in
-            sample.sampledAt >= windowStart && sample.sampledAt <= startBoundary
+        let hasEndCoverage = samples.contains { $0.sampledAt >= endBoundary && $0.sampledAt <= resetsAt }
+        // Early resets can leave just one first-day reading. Allow for rounding the reset in either direction.
+        let rounding = Self.resetBucketSeconds / 2
+        func hasStartCoverage(tolerance: TimeInterval) -> Bool {
+            let earliestStart = windowStart.addingTimeInterval(-tolerance)
+            let startBoundary = windowStart.addingTimeInterval(Self.boundaryCoverageWindow + tolerance)
+            return samples.contains { $0.sampledAt >= earliestStart && $0.sampledAt <= startBoundary }
         }
-        let hasEndCoverage = samples.contains { sample in
-            sample.sampledAt >= endBoundary && sample.sampledAt <= resetsAt
+
+        // An early reset can end sampling at depletion. The forecast extrapolates from the first 100%,
+        // so require an observed rise to the cap with no later drop, even if records arrived out of order.
+        let observable = windowStart.addingTimeInterval(-rounding)...resetsAt.addingTimeInterval(rounding)
+        // The allowance stays when a final-day reading confirms the depletion.
+        if hasStartCoverage(tolerance: rounding),
+           let firstCap = samples.filter({ $0.usedPercent == 100 }).map(\.sampledAt).min(),
+           let lastBelow = samples.filter({ $0.usedPercent < 100 }).map(\.sampledAt).max(),
+           firstCap > windowStart, lastBelow < firstCap,
+           samples.allSatisfy({ $0.source == .live && observable.contains($0.sampledAt) })
+        {
+            return WeekCoverage(usageEnd: firstCap)
         }
-        return hasStartCoverage && hasEndCoverage
+        guard hasEndCoverage, hasStartCoverage(tolerance: 0),
+              let lastReading = samples.map(\.sampledAt).filter({ $0 <= resetsAt }).max()
+        else { return nil }
+        return WeekCoverage(usageEnd: lastReading)
     }
 
     private nonisolated static func scopedRawKeysRelevantToCodexUnscopedHistory(
@@ -927,7 +995,7 @@ enum CodexHistoricalPaceEvaluator {
         return nil
     }
 
-    private static func interpolate(curve: [Double], at u: Double) -> Double {
+    fileprivate static func interpolate(curve: [Double], at u: Double) -> Double {
         guard !curve.isEmpty else { return 0 }
         if curve.count == 1 { return curve[0] }
 

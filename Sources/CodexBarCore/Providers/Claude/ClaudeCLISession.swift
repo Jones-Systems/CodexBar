@@ -441,6 +441,9 @@ actor ClaudeCLISession {
         await self.cleanup()
         try Task.checkCancellation()
 
+        // This session answers Claude's workspace trust prompts, so it may only start in CodexBar's own directory.
+        let workingDirectory = try Self.isolatedProbeWorkingDirectoryURL()
+
         var primaryFD: Int32 = -1
         var secondaryFD: Int32 = -1
         // The PTY and the parser's replay screen share one geometry, so a tall inline /usage panel stays on screen.
@@ -460,7 +463,6 @@ actor ClaudeCLISession {
 
         let proc = Process()
         let resolvedURL = URL(fileURLWithPath: binary)
-        let workingDirectory = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
         // A crashed probe can leave a JSONL behind. Claude treats `--session-id` as creation-only when that local
         // transcript exists, so clear the probe-owned artifact before reusing the account-side identifier.
         ClaudeProbeSessionArtifactCleaner.cleanupProbeSessionArtifacts(
@@ -549,6 +551,14 @@ actor ClaudeCLISession {
     /// register empty cloud/mobile sessions, and disable the user's hooks so polling cannot run SessionStart or other
     /// hook commands. Saved user settings are unchanged and managed policy still applies.
     static let probeSettingsArguments = ["--settings", #"{"remoteControlAtStartup":false,"disableAllHooks":true}"#]
+
+    static func isolatedProbeWorkingDirectoryURL() throws -> URL {
+        let directory = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
+        guard ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(directory) else {
+            throw SessionError.ioFailed("Cannot prepare Claude's isolated probe directory.")
+        }
+        return directory
+    }
 
     static func launchArguments(sessionID: UUID) -> [String] {
         // `/usage` is interactive, while Claude's no-persistence option is print-only. Reusing one explicit ID keeps

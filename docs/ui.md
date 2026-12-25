@@ -158,6 +158,12 @@ Pace compares your actual usage against the expected consumption rate for the cu
 
 The **Work days** setting selects the weekly pace model. **Automatic** uses Codex historical pace when enough data is available. Selecting 4, 5, or 7 days uses that explicit schedule for pace and ETA instead; CodexBar continues collecting history in the background, but does not use historical predictions until the setting returns to Automatic.
 
+Automatic pace uses at least three qualifying Codex weeks for forecasts and five to show run-out risk.
+A week needs at least six samples, including one in the first 24 hours. If an early reset cuts off sampling
+before the final day, the week still counts when recorded usage rose to 100% and stayed there until sampling stopped.
+A 100% reading that a later one corrects is ignored; a dashboard estimate corrects nothing.
+CodexBar skips a dashboard estimate that covers usage already counted in another week. Sharing idle days is fine.
+
 - **On pace** – usage matches the expected rate.
 - **X% in deficit** – you're consuming faster than the even rate; at this pace you'll run out before the window resets.
 - **X% in reserve** – you're consuming slower than the even rate; you have headroom to spare.

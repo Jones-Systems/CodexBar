@@ -157,6 +157,12 @@ Admin API key setup:
   - Extra usage spend/limit (if enabled).
   - Remaining Usage credits balance (if enabled).
   - Account email + inferred plan.
+- An unpinned Web session whose first organization has no quotas, spend, or balance tries up to four other eligible
+  organizations in the same session. Chat organizations come first and API-only organizations are excluded. The
+  fallback takes at most five seconds of the caller's remaining timeout. An explicit organization choice and a
+  spend-only result stay authoritative. If every organization is empty, the first one's result is kept. Usage, plan and
+  organization name always come from the same organization. A rate limit, including on the account request, stops further
+  organizations. Optional billing timeouts or rate limits keep quotas already recovered from that organization.
 - A Cloudflare challenge on `claude.ai` is a network-path restriction, not a stale-cookie signal. CodexBar keeps the
   cached cookie and prior quota snapshot, identifies the challenge, and links to Settings. Select OAuth for live
   quota windows on that network (the web-only Usage credits balance is unavailable), or try a different network.
@@ -255,7 +261,10 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
   Auth checks run one at a time within each CodexBar process.
 - Quitting the app ends any remaining wait and kills these processes immediately.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
-  deep-link URL handler registration during headless probes.
+  deep-link URL handler registration during headless probes. CodexBar answers Claude's
+  workspace trust prompt only there. If the folder cannot be created, or it or its parent is a link to another place,
+  usage probes do not start. Version and sign-in checks then use a new, empty folder that only the current user can
+  open and only this run uses, never the shared temporary folder.
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated
   `ClaudeProbe` project directory so background `/usage` polling does not clutter the user's Claude project history.
 - Command flow:
