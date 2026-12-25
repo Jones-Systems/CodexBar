@@ -364,9 +364,17 @@ public enum OpenAIDashboardCacheStore {
         try? FileManager.default.removeItem(at: url)
     }
 
+    private static let isolatedCacheURL = TestFixtureScratch.root
+        .appendingPathComponent("dashboard-cache-tests-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("openai-dashboard.json")
+
     static var cacheURL: URL? {
         if let cacheURLOverride {
             return cacheURLOverride
+        }
+        // Menu and refresh tests reach this store without an override; they must not replace the app's own file.
+        if TestProcessSafety.isRunningUnderTests() {
+            return self.isolatedCacheURL
         }
         guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
