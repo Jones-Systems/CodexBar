@@ -1312,14 +1312,13 @@ extension ClaudeUsageFetcher {
                 environment: environment)
         }
 
-        let result = try await SubprocessRunner.run(
+        let command = ClaudeOneShotCommand(
             binary: claudeBinary,
             arguments: Self.directUsageArguments,
             environment: environment,
-            timeout: timeout,
-            standardInput: FileHandle.nullDevice,
             currentDirectoryURL: workingDirectory,
             label: "claude-direct-usage")
+        let result = try await command.run(timeout: timeout)
         let snap = try ClaudeStatusProbe.parse(text: result.stdout)
         return try Self.makeSnapshot(from: snap)
     }

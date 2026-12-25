@@ -228,6 +228,13 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
   led by a live tree member (including the watchdog's isolated Claude group after an intermediate launcher shell
   exited). The caller's own group, unrelated groups and other executables are left alone; there is no recurring
   scan. The separate one-shot `/usage` and auth-status commands are not covered by this cleanup.
+- After `/exit`, CodexBar keeps the terminal open and keeps reading it for up to three seconds so Claude Code can save a
+  renewed login. It sends SIGTERM only if Claude is still running then, and SIGKILL up to one second later. The wait
+  delays that read's result but does not block the app.
+- One-shot Claude commands (login, `--version`, headless `/usage` and `claude auth status --json`) get the same three
+  seconds before they are stopped. A cancelled auth or headless `/usage` read returns at once while its command finishes.
+  Auth checks run one at a time within each CodexBar process.
+- Quitting the app ends any remaining wait and kills these processes immediately.
 - Probe working directory: `~/Library/Application Support/CodexBar/ClaudeProbe` with local Claude settings that disable
   deep-link URL handler registration during headless probes.
 - After transient probes exit, CodexBar removes Claude Code `.jsonl` session artifacts for that dedicated
