@@ -66,7 +66,7 @@ The first build in a fresh copy is a full debug build. Run one probe with `--pro
 CPU is short. Run probes serially on shared machines.
 
 `--run` is manual and is not part of CI. `Scripts/test_run_mutation_probes.py` covers the runner
-itself without Swift builds, and `make check` runs it.
+itself without Swift builds. `make check` runs it and `--check-apply`.
 
 ## Maintenance
 

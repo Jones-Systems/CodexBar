@@ -260,6 +260,7 @@ check_build_jobs() {
 
 check_mutation_probe_runner() {
   "${ROOT_DIR}/Scripts/test.sh" --command python3 -B "${ROOT_DIR}/Scripts/test_run_mutation_probes.py"
+  python3 -B "${ROOT_DIR}/Scripts/run_mutation_probes.py" --check-apply
 }
 
 check_ci_isolated_commands_core() {

@@ -6,12 +6,12 @@ Killed-By: ProviderPayloadCorpusTests
 
 --- a/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
 +++ b/Sources/CodexBarCore/Providers/Claude/ClaudeStatusProbe.swift
-@@ -284,7 +284,7 @@
-             fromScopedWeeklyUsages: scopedWeeklyUsages,
-             fallbackResetDescription: weeklyReset)
+@@ -286,7 +286,7 @@
+         let extraRateWindows = self.extraRateWindows(from: windows, fallbackResetDescription: weekly?.resetDescription)
+         let providerCost = ClaudeCLISpendCapParser.parse(usagePanelText)
 
--        guard sessionPct != nil || weeklyPct != nil || opusPct != nil || !extraRateWindows.isEmpty else {
-+        guard sessionPct != nil else {
+-        guard windows.contains(where: { $0.percentLeft != nil }) || providerCost != nil else {
++        guard session?.percentLeft != nil else {
              Self.dumpIfNeeded(
                  enabled: shouldDump,
                  reason: "missing session label",
