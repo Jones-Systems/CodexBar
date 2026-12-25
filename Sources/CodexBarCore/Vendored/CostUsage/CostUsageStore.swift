@@ -79,36 +79,9 @@ actor CostUsageStore {
         base: CostUsageStore.baseSchemaVersion,
         parserHash: CodexParserHash.value)
     static let cacheGeneration = "sqlite:\(CostUsageStore.schemaVersion)"
-    static let compatiblePredecessorParserHashes: Set<String> = [
-        "e3fca1e6d81137d6", // Empty-fragment retention preserves native rows, checkpoints, and retained reports.
-        "e0b0319de43e22d7", // LF-span scanning preserves exact bytes, persisted checkpoints, rows, and reports.
-        "7e293e8fc9e25700", // Optional priority validation metadata preserves native usage rows.
-        "494eee446bb2e5f9", // Removing unused Claude parser days leaves native Codex semantics unchanged.
-        "6366caa15c925349", // Claude invocation pricing memos leave native Codex parsing and pricing unchanged.
-        "4a593b5d59c7bcf3", // Scan receipt wiring preserves parsing and persisted rows.
-        "b77d4ec72e14ea63", // Timestamp and append validation optimization preserves native rows and checkpoints.
-        "7b1b44d62a411215", // Test-only trace isolation leaves production parsing and stored history unchanged.
-        "d9a91f31d0addc15", // Drain abandoned discovery without changing parsed rows or stored history.
-        "f8577be489f4c13d", // Claude-only pricing aliases leave native Codex rows, cursors, and reports unchanged.
-        "21f10143afe00c55", // Read-view retry presence leaves parsed rows and persisted scanner state unchanged.
-        "55f640e6bb0ccba4", // Cursor's optional coverage field leaves native rows and retained reports unchanged.
-        "c6c46a376ba16304", // 0.55.1 scheduler transition; rows and scoped retained reports are unchanged.
-        "dd19ffa2dcfa8d47", // Current main before report-window scoping; persisted rows unchanged.
-        "8050a4faf4fddb96", // PR base before retained-report persistence; parsed rows unchanged.
-        "cfd84d13ad7d4cfa", // 0.55.x scan scheduling and progress bookkeeping; persisted rows unchanged.
-        "98da5914d2f6a9cd", // Pushed PR producer before retry signaling; persisted rows unchanged.
-        "43609cc56f76a003", // 0.49.3 request-tier pricing; persisted row shape unchanged.
-        "b975eb705f905b9a", // 0.49.0-0.49.2 SQLite producer with compatible rows.
-        "47144baa8daccf52", // This branch changes only scan scheduling, discovery, and persistence bookkeeping.
-        "2d17f4981b78d07f", // Persisted priority-turn cursor; parser and persisted row shape unchanged.
-        "3c984b655688593f", // 0.54.x row-ownership evidence fix; parser and persisted row shape unchanged.
-        "5f8507161b23757c", // 0.54.2 tokscale parity + priority evidence; persisted row shape unchanged.
-    ]
-    static let incompatibleRetainedReportPredecessorParserHashes: Set<String> = [
-        "dd19ffa2dcfa8d47",
-        "2d17f4981b78d07f",
-        "8050a4faf4fddb96",
-    ]
+    /// Parsers whose stored rows are still correct. Add a hash only when its rows need no recount.
+    /// Every parser before the request-ledger and inherited-history fixes stored wrong rows, so none is listed.
+    static let compatiblePredecessorParserHashes: Set<String> = []
 
     /// Test-only crash injection: invoked inside `saveCodexCache`'s transaction after each
     /// persisted file with the running count, so a crash-safety harness can SIGKILL the
@@ -134,6 +107,7 @@ actor CostUsageStore {
     nonisolated let databaseURL: URL
     private let expectedSchemaVersion: Int32
     private let expectedParserHash: String
+    private let compatiblePredecessorParserHashes: Set<String>
     private let busyTimeoutMilliseconds: Int32
     private var connection: SQLiteConnection?
     private var failureGeneration = UUID()
@@ -153,6 +127,7 @@ actor CostUsageStore {
         cacheRoot: URL? = nil,
         schemaVersion: Int32 = CostUsageStore.schemaVersion,
         parserHash: String = CodexParserHash.value,
+        compatiblePredecessorParserHashes: Set<String> = CostUsageStore.compatiblePredecessorParserHashes,
         busyTimeoutMilliseconds: Int32 = 5000)
     {
         let root = cacheRoot ?? CostUsageCacheLocation.defaultRoot()
@@ -161,6 +136,7 @@ actor CostUsageStore {
             .appendingPathComponent(Self.databaseFilename, isDirectory: false)
         self.expectedSchemaVersion = schemaVersion
         self.expectedParserHash = parserHash
+        self.compatiblePredecessorParserHashes = compatiblePredecessorParserHashes
         self.busyTimeoutMilliseconds = busyTimeoutMilliseconds
     }
 
@@ -570,10 +546,13 @@ extension CostUsageStore {
         let predecessorVersion = Self.combinedSchemaVersion(
             base: Self.baseSchemaVersion,
             parserHash: storedHash)
+        let versionMatches = actualVersion == Int64(predecessorVersion)
+        let knownParser = self.compatiblePredecessorParserHashes.contains(storedHash)
+        let preservesArchives = try !isCurrent && versionMatches && !knownParser
+            && Self.readFiles(database).contains { CostUsageScanner.isArchivedCodexRollout($0.path) }
         let canAdoptPredecessor = self.expectedParserHash == CodexParserHash.value
             && self.expectedSchemaVersion == Self.schemaVersion
-            && Self.compatiblePredecessorParserHashes.contains(storedHash)
-            && actualVersion == Int64(predecessorVersion)
+            && versionMatches && (knownParser || preservesArchives)
         return (storedHash, isCurrent, canAdoptPredecessor)
     }
 
@@ -591,21 +570,8 @@ extension CostUsageStore {
     }
 
     private func adoptCompatiblePredecessor(_ database: OpaquePointer, storedHash: String) throws {
-        if Self.incompatibleRetainedReportPredecessorParserHashes.contains(storedHash),
-           var metadata = try Self.readSingleton(
-               CostUsageStoreMetadata.self,
-               database: database,
-               table: "scan_metadata")
-        {
-            metadata.previousReportPayload = nil
-            let payload = try self.jsonEncoder.encode(metadata)
-            let metadataStatement = try Self.prepare(
-                database,
-                "UPDATE scan_metadata SET payload = ? WHERE id = 1")
-            defer { sqlite3_finalize(metadataStatement) }
-            Self.bind(payload, to: metadataStatement, at: 1)
-            try Self.stepDone(metadataStatement, database: database)
-            guard sqlite3_changes(database) == 1 else { throw StoreError.incompatibleSchema }
+        if !self.compatiblePredecessorParserHashes.contains(storedHash) {
+            try Self.keepOnlyArchivedRows(database, encoder: self.jsonEncoder)
         }
         let statement = try Self.prepare(database, "UPDATE meta SET value = ? WHERE key = 'parser_hash'")
         defer { sqlite3_finalize(statement) }

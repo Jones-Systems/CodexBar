@@ -287,18 +287,21 @@ extension CostUsageStore {
             if initialRows > Int64(rowLimit) || initialBytes > byteLimit,
                let sinceDay, let untilDay, sinceDay <= untilDay
             {
-                let pruned = try Self.prune(
-                    database,
-                    sinceDay: sinceDay,
-                    untilDay: untilDay,
-                    calendar: calendar,
-                    encoder: self.jsonEncoder)
-                if pruned.deletedFiles > 0
-                    || pruned.deletedTokenSnapshots > 0
-                    || pruned.deletedFileDayAggregates > 0
-                    || pruned.deletedDayAggregates > 0
-                {
-                    deletedRowsInPass = true
+                // Budget eviction cannot reconstruct archived rows outside a smaller report window.
+                let hasArchives = try Self.readFiles(database).contains {
+                    CostUsageScanner.isArchivedCodexRollout($0.path)
+                }
+                if !hasArchives {
+                    let pruned = try Self.prune(
+                        database,
+                        sinceDay: sinceDay,
+                        untilDay: untilDay,
+                        calendar: calendar,
+                        encoder: self.jsonEncoder)
+                    deletedRowsInPass = pruned.deletedFiles > 0
+                        || pruned.deletedTokenSnapshots > 0
+                        || pruned.deletedFileDayAggregates > 0
+                        || pruned.deletedDayAggregates > 0
                 }
             }
 
@@ -389,7 +392,8 @@ extension CostUsageStore {
             } else {
                 false
             }
-            let protected = zeroDayRecentlyActive
+            let archived = self.columnText(statement, at: 1).map(CostUsageScanner.isArchivedCodexRollout) == true
+            let protected = archived || zeroDayRecentlyActive
                 || (protectRequestedWindow && (touchesWindow || recentlyActive))
             if !protected {
                 let fileID = sqlite3_column_int64(statement, 0)
@@ -435,6 +439,26 @@ extension CostUsageStore {
         metadata.lastScanUnixMs = 0
         metadata.scanInventoryPaths = nil
         try self.writeSingleton(metadata, database: database, table: "scan_metadata", encoder: encoder)
+    }
+
+    /// A new parser rescans plain rollouts, but it cannot reparse the ones Codex has since compressed.
+    static func keepOnlyArchivedRows(_ database: OpaquePointer, encoder: JSONEncoder) throws {
+        let delete = try self.prepare(database, "DELETE FROM files WHERE path = ?")
+        defer { sqlite3_finalize(delete) }
+        for file in try self.readFiles(database) where !CostUsageScanner.isArchivedCodexRollout(file.path) {
+            sqlite3_reset(delete)
+            self.bind(file.path, to: delete, at: 1)
+            try self.stepDone(delete, database: database)
+        }
+        var metadata = try self.readSingleton(
+            CostUsageStoreMetadata.self,
+            database: database,
+            table: "scan_metadata") ?? .empty
+        metadata.previousReportPayload = nil
+        try self.writeSingleton(metadata, database: database, table: "scan_metadata", encoder: encoder)
+        try self.markCatchUpRequired(database, encoder: encoder)
+        try self.rebuildDayAggregates(database)
+        try self.execute(database, "DELETE FROM discovery_state; DELETE FROM lookback_state")
     }
 
     private static func reclaimFreePages(_ database: OpaquePointer, vacuum: Bool) throws {

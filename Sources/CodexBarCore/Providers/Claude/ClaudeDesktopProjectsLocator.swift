@@ -16,9 +16,12 @@ public enum ClaudeDesktopProjectsLocator {
         "target",
     ])
 
+    /// `includeAuditFiles` adds Cowork's `audit.jsonl` files. They are cost inputs, not project roots, so
+    /// live-session lookups leave them out.
     public static func roots(
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        fileManager: FileManager = .default) -> [URL]
+        fileManager: FileManager = .default,
+        includeAuditFiles: Bool = false) -> [URL]
     {
         let claudeApplicationSupport = homeDirectory
             .appendingPathComponent("Library", isDirectory: true)
@@ -43,6 +46,9 @@ public enum ClaudeDesktopProjectsLocator {
             nextIndex += 1
             if let projects = self.projectsRoot(under: current.url, fileManager: fileManager) {
                 roots.append(projects)
+            }
+            if includeAuditFiles, let audit = self.auditFile(under: current.url) {
+                roots.append(audit)
             }
 
             guard current.depth < maxDepth else { continue }
@@ -99,6 +105,15 @@ public enum ClaudeDesktopProjectsLocator {
               isDirectory.boolValue
         else { return nil }
         return projects.standardizedFileURL
+    }
+
+    private static func auditFile(under base: URL) -> URL? {
+        let audit = base.appendingPathComponent("audit.jsonl", isDirectory: false)
+        guard let values = try? audit.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true,
+              values.isSymbolicLink != true
+        else { return nil }
+        return audit.standardizedFileURL
     }
 
     private static func childDirectories(at url: URL, fileManager: FileManager) -> [URL] {

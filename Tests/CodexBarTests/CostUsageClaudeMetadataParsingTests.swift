@@ -72,7 +72,7 @@ struct CostUsageClaudeMetadataParsingTests {
         options.claudeLogProviderFilter = filter
         let report = CostUsageScanner.loadDailyReport(
             provider: .claude, since: day, until: day, now: day, options: options)
-        let cache = CostUsageClaudeCacheIO.load(provider: .claude, cacheRoot: env.cacheRoot)
+        let cache = CostUsageClaudeCacheIO.load(provider: .claude, cacheRoot: env.cacheRoot).usage
         #expect(cache.files.values.flatMap { $0.claudeRows ?? [] } == expectedRows)
         #expect(cache.files.values.map(\.parsedBytes) == [parsed.parsedBytes])
         #expect(report.summary?.totalTokens == 32)

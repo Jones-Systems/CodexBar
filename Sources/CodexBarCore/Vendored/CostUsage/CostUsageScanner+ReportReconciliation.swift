@@ -102,9 +102,7 @@ extension CostUsageScanner {
                 priorityGroups.insert(CodexDayModelKey(day: day, model: model))
             }
         }
-        for row in usage.codexRows ?? [] where row.pricingMode == "priority"
-            || row.turnID.flatMap({ priorityTurns[$0] }) != nil
-        {
+        for row in usage.codexRows ?? [] where self.isCodexPremiumTier(row, priorityTurns: priorityTurns) {
             priorityGroups.insert(CodexDayModelKey(day: row.day, model: row.model))
         }
         return CodexPricingModeEvidence(mismatchGroups: mismatchGroups, priorityGroups: priorityGroups)

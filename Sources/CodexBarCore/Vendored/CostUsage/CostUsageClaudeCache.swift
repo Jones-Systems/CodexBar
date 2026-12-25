@@ -122,7 +122,7 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
 extension CostUsageScanner {
     enum ClaudeScanWork: Sendable {
         case cacheDecode
-        case transcriptParse
+        case transcriptParse(startOffset: Int64)
         case reconcile
         case cacheEncode
         case reprice
@@ -133,6 +133,7 @@ extension CostUsageScanner {
     struct ClaudeScanWorkMetrics: Equatable, Sendable {
         var cacheDecodes = 0
         var transcriptParses = 0
+        var incrementalTranscriptParses = 0
         var reconciliations = 0
         var cacheEncodes = 0
         var repricedRows = 0
@@ -151,7 +152,11 @@ extension CostUsageScanner {
             defer { self.lock.unlock() }
             switch work {
             case .cacheDecode: self.metrics.cacheDecodes += 1
-            case .transcriptParse: self.metrics.transcriptParses += 1
+            case let .transcriptParse(startOffset):
+                self.metrics.transcriptParses += 1
+                if startOffset > 0 {
+                    self.metrics.incrementalTranscriptParses += 1
+                }
             case .reconcile: self.metrics.reconciliations += 1
             case .cacheEncode: self.metrics.cacheEncodes += 1
             case .reprice: self.metrics.repricedRows += 1
@@ -198,9 +203,34 @@ extension CostUsageScanner {
 }
 #endif
 
+struct CostUsageClaudeCache: Codable {
+    var usage = CostUsageCache()
+    var sourceFileIDs: [String: String] = [:]
+
+    private enum CodingKeys: String, CodingKey { case sourceFileIDs }
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        self.usage = try CostUsageCache(from: decoder)
+        self.sourceFileIDs = try decoder.container(keyedBy: CodingKeys.self)
+            .decodeIfPresent([String: String].self, forKey: .sourceFileIDs) ?? [:]
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        try self.usage.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.sourceFileIDs, forKey: .sourceFileIDs)
+    }
+}
+
 /// Claude retains its small transcript cache. Codex deliberately has no route
 /// through this JSON I/O boundary; its only persistence authority is `CostUsageStore`.
 enum CostUsageClaudeCacheIO {
+    /// Caches from before replaced-transcript, repeated-response and long-line fixes hold wrong rows; rebuild them
+    /// once.
+    private static let schemaVersion = 2
+
     // Provider-specific by design: Claude cost caching still uses the legacy JSON artifact pending its own
     // migration (see #2760).
 
@@ -215,32 +245,33 @@ enum CostUsageClaudeCacheIO {
     static func load(
         provider: UsageProvider,
         cacheRoot: URL? = nil,
-        calendar: Calendar? = nil) -> CostUsageCache
+        calendar: Calendar? = nil) -> CostUsageClaudeCache
     {
         let url = self.cacheFileURL(provider: provider, cacheRoot: cacheRoot)
-        guard let data = try? Data(contentsOf: url) else { return CostUsageCache() }
+        guard let data = try? Data(contentsOf: url) else { return CostUsageClaudeCache() }
         #if DEBUG
         CostUsageScanner.recordClaudeScanWork(.cacheDecode)
         #endif
-        guard let cache = try? JSONDecoder().decode(CostUsageCache.self, from: data),
-              cache.version == 1
-        else { return CostUsageCache() }
-        if let calendar, cache.timeZoneIdentifier != calendar.timeZone.identifier {
-            return CostUsageCache()
+        guard let cache = try? JSONDecoder().decode(CostUsageClaudeCache.self, from: data),
+              cache.usage.version == self.schemaVersion
+        else { return CostUsageClaudeCache() }
+        if let calendar, cache.usage.timeZoneIdentifier != calendar.timeZone.identifier {
+            return CostUsageClaudeCache()
         }
         return cache
     }
 
     static func save(
         provider: UsageProvider,
-        cache: CostUsageCache,
+        cache: CostUsageClaudeCache,
         cacheRoot: URL? = nil,
         calendar: Calendar = .current,
         checkCancellation: CostUsageScanner.CancellationCheck? = nil) throws -> CostUsageClaudeFileStamp?
     {
         let url = self.cacheFileURL(provider: provider, cacheRoot: cacheRoot)
         var cache = cache
-        cache.timeZoneIdentifier = calendar.timeZone.identifier
+        cache.usage.version = self.schemaVersion
+        cache.usage.timeZoneIdentifier = calendar.timeZone.identifier
         #if DEBUG
         CostUsageScanner.recordClaudeScanWork(.cacheEncode)
         #endif

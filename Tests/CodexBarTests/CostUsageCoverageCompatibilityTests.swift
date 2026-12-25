@@ -25,8 +25,9 @@ struct CostUsageCoverageCompatibilityTests {
         }
     }
 
-    @Test(arguments: ["c6c46a376ba16304", "55f640e6bb0ccba4"])
-    func `reviewed predecessors retain actual previous report payloads without rebuilding`(hash: String) async throws {
+    @Test
+    func `reviewed predecessors retain actual previous report payloads without rebuilding`() async throws {
+        let hash = "reviewed-parser"
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let predecessor = CostUsageStore(
@@ -45,7 +46,7 @@ struct CostUsageCoverageCompatibilityTests {
         var metadata = await predecessor.fetchMetadata()
         metadata.previousReportPayload = payload
         #expect(await predecessor.setMetadata(metadata))
-        let current = CostUsageStore(cacheRoot: env.cacheRoot)
+        let current = CostUsageStore(cacheRoot: env.cacheRoot, compatiblePredecessorParserHashes: [hash])
         let adopted = await current.fetchMetadata()
         #expect(adopted.previousReportPayload == payload)
         #expect(await current.rebuildCount == 0)

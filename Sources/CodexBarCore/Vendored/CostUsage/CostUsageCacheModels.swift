@@ -302,10 +302,21 @@ struct CostUsageFileUsage: Codable, Equatable {
     var codexScanTargetSize: Int64?
     var codexScanComplete: Bool?
     var codexJSONLResumeState: CostUsageJsonl.ResumeState?
+    var codexForkAccountingState: CostUsageScanner.CodexForkAccountingState?
+    var codexRequestLedgerState: CostUsageScanner.CodexRequestLedgerState?
+    /// Index for the next usage row. A replaced row leaves a gap, so the kept rows cannot supply it.
+    var codexNextUsageRowIndex: Int?
     var codexBufferedSubagentLines: [CostUsageScanner.CodexBufferedFastLine]?
     var codexBufferedUnresolvedForkLines: [CostUsageScanner.CodexBufferedFastLine]?
     /// Only the store's private read-view adapter uses presence without loading replay bodies.
     var codexReadRetryBufferPresence: CostUsageCodexRetryBufferPresence?
+
+    /// Codex compressed this rollout to `.jsonl.zst`, so its saved accounting can no longer be reparsed.
+    var codexArchived: Bool?
+
+    var nextCodexUsageRowIndex: Int {
+        max(self.codexNextUsageRowIndex ?? 0, CostUsageScanner.nextCodexUsageRowIndex(self.codexRows))
+    }
 
     var hasBufferedCodexSubagentLines: Bool {
         self.codexReadRetryBufferPresence?.subagent ?? (self.codexBufferedSubagentLines?.isEmpty == false)

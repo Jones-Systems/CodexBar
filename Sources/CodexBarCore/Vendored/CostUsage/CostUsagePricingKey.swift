@@ -57,6 +57,7 @@ enum CostUsagePricingKey {
                     self.optionalDoubleFingerprint(cost?.cacheRead),
                     self.optionalDoubleFingerprint(cost?.cacheWrite),
                     contextOver200K == nil ? "contextOver200K=absent" : "contextOver200K=present",
+                    model.pricing(providerID: providerID, providerName: nil)?.thresholdTokens.map(String.init) ?? "nil",
                     self.optionalDoubleFingerprint(contextOver200K?.input),
                     self.optionalDoubleFingerprint(contextOver200K?.output),
                     self.optionalDoubleFingerprint(contextOver200K?.cacheRead),

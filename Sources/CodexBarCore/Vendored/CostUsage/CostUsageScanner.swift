@@ -325,29 +325,158 @@ enum CostUsageScanner {
         let projectPath: String?
         let codexSession: CostUsageCodexSessionMetadata
         let rows: [CodexUsageRow]
+        let nextUsageRowIndex: Int
         let tokenSnapshots: [CostUsageCodexTokenSnapshot]
         let jsonlResumeState: CostUsageJsonl.ResumeState?
         let bufferedSubagentLines: [CodexBufferedFastLine]?
         let bufferedUnresolvedForkLines: [CodexBufferedFastLine]?
+        var forkAccountingState: CodexForkAccountingState?
+        var requestLedgerState: CodexRequestLedgerState?
+        /// Rows of earlier passes whose request a ledger record now owns.
+        var replacedLegacyRowIndices: Set<Int> = []
+    }
+
+    /// An observation's turn and request size with its time, for pairing a ledger record with its token_count mirror
+    /// when their cumulative counters diverge (for example after a resume).
+    struct CodexNearMirror: Codable, Equatable {
+        /// Codex usually writes both events for one response within a few seconds.
+        static let windowMilliseconds: Int64 = 5000
+
+        let key: String?
+        let timestampMs: Int64
+        /// Both counters advancing by exactly this request proves continuity even after compaction changes their
+        /// offset.
+        let counterAdvance: CounterAdvance
+
+        enum CounterAdvance: String, Codable {
+            case unknown, bounded, exact, intervening
+        }
+
+        func matches(_ other: CodexNearMirror?, allowDelayed: Bool = false) -> Bool {
+            guard let key = self.key, let other, other.key == key,
+                  self.counterAdvance != .intervening else { return false }
+            return abs(other.timestampMs - self.timestampMs) <= Self.windowMilliseconds
+                || (allowDelayed && self.timestampMs >= other.timestampMs
+                    && self.counterAdvance == .exact && other.counterAdvance == .exact)
+        }
+    }
+
+    enum CodexNativePricingTier: Codable, Equatable {
+        case standard, priority, ultrafast, unknown
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let value = try? container.decode(Bool.self) {
+                self = value ? .priority : .standard
+            } else {
+                guard try container.decode(String.self) == "ultrafast" else {
+                    throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown pricing tier")
+                }
+                self = .ultrafast
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            if self == .ultrafast {
+                try "ultrafast".encode(to: encoder)
+            } else {
+                try (self == .priority).encode(to: encoder)
+            }
+        }
+    }
+
+    struct CodexRequestLedgerState: Codable, Equatable {
+        var responseIDs: Set<String> = []
+        var mirroredResponses: [String: String]? = [:]
+        var legacyRowIndices: [String: Int] = [:]
+        var turnModels: [String: String] = [:]
+        var activeTurnID: String?
+        /// Thread settings persist until replaced, including across resumed turns.
+        var threadPriority: Bool?
+        var priorityTurnIDs: Set<String>?
+        var threadUltrafast: Bool?
+        var ultrafastTurnIDs: Set<String>?
+        var resumedTurnPriority: Bool?
+        var sessionID: String?
+        var pendingLedgerMirrors: Set<String>?
+        var pendingLedgerResponseID: String?
+        var pendingLegacyMirrors: Set<String>?
+        var pendingLegacyRowIndex: Int?
+        var pendingLedgerNearMirror: CodexNearMirror?
+        var pendingLegacyNearMirror: CodexNearMirror?
+        /// Each side's latest cumulative counter. When the second observation of a near pair advanced its counter by
+        /// more than its own usage, that counter saw another request in between, so the pair is two requests.
+        var lastLedgerTotal: CostUsageCodexTotals?
+        var lastLegacyTotal: CostUsageCodexTotals?
+        var countedUsage: CostUsageCodexTotals?
+
+        mutating func clearPendingMirrors(when shouldClear: Bool = true) {
+            guard shouldClear else { return }
+            self.pendingLedgerMirrors = nil
+            self.pendingLedgerResponseID = nil
+            self.pendingLegacyMirrors = nil
+            self.pendingLegacyRowIndex = nil
+            self.pendingLedgerNearMirror = nil
+            self.pendingLegacyNearMirror = nil
+        }
+
+        mutating func rememberLegacyCounter(_ total: CostUsageCodexTotals?, when accepted: Bool) {
+            if let total, accepted { self.lastLegacyTotal = total }
+        }
+
+        mutating func beginLegacyObservation(
+            keys: Set<String>?,
+            snapshot: String?,
+            near: CodexNearMirror?)
+        {
+            // An already-owned snapshot cannot become a different pending response's mirror.
+            if let snapshot, let owner = self.mirroredResponses?[snapshot], owner != self.pendingLedgerResponseID {
+                return
+            }
+            defer { self.clearPendingMirrors() }
+            guard let keys, let pending = self.pendingLedgerMirrors,
+                  let snapshot, let responseID = self.pendingLedgerResponseID else { return }
+            guard self.mirroredResponses?[snapshot] == responseID
+                || !keys.isDisjoint(with: pending)
+                || near?.matches(self.pendingLedgerNearMirror, allowDelayed: true) == true else { return }
+            self.rememberMirrors([snapshot], responseID: responseID)
+        }
+
+        mutating func rememberMirrors(_ keys: [String], responseID: String) {
+            if self.mirroredResponses == nil { self.mirroredResponses = [:] }
+            for key in keys {
+                self.mirroredResponses?[key] = responseID
+            }
+        }
+    }
+
+    struct CodexForkAccountingState: Codable, Equatable {
+        let metadata: CodexSessionMetadata
+        let inheritedTotals: CostUsageCodexTotals?
+        let remainingInheritedTotals: CostUsageCodexTotals?
     }
 
     struct CodexUsageRow: Codable, Equatable {
         let day: String
         let model: String
         let rawModel: String?
-        let turnID: String?
+        var turnID: String?
         let eventIndex: Int?
         let timestampUnixMs: Int64?
         let input: Int
         let cached: Int
         let output: Int
         let reasoning: Int?
+        /// Codex's own identity for the request. Copies of one request share it across files and scans.
+        let responseID: String?
+        /// Observation keys that let a later ledger record recognise this row as the same request.
+        let requestMirrorKeys: [String]?
         /// Set only when the source supplied an authoritative monetary cost.
         /// Estimated model-table pricing is resolved from token classes when reports are read.
-        let knownCostNanos: Int64?
-        let unpricedTokens: Int?
-        let pricingModel: String?
-        let pricingMode: String?
+        var knownCostNanos: Int64?
+        var unpricedTokens: Int?
+        var pricingModel: String?
+        var pricingMode: String?
 
         init(
             day: String,
@@ -363,7 +492,9 @@ enum CostUsageScanner {
             knownCostNanos: Int64? = nil,
             unpricedTokens: Int? = nil,
             pricingModel: String? = nil,
-            pricingMode: String? = nil)
+            pricingMode: String? = nil,
+            responseID: String? = nil,
+            requestMirrorKeys: [String]? = nil)
         {
             self.day = day
             self.model = model
@@ -375,6 +506,8 @@ enum CostUsageScanner {
             self.cached = cached
             self.output = output
             self.reasoning = reasoning.map { min(max(0, $0), max(0, output)) }
+            self.responseID = responseID
+            self.requestMirrorKeys = requestMirrorKeys
             self.knownCostNanos = knownCostNanos
             self.unpricedTokens = unpricedTokens
             self.pricingModel = pricingModel
@@ -398,22 +531,16 @@ enum CostUsageScanner {
         }
     }
 
-    private struct CodexTimestampedTotals {
-        let timestamp: String
-        let date: Date?
-        let totals: CostUsageCodexTotals
-    }
-
     enum CodexForkBaseline {
         case resolved(CostUsageCodexTotals?)
         case unresolved
     }
 
-    private static func codexTotalsEqual(_ lhs: CostUsageCodexTotals?, _ rhs: CostUsageCodexTotals?) -> Bool {
+    static func codexTotalsEqual(_ lhs: CostUsageCodexTotals?, _ rhs: CostUsageCodexTotals?) -> Bool {
         lhs?.input == rhs?.input && lhs?.cached == rhs?.cached && lhs?.output == rhs?.output
     }
 
-    private static func codexTotalsAtLeast(_ lhs: CostUsageCodexTotals, _ rhs: CostUsageCodexTotals) -> Bool {
+    static func codexTotalsAtLeast(_ lhs: CostUsageCodexTotals, _ rhs: CostUsageCodexTotals) -> Bool {
         lhs.input >= rhs.input && lhs.cached >= rhs.cached && lhs.output >= rhs.output
     }
 
@@ -484,7 +611,7 @@ enum CostUsageScanner {
             reasoning: self.codexMinOptional(lhs.reasoning, rhs.reasoning))
     }
 
-    private static func codexTotalDelta(
+    static func codexTotalDelta(
         from baseline: CostUsageCodexTotals?,
         to current: CostUsageCodexTotals) -> CostUsageCodexTotals
     {
@@ -730,6 +857,10 @@ enum CostUsageScanner {
             last: CostUsageCodexTotals?,
             total: CostUsageCodexTotals?) -> CostUsageCodexTotals
         {
+            // Parent snapshots retain the counter's inherited origin; it is not new billed usage.
+            if self.countedTotals == nil, let total, let last {
+                self.countedTotals = CostUsageScanner.codexTotalDelta(from: last, to: total)
+            }
             let hasReasoning = last?.reasoning != nil || total?.reasoning != nil
             let base = self.countedTotals ?? .init(
                 input: 0,
@@ -1196,7 +1327,7 @@ enum CostUsageScanner {
 
         private func cachedFileURL(for sessionId: String) -> URL? {
             guard let path = self.discovery.filePathBySessionId[sessionId] else { return nil }
-            guard FileManager.default.fileExists(atPath: path) else {
+            guard FileManager.default.fileExists(atPath: path) || CostUsageScanner.isArchivedCodexRollout(path) else {
                 self.discovery.filePathBySessionId.removeValue(forKey: sessionId)
                 return nil
             }
@@ -1205,7 +1336,8 @@ enum CostUsageScanner {
 
         private func cachedSessionFiles() -> [String: URL] {
             self.discovery.filePathBySessionId.reduce(into: [:]) { result, entry in
-                guard FileManager.default.fileExists(atPath: entry.value) else { return }
+                guard FileManager.default.fileExists(atPath: entry.value) || CostUsageScanner
+                    .isArchivedCodexRollout(entry.value) else { return }
                 result[entry.key] = URL(fileURLWithPath: entry.value)
             }
         }
@@ -1578,34 +1710,40 @@ enum CostUsageScanner {
     final class CodexInheritedTotalsResolver {
         private struct SnapshotResolution {
             let dependencyKey: String?
-            let snapshots: [CodexTimestampedTotals]?
             let indexedEvents: [CostUsageCodexTokenSnapshot]?
             let checkpoints: [CostUsageCodexTokenCheckpoint]
             let indexedTimestampsMonotonic: Bool
             let isComplete: Bool
+            let isFork: Bool
+            let forkOrigin: CodexForkAccountingState?
+            let forkOriginDependencyKey: String?
 
             init(
                 dependencyKey: String?,
-                snapshots: [CodexTimestampedTotals]? = nil,
                 indexedEvents: [CostUsageCodexTokenSnapshot]? = nil,
                 checkpoints: [CostUsageCodexTokenCheckpoint] = [],
                 indexedTimestampsMonotonic: Bool = false,
-                isComplete: Bool)
+                isComplete: Bool,
+                isFork: Bool = false,
+                forkOrigin: CodexForkAccountingState? = nil,
+                forkOriginDependencyKey: String? = nil)
             {
                 self.dependencyKey = dependencyKey
-                self.snapshots = snapshots
                 self.indexedEvents = indexedEvents
                 self.checkpoints = checkpoints
                 self.indexedTimestampsMonotonic = indexedTimestampsMonotonic
                 self.isComplete = isComplete
+                self.isFork = isFork
+                self.forkOrigin = forkOrigin
+                self.forkOriginDependencyKey = forkOriginDependencyKey
             }
 
             var lastTimestamp: String? {
-                self.indexedEvents?.last?.timestamp ?? self.snapshots?.last?.timestamp
+                self.indexedEvents?.last?.timestamp
             }
 
             var hasSnapshotSource: Bool {
-                self.indexedEvents != nil || self.snapshots != nil
+                self.indexedEvents != nil
             }
         }
 
@@ -1616,6 +1754,7 @@ enum CostUsageScanner {
         private var snapshotResolutions: [String: SnapshotResolution] = [:]
         private var resolvedDependencyKeys: [String: String] = [:]
         private var pendingParentFiles: [String: URL] = [:]
+        private var resolvingSessionIDs: Set<String> = []
 
         init(
             fileIndex: CodexSessionFileIndex,
@@ -1648,6 +1787,9 @@ enum CostUsageScanner {
         }
 
         func inheritedTotals(for sessionId: String, atOrBefore cutoffTimestamp: String) throws -> CodexForkBaseline {
+            guard self.resolvingSessionIDs.count < 64,
+                  self.resolvingSessionIDs.insert(sessionId).inserted else { return .unresolved }
+            defer { self.resolvingSessionIDs.remove(sessionId) }
             guard !cutoffTimestamp.isEmpty else {
                 CostUsageScanner.log.warning(
                     "Codex cost usage fork timestamp missing; treating parent baseline as unresolved",
@@ -1676,8 +1818,10 @@ enum CostUsageScanner {
                 from: resolution,
                 cutoffTimestamp: cutoffTimestamp,
                 cutoffDate: cutoffDate)
+            if inherited == nil, resolution.isFork, resolution.forkOrigin == nil { return .unresolved }
             if let dependencyKey = resolution.dependencyKey {
                 self.resolvedDependencyKeys[sessionId] = dependencyKey
+                    + (resolution.forkOriginDependencyKey.map { "|inherited|" + $0 } ?? "")
             }
             return .resolved(inherited)
         }
@@ -1737,24 +1881,27 @@ enum CostUsageScanner {
                         inherited = counted
                     }
                 }
-                return inherited
+                return inherited ?? resolution.forkOrigin?.inheritedTotals
             }
-
-            var inherited: CostUsageCodexTotals?
-            for snapshot in resolution.snapshots ?? [] where isAtOrBefore(snapshot.timestamp, date: snapshot.date) {
-                inherited = snapshot.totals
-            }
-            return inherited
+            return nil
         }
 
-        func currentDependencyKey(for sessionId: String) throws -> String? {
+        func currentDependencyKey(for sessionId: String, ancestors: Set<String> = []) throws -> String? {
+            guard ancestors.count < 64, !ancestors.contains(sessionId) else { return nil }
             switch try self.fileIndex.lookup(sessionId: sessionId) {
             case let .found(fileURL):
-                self.dependencyKey(for: sessionId, fileURL: fileURL)
+                let key = self.dependencyKey(for: sessionId, fileURL: fileURL)
+                let usage = self.cachedFiles[fileURL.path] ?? self.cachedFiles[fileURL.standardizedFileURL.path]
+                let parentID = usage?.codexForkAccountingState?.metadata.forkedFromId
+                    ?? self.snapshotResolutions[sessionId]?.forkOrigin?.metadata.forkedFromId
+                guard let parentID else { return key }
+                guard let inheritedKey = try self.currentDependencyKey(
+                    for: parentID, ancestors: ancestors.union([sessionId])) else { return nil }
+                return key + "|inherited|" + inheritedKey
             case let .missing(dependencyKey):
-                dependencyKey
+                return dependencyKey
             case .deferred:
-                nil
+                return nil
             }
         }
 
@@ -1781,9 +1928,6 @@ enum CostUsageScanner {
         }
 
         private func snapshotResolution(for sessionId: String) throws -> SnapshotResolution {
-            if let cached = self.snapshotResolutions[sessionId] {
-                return cached
-            }
             try self.checkCancellation?()
             let lookup = try self.fileIndex.lookup(sessionId: sessionId)
             let fileURL: URL
@@ -1796,7 +1940,6 @@ enum CostUsageScanner {
                     metadata: ["sessionId": sessionId])
                 let resolution = SnapshotResolution(
                     dependencyKey: dependencyKey,
-                    snapshots: nil,
                     isComplete: false)
                 self.snapshotResolutions[sessionId] = resolution
                 self.resolvedDependencyKeys[sessionId] = dependencyKey
@@ -1804,14 +1947,24 @@ enum CostUsageScanner {
             case .deferred:
                 let resolution = SnapshotResolution(
                     dependencyKey: nil,
-                    snapshots: nil,
                     isComplete: false)
                 self.snapshotResolutions[sessionId] = resolution
                 return resolution
             }
 
+            if let cached = self.snapshotResolutions[sessionId],
+               cached.dependencyKey == self.dependencyKey(for: sessionId, fileURL: fileURL)
+            {
+                if let parentID = cached.forkOrigin?.metadata.forkedFromId {
+                    if try cached.forkOriginDependencyKey == self.currentDependencyKey(for: parentID) {
+                        return cached
+                    }
+                } else {
+                    return cached
+                }
+            }
             let parentMetadata = CostUsageScanner.codexFileMetadata(fileURL: fileURL)
-            if let cachedResolution = self.cachedSnapshotResolution(
+            if let cachedResolution = try self.cachedSnapshotResolution(
                 for: sessionId,
                 fileURL: fileURL,
                 metadata: parentMetadata)
@@ -1829,7 +1982,6 @@ enum CostUsageScanner {
                 self.pendingParentFiles[fileURL.standardizedFileURL.path] = fileURL
                 let resolution = SnapshotResolution(
                     dependencyKey: self.dependencyKey(for: sessionId, fileURL: fileURL),
-                    snapshots: nil,
                     isComplete: false)
                 self.snapshotResolutions[sessionId] = resolution
                 return resolution
@@ -1839,8 +1991,10 @@ enum CostUsageScanner {
             // tests and explicit unbounded callers. Production refreshes always install a budget.
             for _ in 0..<2 {
                 let dependencyKeyBeforeParse = self.dependencyKey(for: sessionId, fileURL: fileURL)
-                let parsed = try CostUsageScanner.parseCodexTokenSnapshots(
+                let parsed = try CostUsageScanner.parseCodexFileCancellable(
                     fileURL: fileURL,
+                    range: .init(since: Date(), until: Date()),
+                    inheritedTotalsResolver: { try self.inheritedTotals(for: $0, atOrBefore: $1) },
                     checkCancellation: self.checkCancellation)
                 let dependencyKeyAfterParse = self.dependencyKey(for: sessionId, fileURL: fileURL)
                 guard dependencyKeyBeforeParse == dependencyKeyAfterParse else { continue }
@@ -1851,7 +2005,6 @@ enum CostUsageScanner {
                         metadata: ["sessionId": sessionId, "path": fileURL.path])
                     let resolution = SnapshotResolution(
                         dependencyKey: dependencyKeyAfterParse,
-                        snapshots: nil,
                         isComplete: false)
                     self.snapshotResolutions[sessionId] = resolution
                     self.scanBudget?.consume(workBytes: parentMetadata.size)
@@ -1867,7 +2020,6 @@ enum CostUsageScanner {
                         ])
                     let resolution = SnapshotResolution(
                         dependencyKey: dependencyKeyAfterParse,
-                        snapshots: nil,
                         isComplete: false)
                     self.snapshotResolutions[sessionId] = resolution
                     self.scanBudget?.consume(workBytes: parentMetadata.size)
@@ -1875,8 +2027,13 @@ enum CostUsageScanner {
                 }
                 let resolution = SnapshotResolution(
                     dependencyKey: dependencyKeyAfterParse,
-                    snapshots: parsed.snapshots,
-                    isComplete: true)
+                    indexedEvents: parsed.tokenSnapshots,
+                    isComplete: parsed.parsedBytes >= parentMetadata.size
+                        && parsed.bufferedUnresolvedForkLines == nil,
+                    isFork: parsed.forkedFromId != nil,
+                    forkOrigin: parsed.forkAccountingState,
+                    forkOriginDependencyKey: parsed.forkAccountingState != nil
+                        ? parsed.forkedFromId.flatMap { self.dependencyKeyUsed(for: $0) } : nil)
                 self.snapshotResolutions[sessionId] = resolution
                 self.scanBudget?.consume(workBytes: parentMetadata.size)
                 return resolution
@@ -1885,7 +2042,7 @@ enum CostUsageScanner {
             CostUsageScanner.log.warning(
                 "Codex cost usage parent session changed while reading; deferring inherited baseline",
                 metadata: ["sessionId": sessionId, "path": fileURL.path])
-            let resolution = SnapshotResolution(dependencyKey: nil, snapshots: nil, isComplete: false)
+            let resolution = SnapshotResolution(dependencyKey: nil, isComplete: false)
             self.snapshotResolutions[sessionId] = resolution
             return resolution
         }
@@ -1893,14 +2050,15 @@ enum CostUsageScanner {
         private func cachedSnapshotResolution(
             for sessionId: String,
             fileURL: URL,
-            metadata: CodexFileMetadata) -> SnapshotResolution?
+            metadata: CodexFileMetadata) throws -> SnapshotResolution?
         {
             let standardizedPath = fileURL.standardizedFileURL.path
             let cachedUsage = self.cachedFiles[fileURL.path] ?? self.cachedFiles[standardizedPath]
             guard let usage = cachedUsage,
                   usage.sessionId == sessionId,
-                  usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId,
-                  let cachedSnapshots = usage.codexTokenSnapshots
+                  usage.codexArchived == true || usage.codexScanFileId == nil || usage.codexScanFileId == metadata
+                      .fileId,
+                      let cachedSnapshots = usage.codexTokenSnapshots
             else { return nil }
 
             let metadataMatches = usage.mtimeUnixMs == metadata.mtimeUnixMs
@@ -1913,7 +2071,13 @@ enum CostUsageScanner {
                         fileURL: fileURL,
                         metadata: metadata)
                 } == true
-            guard metadataMatches || appendSafePrefixMatches else { return nil }
+            guard usage.codexArchived == true || metadataMatches || appendSafePrefixMatches else { return nil }
+            if usage.codexArchived != true,
+               let parentID = usage.codexForkAccountingState?.metadata.forkedFromId,
+               try usage.forkBaselineDependencyKey != self.currentDependencyKey(for: parentID)
+            {
+                return nil
+            }
 
             let indexedBytes = usage.codexTokenIndexAnchor?.indexedBytes ?? usage.parsedBytes ?? usage.size
             let coversCurrentFile = usage.codexScanComplete != false
@@ -1923,7 +2087,11 @@ enum CostUsageScanner {
                 indexedEvents: cachedSnapshots,
                 checkpoints: usage.codexTokenCheckpoints ?? [],
                 indexedTimestampsMonotonic: usage.codexTokenTimestampsMonotonic == true,
-                isComplete: coversCurrentFile)
+                isComplete: coversCurrentFile && !usage.hasBufferedCodexForkRetryLines,
+                isFork: usage.forkedFromId != nil,
+                forkOrigin: usage.codexForkAccountingState,
+                forkOriginDependencyKey: usage.codexForkAccountingState != nil
+                    ? usage.forkBaselineDependencyKey : nil)
         }
     }
 
@@ -2096,6 +2264,19 @@ enum CostUsageScanner {
         return out
     }
 
+    static func isArchivedCodexRollout(_ path: String) -> Bool {
+        guard path.lowercased().hasSuffix(".jsonl"), !FileManager.default.fileExists(atPath: path) else {
+            return false
+        }
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path + ".zst", isDirectory: &directory) && !directory.boolValue
+    }
+
+    /// A rollout archived under another Codex home must not count in this home's totals.
+    private static func retainsArchivedCodexFile(path: String, usage: CostUsageFileUsage, roots: [URL]) -> Bool {
+        usage.codexArchived == true && self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: path), roots: roots)
+    }
+
     private static func cachedCodexSessionFiles(
         cache: CostUsageCache,
         range: CostUsageDayRange,
@@ -2119,16 +2300,18 @@ enum CostUsageScanner {
     private static func cachedCodexSessionIndex(
         cache: CostUsageCache,
         roots: [URL],
-        knownExistingPaths: Set<String>) -> [String: URL]
+        knownExistingPaths: Set<String>,
+        archivedOnly: Bool) -> [String: URL]
     {
         var out: [String: URL] = [:]
         for (path, usage) in cache.files {
+            guard !archivedOnly || usage.codexArchived == true else { continue }
             guard let sessionId = usage.sessionId, !sessionId.isEmpty else { continue }
             if knownExistingPaths.contains(Self.codexPathKey(URL(fileURLWithPath: path))) {
                 out[sessionId] = URL(fileURLWithPath: path)
                 continue
             }
-            guard FileManager.default.fileExists(atPath: path) else { continue }
+            guard FileManager.default.fileExists(atPath: path) || usage.codexArchived == true else { continue }
             let fileURL = URL(fileURLWithPath: path)
             guard Self.isWithinCodexRoots(fileURL: fileURL, roots: roots) else { continue }
             out[sessionId] = fileURL
@@ -2139,7 +2322,8 @@ enum CostUsageScanner {
     private static func codexRootsFingerprint(_ roots: [URL]) -> [String: Int64] {
         var out: [String: Int64] = [:]
         for root in roots {
-            out[root.standardizedFileURL.path] = 0
+            // Rediscover inventories that previously skipped a symlinked enumeration root.
+            out[Self.codexResolvedPath(root)] = 0
         }
         return out
     }
@@ -2458,7 +2642,7 @@ enum CostUsageScanner {
 
     private static func listCodexRecentlyModifiedFilesRecursive(root: URL, modifiedSince: Date) -> [URL] {
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: root.resolvingSymlinksInPath(),
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -2475,15 +2659,18 @@ enum CostUsageScanner {
     }
 
     static func isWithinCodexRoots(fileURL: URL, roots: [URL]) -> Bool {
-        let filePath = self.codexResolvedPath(fileURL)
+        let folder = self.codexResolvedPath(fileURL.deletingLastPathComponent()) + "/"
         return roots.contains { root in
             let rootPath = self.codexResolvedPath(root)
-            if filePath == rootPath {
-                return true
-            }
-            let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-            return filePath.hasPrefix(prefix)
+            return folder.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
         }
+    }
+
+    /// A session belongs to the folder that lists it, even when the file itself is a link to another disk. Every
+    /// listing must use this name: the ledger drops and rereads files whose name changes between rounds.
+    private static func codexSessionPath(_ url: URL) -> String {
+        let folder = self.codexResolvedPath(url.deletingLastPathComponent())
+        return (folder.hasSuffix("/") ? folder : folder + "/") + url.lastPathComponent
     }
 
     private static func codexResolvedPath(_ url: URL) -> String {
@@ -2821,7 +3008,7 @@ enum CostUsageScanner {
                 workRecorder: workRecorder)
             remainingDiscoveryVisits -= page.visits
             discoveredFilePaths.append(contentsOf: page.files.compactMap { fileURL in
-                let path = Self.codexResolvedPath(fileURL)
+                let path = Self.codexSessionPath(fileURL)
                 return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
                     ? nil
                     : path
@@ -2855,7 +3042,7 @@ enum CostUsageScanner {
                 workRecorder: workRecorder)
             remainingDiscoveryVisits -= page.visits
             discoveredFilePaths.append(contentsOf: page.files.compactMap { fileURL in
-                let path = Self.codexResolvedPath(fileURL)
+                let path = Self.codexSessionPath(fileURL)
                 return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
                     ? nil
                     : path
@@ -2954,7 +3141,7 @@ enum CostUsageScanner {
         let discoveredFilePaths = Self.filterRecentlyModified(
             files: page.files,
             modifiedSince: modifiedSince).compactMap { fileURL in
-            let path = Self.codexResolvedPath(fileURL)
+            let path = Self.codexSessionPath(fileURL)
             return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
                 ? nil
                 : path
@@ -2987,7 +3174,7 @@ enum CostUsageScanner {
         if normalizeExisting {
             var normalizedPaths: Set<String> = []
             state.pendingFilePaths = state.pendingFilePaths.compactMap { path in
-                let resolvedPath = Self.codexResolvedPath(URL(fileURLWithPath: path))
+                let resolvedPath = Self.codexSessionPath(URL(fileURLWithPath: path))
                 return normalizedPaths.insert(resolvedPath).inserted ? resolvedPath : nil
             }
             queuedPaths = normalizedPaths
@@ -2995,7 +3182,7 @@ enum CostUsageScanner {
             queuedPaths = Set(state.pendingFilePaths)
         }
         for fileURL in files {
-            let resolvedPath = Self.codexResolvedPath(fileURL)
+            let resolvedPath = Self.codexSessionPath(fileURL)
             guard queuedPaths.insert(resolvedPath).inserted else { continue }
             state.pendingFilePaths.append(resolvedPath)
         }
@@ -3030,9 +3217,9 @@ enum CostUsageScanner {
         }
         guard let previousDiscovery = context.previousDiscovery else { return }
         let previousPaths = Set(previousDiscovery.fileStamps.keys.map {
-            Self.codexResolvedPath(URL(fileURLWithPath: $0))
+            Self.codexSessionPath(URL(fileURLWithPath: $0))
         })
-        let newFiles = context.discoveredFiles.filter { !previousPaths.contains(Self.codexResolvedPath($0)) }
+        let newFiles = context.discoveredFiles.filter { !previousPaths.contains(Self.codexSessionPath($0)) }
         Self.appendCodexActiveLookbackPaths(
             context.preferNewest ? self.sortedCodexSessionFilesNewestFirst(newFiles) : newFiles,
             state: &state)
@@ -3094,7 +3281,7 @@ enum CostUsageScanner {
         let pendingCount = min(context.maxCount ?? state.pendingFilePaths.count, state.pendingFilePaths.count)
         var normalizedPathSet: Set<String> = []
         let normalizedPrefix = state.pendingFilePaths.prefix(pendingCount).compactMap { path in
-            let resolvedPath = Self.codexResolvedPath(URL(fileURLWithPath: path))
+            let resolvedPath = Self.codexSessionPath(URL(fileURLWithPath: path))
             return normalizedPathSet.insert(resolvedPath).inserted ? resolvedPath : nil
         }
         state.pendingFilePaths.replaceSubrange(0..<pendingCount, with: normalizedPrefix)
@@ -3201,7 +3388,7 @@ enum CostUsageScanner {
     {
         Set(scheduledFiles.compactMap { fileURL -> String? in
             guard attemptedPaths.contains(fileURL.path) else { return nil }
-            let resolvedPath = Self.codexResolvedPath(fileURL)
+            let resolvedPath = Self.codexSessionPath(fileURL)
             guard pendingPaths.contains(resolvedPath) else { return nil }
             let metadata = Self.codexFileMetadata(fileURL: fileURL)
             if metadata.fileId == nil, !FileManager.default.fileExists(atPath: fileURL.path) {
@@ -3220,7 +3407,7 @@ enum CostUsageScanner {
     private static func listCodexSessionFilesFlat(root: URL, scanSinceKey: String, scanUntilKey: String) -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         guard let items = try? FileManager.default.contentsOfDirectory(
-            at: root,
+            at: root.resolvingSymlinksInPath(),
             includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -3239,9 +3426,10 @@ enum CostUsageScanner {
 
     private static func listCodexLegacySessionFilesRecursive(root: URL) -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        let rootPath = root.standardizedFileURL.path
+        let resolvedRoot = root.resolvingSymlinksInPath()
+        let rootPath = Self.codexPathKey(resolvedRoot)
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: resolvedRoot,
             includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -3259,7 +3447,7 @@ enum CostUsageScanner {
     }
 
     private static func isCodexDatePartitionAncestor(_ url: URL, rootPath: String) -> Bool {
-        let path = url.standardizedFileURL.path
+        let path = Self.codexPathKey(url)
         guard path.hasPrefix(rootPath + "/") else { return false }
         let relative = String(path.dropFirst(rootPath.count + 1))
         let parts = relative.split(separator: "/")
@@ -3284,6 +3472,8 @@ enum CostUsageScanner {
         let projectPath: String?
         let isSubagentThread: Bool
         let subagentHistoryStartOrdinal: Int?
+        var historyBaseThreadId: String?
+        var requestSessionID: String?
     }
 
     struct CodexTurnContextMetadata: Codable, Equatable {
@@ -3291,6 +3481,7 @@ enum CostUsageScanner {
         let model: String?
         let cwd: String?
         let title: String?
+        var turnID: String?
     }
 
     struct CodexTokenCountRecord: Codable, Equatable {
@@ -3301,18 +3492,49 @@ enum CostUsageScanner {
         let total: CostUsageCodexTotals?
     }
 
+    struct CodexRequestUsageRecord: Codable, Equatable {
+        let timestamp: String
+        let threadID: String
+        let sessionID: String?
+        let responseID: String
+        let turnID: String?
+        let model: String?
+        let usage: CostUsageCodexTotals
+        let threadTotal: CostUsageCodexTotals
+        let turnTotal: CostUsageCodexTotals?
+    }
+
     enum CodexFastLine: Codable, Equatable {
         case sessionMeta(CodexSessionMetadata)
         case turnContext(CodexTurnContextMetadata)
         case interAgentCommunication(triggerTurn: Bool)
+        case threadSettingsApplied(priority: CodexNativePricingTier)
         case taskStarted(turnID: String?)
         case tokenCount(CodexTokenCountRecord)
+        case tokenUsageRecord(CodexRequestUsageRecord)
+        /// Bare usage is counted immediately; replay only its effect on mirror adjacency.
+        case mirrorBoundary
+
+        var boundaryTokenCount: CodexTokenCountRecord? {
+            switch self {
+            case let .tokenCount(record): record
+            case let .tokenUsageRecord(record):
+                CodexTokenCountRecord(
+                    timestamp: record.timestamp,
+                    model: record.model,
+                    turnID: record.turnID,
+                    last: record.usage,
+                    total: record.threadTotal)
+            default: nil
+            }
+        }
 
         var requiresValidTimestamp: Bool {
             switch self {
-            case .sessionMeta:
+            case .sessionMeta, .mirrorBoundary:
                 false
-            case .turnContext, .interAgentCommunication, .taskStarted, .tokenCount:
+            case .turnContext, .interAgentCommunication, .threadSettingsApplied, .taskStarted, .tokenCount,
+                 .tokenUsageRecord:
                 true
             }
         }
@@ -3323,6 +3545,8 @@ enum CostUsageScanner {
         let ordinal: Int?
         let endOffset: Int64?
         let line: CodexFastLine
+        /// Only the original owned observation carries this evidence into deferred fork resolution.
+        var ledgerMirror: CodexNearMirror?
 
         init(lineIndex: Int, ordinal: Int?, endOffset: Int64? = nil, line: CodexFastLine) {
             self.lineIndex = lineIndex
@@ -3334,8 +3558,6 @@ enum CostUsageScanner {
 
     private static let codexJSONFieldCachedInputTokens = Array("cached_input_tokens".utf8)
     private static let codexJSONFieldCacheReadInputTokens = Array("cache_read_input_tokens".utf8)
-    private static let codexJSONFieldForkedFromId = Array("forked_from_id".utf8)
-    private static let codexJSONFieldForkedFromIdCamel = Array("forkedFromId".utf8)
     private static let codexJSONFieldId = Array("id".utf8)
     private static let codexJSONFieldInfo = Array("info".utf8)
     private static let codexJSONFieldInputTokens = Array("input_tokens".utf8)
@@ -3345,15 +3567,7 @@ enum CostUsageScanner {
     private static let codexJSONFieldOutputTokens = Array("output_tokens".utf8)
     private static let codexJSONFieldOrdinal = Array("ordinal".utf8)
     private static let codexJSONFieldReasoningOutputTokens = Array("reasoning_output_tokens".utf8)
-    private static let codexJSONFieldParentSessionId = Array("parent_session_id".utf8)
-    private static let codexJSONFieldParentSessionIdCamel = Array("parentSessionId".utf8)
     private static let codexJSONFieldPayload = Array("payload".utf8)
-    private static let codexJSONFieldSource = Array("source".utf8)
-    private static let codexJSONFieldSubagent = Array("subagent".utf8)
-    private static let codexJSONFieldSubagentHistoryStartOrdinal =
-        Array("subagent_history_start_ordinal".utf8)
-    private static let codexJSONFieldSessionId = Array("session_id".utf8)
-    private static let codexJSONFieldSessionIdCamel = Array("sessionId".utf8)
     private static let codexJSONFieldTimestamp = Array("timestamp".utf8)
     private static let codexJSONFieldTitle = Array("title".utf8)
     private static let codexJSONFieldName = Array("name".utf8)
@@ -3390,34 +3604,14 @@ enum CostUsageScanner {
     }
 
     private static func codexForkParentId(from payload: [String: Any]?) -> String? {
-        guard let payload else { return nil }
-        for key in ["forked_from_id", "forkedFromId", "parent_session_id", "parentSessionId"] {
-            guard let value = payload[key] as? String else { continue }
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed
-            }
-        }
-        return nil
+        ["forked_from_id", "forkedFromId", "parent_session_id", "parentSessionId"].lazy
+            .compactMap { Self.codexModelEvidence(payload?[$0] as? String) }.first
     }
 
-    private static func codexForkParentId(
-        from bytes: UnsafeBufferPointer<UInt8>,
-        in payloadRange: Range<Int>) -> String?
-    {
-        for key in [
-            self.codexJSONFieldForkedFromId,
-            self.codexJSONFieldForkedFromIdCamel,
-            self.codexJSONFieldParentSessionId,
-            self.codexJSONFieldParentSessionIdCamel,
-        ] {
-            guard let value = extractJSONByteStringField(key, from: bytes, in: payloadRange, atDepth: 1)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-                !value.isEmpty
-            else { continue }
-            return value
-        }
-        return nil
+    private static func codexHistoryBaseThreadId(from payload: [String: Any]?) -> String? {
+        let historyBase = payload?["history_base"] as? [String: Any]
+            ?? payload?["historyBase"] as? [String: Any]
+        return ["thread_id", "threadId"].lazy.compactMap { Self.codexModelEvidence(historyBase?[$0] as? String) }.first
     }
 
     private static func codexIsSubagentThread(from payload: [String: Any]?) -> Bool {
@@ -3431,77 +3625,18 @@ enum CostUsageScanner {
         return false
     }
 
-    private static func codexIsSubagentThread(
-        from bytes: UnsafeBufferPointer<UInt8>,
-        in payloadRange: Range<Int>) -> Bool
-    {
-        if let source = extractJSONByteStringField(
-            self.codexJSONFieldSource,
-            from: bytes,
-            in: payloadRange,
-            atDepth: 1)
-        {
-            return source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "subagent"
-        }
-        guard let sourceRange = extractJSONByteObjectField(
-            self.codexJSONFieldSource,
-            from: bytes,
-            in: payloadRange,
-            atDepth: 1)
-        else { return false }
-        return extractJSONByteStringField(
-            self.codexJSONFieldSubagent,
-            from: bytes,
-            in: sourceRange,
-            atDepth: 1) != nil
-            || extractJSONByteObjectField(
-                self.codexJSONFieldSubagent,
-                from: bytes,
-                in: sourceRange,
-                atDepth: 1) != nil
-    }
-
     private static func codexTurnID(from bytes: UnsafeBufferPointer<UInt8>, in payloadRange: Range<Int>) -> String? {
-        for key in [self.codexJSONFieldTurnId, self.codexJSONFieldTurnIdCamel, self.codexJSONFieldId] {
-            if let value = extractJSONByteStringField(key, from: bytes, in: payloadRange, atDepth: 1), !value.isEmpty {
-                return value
-            }
-        }
-        if let infoRange = extractJSONByteObjectField(codexJSONFieldInfo, from: bytes, in: payloadRange, atDepth: 1) {
+        func value(in range: Range<Int>) -> String? {
             for key in [self.codexJSONFieldTurnId, self.codexJSONFieldTurnIdCamel, self.codexJSONFieldId] {
-                if let value = extractJSONByteStringField(key, from: bytes, in: infoRange, atDepth: 1), !value.isEmpty {
+                if let value = extractJSONByteStringField(key, from: bytes, in: range, atDepth: 1), !value.isEmpty {
                     return value
                 }
             }
+            return nil
         }
-        return nil
-    }
-
-    private static func codexSessionId(
-        from bytes: UnsafeBufferPointer<UInt8>,
-        in rootRange: Range<Int>,
-        payloadRange: Range<Int>?) -> String?
-    {
-        // `session_id` identifies the shared multi-agent tree. `id` identifies this rollout/thread,
-        // and both fields have appeared at either metadata level.
-        let candidates: [String?] = [
-            payloadRange.flatMap {
-                Self.extractJSONByteStringField(Self.codexJSONFieldId, from: bytes, in: $0, atDepth: 1)
-            },
-            Self.extractJSONByteStringField(Self.codexJSONFieldId, from: bytes, in: rootRange, atDepth: 1),
-            payloadRange.flatMap {
-                Self.extractJSONByteStringField(Self.codexJSONFieldSessionId, from: bytes, in: $0, atDepth: 1)
-            },
-            payloadRange.flatMap {
-                Self.extractJSONByteStringField(Self.codexJSONFieldSessionIdCamel, from: bytes, in: $0, atDepth: 1)
-            },
-            Self.extractJSONByteStringField(Self.codexJSONFieldSessionId, from: bytes, in: rootRange, atDepth: 1),
-            Self.extractJSONByteStringField(Self.codexJSONFieldSessionIdCamel, from: bytes, in: rootRange, atDepth: 1),
-        ]
-        for value in candidates where value?.isEmpty == false {
-            return value
-        }
-        return nil
+        return value(in: payloadRange)
+            ?? extractJSONByteObjectField(self.codexJSONFieldInfo, from: bytes, in: payloadRange, atDepth: 1)
+            .flatMap(value)
     }
 
     static func normalizedCodexProjectPath(_ rawPath: String?) -> String? {
@@ -3513,269 +3648,158 @@ enum CostUsageScanner {
         return URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL.path
     }
 
-    private static func codexProjectPath(
-        from bytes: UnsafeBufferPointer<UInt8>,
-        payloadRange: Range<Int>?) -> String?
-    {
-        guard let payloadRange else { return nil }
-        return Self.normalizedCodexProjectPath(
-            Self.extractJSONByteStringField(Self.codexJSONFieldCwd, from: bytes, in: payloadRange, atDepth: 1))
-    }
-
     private static func codexTotals(
         from bytes: UnsafeBufferPointer<UInt8>,
         in objectRange: Range<Int>?) -> CostUsageCodexTotals?
     {
         guard let objectRange else { return nil }
-        let input = max(
-            0,
-            Self.extractJSONByteIntField(Self.codexJSONFieldInputTokens, from: bytes, in: objectRange, atDepth: 1) ?? 0)
-        let cachedInput = Self.extractJSONByteIntField(
-            Self.codexJSONFieldCachedInputTokens,
-            from: bytes,
-            in: objectRange,
-            atDepth: 1) ?? 0
-        let cacheRead = Self.extractJSONByteIntField(
-            Self.codexJSONFieldCacheReadInputTokens,
-            from: bytes,
-            in: objectRange,
-            atDepth: 1) ?? 0
-        let cached = max(0, max(cachedInput, cacheRead))
-        let output = max(
-            0,
-            Self
-                .extractJSONByteIntField(Self.codexJSONFieldOutputTokens, from: bytes, in: objectRange, atDepth: 1) ??
-                0)
-        let reasoning = Self.extractJSONByteIntField(
-            Self.codexJSONFieldReasoningOutputTokens,
-            from: bytes,
-            in: objectRange,
-            atDepth: 1).map { min(max(0, $0), output) }
-        return CostUsageCodexTotals(input: input, cached: cached, output: output, reasoning: reasoning)
+        func integer(_ field: [UInt8]) -> Int? {
+            Self.extractJSONByteIntField(field, from: bytes, in: objectRange, atDepth: 1)
+        }
+        let output = max(0, integer(Self.codexJSONFieldOutputTokens) ?? 0)
+        return CostUsageCodexTotals(
+            input: max(0, integer(Self.codexJSONFieldInputTokens) ?? 0),
+            cached: max(0, max(
+                integer(Self.codexJSONFieldCachedInputTokens) ?? 0,
+                integer(Self.codexJSONFieldCacheReadInputTokens) ?? 0)),
+            output: output,
+            reasoning: integer(Self.codexJSONFieldReasoningOutputTokens).map { min(max(0, $0), output) })
     }
 
-    private static func codexInterAgentCommunication(
-        from bytes: UnsafeBufferPointer<UInt8>,
-        in objectRange: Range<Int>) -> CodexFastLine?
-    {
-        guard let payloadRange = extractJSONByteObjectField(
-            codexJSONFieldPayload,
-            from: bytes,
-            in: objectRange,
-            atDepth: 1),
-            let triggerTurn = extractJSONByteBoolField(
-                codexJSONFieldTriggerTurn,
-                from: bytes,
-                in: payloadRange,
-                atDepth: 1)
-        else { return nil }
-        return .interAgentCommunication(triggerTurn: triggerTurn)
-    }
-
-    // swiftlint:disable:next function_body_length
     private static func parseCodexFastLine(_ bytes: Data) -> CodexFastLine? {
         bytes.withUnsafeBytes { rawBytes in
-            let rawBuffer = rawBytes.bindMemory(to: UInt8.self)
-            guard !rawBuffer.isEmpty else { return nil }
-            let objectRange = 0..<rawBuffer.count
-            guard let type = Self.extractJSONByteStringField(
-                Self.codexJSONFieldType,
-                from: rawBuffer,
-                in: objectRange,
-                atDepth: 1)
-            else { return nil }
-
-            switch type {
-            case "session_meta":
-                let payloadRange = Self.extractJSONByteObjectField(
-                    Self.codexJSONFieldPayload,
-                    from: rawBuffer,
-                    in: objectRange,
-                    atDepth: 1)
-                return .sessionMeta(CodexSessionMetadata(
-                    sessionId: Self.codexSessionId(from: rawBuffer, in: objectRange, payloadRange: payloadRange),
-                    forkedFromId: payloadRange.flatMap { Self.codexForkParentId(from: rawBuffer, in: $0) },
-                    forkTimestamp: payloadRange.flatMap {
-                        Self.extractJSONByteStringField(
-                            Self.codexJSONFieldTimestamp,
-                            from: rawBuffer,
-                            in: $0,
-                            atDepth: 1)
-                    } ?? Self.extractJSONByteStringField(
-                        Self.codexJSONFieldTimestamp,
-                        from: rawBuffer,
-                        in: objectRange,
-                        atDepth: 1),
-                    projectPath: Self.codexProjectPath(from: rawBuffer, payloadRange: payloadRange),
-                    isSubagentThread: payloadRange.map {
-                        Self.codexIsSubagentThread(from: rawBuffer, in: $0)
-                    } ?? false,
-                    subagentHistoryStartOrdinal: payloadRange.flatMap {
-                        Self.extractJSONByteIntField(
-                            Self.codexJSONFieldSubagentHistoryStartOrdinal,
-                            from: rawBuffer,
-                            in: $0,
-                            atDepth: 1)
-                    }))
-
-            case "turn_context":
-                let timestamp = Self.extractJSONByteStringField(
-                    Self.codexJSONFieldTimestamp,
-                    from: rawBuffer,
-                    in: objectRange,
-                    atDepth: 1)
-                guard let payloadRange = Self.extractJSONByteObjectField(
-                    Self.codexJSONFieldPayload,
-                    from: rawBuffer,
-                    in: objectRange,
-                    atDepth: 1)
-                else {
-                    return .turnContext(CodexTurnContextMetadata(
-                        timestamp: timestamp,
-                        model: nil,
-                        cwd: nil,
-                        title: nil))
+            let buffer = rawBytes.bindMemory(to: UInt8.self)
+            let root = 0..<buffer.count
+            func object(_ field: [UInt8], in range: Range<Int>?) -> Range<Int>? {
+                range.flatMap { Self.extractJSONByteObjectField(field, from: buffer, in: $0, atDepth: 1) }
+            }
+            func string(_ field: [UInt8], in range: Range<Int>?, allowingEmpty: Bool = false) -> String? {
+                guard let range else { return nil }
+                if allowingEmpty {
+                    return Self.extractJSONByteStringFieldAllowingEmpty(field, from: buffer, in: range, atDepth: 1)
                 }
-                let infoRange = Self.extractJSONByteObjectField(
-                    Self.codexJSONFieldInfo,
-                    from: rawBuffer,
-                    in: payloadRange,
-                    atDepth: 1)
-                let model = Self.codexTurnContextModel(
-                    payloadModel: Self.extractJSONByteStringFieldAllowingEmpty(
-                        Self.codexJSONFieldModel,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1),
-                    payloadModelName: Self.extractJSONByteStringFieldAllowingEmpty(
-                        Self.codexJSONFieldModelName,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1),
-                    infoModel: infoRange.flatMap {
-                        Self.extractJSONByteStringFieldAllowingEmpty(
-                            Self.codexJSONFieldModel,
-                            from: rawBuffer,
-                            in: $0,
-                            atDepth: 1)
-                    },
-                    infoModelName: infoRange.flatMap {
-                        Self.extractJSONByteStringFieldAllowingEmpty(
-                            Self.codexJSONFieldModelName,
-                            from: rawBuffer,
-                            in: $0,
-                            atDepth: 1)
-                    })
-                let cwd = Self.extractJSONByteStringField(
-                    Self.codexJSONFieldCwd,
-                    from: rawBuffer,
-                    in: payloadRange,
-                    atDepth: 1)
-                    ?? Self.extractJSONByteStringField(
-                        Self.codexJSONFieldCurrentWorkingDirectory,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1)
-                    ?? Self.extractJSONByteStringField(
-                        Self.codexJSONFieldCurrentWorkingDirectoryCamel,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1)
-                let title = Self.extractJSONByteStringField(
-                    Self.codexJSONFieldTitle,
-                    from: rawBuffer,
-                    in: payloadRange,
-                    atDepth: 1)
-                    ?? Self.extractJSONByteStringField(
-                        Self.codexJSONFieldName,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1)
+                return Self.extractJSONByteStringField(field, from: buffer, in: range, atDepth: 1)
+            }
+            guard let type = string(Self.codexJSONFieldType, in: root) else { return nil }
+            let payload = object(Self.codexJSONFieldPayload, in: root)
+            let timestamp = string(Self.codexJSONFieldTimestamp, in: root)
+            let info = object(Self.codexJSONFieldInfo, in: payload)
+            switch type {
+            case "session_meta", "token_usage_record":
+                // Ownership has one decoder for compact and fallback JSON, including escaped field names.
+                guard let decoded = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
+                else { return nil }
+                return Self.codexLine(from: decoded)
+            case "turn_context":
                 return .turnContext(CodexTurnContextMetadata(
                     timestamp: timestamp,
-                    model: model,
-                    cwd: cwd,
-                    title: title))
-
+                    model: Self.codexTurnContextModel(
+                        payloadModel: string(Self.codexJSONFieldModel, in: payload, allowingEmpty: true),
+                        payloadModelName: string(Self.codexJSONFieldModelName, in: payload, allowingEmpty: true),
+                        infoModel: string(Self.codexJSONFieldModel, in: info, allowingEmpty: true),
+                        infoModelName: string(Self.codexJSONFieldModelName, in: info, allowingEmpty: true)),
+                    cwd: string(Self.codexJSONFieldCwd, in: payload)
+                        ?? string(Self.codexJSONFieldCurrentWorkingDirectory, in: payload)
+                        ?? string(Self.codexJSONFieldCurrentWorkingDirectoryCamel, in: payload),
+                    title: string(Self.codexJSONFieldTitle, in: payload)
+                        ?? string(Self.codexJSONFieldName, in: payload),
+                    turnID: payload.flatMap { Self.codexTurnID(from: buffer, in: $0) }))
             case "inter_agent_communication_metadata":
-                // Compact Codex JSONL uses this exact spelling. Whitespace/escaped variants fall
-                // through to Foundation so a fast-path miss cannot change boundary semantics.
-                return Self.codexInterAgentCommunication(from: rawBuffer, in: objectRange)
-
+                guard let payload,
+                      let triggerTurn = Self.extractJSONByteBoolField(
+                          Self.codexJSONFieldTriggerTurn, from: buffer, in: payload, atDepth: 1)
+                else { return nil }
+                return .interAgentCommunication(triggerTurn: triggerTurn)
             case "event_msg":
-                guard let payloadRange = Self.extractJSONByteObjectField(
-                    Self.codexJSONFieldPayload,
-                    from: rawBuffer,
-                    in: objectRange,
-                    atDepth: 1),
-                    let payloadType = Self.extractJSONByteStringField(
-                        Self.codexJSONFieldType,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1)
+                guard let payload, let payloadType = string(Self.codexJSONFieldType, in: payload)
                 else { return nil }
-
-                if payloadType == "task_started" {
-                    return .taskStarted(turnID: Self.codexTurnID(from: rawBuffer, in: payloadRange))
+                let turnID = Self.codexTurnID(from: buffer, in: payload)
+                if payloadType == "thread_settings_applied" {
+                    guard let decoded = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
+                    else { return nil }
+                    return Self.codexLine(from: decoded)
                 }
-
-                guard payloadType == "token_count",
-                      let timestamp = Self.extractJSONByteStringField(
-                          Self.codexJSONFieldTimestamp,
-                          from: rawBuffer,
-                          in: objectRange,
-                          atDepth: 1),
-                      let infoRange = Self.extractJSONByteObjectField(
-                          Self.codexJSONFieldInfo,
-                          from: rawBuffer,
-                          in: payloadRange,
-                          atDepth: 1)
-                else { return nil }
-
-                let model = Self.codexModelEvidence(Self.extractJSONByteStringField(
-                    Self.codexJSONFieldModel,
-                    from: rawBuffer,
-                    in: infoRange,
-                    atDepth: 1))
-                    ?? Self.codexModelEvidence(Self.extractJSONByteStringField(
-                        Self.codexJSONFieldModelName,
-                        from: rawBuffer,
-                        in: infoRange,
-                        atDepth: 1))
-                    ?? Self.codexModelEvidence(Self.extractJSONByteStringField(
-                        Self.codexJSONFieldModel,
-                        from: rawBuffer,
-                        in: payloadRange,
-                        atDepth: 1))
-                    ?? Self.codexModelEvidence(Self.extractJSONByteStringField(
-                        Self.codexJSONFieldModel,
-                        from: rawBuffer,
-                        in: objectRange,
-                        atDepth: 1))
-                let total = Self.codexTotals(
-                    from: rawBuffer,
-                    in: Self.extractJSONByteObjectField(
-                        Self.codexJSONFieldTotalTokenUsage,
-                        from: rawBuffer,
-                        in: infoRange,
-                        atDepth: 1))
-                let last = Self.codexTotals(
-                    from: rawBuffer,
-                    in: Self.extractJSONByteObjectField(
-                        Self.codexJSONFieldLastTokenUsage,
-                        from: rawBuffer,
-                        in: infoRange,
-                        atDepth: 1))
+                if payloadType == "task_started" { return .taskStarted(turnID: turnID) }
+                guard payloadType == "token_count", let timestamp, let info else { return nil }
                 return .tokenCount(CodexTokenCountRecord(
                     timestamp: timestamp,
-                    model: model,
-                    turnID: Self.codexTurnID(from: rawBuffer, in: payloadRange),
-                    last: last,
-                    total: total))
-
+                    model: Self.codexModelEvidence(string(Self.codexJSONFieldModel, in: info))
+                        ?? Self.codexModelEvidence(string(Self.codexJSONFieldModelName, in: info))
+                        ?? Self.codexModelEvidence(string(Self.codexJSONFieldModel, in: payload))
+                        ?? Self.codexModelEvidence(string(Self.codexJSONFieldModel, in: root)),
+                    turnID: turnID,
+                    last: Self.codexTotals(from: buffer, in: object(Self.codexJSONFieldLastTokenUsage, in: info)),
+                    total: Self.codexTotals(from: buffer, in: object(Self.codexJSONFieldTotalTokenUsage, in: info))))
             default:
                 return nil
             }
+        }
+    }
+
+    private static func codexLine(from object: [String: Any]) -> CodexFastLine? {
+        if let metadata = codexSessionMetadata(from: object) { return .sessionMeta(metadata) }
+        let payload = object["payload"] as? [String: Any] ?? [:]
+        guard let timestamp = object["timestamp"] as? String,
+              Self.dayKeyFromTimestamp(timestamp) ?? Self.dayKeyFromParsedISO(timestamp) != nil
+        else { return nil }
+        let info = payload["info"] as? [String: Any]
+        switch object["type"] as? String {
+        case "token_usage_record":
+            return Self.codexRequestUsageRecord(from: object).map(CodexFastLine.tokenUsageRecord)
+        case "inter_agent_communication_metadata":
+            return .interAgentCommunication(triggerTurn: payload["trigger_turn"] as? Bool == true)
+        case "turn_context":
+            return .turnContext(CodexTurnContextMetadata(
+                timestamp: timestamp,
+                model: Self.codexTurnContextModel(
+                    payloadModel: payload["model"] as? String,
+                    payloadModelName: payload["model_name"] as? String,
+                    infoModel: info?["model"] as? String,
+                    infoModelName: info?["model_name"] as? String),
+                cwd: payload["cwd"] as? String
+                    ?? payload["current_working_directory"] as? String
+                    ?? payload["currentWorkingDirectory"] as? String,
+                title: payload["title"] as? String ?? payload["name"] as? String,
+                turnID: Self.codexTurnID(from: payload)))
+        case "event_msg":
+            if payload["type"] as? String == "thread_settings_applied" {
+                let settings = payload["thread_settings"] as? [String: Any]
+                let suppliedTier = settings?["service_tier"]
+                let tier: CodexNativePricingTier = switch Self.codexModelEvidence(suppliedTier as? String) {
+                case "default": .standard
+                case "priority": .priority
+                case "ultrafast": .ultrafast
+                default: settings != nil && suppliedTier == nil ? .standard : .unknown
+                }
+                return .threadSettingsApplied(priority: tier)
+            }
+            if payload["type"] as? String == "task_started" {
+                return .taskStarted(turnID: Self.codexTurnID(from: payload))
+            }
+            guard payload["type"] as? String == "token_count" else { return nil }
+            func totals(_ usage: [String: Any]) -> CostUsageCodexTotals {
+                func integer(_ key: String) -> Int {
+                    max(0, (usage[key] as? NSNumber)?.intValue ?? 0)
+                }
+                let output = integer("output_tokens")
+                return CostUsageCodexTotals(
+                    input: integer("input_tokens"),
+                    cached: max(integer("cached_input_tokens"), integer("cache_read_input_tokens")),
+                    output: output,
+                    reasoning: (usage["reasoning_output_tokens"] as? NSNumber)
+                        .map { min(max(0, $0.intValue), output) })
+            }
+            return .tokenCount(CodexTokenCountRecord(
+                timestamp: timestamp,
+                model: Self.codexModelEvidence(info?["model"] as? String)
+                    ?? Self.codexModelEvidence(info?["model_name"] as? String)
+                    ?? Self.codexModelEvidence(payload["model"] as? String)
+                    ?? Self.codexModelEvidence(object["model"] as? String),
+                turnID: Self.codexTurnID(from: payload),
+                last: (info?["last_token_usage"] as? [String: Any]).map(totals),
+                total: (info?["total_token_usage"] as? [String: Any]).map(totals)))
+        default:
+            return nil
         }
     }
 
@@ -3801,8 +3825,11 @@ enum CostUsageScanner {
 
         let cachedTokens = Self.codexBareUsageInt(
             usage, keys: ["cached_input_tokens", "cache_read_input_tokens", "cached_tokens"]) ?? 0
-        let billedInput = max(0, inputTokens - cachedTokens)
-        guard billedInput > 0 || outputTokens > 0 || cachedTokens > 0 else { return nil }
+        // Same contract as token_count events: Codex packs store input INCLUDING cached reads, and pricing/total
+        // math treats cached as a subset. Subtracting here double-discounted cached input (#3120 regression).
+        let totalInput = max(0, inputTokens)
+        let cached = min(max(0, cachedTokens), totalInput)
+        guard totalInput > 0 || outputTokens > 0 else { return nil }
 
         func modelEvidence(_ container: [String: Any]?) -> String? {
             Self.codexModelEvidence(container?["model"] as? String)
@@ -3811,11 +3838,54 @@ enum CostUsageScanner {
 
         return (
             CostUsageCodexTotals(
-                input: billedInput,
-                cached: cachedTokens,
+                input: totalInput,
+                cached: cached,
                 output: outputTokens,
                 reasoning: nil),
             modelEvidence(obj) ?? (obj["data"] as? [String: Any]).flatMap(modelEvidence))
+    }
+
+    private static func codexRequestUsageRecord(from object: [String: Any]) -> CodexRequestUsageRecord? {
+        guard let payload = object["payload"] as? [String: Any],
+              let threadID = codexModelEvidence(payload["thread_id"] as? String),
+              let responseID = codexModelEvidence(payload["response_id"] as? String),
+              let timestamp = object["timestamp"] as? String,
+              let usage = (payload["usage"] as? [String: Any]).flatMap(codexRequestUsage),
+              let total = (payload["thread_token_usage"] as? [String: Any]).flatMap(codexRequestUsage),
+              codexTotalsAtLeast(total, usage)
+        else { return nil }
+        let sessionID = Self.codexModelEvidence(payload["session_id"] as? String)
+        guard payload["session_id"] == nil || sessionID != nil else { return nil }
+        let turnTotal = (payload["turn_token_usage"] as? [String: Any]).flatMap(Self.codexRequestUsage)
+        return CodexRequestUsageRecord(
+            timestamp: timestamp,
+            threadID: threadID,
+            sessionID: sessionID,
+            responseID: responseID,
+            turnID: Self.codexTurnID(from: payload),
+            model: Self.codexModelEvidence(payload["model"] as? String),
+            usage: usage,
+            threadTotal: total,
+            turnTotal: turnTotal.flatMap { Self.codexTotalsAtLeast($0, usage) ? $0 : nil })
+    }
+
+    private static func codexRequestUsage(_ usage: [String: Any]) -> CostUsageCodexTotals? {
+        func integer(_ key: String, defaultValue: Int? = nil) -> Int? {
+            guard let value = usage[key] else { return defaultValue }
+            guard let number = value as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  number.doubleValue.isFinite, number.doubleValue >= 0,
+                  number.doubleValue < Double(Int.max),
+                  number.doubleValue.rounded(.towardZero) == number.doubleValue
+            else { return nil }
+            return number.intValue
+        }
+        guard let input = integer("input_tokens"), let output = integer("output_tokens"),
+              let cached = integer("cached_input_tokens", defaultValue: 0), cached <= input,
+              let reasoning = integer("reasoning_output_tokens", defaultValue: 0), reasoning <= output,
+              !input.addingReportingOverflow(output).overflow
+        else { return nil }
+        return CostUsageCodexTotals(input: input, cached: cached, output: output, reasoning: reasoning)
     }
 
     private static func codexBareUsageInt(_ dict: [String: Any], keys: [String]) -> Int? {
@@ -3865,19 +3935,20 @@ enum CostUsageScanner {
     private static func codexSessionMetadata(from obj: [String: Any]) -> CodexSessionMetadata? {
         guard obj["type"] as? String == "session_meta" else { return nil }
         let payload = obj["payload"] as? [String: Any]
+        // The shared tree's session_id may differ from the rollout/thread id.
+        let sessionId = [
+            payload?["id"], obj["id"], payload?["session_id"], payload?["sessionId"],
+            obj["session_id"], obj["sessionId"],
+        ].compactMap { $0 as? String }.first { !$0.isEmpty }
         return CodexSessionMetadata(
-            sessionId: payload?["id"] as? String
-                ?? obj["id"] as? String
-                ?? payload?["session_id"] as? String
-                ?? payload?["sessionId"] as? String
-                ?? obj["session_id"] as? String
-                ?? obj["sessionId"] as? String,
+            sessionId: sessionId,
             forkedFromId: Self.codexForkParentId(from: payload),
-            forkTimestamp: payload?["timestamp"] as? String
-                ?? obj["timestamp"] as? String,
+            forkTimestamp: payload?["timestamp"] as? String ?? obj["timestamp"] as? String,
             projectPath: Self.normalizedCodexProjectPath(payload?["cwd"] as? String),
             isSubagentThread: Self.codexIsSubagentThread(from: payload),
-            subagentHistoryStartOrdinal: (payload?["subagent_history_start_ordinal"] as? NSNumber)?.intValue)
+            subagentHistoryStartOrdinal: (payload?["subagent_history_start_ordinal"] as? NSNumber)?.intValue,
+            historyBaseThreadId: Self.codexHistoryBaseThreadId(from: payload),
+            requestSessionID: payload?["session_id"] as? String)
     }
 
     private static func parseCodexSessionMetadata(
@@ -3900,9 +3971,6 @@ enum CostUsageScanner {
 
         func parseSessionMetadata(from lineData: Data) -> CodexSessionMetadata? {
             guard !lineData.isEmpty else { return nil }
-            if case let .sessionMeta(metadata) = Self.parseCodexFastLine(lineData) {
-                return metadata
-            }
             return autoreleasepool {
                 guard let obj = (try? JSONSerialization.jsonObject(with: lineData)) as? [String: Any]
                 else { return nil }
@@ -3983,128 +4051,6 @@ enum CostUsageScanner {
             checkCancellation: checkCancellation)?.isSubagentThread == true
     }
 
-    private static func parseCodexTokenSnapshots(
-        fileURL: URL,
-        checkCancellation: CancellationCheck? = nil) throws -> (
-        sessionId: String?,
-        snapshots: [CodexTimestampedTotals])
-    {
-        var sessionId: String?
-        var accumulator = CodexSnapshotAccumulator()
-        var snapshots: [CodexTimestampedTotals] = []
-        var warnedAboutUnparsedTimestamp = false
-
-        func parsedSnapshotDate(timestamp: String) -> Date? {
-            let date = Self.dateFromTimestamp(timestamp)
-            if date == nil, !warnedAboutUnparsedTimestamp {
-                warnedAboutUnparsedTimestamp = true
-                self.log.warning(
-                    "Codex cost usage could not parse parent token snapshot timestamp; "
-                        + "falling back to lexical comparison",
-                    metadata: ["path": fileURL.path, "timestamp": timestamp])
-            }
-            return date
-        }
-
-        func appendSnapshot(timestamp: String, last: CostUsageCodexTotals?, total: CostUsageCodexTotals?) {
-            guard last != nil || total != nil else { return }
-            let counted = accumulator.apply(last: last, total: total)
-            snapshots.append(CodexTimestampedTotals(
-                timestamp: timestamp,
-                date: parsedSnapshotDate(timestamp: timestamp),
-                totals: counted))
-        }
-
-        do {
-            _ = try CostUsageJsonl.scan(
-                fileURL: fileURL,
-                maxLineBytes: 512 * 1024,
-                prefixBytes: 512 * 1024,
-                checkCancellation: checkCancellation,
-                onLine: { line in
-                    guard !line.bytes.isEmpty, !line.wasTruncated else { return }
-                    if let fastLine = Self.parseCodexFastLine(line.bytes) {
-                        switch fastLine {
-                        case let .sessionMeta(metadata):
-                            if sessionId == nil {
-                                sessionId = metadata.sessionId
-                            }
-                        case let .tokenCount(record):
-                            appendSnapshot(timestamp: record.timestamp, last: record.last, total: record.total)
-                        case .turnContext, .interAgentCommunication, .taskStarted:
-                            break
-                        }
-                        return
-                    }
-
-                    autoreleasepool {
-                        guard let obj = (try? JSONSerialization.jsonObject(with: line.bytes)) as? [String: Any]
-                        else { return }
-
-                        if obj["type"] as? String == "session_meta" {
-                            let payload = obj["payload"] as? [String: Any]
-                            if sessionId == nil {
-                                sessionId = payload?["session_id"] as? String
-                                    ?? payload?["sessionId"] as? String
-                                    ?? payload?["id"] as? String
-                                    ?? obj["session_id"] as? String
-                                    ?? obj["sessionId"] as? String
-                                    ?? obj["id"] as? String
-                            }
-                            return
-                        }
-
-                        guard obj["type"] as? String == "event_msg" else { return }
-                        guard let payload = obj["payload"] as? [String: Any] else { return }
-                        guard payload["type"] as? String == "token_count" else { return }
-                        guard let info = payload["info"] as? [String: Any] else { return }
-                        guard let timestamp = obj["timestamp"] as? String else { return }
-
-                        func toInt(_ value: Any?) -> Int {
-                            if let number = value as? NSNumber {
-                                return number.intValue
-                            }
-                            return 0
-                        }
-
-                        let total = (info["total_token_usage"] as? [String: Any]).map {
-                            let output = toInt($0["output_tokens"])
-                            return CostUsageCodexTotals(
-                                input: toInt($0["input_tokens"]),
-                                cached: max(
-                                    toInt($0["cached_input_tokens"] ?? 0),
-                                    toInt($0["cache_read_input_tokens"] ?? 0)),
-                                output: output,
-                                reasoning: ($0["reasoning_output_tokens"] as? NSNumber)
-                                    .map { min(max(0, $0.intValue), max(0, output)) })
-                        }
-                        let last = (info["last_token_usage"] as? [String: Any]).map {
-                            let output = max(0, toInt($0["output_tokens"]))
-                            return CostUsageCodexTotals(
-                                input: max(0, toInt($0["input_tokens"])),
-                                cached: max(
-                                    0,
-                                    max(
-                                        toInt($0["cached_input_tokens"] ?? 0),
-                                        toInt($0["cache_read_input_tokens"] ?? 0))),
-                                output: output,
-                                reasoning: ($0["reasoning_output_tokens"] as? NSNumber)
-                                    .map { min(max(0, $0.intValue), output) })
-                        }
-                        appendSnapshot(timestamp: timestamp, last: last, total: total)
-                    }
-                })
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            self.log.warning(
-                "Codex cost usage failed while scanning parent token snapshots",
-                metadata: ["path": fileURL.path, "error": error.localizedDescription])
-        }
-
-        return (sessionId, snapshots)
-    }
-
     static func parseCodexFile(
         fileURL: URL,
         range: CostUsageDayRange,
@@ -4158,6 +4104,7 @@ enum CostUsageScanner {
                 startedAtUnixMs: nil,
                 latestActivityUnixMs: nil),
             rows: [],
+            nextUsageRowIndex: initialCodexUsageRowIndex,
             tokenSnapshots: [],
             jsonlResumeState: nil,
             bufferedSubagentLines: nil,
@@ -4170,6 +4117,7 @@ enum CostUsageScanner {
         range: CostUsageDayRange,
         startOffset: Int64 = 0,
         initialModel: String? = nil,
+        initialSessionID: String? = nil,
         initialTotals: CostUsageCodexTotals? = nil,
         initialRawTotalsBaseline: CostUsageCodexTotals? = nil,
         initialRawTotalsWatermark: CostUsageCodexTotals? = nil,
@@ -4181,6 +4129,9 @@ enum CostUsageScanner {
         initialBufferedSubagentLines: [CodexBufferedFastLine]? = nil,
         initialBufferedUnresolvedForkLines: [CodexBufferedFastLine]? = nil,
         initialJSONLResumeState: CostUsageJsonl.ResumeState? = nil,
+        initialForkAccountingState: CodexForkAccountingState? = nil,
+        initialRequestLedgerState: CodexRequestLedgerState? = nil,
+        initialRequestLedgerRows: [CodexUsageRow] = [],
         scanTargetSize: Int64? = nil,
         maxBytesToRead: Int64? = nil,
         shouldStopReading: ((Int64) -> Bool)? = nil,
@@ -4189,12 +4140,13 @@ enum CostUsageScanner {
     {
         var currentModel = initialModel
         var previousTotals = initialTotals
-        var sessionId: String?
-        var forkedFromId: String?
-        var projectPath: String?
+        var sessionId = initialForkAccountingState?.metadata.sessionId ?? initialSessionID
+        var forkedFromId = initialForkAccountingState?.metadata.forkedFromId
+        var historyBaseThreadId = initialForkAccountingState?.metadata.historyBaseThreadId
+        var projectPath = initialForkAccountingState?.metadata.projectPath
         var isSubagentThread = false
-        var didCaptureLeafMetadata = false
-        var forkTimestamp: String?
+        var didCaptureLeafMetadata = sessionId != nil
+        var forkTimestamp = initialForkAccountingState?.metadata.forkTimestamp
         var subagentHistoryStartOrdinal: Int?
         var subagentCounterSemantics: CodexSubagentCounterSemantics?
         var usesLocalSubagentBoundary = false
@@ -4202,15 +4154,15 @@ enum CostUsageScanner {
         var parentConfirmedLocalBoundary = false
         var suppressUnownedCopiedPrefix = false
         var codexSession = CostUsageCodexSessionMetadata(
-            sessionId: nil,
-            forkedFromId: nil,
-            cwd: nil,
+            sessionId: sessionId,
+            forkedFromId: forkedFromId,
+            cwd: projectPath,
             title: nil,
             startedAtUnixMs: nil,
             latestActivityUnixMs: nil)
-        var inheritedTotals: CostUsageCodexTotals?
-        var remainingInheritedTotals: CostUsageCodexTotals?
-        var forkBaselineResolved = false
+        var inheritedTotals = initialForkAccountingState?.inheritedTotals
+        var remainingInheritedTotals = initialForkAccountingState?.remainingInheritedTotals
+        var forkBaselineResolved = initialForkAccountingState != nil
         var hasUnresolvedForkBaseline = false
         var currentTurnID = initialCodexTurnID
         var codexUsageRowIndex = initialCodexUsageRowIndex
@@ -4226,6 +4178,197 @@ enum CostUsageScanner {
         var rows: [CodexUsageRow] = []
         var tokenSnapshots: [CostUsageCodexTokenSnapshot] = []
         var lastAcceptedTokenTimestamp: String?
+        var requestLedger = initialRequestLedgerState ?? CodexRequestLedgerState()
+        var replacedLegacyRowIndices: Set<Int> = []
+        let retainedRows = Dictionary(initialRequestLedgerRows.compactMap { row in
+            row.eventIndex.map { ($0, row) }
+        }, uniquingKeysWith: { first, _ in first })
+
+        func mirrorKey(
+            turnID: String?,
+            usage: CostUsageCodexTotals?,
+            total: CostUsageCodexTotals?,
+            timestamp: String?) -> String
+        {
+            var components: [String] = [
+                turnID ?? "",
+                usage.map { String($0.input) } ?? "",
+                usage.map { String($0.cached) } ?? "",
+                usage.map { String($0.output) } ?? "",
+                usage.map { String($0.reasoning ?? 0) } ?? "",
+            ]
+            components.append(total.map { String($0.input) } ?? "")
+            components.append(total.map { String($0.cached) } ?? "")
+            components.append(total.map { String($0.output) } ?? "")
+            components.append(timestamp ?? "")
+            return components.joined(separator: "\u{1F}")
+        }
+
+        func adjacentMirrorKeys(
+            turnID: String?,
+            usage: CostUsageCodexTotals,
+            total: CostUsageCodexTotals?,
+            timestamp: String) -> Set<String>
+        {
+            var keys: Set<String> = [mirrorKey(turnID: turnID, usage: usage, total: nil, timestamp: timestamp)]
+            // The counter alias deliberately omits time; request size alone never establishes a mirror.
+            if let total { keys.insert(mirrorKey(turnID: turnID, usage: usage, total: total, timestamp: nil)) }
+            return keys
+        }
+
+        func nearMirror(
+            turnID: String?,
+            usage: CostUsageCodexTotals,
+            total: CostUsageCodexTotals?,
+            previous: CostUsageCodexTotals?,
+            timestamp: String) -> CodexNearMirror?
+        {
+            guard let timestampMs = unixMilliseconds(from: timestamp) else { return nil }
+            // Keep counter evidence without a turn, but never match such observations by size and time.
+            let key = turnID.flatMap { turn in
+                turn.isEmpty ? nil : [turn, String(usage.input), String(usage.cached), String(usage.output)]
+                    .joined(separator: "\u{1F}")
+            }
+            let advance: CodexNearMirror.CounterAdvance
+            if let previous, let total {
+                let delta = [
+                    total.input - previous.input,
+                    total.cached - previous.cached,
+                    total.output - previous.output,
+                ]
+                let expected = [usage.input, usage.cached, usage.output]
+                advance = delta == expected ? .exact :
+                    (zip(delta, expected).contains { $0 > $1 } ? .intervening : .bounded)
+            } else {
+                advance = .unknown
+            }
+            return CodexNearMirror(key: key, timestampMs: timestampMs, counterAdvance: advance)
+        }
+
+        func observeLegacyMirror(
+            usage: CostUsageCodexTotals?,
+            turnID: String?,
+            total: CostUsageCodexTotals?,
+            timestamp: String)
+            -> (snapshot: String, adjacent: Set<String>, near: CodexNearMirror?)?
+        {
+            guard let usage else { return nil }
+            let snapshot = mirrorKey(turnID: turnID, usage: usage, total: total, timestamp: timestamp)
+            let adjacent = adjacentMirrorKeys(turnID: turnID, usage: usage, total: total, timestamp: timestamp)
+            let near = nearMirror(
+                turnID: turnID,
+                usage: usage,
+                total: total,
+                previous: requestLedger.lastLegacyTotal,
+                timestamp: timestamp)
+            requestLedger.beginLegacyObservation(
+                keys: adjacent,
+                snapshot: snapshot,
+                near: near)
+            return (snapshot, adjacent, near)
+        }
+
+        func handleRequestLedger(
+            _ record: CodexRequestUsageRecord,
+            deferredMirror: CodexNearMirror?) -> CodexNearMirror?
+        {
+            guard !suppressUnownedCopiedPrefix, record.threadID == sessionId,
+                  record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId),
+                  let day = Self.dayKeyFromTimestamp(record.timestamp, calendar: range.calendar)
+                  ?? Self.dayKeyFromParsedISO(record.timestamp, calendar: range.calendar)
+            else { return nil }
+            let usage = record.usage
+            let responseID = record.responseID
+            let timestamp = record.timestamp
+            let turnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID
+            var keys = [
+                mirrorKey(turnID: turnID, usage: usage, total: record.threadTotal, timestamp: timestamp),
+                mirrorKey(turnID: turnID, usage: usage, total: nil, timestamp: timestamp),
+            ]
+            if let turnTotal = record.turnTotal {
+                keys.append(mirrorKey(turnID: turnID, usage: usage, total: turnTotal, timestamp: timestamp))
+            }
+            let model = record.model
+                ?? turnID.flatMap { requestLedger.turnModels[$0] }
+                ?? (turnID == currentTurnID || turnID == requestLedger.activeTurnID
+                    ? Self.codexModelEvidence(currentModel) : nil)
+                ?? CostUsagePricing.codexUnattributedModel
+            // Identity, rather than cumulative counters, proves that a reset is a new request.
+            // Copied parent records fail the ownership check above even if the parent is unavailable.
+            let isReplay = requestLedger.responseIDs.contains(responseID)
+            let mirror = keys.first(where: { requestLedger.legacyRowIndices[$0] != nil })
+            let adjacentKeys = adjacentMirrorKeys(
+                turnID: turnID, usage: usage, total: record.threadTotal, timestamp: timestamp)
+            // A verbatim copy cannot discard an original observation still awaiting its mirror.
+            let pendingOriginal = requestLedger.pendingLedgerResponseID == responseID
+                && requestLedger.pendingLedgerMirrors == adjacentKeys ? requestLedger.pendingLedgerNearMirror : nil
+            let near = isReplay ? deferredMirror ?? pendingOriginal : nearMirror(
+                turnID: turnID,
+                usage: usage,
+                total: record.threadTotal,
+                previous: requestLedger.lastLedgerTotal,
+                timestamp: timestamp)
+            // Only original observations advance the ledger counter, including their deferred processing.
+            if !isReplay || deferredMirror != nil { requestLedger.lastLedgerTotal = record.threadTotal }
+            // A token_count written before its ledger record pairs only inside the window; the distinct-request
+            // protection for equal sizes depends on that order.
+            // A replay is already counted, so it never claims a different request by size and time alone.
+            let matchesAdjacent = requestLedger.pendingLegacyMirrors?.isDisjoint(with: adjacentKeys) == false
+                || near?.matches(requestLedger.pendingLegacyNearMirror) == true
+            let adjacentIndex = matchesAdjacent ? requestLedger.pendingLegacyRowIndex : nil
+            let mirrorIndex = mirror.flatMap { requestLedger.legacyRowIndices[$0] } ?? adjacentIndex
+            let hasMirror = mirrorIndex != nil
+            requestLedger.clearPendingMirrors()
+            requestLedger.pendingLedgerMirrors = hasMirror ? nil : adjacentKeys
+            requestLedger.pendingLedgerResponseID = hasMirror ? nil : responseID
+            requestLedger.pendingLedgerNearMirror = hasMirror ? nil : near
+            let legacyRow = mirrorIndex.flatMap { index in
+                rows.first(where: { $0.eventIndex == index }) ?? retainedRows[index]
+            }
+            if let legacyRow {
+                keys.append(contentsOf: legacyRow.requestMirrorKeys ?? [])
+            }
+            let base = requestLedger.countedUsage ?? .init(input: 0, cached: 0, output: 0)
+            if !isReplay {
+                guard !base.input.addingReportingOverflow(usage.input).overflow,
+                      !base.cached.addingReportingOverflow(usage.cached).overflow,
+                      !base.output.addingReportingOverflow(usage.output).overflow,
+                      !Self.codexAddTotals(base, usage).input.addingReportingOverflow(
+                          Self.codexAddTotals(base, usage).output).overflow
+                else { return nil }
+            }
+            if !hasUnresolvedForkBaseline { requestLedger.rememberMirrors(keys, responseID: responseID) }
+            requestLedger.responseIDs.insert(responseID)
+
+            if let index = mirrorIndex, let legacy = legacyRow {
+                requestLedger.legacyRowIndices = requestLedger.legacyRowIndices.filter { $0.value != index }
+                replacedLegacyRowIndices.insert(index)
+                if rows.contains(where: { $0.eventIndex == index }) {
+                    add(
+                        dayKey: legacy.day,
+                        model: legacy.model,
+                        input: -legacy.input,
+                        cached: -legacy.cached,
+                        output: -legacy.output)
+                    rows.removeAll { $0.eventIndex == index }
+                }
+            }
+            // Borrowed pending evidence must not become a replay record's own persisted evidence.
+            guard !isReplay else { return deferredMirror }
+            requestLedger.countedUsage = Self.codexAddTotals(base, usage)
+            appendUsage(
+                usage,
+                day: day,
+                model: model,
+                timestamp: timestamp,
+                turnID: turnID,
+                responseID: responseID,
+                mirrorKeys: keys,
+                retainedPricing: legacyRow)
+            observeTimestamp(timestamp)
+            lastAcceptedTokenTimestamp = timestamp
+            return near
+        }
 
         func add(dayKey: String, model: String, input: Int, cached: Int, output: Int) {
             guard CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey)
@@ -4241,10 +4384,55 @@ enum CostUsageScanner {
             days[dayKey] = dayModels
         }
 
-        func sanitizedString(_ value: String?) -> String? {
-            guard let value else { return nil }
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
+        @discardableResult
+        func appendUsage(
+            _ usage: CostUsageCodexTotals,
+            day: String,
+            model: String,
+            timestamp: String?,
+            turnID: String?,
+            responseID: String? = nil,
+            mirrorKeys: [String]? = nil,
+            retainedPricing: CodexUsageRow? = nil) -> Int
+        {
+            let index = codexUsageRowIndex
+            codexUsageRowIndex += 1
+            let normalizedModel = CostUsagePricing.normalizeCodexModel(model)
+            add(dayKey: day, model: normalizedModel, input: usage.input, cached: usage.cached, output: usage.output)
+            guard CostUsageDayRange.isInRange(dayKey: day, since: range.scanSinceKey, until: range.scanUntilKey)
+            else { return index }
+            // A typed mirror changes request identity, not the matching row's saved billing evidence.
+            let pricing = retainedPricing.flatMap { $0.model == normalizedModel ? $0 : nil }
+            let isPriority = requestLedger.priorityTurnIDs?.contains(turnID ?? "") == true
+            let observedMode: String? = if requestLedger.ultrafastTurnIDs?.contains(turnID ?? "") == true {
+                "ultrafast"
+            } else if isPriority {
+                "priority"
+            } else if requestLedger.resumedTurnPriority == false,
+                      turnID == (currentTurnID ?? requestLedger.activeTurnID)
+            {
+                "standard"
+            } else {
+                nil
+            }
+            rows.append(CodexUsageRow(
+                day: day,
+                model: normalizedModel,
+                rawModel: model,
+                turnID: turnID,
+                eventIndex: index,
+                timestampUnixMs: unixMilliseconds(from: timestamp),
+                input: usage.input,
+                cached: usage.cached,
+                output: usage.output,
+                reasoning: usage.reasoning,
+                knownCostNanos: pricing?.knownCostNanos,
+                unpricedTokens: pricing?.unpricedTokens,
+                pricingModel: pricing?.pricingModel,
+                pricingMode: pricing?.pricingMode ?? observedMode,
+                responseID: responseID,
+                requestMirrorKeys: mirrorKeys))
+            return index
         }
 
         func unixMilliseconds(from timestamp: String?) -> Int64? {
@@ -4256,39 +4444,35 @@ enum CostUsageScanner {
 
         /// Counts one-shot codex exec / headless rollout rows whose usage object is not wrapped in the
         /// interactive event_msg/token_count envelope. Tokscale parity: accept OpenAI and completion-style
-        /// aliases, subtract cached input from billed input, and fall back to the last accepted timestamp
+        /// aliases, keep cached input as a subset of input, and fall back to the last accepted timestamp
         /// so timestamp-less responses remain attributable to the active day.
-        func handleBareUsage(totals: CostUsageCodexTotals, modelEvidence: String?, timestamp: String?) {
+        func handleBareUsage(
+            totals: CostUsageCodexTotals,
+            modelEvidence: String?,
+            timestamp: String?) -> Bool
+        {
             let resolvedTimestamp = timestamp ?? lastAcceptedTokenTimestamp
             guard let dayKey = resolvedTimestamp.flatMap({
-                Self.dayKeyFromTimestamp($0) ?? Self.dayKeyFromParsedISO($0)
-            }) else { return }
+                Self.dayKeyFromTimestamp($0, calendar: range.calendar)
+                    ?? Self.dayKeyFromParsedISO($0, calendar: range.calendar)
+            }) else { return false }
 
+            // A counted request between two observations means they are not adjacent mirrors.
+            requestLedger.clearPendingMirrors()
             observeTimestamp(resolvedTimestamp)
             let model = Self.codexModelEvidence(modelEvidence)
                 ?? Self.codexModelEvidence(currentModel)
                 ?? CostUsagePricing.codexUnattributedModel
-            let normModel = CostUsagePricing.normalizeCodexModel(model)
-
-            let eventIndex = codexUsageRowIndex
-            codexUsageRowIndex += 1
-            add(dayKey: dayKey, model: normModel, input: totals.input, cached: totals.cached, output: totals.output)
-            if CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey) {
-                rows.append(CodexUsageRow(
-                    day: dayKey,
-                    model: normModel,
-                    rawModel: model,
-                    turnID: currentTurnID,
-                    eventIndex: eventIndex,
-                    timestampUnixMs: unixMilliseconds(from: resolvedTimestamp),
-                    input: totals.input,
-                    cached: totals.cached,
-                    output: totals.output,
-                    reasoning: totals.reasoning))
-            }
+            appendUsage(
+                totals,
+                day: dayKey,
+                model: model,
+                timestamp: resolvedTimestamp,
+                turnID: currentTurnID)
             if let resolvedTimestamp {
                 lastAcceptedTokenTimestamp = resolvedTimestamp
             }
+            return true
         }
 
         func observeTimestamp(_ timestamp: String?) {
@@ -4304,13 +4488,8 @@ enum CostUsageScanner {
         }
 
         func observeCwd(_ value: String?) {
-            guard let value = sanitizedString(value) else { return }
+            guard let value = Self.codexModelEvidence(value) else { return }
             codexSession.cwd = value
-        }
-
-        func observeTitle(_ value: String?) {
-            guard let value = sanitizedString(value) else { return }
-            codexSession.title = value
         }
 
         func resolveForkBaseline(parentSessionId: String, forkedAt: String) throws {
@@ -4344,6 +4523,40 @@ enum CostUsageScanner {
                 forkedAt: forkTimestamp ?? "")
         }
 
+        /// Codex Desktop paginated rollouts keep the original `forked_from_id` while continuing the
+        /// same cumulative counter in a new file. The ancestor snapshot is then far below the first
+        /// `total - last` gap (the previous page's last total), and totals-only fork accounting bills
+        /// the whole thread to the new page. Raise the inherited baseline to that local proof only
+        /// when `history_base.thread_id` is not the fork parent already subtracted by #1164.
+        func raiseInheritedBaselineIfContinuedCounter(
+            total: CostUsageCodexTotals,
+            last: CostUsageCodexTotals)
+        {
+            guard previousTotals == nil, let currentInherited = inheritedTotals else { return }
+            guard let historyBaseThreadId,
+                  !CodexSubagentRolloutShape.sameConcreteSessionID(historyBaseThreadId, forkedFromId)
+            else { return }
+            guard Self.codexTotalsAtLeast(total, last) else { return }
+            let localInherited = Self.codexTotalDelta(from: last, to: total)
+            guard localInherited.input > 0 || localInherited.cached > 0 || localInherited.output > 0 else {
+                return
+            }
+            guard Self.codexTotalsAtLeast(localInherited, currentInherited),
+                  !Self.codexTotalsEqual(localInherited, currentInherited)
+            else { return }
+            self.log.debug(
+                "Codex cost usage raised inherited fork baseline from first total-last",
+                metadata: [
+                    "sessionId": sessionId ?? "unknown",
+                    "forkedFromId": forkedFromId ?? "unknown",
+                    "historyBaseThreadId": historyBaseThreadId,
+                    "ancestorInput": String(currentInherited.input),
+                    "localInput": String(localInherited.input),
+                ])
+            inheritedTotals = localInherited
+            remainingInheritedTotals = localInherited
+        }
+
         func handleSessionMetadata(_ metadata: CodexSessionMetadata) throws {
             // The first parsed session_meta is the authoritative leaf. Copied prefixes can
             // contain many embedded ancestor metas; they are shape evidence, never new identity.
@@ -4351,6 +4564,14 @@ enum CostUsageScanner {
                 // A same-leaf restart may add metadata that was absent from the initial record.
                 // Enrich missing fork/project fields without allowing an ancestor to replace identity.
                 guard CodexSubagentRolloutShape.sameConcreteSessionID(metadata.sessionId, sessionId) else { return }
+                // A resumed session starts new requests and may restart its counters.
+                requestLedger.clearPendingMirrors()
+                requestLedger.lastLedgerTotal = nil
+                requestLedger.lastLegacyTotal = nil
+                isSubagentThread = isSubagentThread || metadata.isSubagentThread
+                if requestLedger.sessionID == nil {
+                    requestLedger.sessionID = metadata.requestSessionID ?? metadata.sessionId
+                }
                 if forkedFromId == nil, let enrichedParentID = metadata.forkedFromId {
                     forkedFromId = enrichedParentID
                     codexSession.forkedFromId = enrichedParentID
@@ -4363,6 +4584,9 @@ enum CostUsageScanner {
                 if subagentHistoryStartOrdinal == nil {
                     subagentHistoryStartOrdinal = metadata.subagentHistoryStartOrdinal
                 }
+                if historyBaseThreadId == nil {
+                    historyBaseThreadId = metadata.historyBaseThreadId
+                }
                 observeTimestamp(metadata.forkTimestamp)
                 if codexSession.cwd == nil {
                     observeCwd(metadata.projectPath)
@@ -4371,7 +4595,9 @@ enum CostUsageScanner {
             }
             didCaptureLeafMetadata = true
             sessionId = metadata.sessionId
+            requestLedger.sessionID = metadata.requestSessionID ?? metadata.sessionId
             forkedFromId = metadata.forkedFromId
+            historyBaseThreadId = metadata.historyBaseThreadId
             forkTimestamp = metadata.forkTimestamp
             projectPath = metadata.projectPath
             subagentHistoryStartOrdinal = metadata.subagentHistoryStartOrdinal
@@ -4396,10 +4622,30 @@ enum CostUsageScanner {
                 ?? CostUsagePricing.codexUnattributedModel
             let total = record.total
             let last = record.last
-            // A cumulative fork counter is not attributable until either the parent snapshot or
-            // a trustworthy child-owned suffix establishes the inherited baseline. Publishing
-            // best-effort `last` rows here can replay billions of copied-prefix tokens.
-            guard !hasUnresolvedForkBaseline else { return }
+            let mirrorTurnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID
+            // Keep the observed identity even when usage must wait for a verified parent baseline.
+            let observationKey = mirrorKey(
+                turnID: mirrorTurnID, usage: last, total: total, timestamp: record.timestamp)
+            if (total != nil && requestLedger.legacyRowIndices[observationKey] != nil)
+                || (last == nil && requestLedger.mirroredResponses?[observationKey] != nil) { return }
+            // Parent resolution can reveal a preceding mirror. Do not bind a later observation first.
+            guard !hasUnresolvedForkBaseline else {
+                requestLedger.clearPendingMirrors()
+                return
+            }
+            let originalResponseID = requestLedger.pendingLedgerNearMirror != nil
+                ? requestLedger.pendingLedgerResponseID : nil
+            var mirror = observeLegacyMirror(
+                usage: last, turnID: mirrorTurnID, total: total, timestamp: record.timestamp)
+            defer { requestLedger.clearPendingMirrors(when: mirror == nil) }
+            // An owned response proves a new counter origin even if its raw total was seen before.
+            let owner = mirror.flatMap { requestLedger.mirroredResponses?[$0.snapshot] }
+            requestLedger.rememberLegacyCounter(
+                total,
+                when: originalResponseID != nil && owner == originalResponseID)
+            if let total, let last {
+                raiseInheritedBaselineIfContinuedCounter(total: total, last: last)
+            }
 
             var deltaInput = 0
             var deltaCached = 0
@@ -4465,6 +4711,7 @@ enum CostUsageScanner {
             }
             let watermarkBaseline = tracker.watermark ?? rawTotalsBaseline
             defer {
+                requestLedger.rememberLegacyCounter(total, when: owner == nil)
                 if let adjustedTotal {
                     tracker.commitObserved(adjustedTotal)
                 }
@@ -4570,56 +4817,103 @@ enum CostUsageScanner {
                 return
             }
 
+            let deltaUsage = CostUsageCodexTotals(
+                input: deltaInput, cached: deltaCached, output: deltaOutput, reasoning: deltaReasoning)
+            mirror = mirror ?? observeLegacyMirror(
+                usage: deltaUsage, turnID: mirrorTurnID, total: total, timestamp: record.timestamp)
+
+            // Observe legacy counters even when the ledger owns the row. Later legacy-only events
+            // still need their original baseline and replay/containment protection.
+            if let key = mirror?.snapshot, let responseID = requestLedger.mirroredResponses?[key] {
+                requestLedger.rememberMirrors([observationKey], responseID: responseID)
+                return
+            }
             if deltaInput == 0, deltaCached == 0, deltaOutput == 0 {
                 return
             }
-            let eventIndex = codexUsageRowIndex
-            codexUsageRowIndex += 1
-            let normModel = CostUsagePricing.normalizeCodexModel(model)
-            add(
-                dayKey: dayKey,
-                model: normModel,
-                input: deltaInput,
-                cached: deltaCached,
-                output: deltaOutput)
-            if CostUsageDayRange.isInRange(
-                dayKey: dayKey,
-                since: range.scanSinceKey,
-                until: range.scanUntilKey)
-            {
-                rows.append(CodexUsageRow(
-                    day: dayKey,
-                    model: normModel,
-                    rawModel: model,
-                    turnID: record.turnID ?? currentTurnID,
-                    eventIndex: eventIndex,
-                    timestampUnixMs: unixMilliseconds(from: record.timestamp),
-                    input: deltaInput,
-                    cached: deltaCached,
-                    output: deltaOutput,
-                    reasoning: deltaReasoning))
+            let mirrorKeys = mirror.map { [$0.snapshot] + (last == nil ? [observationKey] : []) }
+            let eventIndex = appendUsage(
+                deltaUsage,
+                day: dayKey,
+                model: model,
+                timestamp: record.timestamp,
+                turnID: record.turnID ?? currentTurnID,
+                mirrorKeys: mirrorKeys)
+            for key in mirrorKeys ?? [] {
+                requestLedger.legacyRowIndices[key] = eventIndex
+            }
+            requestLedger.pendingLegacyMirrors = mirror?.adjacent
+            requestLedger.pendingLegacyRowIndex = eventIndex
+            requestLedger.pendingLegacyNearMirror = mirror?.near
+        }
+
+        func observeThreadPriority(for turnID: String?) {
+            if requestLedger.threadUltrafast == true {
+                if requestLedger.ultrafastTurnIDs == nil { requestLedger.ultrafastTurnIDs = [] }
+                requestLedger.ultrafastTurnIDs?.insert(turnID ?? "")
+            } else {
+                requestLedger.ultrafastTurnIDs?.remove(turnID ?? "")
+            }
+            if requestLedger.threadPriority == true {
+                if requestLedger.priorityTurnIDs == nil { requestLedger.priorityTurnIDs = [] }
+                requestLedger.priorityTurnIDs?.insert(turnID ?? "")
+            } else {
+                requestLedger.priorityTurnIDs?.remove(turnID ?? "")
             }
         }
 
-        func processFastLine(_ fastLine: CodexFastLine) throws {
+        @discardableResult
+        func processFastLine(
+            _ fastLine: CodexFastLine,
+            deferredMirror: CodexNearMirror? = nil) throws -> CodexNearMirror?
+        {
             switch fastLine {
             case let .sessionMeta(metadata):
                 try handleSessionMetadata(metadata)
             case let .turnContext(metadata):
+                requestLedger.clearPendingMirrors()
                 observeTimestamp(metadata.timestamp)
                 observeCwd(metadata.cwd)
-                observeTitle(metadata.title)
+                if let title = Self.codexModelEvidence(metadata.title) { codexSession.title = title }
+                if let turnID = metadata.turnID {
+                    requestLedger.activeTurnID = turnID
+                    // Resuming a turn can refresh its context without another task_started event.
+                    if let priority = requestLedger.threadPriority, currentTurnID == nil || currentTurnID == turnID {
+                        // An unchanged default cannot disprove saved request-level Priority evidence.
+                        if priority != (requestLedger.priorityTurnIDs?.contains(turnID) == true)
+                            || (requestLedger.threadUltrafast == true)
+                            != (requestLedger.ultrafastTurnIDs?.contains(turnID) == true)
+                        {
+                            requestLedger.resumedTurnPriority = priority
+                        }
+                        observeThreadPriority(for: turnID)
+                    }
+                }
                 if let model = metadata.model {
                     // An explicitly blank context clears stale model evidence; an omitted field preserves it.
-                    currentModel = sanitizedString(model)
+                    currentModel = Self.codexModelEvidence(model)
+                }
+                if let turnID = metadata.turnID, let model = Self.codexModelEvidence(currentModel) {
+                    requestLedger.turnModels[turnID] = model
                 }
             case .interAgentCommunication:
                 break
+            case let .threadSettingsApplied(tier):
+                requestLedger.threadPriority = tier == .priority
+                requestLedger.threadUltrafast = tier == .ultrafast ? true : nil
+            case .mirrorBoundary:
+                requestLedger.clearPendingMirrors()
             case let .taskStarted(turnID):
+                requestLedger.clearPendingMirrors()
                 currentTurnID = turnID
+                requestLedger.resumedTurnPriority = nil
+                observeThreadPriority(for: turnID)
             case let .tokenCount(record):
                 try handleTokenCount(record)
+            case let .tokenUsageRecord(record):
+                return handleRequestLedger(record, deferredMirror: deferredMirror)
             }
+            return nil
         }
 
         let maxLineBytes = 256 * 1024
@@ -4646,13 +4940,15 @@ enum CostUsageScanner {
             }
         }
         if let initialBufferedUnresolvedForkLines, startOffset > 0 {
+            let ledgerBeforeResolution = requestLedger
             for buffered in initialBufferedUnresolvedForkLines {
                 guard case let .sessionMeta(metadata) = buffered.line else { continue }
                 try handleSessionMetadata(metadata)
             }
+            requestLedger = ledgerBeforeResolution
             if !hasUnresolvedForkBaseline {
                 for buffered in initialBufferedUnresolvedForkLines {
-                    try processFastLine(buffered.line)
+                    try processFastLine(buffered.line, deferredMirror: buffered.ledgerMirror)
                 }
                 bufferedUnresolvedForkLines = nil
             }
@@ -4664,7 +4960,7 @@ enum CostUsageScanner {
             ordinal: Int?,
             endOffset: Int64) throws
         {
-            let bufferedLine = Self.CodexBufferedFastLine(
+            var bufferedLine = Self.CodexBufferedFastLine(
                 lineIndex: lineIndex,
                 ordinal: ordinal,
                 endOffset: endOffset,
@@ -4679,7 +4975,7 @@ enum CostUsageScanner {
             if pendingSubagentLines != nil {
                 pendingSubagentLines?.append(bufferedLine)
             } else {
-                try processFastLine(fastLine)
+                bufferedLine.ledgerMirror = try processFastLine(fastLine)
                 if hasUnresolvedForkBaseline {
                     if bufferedUnresolvedForkLines == nil {
                         bufferedUnresolvedForkLines = []
@@ -4757,33 +5053,41 @@ enum CostUsageScanner {
                         return
                     }
 
-                    if line.bytes.containsAscii(#""usage""#) {
+                    if !line.bytes.containsAscii(#""token_usage_record""#), line.bytes.containsAscii(#""usage""#) {
                         autoreleasepool {
                             guard let obj = (try? JSONSerialization.jsonObject(with: line.bytes)) as? [String: Any],
                                   obj["type"] == nil,
                                   let bare = Self.codexBareUsage(from: obj)
                             else { return }
-                            handleBareUsage(
+                            if handleBareUsage(
                                 totals: bare.totals,
                                 modelEvidence: bare.model,
                                 timestamp: obj["timestamp"] as? String)
+                            {
+                                let boundary = CodexBufferedFastLine(
+                                    lineIndex: lineIndex,
+                                    ordinal: nil,
+                                    endOffset: line.endOffset,
+                                    line: .mirrorBoundary)
+                                pendingSubagentLines?.append(boundary)
+                                bufferedUnresolvedForkLines?.append(boundary)
+                            }
                         }
                         return
                     }
 
                     guard
-                        line.bytes.containsAscii(#""type":"event_msg""#)
-                        || line.bytes.containsAscii(#""type":"turn_context""#)
+                        line.bytes.containsAscii(#""event_msg""#)
                         || line.bytes.containsAscii(#""turn_context""#)
-                        || line.bytes.containsAscii(#""type":"session_meta""#)
                         || line.bytes.containsAscii(#""session_meta""#)
-                        || line.bytes.containsAscii(#""type":"inter_agent_communication_metadata""#)
                         || line.bytes.containsAscii(#""inter_agent_communication_metadata""#)
+                        || line.bytes.containsAscii(#""token_usage_record""#)
                     else { return }
 
                     if line.bytes.containsAscii(#""type":"event_msg""#),
                        !line.bytes.containsAscii(#""token_count""#),
-                       !line.bytes.containsAscii(#""task_started""#)
+                       !line.bytes.containsAscii(#""task_started""#),
+                       !line.bytes.containsAscii(#""thread_settings_applied""#)
                     {
                         return
                     }
@@ -4811,128 +5115,14 @@ enum CostUsageScanner {
                     }
 
                     autoreleasepool {
-                        guard
-                            let obj = (try? JSONSerialization.jsonObject(with: line.bytes)) as? [String: Any],
-                            let type = obj["type"] as? String
+                        guard let object = (try? JSONSerialization.jsonObject(with: line.bytes)) as? [String: Any],
+                              let parsedLine = Self.codexLine(from: object)
                         else { return }
-                        let ordinal = (obj["ordinal"] as? NSNumber)?.intValue
-
-                        if type == "session_meta" {
-                            guard let metadata = Self.codexSessionMetadata(from: obj) else { return }
-                            do {
-                                try routeFastLine(
-                                    .sessionMeta(metadata),
-                                    lineIndex: lineIndex,
-                                    ordinal: ordinal,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
-                            return
-                        }
-
-                        guard let tsText = obj["timestamp"] as? String else { return }
-                        guard Self.dayKeyFromTimestamp(tsText) ?? Self.dayKeyFromParsedISO(tsText) != nil
-                        else { return }
-
-                        if type == "inter_agent_communication_metadata" {
-                            let payload = obj["payload"] as? [String: Any]
-                            do {
-                                try routeFastLine(
-                                    .interAgentCommunication(triggerTurn: payload?["trigger_turn"] as? Bool == true),
-                                    lineIndex: lineIndex,
-                                    ordinal: ordinal,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
-                            return
-                        }
-
-                        if type == "turn_context" {
-                            var metadata = CodexTurnContextMetadata(
-                                timestamp: tsText,
-                                model: nil,
-                                cwd: nil,
-                                title: nil)
-                            if let payload = obj["payload"] as? [String: Any] {
-                                let info = payload["info"] as? [String: Any]
-                                metadata = CodexTurnContextMetadata(
-                                    timestamp: tsText,
-                                    model: Self.codexTurnContextModel(
-                                        payloadModel: payload["model"] as? String,
-                                        payloadModelName: payload["model_name"] as? String,
-                                        infoModel: info?["model"] as? String,
-                                        infoModelName: info?["model_name"] as? String),
-                                    cwd: payload["cwd"] as? String
-                                        ?? payload["current_working_directory"] as? String
-                                        ?? payload["currentWorkingDirectory"] as? String,
-                                    title: payload["title"] as? String ?? payload["name"] as? String)
-                            }
-                            do {
-                                try routeFastLine(
-                                    .turnContext(metadata),
-                                    lineIndex: lineIndex,
-                                    ordinal: ordinal,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
-                            return
-                        }
-
-                        guard type == "event_msg" else { return }
-                        guard let payload = obj["payload"] as? [String: Any] else { return }
-                        if (payload["type"] as? String) == "task_started" {
-                            do {
-                                try routeFastLine(
-                                    .taskStarted(turnID: Self.codexTurnID(from: payload)),
-                                    lineIndex: lineIndex,
-                                    ordinal: ordinal,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
-                            return
-                        }
-                        guard (payload["type"] as? String) == "token_count" else { return }
-
-                        let info = payload["info"] as? [String: Any]
-                        let modelFromInfo = Self.codexModelEvidence(info?["model"] as? String)
-                            ?? Self.codexModelEvidence(info?["model_name"] as? String)
-                            ?? Self.codexModelEvidence(payload["model"] as? String)
-                            ?? Self.codexModelEvidence(obj["model"] as? String)
-
-                        func toInt(_ v: Any?) -> Int {
-                            if let n = v as? NSNumber {
-                                return n.intValue
-                            }
-                            return 0
-                        }
-
-                        func tokenTotals(_ usage: [String: Any]) -> CostUsageCodexTotals {
-                            let output = max(0, toInt(usage["output_tokens"]))
-                            return CostUsageCodexTotals(
-                                input: max(0, toInt(usage["input_tokens"])),
-                                cached: max(
-                                    max(0, toInt(usage["cached_input_tokens"])),
-                                    max(0, toInt(usage["cache_read_input_tokens"]))),
-                                output: output,
-                                reasoning: (usage["reasoning_output_tokens"] as? NSNumber)
-                                    .map { min(max(0, $0.intValue), output) })
-                        }
-
-                        let record = CodexTokenCountRecord(
-                            timestamp: tsText,
-                            model: modelFromInfo,
-                            turnID: Self.codexTurnID(from: payload),
-                            last: (info?["last_token_usage"] as? [String: Any]).map(tokenTotals),
-                            total: (info?["total_token_usage"] as? [String: Any]).map(tokenTotals))
                         do {
                             try routeFastLine(
-                                .tokenCount(record),
+                                parsedLine,
                                 lineIndex: lineIndex,
-                                ordinal: ordinal,
+                                ordinal: (object["ordinal"] as? NSNumber)?.intValue,
                                 endOffset: line.endOffset)
                         } catch {
                             deferredError = error
@@ -4958,7 +5148,7 @@ enum CostUsageScanner {
             // Unlike an ordinary rollout, a subagent prefix is not independently publishable:
             // later lineage metadata can reclassify already-buffered totals as copied history.
             let hasUnconsumedPhysicalTail = effectiveTargetSize < currentFileSize
-            if let pendingSubagentLines,
+            if var subagentLines = pendingSubagentLines,
                parsedBytes >= effectiveTargetSize,
                jsonlResumeState == nil,
                !hasUnconsumedPhysicalTail
@@ -4966,7 +5156,7 @@ enum CostUsageScanner {
                 // Same-leaf metadata can fill lineage fields after the opening record. Collect it
                 // before replay so copied-prefix totals never run once on the wrong baseline, and
                 // so an owned-suffix filter cannot discard the only fork identifier.
-                for buffered in pendingSubagentLines {
+                for buffered in subagentLines {
                     guard case let .sessionMeta(metadata) = buffered.line,
                           CodexSubagentRolloutShape.sameConcreteSessionID(metadata.sessionId, sessionId)
                     else { continue }
@@ -4986,7 +5176,7 @@ enum CostUsageScanner {
                         observeCwd(metadata.projectPath)
                     }
                 }
-                let observations = pendingSubagentLines.compactMap { buffered -> CodexSubagentRolloutShape
+                let observations = subagentLines.compactMap { buffered -> CodexSubagentRolloutShape
                     .Observation? in
                     let kind: CodexSubagentRolloutShape.Observation.Kind
                     switch buffered.line {
@@ -4996,9 +5186,10 @@ enum CostUsageScanner {
                         kind = .turnContext
                     case let .interAgentCommunication(triggerTurn):
                         kind = .interAgentCommunication(triggerTurn: triggerTurn)
-                    case let .tokenCount(record):
+                    case .tokenCount, .tokenUsageRecord:
+                        guard let record = buffered.line.boundaryTokenCount else { return nil }
                         kind = .tokenCount(total: record.total, last: record.last)
-                    case .taskStarted:
+                    case .taskStarted, .threadSettingsApplied, .mirrorBoundary:
                         return nil
                     }
                     return Self.CodexSubagentRolloutShape.Observation(
@@ -5013,31 +5204,39 @@ enum CostUsageScanner {
                 if forkedFromId == nil {
                     forkedFromId = shape.inferredParentSessionID
                 }
+                let explicitStartOrdinal = subagentHistoryStartOrdinal.flatMap { $0 >= 0 ? $0 : nil }
                 let explicitOwnedSuffix: CodexSubagentRolloutShape.CodexSubagentOwnedSuffix? = {
-                    guard let startOrdinal = subagentHistoryStartOrdinal,
-                          let firstOwnedLine = pendingSubagentLines.first(where: {
+                    guard let startOrdinal = explicitStartOrdinal,
+                          let firstOwnedLine = subagentLines.first(where: {
                               ($0.ordinal ?? Int.min) >= startOrdinal
                           })
                     else { return nil }
 
-                    let inheritedTotal = pendingSubagentLines
+                    var inheritedTotal = subagentLines
                         .prefix(while: { ($0.ordinal ?? Int.min) < startOrdinal })
                         .compactMap { buffered -> CostUsageCodexTotals? in
-                            guard case let .tokenCount(record) = buffered.line else { return nil }
-                            return record.total
+                            buffered.line.boundaryTokenCount?.total
                         }
                         .last
-                    let firstOwnedToken = pendingSubagentLines.first { buffered in
+                    let firstOwnedToken = subagentLines.first { buffered in
                         guard (buffered.ordinal ?? Int.min) >= startOrdinal,
-                              case .tokenCount = buffered.line
+                              let record = buffered.line.boundaryTokenCount
                         else { return false }
-                        return true
+                        // An owned response identity proves new usage even after a counter reset.
+                        if case .tokenUsageRecord = buffered.line { return true }
+                        if let total = record.total, let baseline = inheritedTotal,
+                           Self.codexTotalsEqual(total, baseline)
+                           || (CodexSubagentRolloutShape.totalsContainUsage(baseline)
+                               && Self.codexTotalsEqual(total, record.last) && Self.codexTotalsAtLeast(total, baseline))
+                        {
+                            inheritedTotal = total
+                            return false
+                        }
+                        return record.total != nil || record.last != nil
                     }
                     let inferredTotal = firstOwnedToken.flatMap { buffered -> CostUsageCodexTotals? in
-                        guard case let .tokenCount(record) = buffered.line else { return nil }
-                        if let total = record.total, let last = record.last,
-                           Self.codexTotalsAtLeast(total, last)
-                        {
+                        guard let record = buffered.line.boundaryTokenCount else { return nil }
+                        if let total = record.total, let last = record.last {
                             return Self.codexTotalDelta(from: last, to: total)
                         }
                         if record.total == nil, record.last != nil {
@@ -5045,15 +5244,19 @@ enum CostUsageScanner {
                         }
                         return nil
                     }
-                    guard let rawTotalsBaseline = inheritedTotal ?? inferredTotal else { return nil }
+                    guard let rawTotalsBaseline = inferredTotal ?? inheritedTotal else { return nil }
+                    // No owned token means every buffered token snapshot is inherited.
                     return .init(
                         startLineIndex: firstOwnedLine.lineIndex,
-                        rawTotalsBaseline: rawTotalsBaseline)
+                        rawTotalsBaseline: rawTotalsBaseline,
+                        firstTokenLineIndex: firstOwnedToken?.lineIndex ?? Int.max)
                 }()
 
-                var ownedSuffix = explicitOwnedSuffix ?? shape.ownedSuffix
+                // An explicit ordinal excludes earlier inferred markers even before owned records arrive.
+                let hasExplicitBoundary = explicitStartOrdinal != nil
+                var ownedSuffix = hasExplicitBoundary ? explicitOwnedSuffix : shape.ownedSuffix
                 var locallyConfirmedBoundary = explicitOwnedSuffix != nil
-                if explicitOwnedSuffix != nil {
+                if hasExplicitBoundary {
                     subagentCounterSemantics = .copiedPrefix
                 } else if let candidate = shape.ownedSuffixCandidate {
                     if candidate.isLocallyConfirmed {
@@ -5076,11 +5279,11 @@ enum CostUsageScanner {
                         }
                     }
                 }
+                usesLocalSubagentBoundary = hasExplicitBoundary || ownedSuffix != nil
                 suppressUnownedCopiedPrefix = subagentCounterSemantics == .copiedPrefix
                     && ownedSuffix == nil
-                    && forkedFromId == nil
+                    && (hasExplicitBoundary || forkedFromId == nil)
                 if let ownedSuffix {
-                    usesLocalSubagentBoundary = true
                     previousTotals = nil
                     // Keep totals-derived accounting after the boundary. Real flat-total rows
                     // repeat the previous token payload with a fresh outer timestamp; their
@@ -5112,11 +5315,17 @@ enum CostUsageScanner {
                         })),
                     ])
                 try configureForkAccountingIfReady()
-                for buffered in pendingSubagentLines
-                    where ownedSuffix.map({ buffered.lineIndex >= $0.startLineIndex }) ?? true
+                for index in subagentLines.indices
+                    where ownedSuffix.map({ subagentLines[index].lineIndex >= $0.startLineIndex }) ?? true
                 {
-                    try processFastLine(buffered.line)
+                    let buffered = subagentLines[index]
+                    if case .tokenCount = buffered.line,
+                       let firstTokenLineIndex = ownedSuffix?.firstTokenLineIndex,
+                       buffered.lineIndex < firstTokenLineIndex { continue }
+                    subagentLines[index].ledgerMirror = try processFastLine(
+                        buffered.line, deferredMirror: buffered.ledgerMirror)
                 }
+                pendingSubagentLines = subagentLines
             }
         } catch is CancellationError {
             throw CancellationError()
@@ -5128,6 +5337,24 @@ enum CostUsageScanner {
             jsonlResumeState = initialJSONLResumeState
         }
 
+        let forkAccountingState: CodexForkAccountingState? = if let sessionId, let forkedFromId,
+                                                                !isSubagentThread, forkBaselineResolved,
+                                                                !hasUnresolvedForkBaseline
+        {
+            CodexForkAccountingState(
+                metadata: CodexSessionMetadata(
+                    sessionId: sessionId,
+                    forkedFromId: forkedFromId,
+                    forkTimestamp: forkTimestamp,
+                    projectPath: projectPath,
+                    isSubagentThread: false,
+                    subagentHistoryStartOrdinal: nil,
+                    historyBaseThreadId: historyBaseThreadId),
+                inheritedTotals: inheritedTotals,
+                remainingInheritedTotals: remainingInheritedTotals)
+        } else {
+            nil
+        }
         return CodexParseResult(
             days: days,
             parsedBytes: parsedBytes,
@@ -5151,6 +5378,7 @@ enum CostUsageScanner {
             projectPath: projectPath,
             codexSession: codexSession,
             rows: rows,
+            nextUsageRowIndex: codexUsageRowIndex,
             tokenSnapshots: tokenSnapshots,
             jsonlResumeState: jsonlResumeState,
             bufferedSubagentLines: parsedBytes < effectiveTargetSize
@@ -5161,15 +5389,25 @@ enum CostUsageScanner {
                 : nil,
             bufferedUnresolvedForkLines: hasUnresolvedForkBaseline
                 ? bufferedUnresolvedForkLines
-                : nil)
+                : nil,
+            forkAccountingState: forkAccountingState,
+            requestLedgerState: requestLedger.responseIDs.isEmpty && requestLedger.legacyRowIndices.isEmpty
+                && requestLedger.turnModels.isEmpty && requestLedger.activeTurnID == nil
+                && requestLedger.sessionID == sessionId && requestLedger.threadPriority == nil
+                && requestLedger.priorityTurnIDs?.isEmpty != false
+                && requestLedger.threadUltrafast != true
+                && requestLedger.ultrafastTurnIDs?.isEmpty != false
+                && requestLedger.lastLedgerTotal == nil && requestLedger.lastLegacyTotal == nil
+                ? nil : requestLedger,
+            replacedLegacyRowIndices: replacedLegacyRowIndices)
     }
 
     private static func codexTurnID(from payload: [String: Any]) -> String? {
-        if let turnID = payload["turn_id"] as? String ?? payload["turnId"] as? String ?? payload["id"] as? String {
-            return turnID
-        }
-        if let info = payload["info"] as? [String: Any] {
-            return info["turn_id"] as? String ?? info["turnId"] as? String ?? info["id"] as? String
+        let containers: [[String: Any]?] = [payload, payload["info"] as? [String: Any]]
+        for container in containers.compactMap(\.self) {
+            for key in ["turn_id", "turnId", "id"] {
+                if let value = container[key] as? String, !value.isEmpty { return value }
+            }
         }
         return nil
     }
@@ -5186,6 +5424,7 @@ enum CostUsageScanner {
         state: inout CodexScanState) throws -> CodexFileScanOutcome
     {
         try context.checkCancellation?()
+        if cache.files[fileURL.path]?.codexArchived == true { return .processed }
         let metadata = Self.codexFileMetadata(fileURL: fileURL)
         defer {
             context.resources.cachePathAliasIndex.update(
@@ -5323,7 +5562,7 @@ enum CostUsageScanner {
         let rootsChanged = cache.roots != rootsFingerprint
         let windowExpanded = Self.requestedWindowExpandsCache(range: range, cache: cache)
         let pricingMetadataMigrationPathKeys = Set(cache.files.compactMap { path, usage in
-            Self.needsCodexPricingMetadata(usage, range: range)
+            usage.codexArchived != true && Self.needsCodexPricingMetadata(usage, range: range)
                 ? Self.codexPathKey(URL(fileURLWithPath: path))
                 : nil
         })
@@ -5339,7 +5578,7 @@ enum CostUsageScanner {
             old: cache.codexPriorityMetadataKey,
             new: codexPriorityMetadataKey)
         let turnIDCacheMigrationPathKeys = hasPriorityMetadata ? Set(cache.files.compactMap { path, usage in
-            usage.codexTurnIDs == nil && usage.touchesCodexScanWindow(
+            usage.codexArchived != true && usage.codexTurnIDs == nil && usage.touchesCodexScanWindow(
                 sinceKey: range.scanSinceKey,
                 untilKey: range.scanUntilKey,
                 calendar: range.calendar)
@@ -5585,7 +5824,14 @@ enum CostUsageScanner {
         if plan.shouldRefresh {
             try checkCancellation?()
             if options.forceRescan {
+                let archived = cache.files.filter { path, usage in
+                    Self.retainsArchivedCodexFile(path: path, usage: usage, roots: plan.roots)
+                }
                 cache = CostUsageCache()
+                cache.files = archived
+                for usage in archived.values {
+                    Self.applyFileDays(cache: &cache, fileDays: usage.days, sign: 1)
+                }
             }
 
             let cachedSinceKey = cache.scanSinceKey
@@ -5802,12 +6048,11 @@ enum CostUsageScanner {
             let fileIndex = CodexSessionFileIndex(
                 files: files,
                 roots: plan.roots,
-                cachedSessionFiles: shouldPageDiscovery
-                    ? [:]
-                    : Self.cachedCodexSessionIndex(
-                        cache: cache,
-                        roots: plan.roots,
-                        knownExistingPaths: filePathsInScan),
+                cachedSessionFiles: Self.cachedCodexSessionIndex(
+                    cache: cache,
+                    roots: plan.roots,
+                    knownExistingPaths: filePathsInScan,
+                    archivedOnly: shouldPageDiscovery),
                 cachedDiscovery: plan.rootsChanged ? nil : cache.codexSessionDiscovery,
                 scanBudget: scanBudget,
                 headParseObserver: self.codexSessionHeadParseObserverStore?.observer,
@@ -5859,7 +6104,7 @@ enum CostUsageScanner {
                 processedPaths: scanResult.processedPaths,
                 cache: cache)
             let completedScheduledTailFiles = filesScheduledForRefresh.filter { fileURL in
-                let resolvedPath = Self.codexResolvedPath(fileURL)
+                let resolvedPath = Self.codexSessionPath(fileURL)
                 guard completedScheduledPaths.contains(resolvedPath),
                       let usage = cache.files[fileURL.path]
                 else { return false }
@@ -5907,7 +6152,9 @@ enum CostUsageScanner {
                 for key in cache.files.keys
                     where !filePathsInScan.contains(Self.codexPathKey(URL(fileURLWithPath: key)))
                 {
-                    guard let old = cache.files[key] else { continue }
+                    guard let old = cache.files[key],
+                          !Self.retainsArchivedCodexFile(path: key, usage: old, roots: plan.roots)
+                    else { continue }
                     let shouldDrop = shouldDropAllUnscannedFiles ||
                         old.touchesCodexScanWindow(
                             sinceKey: range.scanSinceKey,
@@ -5920,7 +6167,7 @@ enum CostUsageScanner {
 
                 for key in cache.files.keys {
                     guard !shouldDropAllUnscannedFiles else { break }
-                    guard let old = cache.files[key] else { continue }
+                    guard let old = cache.files[key], old.codexArchived != true else { continue }
                     guard old.touchesCodexScanWindow(
                         sinceKey: range.scanSinceKey,
                         untilKey: range.scanUntilKey,
@@ -5952,6 +6199,14 @@ enum CostUsageScanner {
                 && cachedSinceKey == retainedSinceKey
                 && cachedUntilKey == retainedUntilKey
             Self.pruneDays(cache: &cache, sinceKey: retainedSinceKey, untilKey: retainedUntilKey)
+            for usage in cache.files.values where usage.codexArchived == true {
+                Self.applyFileDays(
+                    cache: &cache,
+                    fileDays: usage.days.filter {
+                        !CostUsageDayRange.isInRange(dayKey: $0.key, since: retainedSinceKey, until: retainedUntilKey)
+                    },
+                    sign: 1)
+            }
             cache.roots = plan.rootsFingerprint
             cache.scanSinceKey = retainedSinceKey
             cache.scanUntilKey = retainedUntilKey
@@ -6036,7 +6291,7 @@ enum CostUsageScanner {
             range: range,
             rootsFingerprint: plan.rootsFingerprint)
         {
-            return previous.report
+            return previous.report(in: range)
         }
         return Self.buildCodexReportFromCache(
             cache: cache,
@@ -6169,7 +6424,8 @@ enum CostUsageScanner {
         metadata: CodexFileMetadata,
         usage: CostUsageFileUsage) -> Int64?
     {
-        let identityMatches = usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId
+        let identityMatches = usage.codexArchived == true
+            || usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId
         guard usage.codexScanComplete != false,
               usage.codexJSONLResumeState == nil,
               !usage.hasBufferedCodexForkRetryLines,
@@ -6178,11 +6434,11 @@ enum CostUsageScanner {
         let parsedBytes = max(0, usage.parsedBytes ?? usage.size)
         let targetSize = max(0, usage.codexScanTargetSize ?? usage.size)
         guard targetSize <= usage.size,
-              targetSize <= metadata.size,
+              usage.codexArchived == true || targetSize <= metadata.size,
               parsedBytes >= targetSize
         else { return nil }
 
-        if usage.mtimeUnixMs == metadata.mtimeUnixMs, usage.size == metadata.size {
+        if usage.codexArchived == true || (usage.mtimeUnixMs == metadata.mtimeUnixMs && usage.size == metadata.size) {
             return targetSize
         }
         guard usage.codexScanFileId != nil,
@@ -6353,6 +6609,7 @@ enum CostUsageScanner {
                 fileURL: fileURL,
                 usage: cache.files[fileURL.path])
         }
+        Self.reconcileCodexRequestMirrors(cache: &cache, context: context)
         return CodexFileScanResult(
             scannedPaths: scannedPaths,
             attemptedPaths: attemptedPaths,

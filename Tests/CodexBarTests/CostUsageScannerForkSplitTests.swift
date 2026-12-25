@@ -83,7 +83,7 @@ struct CostUsageScannerForkSplitTests {
         #expect(abs(projects.compactMap(\.totalCostUSD).reduce(0, +) - reportCost) < 1e-12)
         #expect(abs(sessions.compactMap(\.costUSD).reduce(0, +) - reportCost) < 1e-12)
 
-        let predecessorHash = "43609cc56f76a003"
+        let predecessorHash = "reviewed-parser"
         let predecessorStore = CostUsageStore(
             cacheRoot: environment.cacheRoot,
             schemaVersion: CostUsageStore.combinedSchemaVersion(
@@ -94,7 +94,9 @@ struct CostUsageScannerForkSplitTests {
             cache,
             calendar: range.calendar,
             requestedScanWindow: (sinceKey: dayKey, untilKey: dayKey))
-        let currentStore = CostUsageStore(cacheRoot: environment.cacheRoot)
+        let currentStore = CostUsageStore(
+            cacheRoot: environment.cacheRoot,
+            compatiblePredecessorParserHashes: [predecessorHash])
         let restored = currentStore.syncLoadCodexCache(calendar: range.calendar)
         let warmReport = CostUsageScanner.buildCodexReportFromCache(cache: restored, range: range)
         #expect(await currentStore.rebuildCount == 0)
