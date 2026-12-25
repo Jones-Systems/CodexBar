@@ -115,6 +115,80 @@ extension HistoricalUsagePaceTests {
     }
 
     @Test
+    func `dashboard imports before and after an early reset do not count the same days twice`() async throws {
+        let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
+        let day: TimeInterval = 86400
+        let weekStart = Date(timeIntervalSince1970: 1_770_000_000)
+        let scheduledReset = weekStart.addingTimeInterval(7 * day)
+
+        // The first import estimates the seven days before the live week.
+        let firstImport = weekStart.addingTimeInterval(2 * day)
+        _ = await store.backfillCodexWeeklyFromUsageBreakdown(
+            Self.syntheticBreakdown(endingAt: firstImport, days: 10, dailyCredits: 10),
+            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: scheduledReset),
+            now: firstImport,
+            accountKey: nil)
+        await Self.recordWeek(
+            into: store,
+            resetsAt: scheduledReset,
+            samples: (0...5).map { (u: 6.5 / 7 * Double($0) / 5, used: Double($0) * 20) })
+
+        // The second import follows a schedule that starts half a day earlier.
+        let earlyReset = scheduledReset.addingTimeInterval(-day / 2)
+        let secondImport = earlyReset.addingTimeInterval(2 * day)
+        let dataset = try #require(await store.backfillCodexWeeklyFromUsageBreakdown(
+            Self.syntheticBreakdown(endingAt: secondImport, days: 17, dailyCredits: 10),
+            referenceWindow: Self.paceWindow(50, minutes: 10080, resetsAt: earlyReset.addingTimeInterval(7 * day)),
+            now: secondImport,
+            accountKey: nil))
+        #expect(dataset.weeks.map(\.resetsAt) == [earlyReset.addingTimeInterval(-7 * day), scheduledReset])
+    }
+
+    @Test
+    func `a corrected depletion reading does not predict running out`() async throws {
+        let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
+        let duration: TimeInterval = 7 * 24 * 60 * 60
+        let currentReset = Date(timeIntervalSince1970: 1_770_000_000)
+        let depletedAt = 48.0 / 168
+        for weeksBack in (1...5).reversed() {
+            await Self.recordWeek(
+                into: store,
+                resetsAt: currentReset.addingTimeInterval(-duration * Double(weeksBack)),
+                samples: [
+                    (0, 0),
+                    (0.1, 40),
+                    (0.2, 80),
+                    (0.28, 99.9),
+                    (depletedAt, 100),
+                    (depletedAt + 180 / duration, 99.9),
+                    (0.6, 99.9),
+                    (6.5 / 7, 99.9),
+                ])
+        }
+
+        let dataset = try #require(await store.loadCodexDataset(accountKey: nil))
+        #expect(dataset.weeks.count == 5)
+        let pace = try #require(CodexHistoricalPaceEvaluator.evaluate(
+            window: Self.paceWindow(50, minutes: 10080, resetsAt: currentReset),
+            now: currentReset.addingTimeInterval(-duration * 0.75),
+            dataset: dataset))
+        #expect(pace.willLastToReset)
+        #expect(pace.etaSeconds == nil)
+    }
+
+    @Test
+    func `a depleted reading just after the rounded reset keeps the week`() async {
+        let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
+        // The reset is stored a minute early, so a reading 30 seconds before it falls after the stored time.
+        let reset = Date(timeIntervalSince1970: 1_770_000_000 + 60)
+        await Self.recordWeek(
+            into: store,
+            resetsAt: reset,
+            samples: [(0, 0), (0.1, 20), (0.2, 40), (0.3, 60), (0.4, 80), (0.5, 100), (1 - 30.0 / 604800, 100)])
+        #expect(await store.loadCodexDataset(accountKey: nil)?.weeks.count == 1)
+    }
+
+    @Test
     func `a later depleted reading keeps the week`() async {
         // The only first-day sample precedes the rounded start by a minute.
         let reset = Date(timeIntervalSince1970: 1_770_000_000 - 60)

@@ -419,8 +419,8 @@ actor HistoricalUsageHistoryStore {
         }
 
         var weeks: [HistoricalWeekProfile] = []
-        var estimates: [(week: HistoricalWeekProfile, interval: Range<Date>)] = []
-        var liveUsage: [(minutes: Int, observed: Range<Date>)] = []
+        var estimates: [(week: HistoricalWeekProfile, interval: Range<Date>, hasLiveReadings: Bool)] = []
+        var countedUsage: [(minutes: Int, observed: Range<Date>)] = []
         weeks.reserveCapacity(grouped.count)
 
         for (key, samples) in grouped {
@@ -446,22 +446,29 @@ actor HistoricalUsageHistoryStore {
                 windowMinutes: key.windowMinutes,
                 curve: curve)
             if samples.contains(where: { $0.source == .backfill }) {
-                estimates.append((week, windowStart..<key.resetsAt))
+                let hasLiveReadings = samples.contains { $0.source == .live }
+                estimates.append((week, windowStart..<key.resetsAt, hasLiveReadings))
             } else {
-                liveUsage.append((key.windowMinutes, windowStart..<max(windowStart, coverage.usageEnd)))
+                countedUsage.append((key.windowMinutes, windowStart..<max(windowStart, coverage.usageEnd)))
                 weeks.append(week)
             }
         }
 
-        // Backfill follows the new reset schedule and can cover the same usage under a different reset date.
-        for (week, interval) in estimates {
+        // Backfill follows the reset schedule at import time, so an early reset can cover the same usage under
+        // different reset dates. Prefer weeks with live readings, then the earliest reset, so the result is stable.
+        estimates.sort {
+            if $0.hasLiveReadings != $1.hasLiveReadings { return $0.hasLiveReadings }
+            return $0.week.resetsAt < $1.week.resetsAt
+        }
+        for (week, interval, _) in estimates {
             // Neighboring weeks can overlap by the rounding of their reset dates.
-            let isCounted = liveUsage.contains {
+            let isCounted = countedUsage.contains {
                 let shared = $0.observed.clamped(to: interval)
                 return $0.minutes == week.windowMinutes
                     && shared.upperBound.timeIntervalSince(shared.lowerBound) > Self.resetBucketSeconds
             }
             if isCounted { continue }
+            countedUsage.append((week.windowMinutes, interval))
             weeks.append(week)
         }
         weeks.sort { $0.resetsAt < $1.resetsAt }
@@ -481,7 +488,10 @@ actor HistoricalUsageHistoryStore {
     {
         guard gridPointCount >= 2 else { return nil }
 
-        var points = samples.map { sample -> (u: Double, value: Double) in
+        // The forecast extrapolates from the first 100%, so leave out one that a later reading corrected.
+        let lastBelow = samples.filter { $0.usedPercent < 100 }.map(\.sampledAt).max() ?? .distantPast
+        let confirmed = samples.filter { $0.usedPercent < 100 || $0.sampledAt >= lastBelow }
+        var points = confirmed.map { sample -> (u: Double, value: Double) in
             let offset = sample.sampledAt.timeIntervalSince(windowStart)
             let u = Self.clamp(offset / windowDuration, lower: 0, upper: 1)
             return (u: u, value: Self.clamp(sample.usedPercent, lower: 0, upper: 100))
@@ -586,7 +596,7 @@ actor HistoricalUsageHistoryStore {
 
         // An early reset can end sampling at depletion. The forecast extrapolates from the first 100%,
         // so require an observed rise to the cap with no later drop, even if records arrived out of order.
-        let observable = windowStart.addingTimeInterval(-rounding)...resetsAt
+        let observable = windowStart.addingTimeInterval(-rounding)...resetsAt.addingTimeInterval(rounding)
         // The allowance stays when a final-day reading confirms the depletion.
         if hasStartCoverage(tolerance: rounding),
            let firstCap = samples.filter({ $0.usedPercent == 100 }).map(\.sampledAt).min(),

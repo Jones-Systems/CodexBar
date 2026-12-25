@@ -1479,7 +1479,7 @@ struct ProviderArchitectureGatekeeperTests {
             reason: "This exact shared construct dispatches a provider-owned capability at the generic integration boundary."),
         AllowedProviderConstruct(
             path: "Sources/CodexBar/HistoricalUsagePace.swift",
-            line: 473,
+            line: 480,
             anchor: "record.provider == .codex && record.windowKind == .secondary && record.windowMinutes > 0",
             expectedProviderIDs: ["codex"],
             expectedReferenceCount: 1,
