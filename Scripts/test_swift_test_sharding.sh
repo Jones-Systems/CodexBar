@@ -116,6 +116,19 @@ case "${FAKE_SWIFT_MODE:-success}" in
   group_timeout)
     # The watchdog ends this sleep; only the batched case sets a duration it must outlast.
     if [[ "${is_group}" == "1" ]]; then
+      # Like Swift Testing, report each test as it starts; the console output stays buffered.
+      events=""
+      while (($#)); do
+        [[ "$1" != "--event-stream-output-path" ]] || events="$2"
+        shift
+      done
+      if [[ -n "${events}" ]]; then
+        for event in 'testStarted Alpha' 'testStarted Alpha/done()/Alpha.swift:1:2' \
+          'testEnded Alpha/done()/Alpha.swift:1:2' 'testStarted Alpha/stuck()/Alpha.swift:3:4'; do
+          printf '{"kind":"event","payload":{"kind":"%s","testID":"CodexBarTests.%s"},"version":0}\n' \
+            "${event%% *}" "${event#* }"
+        done > "${events}"
+      fi
       sleep "${FAKE_SWIFT_GROUP_SECONDS:-60}"
     fi
     ;;
@@ -320,8 +333,10 @@ done
 reset_case group-timeout
 export FAKE_SWIFT_MODE=group_timeout
 # Each isolated retry must finish within the per-selection watchdog, so leave loaded-runner headroom.
-run_harness --group-size 4 --limit-groups 1 --timeout 3 > "${TEMP_DIR}/group-timeout.log"
+run_harness --group-size 4 --limit-groups 1 --timeout 3 > "${TEMP_DIR}/group-timeout.log" 2> "${TEMP_DIR}/group-timeout.stderr"
 grep -Fq "timed out; retrying selections one at a time" "${TEMP_DIR}/group-timeout.log"
+# A stopped process loses its buffered console output, so the runner itself names the stuck test.
+grep -Fxq "Still running: CodexBarTests.Alpha/stuck()/Alpha.swift:3:4" "${TEMP_DIR}/group-timeout.stderr"
 grep -Fq '| Timed out groups | `1` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Recovered groups | `1` |' "${GITHUB_STEP_SUMMARY}"
 grep -Fq '| Isolated selection retries | `4` |' "${GITHUB_STEP_SUMMARY}"

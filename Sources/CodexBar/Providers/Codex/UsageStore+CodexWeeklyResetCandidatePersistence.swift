@@ -66,9 +66,92 @@ extension UsageStore {
         }
         self.codexAccountSnapshots = records
         self.codexAccountUsageSnapshotStore?.store(records)
+        self.scheduleCodexWeeklyResetFollowUp(for: account, candidate: candidate)
         // The store has a Void contract and handles disk errors internally; this is not a write-success claim.
         return Self.recordCodexWeeklyResetPersistenceDecision(
             self.codexAccountUsageSnapshotStore == nil ? .storeUnavailable : .storeRequested)
+    }
+
+    /// Schedules one noninteractive, account-scoped confirmation read for an eligible delayed candidate.
+    /// The read is bound to `account`: switching away refreshes only that account's row, and credential,
+    /// source, PAT, enablement or expiry changes stop it. It never starts another follow-up or a retry loop.
+    func scheduleCodexWeeklyResetFollowUp(
+        for account: CodexVisibleAccount,
+        candidate: CodexWeeklyResetPublicationCandidate?)
+    {
+        // One autonomous attempt per candidate; a follow-up must not start another retry chain.
+        guard CodexWeeklyResetConfirmation.followUpAccount == nil else { return }
+        for (id, pending) in self.codexWeeklyResetFollowUps {
+            let current = self.codexAccountSnapshots.first { $0.id == id }?.weeklyResetCandidate
+            guard current?.createdAt != pending.createdAt else { continue }
+            pending.task.cancel()
+            self.codexWeeklyResetFollowUps.removeValue(forKey: id)
+        }
+        let now = CodexWeeklyResetConfirmation.observationDate
+        guard let candidate, self.codexWeeklyResetFollowUps[account.id] == nil,
+              CodexWeeklyResetConfirmation.delayedCandidateRejection(candidate, observedAt: now) == nil
+        else { return }
+        let age = now.timeIntervalSince(candidate.createdAt)
+        let delay = max(0, CodexWeeklyResetConfirmation.delayedCandidateMinimumAge - age)
+        #if DEBUG
+        let sleep = CodexWeeklyResetConfirmation.followUpSleepOverride ?? { try await Task.sleep(for: $0) }
+        #else
+        let sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        #endif
+        let task = Task { @MainActor [weak self] in
+            var attempted = false
+            defer {
+                if self?.codexWeeklyResetFollowUps[account.id]?.createdAt == candidate.createdAt,
+                   Task.isCancelled || !attempted ||
+                   self?.codexAccountSnapshots.first(where: { $0.id == account.id })?
+                   .weeklyResetCandidate?.createdAt != candidate.createdAt
+                {
+                    self?.codexWeeklyResetFollowUps.removeValue(forKey: account.id)
+                }
+            }
+            do { try await sleep(.seconds(delay)) } catch { return }
+            // Do not replace another in-flight Codex request or retain the store while waiting.
+            while let pending = self?.providerRefreshCoordinator.coalescingState(for: UsageProvider.codex.instanceID) {
+                await pending.waitForTaskCompletion()
+                guard !Task.isCancelled else { return }
+            }
+            guard !Task.isCancelled, let self,
+                  self.codexAccountSnapshots.first(where: { $0.id == account.id })?
+                      .weeklyResetCandidate?.createdAt == candidate.createdAt,
+                      CodexWeeklyResetConfirmation.delayedCandidateRejection(
+                          candidate, observedAt: CodexWeeklyResetConfirmation.observationDate) == nil,
+                      self.codexWeeklyResetFollowUpMatchesCurrentScope(
+                          account, projection: self.freshCodexVisibleAccountProjectionForAccountRefresh())
+            else { return }
+            attempted = true
+            await ProviderInteractionContext.$current.withValue(.background) {
+                await CodexWeeklyResetConfirmation.$followUpAccount.withValue(account) {
+                    await self.refreshProvider(.codex)
+                }
+            }
+        }
+        self.codexWeeklyResetFollowUps[account.id] = (candidate.createdAt, task)
+    }
+
+    /// True outside a follow-up, or when the follow-up's bound account still matches the current scope.
+    func codexWeeklyResetFollowUpAdmitsRefresh(projection: CodexVisibleAccountProjection) -> Bool {
+        guard let account = CodexWeeklyResetConfirmation.followUpAccount else { return true }
+        return self.codexWeeklyResetFollowUpMatchesCurrentScope(account, projection: projection)
+    }
+
+    /// A follow-up stays bound to its original credential: OAuth/Auto source, enabled provider, no ambient PAT,
+    /// and the same visible account with an unchanged auth fingerprint.
+    func codexWeeklyResetFollowUpMatchesCurrentScope(
+        _ account: CodexVisibleAccount,
+        projection: CodexVisibleAccountProjection) -> Bool
+    {
+        (self.settings.codexUsageDataSource == .auto || self.settings.codexUsageDataSource == .oauth)
+            && self.providerSpecs[.codex]?.isEnabled() == true
+            && !self.shouldUseAmbientCodexPATForUsage()
+            && Self.currentCodexVisibleAccount(
+                matching: account,
+                projection: projection,
+                allowProviderAccountAuthFingerprintMismatch: false) != nil
     }
 
     private static func recordCodexWeeklyResetPersistenceDecision(
