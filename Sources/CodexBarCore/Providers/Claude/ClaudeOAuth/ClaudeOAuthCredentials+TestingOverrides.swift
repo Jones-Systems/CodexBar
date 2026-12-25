@@ -41,6 +41,9 @@ extension ClaudeOAuthCredentialsStore {
         private var pendingProfileIdentifiers: Set<String> = []
         private var legacyCleanupProfileIdentifiers: Set<String> = []
         private var legacyRecheckProfileIdentifiers: Set<String> = []
+        /// Has its own lock, because a transaction reads the marker.
+        private let signOutLock = NSLock()
+        private var signOutMarkers: [String: String] = [:]
 
         init(isPending: Bool = false) {
             self.unscopedPending = isPending
@@ -113,8 +116,17 @@ extension ClaudeOAuthCredentialsStore {
                 })
         }
 
+        func signOutMarker(profileIdentifier: String) -> String? {
+            self.signOutLock.withLock { self.signOutMarkers[profileIdentifier] }
+        }
+
+        func markSignOut(profileIdentifier: String) {
+            self.signOutLock.withLock { self.signOutMarkers[profileIdentifier] = UUID().uuidString }
+        }
+
         func withCacheTransaction(
             profileIdentifier: String,
+            markPendingOnLockFailure _: Bool,
             includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
         {
             self.lock.lock()
@@ -169,6 +181,7 @@ extension ClaudeOAuthCredentialsStore {
         var record: ClaudeOAuthCredentialRecord?
         var timestamp: Date?
         var profileIdentifier: String?
+        var unsavedRotations: [String: UnsavedRotation] = [:]
     }
 
     final class DirectKeychainReadConsentRevocationMarkerStore: @unchecked Sendable {

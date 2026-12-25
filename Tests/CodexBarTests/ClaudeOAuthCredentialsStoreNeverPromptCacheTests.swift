@@ -266,7 +266,8 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
 
                 #expect(credentials.accessToken == "file-token-new")
                 #expect(!state.pendingStore.isPending)
-                #expect(state.recorder.operations == [.clear, .load, .load, .store])
+                // The load before the store compares the saved login with the one read first.
+                #expect(state.recorder.operations == [.clear, .load, .load, .load, .store])
                 let cachedToken = try self.cachedToken(state)
                 #expect(cachedToken == "file-token-new")
             }
@@ -343,10 +344,13 @@ struct ClaudeOAuthCredentialsStoreNeverPromptCacheTests {
                 #expect(second.accessToken == "file-token-new")
                 #expect(!state.pendingStore.isPending)
                 #expect(state.recorder.operations == [
+                    // The first load finds the removal still pending twice and saves nothing.
+                    .clear,
+                    .clear,
+                    // The second one removes the stale login, then compares before it saves.
                     .clear,
                     .load,
-                    .clear,
-                    .clear,
+                    .load,
                     .load,
                     .load,
                     .load,

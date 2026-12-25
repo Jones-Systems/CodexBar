@@ -21,7 +21,24 @@ protocol ClaudeOAuthPendingCacheClearStore: Sendable {
         includingLegacyCleanup operation: (inout Bool, inout Bool) -> Void)
     func withCacheTransaction(
         profileIdentifier: String,
+        markPendingOnLockFailure: Bool,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+
+    /// Changes with every deliberate sign-out of the profile, in any process.
+    func signOutMarker(profileIdentifier: String) -> String?
+    func markSignOut(profileIdentifier: String)
+}
+
+extension ClaudeOAuthPendingCacheClearStore {
+    func withCacheTransaction(
+        profileIdentifier: String,
+        includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
+    {
+        self.withCacheTransaction(
+            profileIdentifier: profileIdentifier,
+            markPendingOnLockFailure: true,
+            includingLegacyState: operation)
+    }
 }
 
 final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCacheClearStore, @unchecked Sendable {
@@ -170,6 +187,7 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
 
     func withCacheTransaction(
         profileIdentifier: String,
+        markPendingOnLockFailure: Bool,
         includingLegacyState operation: (inout Bool, inout Bool, inout Bool) -> Void)
     {
         do {
@@ -251,11 +269,29 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
             }
         } catch {
             Self.log.error("Claude OAuth cache transaction lock failed: \(error.localizedDescription)")
+            // Nothing compared the saved login, so only a deliberate invalidation may queue a blind delete.
+            guard markPendingOnLockFailure else { return }
             // Fail closed: without the shared lock, do not touch the cache and leave a fresh invalidation marker.
             self.writeUnlockedProfileFallbackGeneration(
                 UUID().uuidString,
                 profileIdentifier: profileIdentifier)
         }
+    }
+
+    /// Neither takes the lock, so both work inside a transaction. A sign-out sets the marker in the transaction that
+    /// removes the login, so nobody can read the new marker together with the old login.
+    func signOutMarker(profileIdentifier: String) -> String? {
+        self.userDefaults.synchronize()
+        return self.userDefaults.string(forKey: self.signOutKey(profileIdentifier: profileIdentifier))
+    }
+
+    func markSignOut(profileIdentifier: String) {
+        self.userDefaults.set(UUID().uuidString, forKey: self.signOutKey(profileIdentifier: profileIdentifier))
+        self.userDefaults.synchronize()
+    }
+
+    private func signOutKey(profileIdentifier: String) -> String {
+        self.key + ".sign-out." + profileIdentifier
     }
 
     private func persist(

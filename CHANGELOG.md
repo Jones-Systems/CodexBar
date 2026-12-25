@@ -18,6 +18,7 @@
 - Codex: count weeks that reached 100% before an early limit reset in the run-out estimate, instead of learning only from slower weeks (steipete/CodexBar#5651). Thanks @postoso!
 - Claude Web: when the first organization has no usage, such as an empty personal Free organization listed before a Team one, try the session's other organizations and keep the plan matched to the one shown (steipete/CodexBar#5444). Thanks @LeoLin990405!
 - Claude: when CodexBar's own check folder cannot be created or is redirected, usage checks no longer start, and version and sign-in checks use a new private folder instead of the shared temporary folder (steipete/CodexBar#5849).
+- Claude: share one token request between simultaneous refreshes of a CodexBar-owned login, keep a newer saved login when a late refresh succeeds or is rejected, keep using a refreshed login that could not be saved yet, stop temporary usage errors from clearing the saved login, and stop resending a rejected one (steipete/CodexBar#5730).
 - Usage & Spend: prefer heatmap tooltips above hovered cells and keep them within narrow grids; retain daily keyboard selection without the extra system focus rectangle (#3407). Thanks @elijahfriedman!
 
 ## 0.56.4 — 2026-09-03
