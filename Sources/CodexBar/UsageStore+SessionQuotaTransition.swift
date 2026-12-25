@@ -63,11 +63,13 @@ extension UsageStore {
                 evaluationTime: now,
                 codexOwnerKey: codexOwnerKey),
             notificationsEnabled: notificationsEnabled,
-            forceBaseline: forceBaseline)
+            forceBaseline: forceBaseline || self.isFromAnotherTokenAccount(previousState, provider: provider))
         self.sessionQuotaTransitionStates[provider.instanceID] = evaluation.state
         if provider == .codex {
             self.codexSessionQuotaBaselineRequirement = nil
         }
+        self.sessionQuotaTransitionStates[provider.instanceID]?.tokenAccountID =
+            self.settings.effectiveSelectedTokenAccount(for: provider)?.id
 
         let providerText = provider.rawValue
         let previousRemaining = previousState?.remaining
@@ -109,6 +111,13 @@ extension UsageStore {
                 snapshot: snapshot,
                 notificationsEnabled: notificationsEnabled)
         }
+    }
+
+    /// A refresh publishes only while the account it fetched is still selected, so the selected account
+    /// owns the current reading.
+    private func isFromAnotherTokenAccount(_ state: SessionQuotaTransitionState?, provider: UsageProvider) -> Bool {
+        guard let state else { return false }
+        return state.tokenAccountID != self.settings.effectiveSelectedTokenAccount(for: provider)?.id
     }
 
     /// Posts the OS notification when session quota notifications are enabled.
