@@ -193,7 +193,203 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
         }
     }
 
+    /// Claude Code may hold a working login where CodexBar cannot read it, so Auto must still reach its CLI.
+    @Test(arguments: [0, 7200])
+    func autoFallsBackToTheCLIWhileTheSavedLoginIsRejected(rejectedSecondsAgo: Int) async throws {
+        try await self.withCache {
+            self.save("rejected", expiresIn: 3600)
+            try self.identifyAccount()
+            let login = try self.credentials("rejected")
+            try await ClaudeOAuthRejectedLogin.$testStore.withValue(ClaudeOAuthRejectedLogin.MemoryStore()) {
+                let before = await self.isCLIAvailable(.always)
+                #expect(!before)
+                if rejectedSecondsAgo == 0 {
+                    let sent = try await self.fetchInBackground { _ in throw ClaudeOAuthFetchError.unauthorized }
+                    #expect(sent == ["access-rejected"])
+                } else {
+                    // An expired login is not sent again, so its rejection is not renewed.
+                    self.save("rejected", expiresIn: -3600)
+                    ClaudeOAuthRejectedLogin(reason: .unauthorized).record(
+                        for: login,
+                        environment: self.environment,
+                        now: Date(timeIntervalSinceNow: -TimeInterval(rejectedSecondsAgo)))
+                }
+                #expect(self.savedToken == "rejected")
+                let after = await self.isCLIAvailable(.always)
+                #expect(after)
+                let withoutConsent = await self.isCLIAvailable(.onlyOnUserAction)
+                #expect(!withoutConsent)
+
+                // Another login was never rejected.
+                self.save("other", expiresIn: 3600)
+                let other = await self.isCLIAvailable(.always)
+                #expect(!other)
+            }
+        }
+    }
+
+    @Test
+    func autoUsesTheCredentialsFileWhileTheSavedLoginIsRejected() async throws {
+        try await self.withCache {
+            self.save("rejected", expiresIn: 3600)
+            try self.identifyAccount()
+            try self.writeCredentialsFile("file")
+            let usage = try self.usage()
+            try await ClaudeOAuthRejectedLogin.$testStore.withValue(ClaudeOAuthRejectedLogin.MemoryStore()) {
+                let respond: @Sendable (String) throws -> OAuthUsageResponse = { token in
+                    guard token == "access-file" else { throw ClaudeOAuthFetchError.unauthorized }
+                    return usage
+                }
+                let first = try await self.fetchInBackground(respond)
+                #expect(first == ["access-rejected", "access-file"])
+                let second = try await self.fetchInBackground(respond)
+                #expect(second == ["access-file"])
+                #expect(self.savedToken == "rejected")
+                // As on `main`, a usable login in the file keeps Auto on OAuth.
+                let isCLIAvailable = await self.isCLIAvailable(.always)
+                #expect(!isCLIAvailable)
+            }
+        }
+    }
+
+    @Test
+    func aSuccessfulManualRefreshEndsTheRejection() async throws {
+        try await self.withCache {
+            self.save("working", expiresIn: 3600)
+            let usage = try self.usage()
+            try await ClaudeOAuthRejectedLogin.$testStore.withValue(ClaudeOAuthRejectedLogin.MemoryStore()) {
+                let rejected = try await self.fetchInBackground { _ in throw ClaudeOAuthFetchError.unauthorized }
+                #expect(rejected == ["access-working"])
+                let paused = try await self.fetchInBackground { _ in usage }
+                #expect(paused.isEmpty)
+                let manual = try await self.fetch(.userInitiated) { _ in usage }
+                #expect(manual == ["access-working"])
+                let resumed = try await self.fetchInBackground { _ in usage }
+                #expect(resumed == ["access-working"])
+            }
+        }
+    }
+
+    /// A marker set before the lock is held could be read together with the login that is about to be removed.
+    @Test
+    func aSignOutIsMarkedTogetherWithTheRemoval() async throws {
+        try await self.withCache {
+            let holder = open(self.lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+            try #require(holder >= 0)
+            defer { close(holder) }
+            try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
+            let before = self.makePendingStore().signOutMarker(profileIdentifier: self.profile)
+            let signOut = Task { Store.invalidateCache(environment: self.environment) }
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(self.savedToken == "old")
+            #expect(self.makePendingStore().signOutMarker(profileIdentifier: self.profile) == before)
+            _ = flock(holder, LOCK_UN)
+            await signOut.value
+            #expect(self.savedToken == nil)
+            #expect(self.makePendingStore().signOutMarker(profileIdentifier: self.profile) != before)
+        }
+    }
+
     // MARK: - Fixtures
+
+    private actor SentTokens {
+        private(set) var all: [String] = []
+
+        func add(_ token: String) {
+            self.all.append(token)
+        }
+    }
+
+    private func credentials(_ token: String) throws -> ClaudeOAuthCredentials {
+        try ClaudeOAuthCredentials.parse(data: self.loginData(token, expiresIn: 3600))
+    }
+
+    private func usage() throws -> OAuthUsageResponse {
+        try ClaudeOAuthUsageFetcher._decodeUsageResponseForTesting(Data("""
+        {"five_hour":{"utilization":7,"resets_at":"2030-01-01T00:00:00.000Z"}}
+        """.utf8))
+    }
+
+    private func identifyAccount() throws {
+        try Data(#"{"oauthAccount":{"accountUuid":"synthetic"}}"#.utf8)
+            .write(to: self.root.appendingPathComponent("profile/.config.json"))
+    }
+
+    /// Writes a file older than the saved login, so it does not count as a newer sign-in.
+    private func writeCredentialsFile(_ token: String) throws {
+        let file = self.root.appendingPathComponent("profile/.credentials.json")
+        try self.loginData(token, expiresIn: 3600).write(to: file)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -60)],
+            ofItemAtPath: file.path)
+    }
+
+    private func fetchInBackground(
+        _ respond: @escaping @Sendable (String) throws -> OAuthUsageResponse) async throws -> [String]
+    {
+        try await self.fetch(.background, respond)
+    }
+
+    /// Fetches usage as Auto does and returns the access tokens that were sent.
+    private func fetch(
+        _ interaction: ProviderInteraction,
+        _ respond: @escaping @Sendable (String) throws -> OAuthUsageResponse) async throws -> [String]
+    {
+        let sent = SentTokens()
+        let send: @Sendable (String, Bool) async throws -> OAuthUsageResponse = { token, _ in
+            await sent.add(token)
+            return try respond(token)
+        }
+        let fetcher = ClaudeUsageFetcher(
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            environment: self.environment,
+            runtime: .app,
+            dataSource: .oauth,
+            oauthSafeCredentialSourcesOnly: true)
+        await Store.$taskMemoryCacheStoreOverride.withValue(Store.MemoryCacheStore()) {
+            await ProviderInteractionContext.$current.withValue(interaction) {
+                await ClaudeUsageFetcher.$fetchOAuthUsageOverride.withValue(send) {
+                    _ = try? await fetcher.loadLatestUsage(model: "sonnet")
+                }
+            }
+        }
+        return await sent.all
+    }
+
+    private func isCLIAvailable(_ promptMode: ClaudeOAuthKeychainPromptMode) async -> Bool {
+        let browserDetection = BrowserDetection(cacheTTL: 0)
+        let strategy = ClaudeCLIFetchStrategy(
+            useWebExtras: false,
+            includePrepaidBalance: false,
+            manualCookieHeader: nil,
+            browserDetection: browserDetection,
+            hasWebFallback: false)
+        let context = ProviderFetchContext(
+            runtime: .app,
+            sourceMode: .auto,
+            includeCredits: false,
+            webTimeout: 1,
+            webDebugDumpHTML: false,
+            verbose: false,
+            env: self.environment,
+            settings: nil,
+            fetcher: UsageFetcher(environment: self.environment),
+            claudeFetcher: ClaudeUsageFetcher(browserDetection: browserDetection, environment: self.environment),
+            browserDetection: browserDetection)
+        return await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
+            await KeychainAccessGate.withTaskOverrideForTesting(false) {
+                await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(promptMode) {
+                    await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting("/bin/echo") {
+                        await Store.$taskMemoryCacheStoreOverride.withValue(Store.MemoryCacheStore()) {
+                            await ProviderInteractionContext.$current.withValue(.background) {
+                                await strategy.isAvailable(context)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private final class Signal: @unchecked Sendable {
         private let lock = NSLock()
