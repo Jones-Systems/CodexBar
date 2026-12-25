@@ -6,12 +6,27 @@ import Foundation
 final class AppNotifications {
     static let shared = AppNotifications()
 
+    typealias AuthorizationStatusReader = @MainActor () async -> UNAuthorizationStatus
+    typealias AuthorizationRequester = @MainActor () async -> Bool
+
     private let centerProvider: @Sendable () -> UNUserNotificationCenter
+    private let authorizationStatus: AuthorizationStatusReader
+    private let requestAuthorization: AuthorizationRequester
     private let logger = CodexBarLog.logger(LogCategories.notifications)
     private var authorizationTask: Task<Bool, Never>?
 
-    init(centerProvider: @escaping @Sendable () -> UNUserNotificationCenter = { UNUserNotificationCenter.current() }) {
+    init(
+        centerProvider: @escaping @Sendable () -> UNUserNotificationCenter = { UNUserNotificationCenter.current() },
+        authorizationStatus: AuthorizationStatusReader? = nil,
+        requestAuthorization: AuthorizationRequester? = nil)
+    {
         self.centerProvider = centerProvider
+        self.authorizationStatus = authorizationStatus ?? {
+            await Self.authorizationStatus(center: centerProvider())
+        }
+        self.requestAuthorization = requestAuthorization ?? {
+            await Self.requestAuthorization(center: centerProvider())
+        }
     }
 
     func requestAuthorizationOnStartup() {
@@ -63,37 +78,34 @@ final class AppNotifications {
     private func ensureAuthorizationTask() -> Task<Bool, Never> {
         if let authorizationTask { return authorizationTask }
         let task = Task { @MainActor in
-            await self.requestAuthorization()
+            await self.resolveAuthorization()
         }
         self.authorizationTask = task
         return task
     }
 
-    private func ensureAuthorized() async -> Bool {
+    func ensureAuthorized() async -> Bool {
         await self.ensureAuthorizationTask().value
     }
 
-    private func requestAuthorization() async -> Bool {
-        if let existing = await self.notificationAuthorizationStatus() {
-            if existing == .authorized || existing == .provisional {
-                return true
-            }
-            if existing == .denied {
-                return false
-            }
+    private func resolveAuthorization() async -> Bool {
+        switch await self.authorizationStatus() {
+        case .authorized, .provisional: true
+        case .denied: false
+        default: await self.requestAuthorization()
         }
+    }
 
-        let center = self.centerProvider()
-        return await withCheckedContinuation { continuation in
+    private static func requestAuthorization(center: UNUserNotificationCenter) async -> Bool {
+        await withCheckedContinuation { continuation in
             center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                 continuation.resume(returning: granted)
             }
         }
     }
 
-    private func notificationAuthorizationStatus() async -> UNAuthorizationStatus? {
-        let center = self.centerProvider()
-        return await withCheckedContinuation { continuation in
+    private static func authorizationStatus(center: UNUserNotificationCenter) async -> UNAuthorizationStatus {
+        await withCheckedContinuation { continuation in
             center.getNotificationSettings { settings in
                 continuation.resume(returning: settings.authorizationStatus)
             }
