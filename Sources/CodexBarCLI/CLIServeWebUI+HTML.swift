@@ -380,6 +380,12 @@ extension CLIServeWebUI {
           font-size: 12px;
         }
 
+        .cost-note {
+          margin: 10px 0 0;
+          color: var(--muted);
+          font-size: 12px;
+        }
+
         .identity span + span::before {
           content: " · ";
           color: var(--line);
@@ -978,6 +984,9 @@ extension CLIServeWebUI {
             metrics.append(metric("Last 30 days", dollars(provider.cost.last30DaysUSD)));
           }
           if (metrics.childElementCount) card.append(metrics);
+          if (provider.cost?.incomplete === true) {
+            card.append(node("p", "cost-note", "Cost history is incomplete while the local scan catches up."));
+          }
 
           const history = state.costHistories[provider.id];
           if (Array.isArray(history)) {

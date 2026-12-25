@@ -263,7 +263,8 @@ while leaving the ambient Claude row intact.
   menu, which hides an untouched Antigravity model family. Only the producer can set this: a zero `usedPercent` also
   stands for a lane whose usage the provider never reported, and the payload does not carry that distinction.
 - `providers[].credits`: Remaining credits or balance when available.
-- `providers[].cost`: Local cost data when available.
+- `providers[].cost`: Local cost data when available. `incomplete` is `true` while the scan has not read every session
+  file yet, so the amounts are too low. The key appears only when it is `true` (additive schema-v1 extension).
 - `providers[].display`: UI hints for ordering and coloring.
 - `providers[].error`: Provider error payload when the latest fetch failed.
 - `providers[].updatedAt`: Best-known update timestamp for the provider row.

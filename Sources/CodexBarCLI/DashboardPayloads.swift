@@ -257,16 +257,23 @@ struct DashboardCreditsPayload: Encodable {
 struct DashboardCostPayload: Encodable {
     let todayUSD: Double?
     let last30DaysUSD: Double?
+    /// Whether the scan has not read every session file yet, so the amounts are too low.
+    /// Additive schema-v1 extension: the key appears only when it is `true`.
+    let incomplete: Bool
 
     private enum CodingKeys: String, CodingKey {
         case todayUSD
         case last30DaysUSD
+        case incomplete
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.todayUSD, forKey: .todayUSD)
         try container.encode(self.last30DaysUSD, forKey: .last30DaysUSD)
+        if self.incomplete {
+            try container.encode(true, forKey: .incomplete)
+        }
     }
 }
 

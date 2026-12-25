@@ -163,7 +163,7 @@ extension CodexBarCLI {
         } ?? "\(historyLabel): \(monthCost)"
 
         let hintLine = Self.costEstimateHint(provider: provider)
-        return [header, todayLine, monthLine, hintLine]
+        return [header, todayLine, monthLine, Self.incompleteHistoryNote(snapshot), hintLine]
             .compactMap(\.self)
             .joined(separator: "\n")
     }
@@ -171,7 +171,7 @@ extension CodexBarCLI {
     private static func renderProjectCostText(header: String, snapshot: CostUsageTokenSnapshot) -> String {
         let historyLabel = snapshot.historyLabel
             ?? (snapshot.historyDays == 1 ? "Today" : "Last \(snapshot.historyDays) days")
-        var lines = [header, "Projects (\(historyLabel)):"]
+        var lines = [header, "Projects (\(historyLabel)):", Self.incompleteHistoryNote(snapshot)].compactMap(\.self)
         guard !snapshot.projects.isEmpty else {
             lines.append("—")
             lines.append(Self.costEstimateHint(provider: .codex))
@@ -430,6 +430,13 @@ extension CodexBarCLI {
             calendar: calendar)
         else { return nil }
         return self.makeOpenCodexCostPayload(snapshot: snapshot, calendar: calendar)
+    }
+
+    /// One run reads a limited amount of new session files. Until the rest is read, the totals are too low.
+    private static func incompleteHistoryNote(_ snapshot: CostUsageTokenSnapshot) -> String? {
+        snapshot.historyCoverageIsEstablished
+            ? nil
+            : "Cost history is incomplete while the local scan catches up."
     }
 
     private static func costDailyPayload(from entry: CostUsageDailyReport.Entry) -> CostDailyEntryPayload {
