@@ -135,6 +135,26 @@ struct CodexBarTests {
     }
 
     @Test
+    func `claude icon leaves out a session limit that was not reported`() {
+        let snapshot = UsageSnapshot(
+            primary: RateWindow(
+                usedPercent: 0,
+                windowMinutes: 300,
+                resetsAt: nil,
+                resetDescription: nil,
+                isSyntheticPlaceholder: true),
+            secondary: RateWindow(usedPercent: 60, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+            updatedAt: Date())
+
+        let remaining = IconRemainingResolver.resolvedRemaining(snapshot: snapshot, style: .claude)
+        #expect(remaining.primary == nil)
+        #expect(remaining.secondary == 40)
+        let used = IconRemainingResolver.resolvedPercents(snapshot: snapshot, style: .claude, showUsed: true)
+        #expect(used.primary == nil)
+        #expect(used.secondary == 60)
+    }
+
+    @Test
     func `codex icon promotes weekly only window into primary display lane`() {
         let snapshot = UsageSnapshot(
             primary: nil,
