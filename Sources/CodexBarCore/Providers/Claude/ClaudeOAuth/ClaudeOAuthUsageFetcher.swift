@@ -18,6 +18,20 @@ public enum ClaudeOAuthFetchError: LocalizedError, Sendable {
         description == self.usageRateLimitDescription
     }
 
+    /// Why the service rejected this credential, or nil when it only failed temporarily.
+    var credentialRejection: ClaudeOAuthRejectedLogin.Reason? {
+        switch self {
+        case .unauthorized:
+            .unauthorized
+        case let .serverError(403, body?) where body.contains("user:profile"):
+            .missingScope
+        case let .serverError(403, body?) where body.localizedCaseInsensitiveContains("token has been revoked"):
+            .revoked
+        case .rateLimited, .invalidResponse, .serverError, .networkError:
+            nil
+        }
+    }
+
     static func isCancellation(_ error: Error) -> Bool {
         if error is CancellationError {
             return true

@@ -670,7 +670,9 @@ public enum KeychainCacheStore {
             return .temporarilyUnavailable
         default:
             self.log.error("Keychain cache read failed (\(key.account)): \(status)")
-            return .invalid
+            // `.invalid` lets callers replace the entry. For a login, only data that was read can prove it unusable.
+            guard key.category == "oauth", status != errSecDecode else { return .invalid }
+            return .temporarilyUnavailable
         }
     }
 
@@ -961,3 +963,16 @@ extension KeychainCacheStore.Key {
         Self(category: "oauth", identifier: instanceID.rawValue)
     }
 }
+
+#if DEBUG && os(macOS)
+extension KeychainCacheStore {
+    static func withStoreFailureStatusOverrideForTesting<T>(
+        _ status: OSStatus?,
+        operation: () async throws -> T) async rethrows -> T
+    {
+        try await self.$storeFailureStatusOverride.withValue(status) {
+            try await operation()
+        }
+    }
+}
+#endif

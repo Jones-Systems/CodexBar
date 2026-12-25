@@ -102,19 +102,32 @@ struct ClaudeUsageDelegatedRefreshEnvironmentTests {
         }
     }
 
-    @Test
-    func `oauth rejection invalidates only the fetcher profile`() async throws {
+    @Test(arguments: [
+        (.serverError(500, "synthetic failure"), "profile-a-token", "profile-a-token"),
+        (.networkError(URLError(.timedOut)), "profile-a-token", "profile-a-token"),
+        (.serverError(403, "synthetic block page"), "profile-a-token", "profile-a-token"),
+        // A 401 can be temporary.
+        (.unauthorized, "profile-a-token", "profile-a-token"),
+        (.serverError(403, "missing scope user:profile"), "profile-a-token", nil),
+        // A newer login was saved while the older one was in use.
+        (.serverError(403, "missing scope user:profile"), "older-token", "profile-a-token"),
+    ] as [(ClaudeOAuthFetchError, String, String?)])
+    func `oauth errors clear only the exact rejected credential`(
+        error: ClaudeOAuthFetchError,
+        usedToken: String,
+        keptToken: String?) async throws
+    {
         let service = "com.steipete.codexbar.cache.environment-tests.\(UUID().uuidString)"
         let root = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
         let environmentA = ["CLAUDE_CONFIG_DIR": root.appendingPathComponent("profile-a").path]
         let environmentB = ["CLAUDE_CONFIG_DIR": root.appendingPathComponent("profile-b").path]
-        let credentials = try ClaudeOAuthCredentials.parse(data: self.credentialsData(accessToken: "request-token"))
+        let credentials = try ClaudeOAuthCredentials.parse(data: self.credentialsData(accessToken: usedToken))
         let loadOverride: CredentialLoader? = { environment, _, _ in
             #expect(environment == environmentA)
             return credentials
         }
         let fetchOverride: (@Sendable (String, Bool) async throws -> OAuthUsageResponse)? = { _, _ in
-            throw ClaudeOAuthFetchError.serverError(500, "synthetic rejection")
+            throw error
         }
         let fetcher = ClaudeUsageFetcher(
             browserDetection: BrowserDetection(cacheTTL: 0),
@@ -145,7 +158,7 @@ struct ClaudeUsageDelegatedRefreshEnvironmentTests {
 
                         let cachedA = try self.cachedToken(environment: environmentA)
                         let cachedB = try self.cachedToken(environment: environmentB)
-                        #expect(cachedA == nil)
+                        #expect(cachedA == keptToken)
                         #expect(cachedB == "profile-b-token")
                     }
                 }

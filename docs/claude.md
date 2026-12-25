@@ -61,6 +61,25 @@ Admin API key setup:
 - Web extras are internal-only (not exposed in the Providers pane).
 
 ## OAuth API (preferred)
+- Overlapping refreshes of the same CodexBar-owned Claude login share one token request per process. The request
+  finishes, and saves or records its result, even when every caller has been cancelled. The app and the bundled CLI
+  can still send separate requests. Claude Code still manages its own refresh tokens.
+- After a load, every change to the saved login goes through `changeSavedLogin`. Under the lock shared with the CLI, it
+  compares what is saved with what the caller read, and changes nothing if they differ or the entry cannot be read.
+  A refresh also leaves an entry alone that cannot be decoded. Only a deliberate sign-out skips the comparison.
+- Once a refresh has succeeded, its callers return only after the save, however long another process holds the lock.
+  A failed save is retried for a few seconds. After that the login stays usable in memory per profile until the app
+  quits, and each load tries to save it again. It gives way to another saved login or a sign-out, not to a missing entry.
+- A deliberate sign-out leaves a marker per profile that the app and the CLI share, set under the same lock as the
+  removal. A refresh whose login was loaded before the sign-out saves nothing.
+- After an account mismatch, only the login behind the mismatched result is removed.
+- A login rejected with `invalid_grant` stays saved but is not sent again until it or the credentials file changes.
+- A login the usage endpoint rejects is not sent again until it changes, in Auto, explicit OAuth and after a delegated
+  refresh. The last eight rejected logins of a profile are remembered. A 401 does not prove the login is gone: it is
+  tried again after an hour or when the user refreshes, and never removes the login. Meanwhile Auto uses a different
+  login from the credentials file, or else falls back to the Claude CLI under the same conditions as for a missing
+  login. A successful request ends the pause. After a final rejection (revoked, or missing the scope), Auto also
+  removes that exact login so another source can be found.
 - Credentials:
   - CodexBar OAuth cache when available.
   - File fallback: `~/.claude/.credentials.json`.
