@@ -29,12 +29,14 @@ struct ClaudeOAuthRefreshRaceTests {
                 let first = Task { try await self.load() }
                 try await self.wait { loadsAtRequest.value != nil }
                 let second = Task { try await self.load() }
-                #expect(try await first.value == "rotated-one")
-                #expect(try await second.value == "rotated-one")
+                let firstToken = try await first.value
+                #expect(firstToken == "rotated-one")
+                let secondToken = try await second.value
+                #expect(secondToken == "rotated-one")
                 #expect(await transport.requests().count == 1)
                 #expect(self.count(.store) == 1)
                 #expect(self.count(.clear) == 0)
-                #expect(try await self.load() == "rotated-one")
+                try await self.expectLoad("rotated-one")
                 #expect(await transport.requests().count == 1)
             }
         }
@@ -56,7 +58,7 @@ struct ClaudeOAuthRefreshRaceTests {
                 first.cancel()
                 // The response waits for the next load, so this returns only if cancellation does not wait for it.
                 await #expect(throws: CancellationError.self) { try await first.value }
-                #expect(try await self.load() == "rotated-one")
+                try await self.expectLoad("rotated-one")
                 #expect(await transport.requests().count == 1)
             }
         }
@@ -71,7 +73,7 @@ struct ClaudeOAuthRefreshRaceTests {
             }
             let working = ProviderHTTPTransportStub { try self.response($0) }
             try await Store.$refreshTransport.withValue(working) {
-                #expect(try await self.load() == "rotated-one")
+                try await self.expectLoad("rotated-one")
             }
         }
     }
@@ -90,8 +92,10 @@ struct ClaudeOAuthRefreshRaceTests {
                 let first = Task { try await self.load() }
                 try await self.wait { started.value == 1 }
                 let second = Task { try await self.load("two") }
-                #expect(try await first.value == "rotated-one")
-                #expect(try await second.value == "rotated-two")
+                let firstToken = try await first.value
+                #expect(firstToken == "rotated-one")
+                let secondToken = try await second.value
+                #expect(secondToken == "rotated-two")
             }
         }
     }
@@ -105,8 +109,8 @@ struct ClaudeOAuthRefreshRaceTests {
                 return try self.response(request, status: 400)
             }
             try await Store.$refreshTransport.withValue(transport) {
-                #expect(try await self.load() == replacement)
-                #expect(try await self.load() == replacement)
+                try await self.expectLoad(replacement)
+                try await self.expectLoad(replacement)
                 #expect(await transport.requests().count == 1)
                 #expect(self.count(.clear) == 0)
                 #expect(ClaudeOAuthRefreshFailureGate.currentBlockStatus(environment: self.environment("one")) == nil)
@@ -313,8 +317,8 @@ struct ClaudeOAuthRefreshRaceTests {
                 try await Store.$refreshTransport.withValue(transport) {
                     if status == 200 {
                         // The rotated login is the only valid copy, so it stays usable while it cannot be saved.
-                        #expect(try await self.load(memory: memory) == "rotated-one")
-                        #expect(try await self.load(memory: memory) == "rotated-one")
+                        try await self.expectLoad("rotated-one", memory: memory)
+                        try await self.expectLoad("rotated-one", memory: memory)
                     } else {
                         await #expect(throws: ClaudeOAuthCredentialsError.self) {
                             try await self.load(memory: memory)
@@ -327,8 +331,8 @@ struct ClaudeOAuthRefreshRaceTests {
                     try repairLock()
                     #expect(!pending.isPending)
                     let expected = status == 200 ? "rotated-one" : "external"
-                    #expect(try await self.load(memory: memory) == expected)
-                    #expect(try await self.load() == expected)
+                    try await self.expectLoad(expected, memory: memory)
+                    try await self.expectLoad(expected)
                     #expect(await transport.requests().count == 1)
                 }
             }
@@ -344,9 +348,9 @@ struct ClaudeOAuthRefreshRaceTests {
             }
             let memory = Store.MemoryCacheStore()
             try await Store.$refreshTransport.withValue(transport) {
-                #expect(try await self.load(memory: memory) == replacement)
-                #expect(try await self.load(memory: memory) == replacement)
-                #expect(try await self.load() == replacement)
+                try await self.expectLoad(replacement, memory: memory)
+                try await self.expectLoad(replacement, memory: memory)
+                try await self.expectLoad(replacement)
                 #expect(await transport.requests().count == 1)
                 #expect(self.count(.store) == 0)
             }
@@ -379,16 +383,16 @@ struct ClaudeOAuthRefreshRaceTests {
             let transport = ProviderHTTPTransportStub { try self.response($0) }
             try await Store.$refreshTransport.withValue(transport) {
                 try await self.withFailingSaves {
-                    #expect(try await self.load(memory: memory) == "rotated-one")
-                    #expect(try await self.load(memory: memory) == "rotated-one")
-                    #expect(try await self.load("two", memory: memory) == "rotated-two")
-                    #expect(try await self.load(memory: memory) == "rotated-one")
+                    try await self.expectLoad("rotated-one", memory: memory)
+                    try await self.expectLoad("rotated-one", memory: memory)
+                    try await self.expectLoad("rotated-two", "two", memory: memory)
+                    try await self.expectLoad("rotated-one", memory: memory)
                 }
                 #expect(self.count(.clear) == 0)
                 // The next load saves it, so a fresh launch finds it too.
-                #expect(try await self.load(memory: memory) == "rotated-one")
+                try await self.expectLoad("rotated-one", memory: memory)
                 #expect(memory.unsavedRotations.count == 1)
-                #expect(try await self.load() == "rotated-one")
+                try await self.expectLoad("rotated-one")
                 #expect(await transport.requests().count == 2)
             }
         }
@@ -401,12 +405,12 @@ struct ClaudeOAuthRefreshRaceTests {
             let transport = ProviderHTTPTransportStub { try self.response($0) }
             try await Store.$refreshTransport.withValue(transport) {
                 try await self.withFailingSaves {
-                    #expect(try await self.load(memory: memory) == "rotated-one")
+                    try await self.expectLoad("rotated-one", memory: memory)
                 }
                 try self.seed("one", replacement: "external")
-                #expect(try await self.load(memory: memory) == "external")
+                try await self.expectLoad("external", memory: memory)
                 #expect(memory.unsavedRotations.isEmpty)
-                #expect(try await self.load() == "external")
+                try await self.expectLoad("external")
             }
         }
     }
@@ -419,14 +423,14 @@ struct ClaudeOAuthRefreshRaceTests {
             let lasting = ProviderHTTPTransportStub { try self.response($0) }
             try await self.withFailingSaves {
                 try await Store.$refreshTransport.withValue(expiring) {
-                    #expect(try await self.load(memory: memory) == "rotated-one")
+                    try await self.expectLoad("rotated-one", memory: memory)
                 }
                 try await Store.$refreshTransport.withValue(lasting) {
-                    #expect(try await self.load(memory: memory) == "rotated-rotated-one")
+                    try await self.expectLoad("rotated-rotated-one", memory: memory)
                 }
             }
-            #expect(try await self.load(memory: memory) == "rotated-rotated-one")
-            #expect(try await self.load() == "rotated-rotated-one")
+            try await self.expectLoad("rotated-rotated-one", memory: memory)
+            try await self.expectLoad("rotated-rotated-one")
         }
     }
 
@@ -545,6 +549,17 @@ struct ClaudeOAuthRefreshRaceTests {
         }
     }
 
+    /// The macro cannot hold a throwing call inside these closures, so load first.
+    private func expectLoad(
+        _ expected: String,
+        _ name: String = "one",
+        memory: Store.MemoryCacheStore = Store.MemoryCacheStore(),
+        sourceLocation: SourceLocation = #_sourceLocation) async throws
+    {
+        let loaded = try await self.load(name, memory: memory)
+        #expect(loaded == expected, sourceLocation: sourceLocation)
+    }
+
     private func withFailingSaves(_ operation: () async throws -> Void) async throws {
         try await KeychainCacheStore.withStoreFailureStatusOverrideForTesting(
             errSecInteractionNotAllowed,
@@ -616,10 +631,12 @@ struct ClaudeOAuthRefreshRaceTests {
         -> (Data, URLResponse)
     {
         var form = URLComponents()
-        form.percentEncodedQuery = try String(bytes: #require(request.httpBody), encoding: .utf8)
+        let requestBody = try #require(request.httpBody)
+        form.percentEncodedQuery = String(bytes: requestBody, encoding: .utf8)
         let token = try #require(form.queryItems?.first { $0.name == "refresh_token" }?.value)
+        let url = try #require(request.url)
         let response = try #require(HTTPURLResponse(
-            url: #require(request.url),
+            url: url,
             statusCode: status,
             httpVersion: nil,
             headerFields: nil))
