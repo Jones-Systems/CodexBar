@@ -247,7 +247,8 @@ struct ClaudeCLISleepInhibitorTests {
         let watchdogURL = try await ClaudeWatchdogTests.buildWatchdogExecutable(in: directory)
         let sentinel = Process()
         sentinel.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        sentinel.arguments = ["30"]
+        // Outlives the longest wait for the child below.
+        sentinel.arguments = ["120"]
         try sentinel.run()
         let sentinelPID = sentinel.processIdentifier
         #expect(setpgid(sentinelPID, sentinelPID) == 0 || getpgid(sentinelPID) == sentinelPID)
@@ -271,12 +272,11 @@ struct ClaudeCLISleepInhibitorTests {
             f.write(f"{os.getpid()} {os.getpgrp()}\\n")
         time.sleep(30)
         ' "\(sentinelPID)" "\(escapedFile.path)" >/dev/null 2>&1 &
-              attempts=0
-              while [ ! -s "\(escapedFile.path)" ] && [ "$attempts" -lt 250 ]; do
+              child=$!
+              while [ ! -s "\(escapedFile.path)" ]; do
+                kill -0 "$child" 2>/dev/null || exit 1
                 /bin/sleep 0.02
-                attempts=$((attempts + 1))
               done
-              [ -s "\(escapedFile.path)" ] || exit 1
               escaped_info=$(/bin/cat "\(escapedFile.path)")
               printf 'Probe ready: %s %s\\n' "$$" "$escaped_info"
               ;;
@@ -293,11 +293,14 @@ struct ClaudeCLISleepInhibitorTests {
         ]
         let session = ClaudeCLISession()
         do {
+            // The child reports readiness through its file, and Python can start slowly on a busy Mac. The echoed
+            // command counts as output, so the default idle limit would end the capture after three silent seconds.
             let output = try await session.capture(
                 subcommand: "/status",
                 binary: script.path,
-                timeout: 8,
+                timeout: 60,
                 environment: environment,
+                idleTimeout: nil,
                 stopOnSubstrings: ["Probe ready:"])
             let line = try #require(output.components(separatedBy: "\n").first { $0.contains("Probe ready: ") })
             let values = line.split(separator: " ")

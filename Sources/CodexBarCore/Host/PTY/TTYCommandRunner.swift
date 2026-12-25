@@ -166,6 +166,10 @@ private enum TTYCommandRunnerActiveProcessRegistry {
         try self.$stateOverrideForTesting.withValue(State(), operation: operation)
     }
 
+    static func withIsolatedStateForAsyncTesting<T>(_ operation: () async throws -> T) async rethrows -> T {
+        try await self.$stateOverrideForTesting.withValue(State(), operation: operation)
+    }
+
     static func makeDrainOperationForTesting(onFenceSet: (@Sendable () -> Void)? = nil)
         -> @Sendable () -> [(pid: pid_t, binary: String, processGroup: pid_t?)]
     {
@@ -381,6 +385,23 @@ public struct TTYCommandRunner {
     }
 
     public init() {}
+
+    /// How long a Claude process may keep running after `/exit`, or after its deadline, before it is signalled.
+    static let exitGrace: TimeInterval = 3
+
+    /// Reads and discards terminal output until the child exits or the grace period ends. A full PTY buffer would
+    /// block the child before it saves, and closing the master early would send it SIGHUP. Blocks its thread.
+    static func drainUntilExit(primaryFD: Int32, isRunning: () -> Bool) {
+        // Time spent asleep must not use up the child's grace period.
+        let deadline = SuspendingClock.now + .seconds(self.exitGrace)
+        var descriptor = pollfd(fd: primaryFD, events: Int16(POLLIN), revents: 0)
+        var chunk = [UInt8](repeating: 0, count: 8192)
+        while isRunning(), SuspendingClock.now < deadline {
+            guard poll(&descriptor, 1, 50) != 0 else { continue }
+            // EOF or an error can arrive before the exit is observed; do not spin on it.
+            if read(primaryFD, &chunk, chunk.count) <= 0 { usleep(20000) }
+        }
+    }
 
     /// A read-only safety snapshot includes launch reservations and shutdown;
     /// it neither reserves idle time nor stops a process.
@@ -682,6 +703,8 @@ extension TTYCommandRunner {
         var launchedProcess: SpawnedProcessGroup?
         var didExceedOutputLimit = false
         var didTerminateSynchronously = false
+        // Claude can still be saving a renewed login when its answer is complete.
+        var allowsExitGrace = ttyLaunch?.bundledWatchdogHelperName != nil
         /// Always tear down the PTY child (and its process group) even if we throw early
         /// while bootstrapping the CLI (e.g. when it prompts for login/telemetry).
         func cleanup() {
@@ -691,7 +714,12 @@ extension TTYCommandRunner {
             if !didExceedOutputLimit, let launchedProcess, launchedProcess.isRunning {
                 Self.log.debug("PTY stopping", metadata: ["binary": binaryName])
                 let exitData = Data("/exit\n".utf8)
-                try? writeAllToPrimary(exitData)
+                if allowsExitGrace {
+                    // `writeAllToPrimary` refuses to write once the caller is cancelled.
+                    _ = exitData.withUnsafeBytes { write(primaryFD, $0.baseAddress, $0.count) }
+                } else {
+                    try? writeAllToPrimary(exitData)
+                }
             }
 
             try? secondaryHandle.close()
@@ -708,6 +736,9 @@ extension TTYCommandRunner {
                 try? primaryHandle.close()
                 launchedProcess.abortSynchronously()
             } else {
+                if allowsExitGrace {
+                    Self.drainUntilExit(primaryFD: primaryFD, isRunning: { launchedProcess.isRunning })
+                }
                 if !didTerminateSynchronously {
                     // An early-stopped root may exit during settle while detached PTY holders remain.
                     launchedProcess.hardStopLivePTYRootSynchronously()
@@ -755,6 +786,7 @@ extension TTYCommandRunner {
 
         let pid = process.pid
         guard TTYCommandRunnerActiveProcessRegistry.register(pid: pid, binary: binaryName) else {
+            allowsExitGrace = false
             Self.log.debug("PTY launch blocked by shutdown fence", metadata: ["binary": binaryName])
             throw Error.launchFailed("App shutdown in progress")
         }
@@ -1239,6 +1271,12 @@ extension TTYCommandRunner {
 
     static func withIsolatedActiveProcessRegistryForTesting<T>(_ operation: () throws -> T) rethrows -> T {
         try TTYCommandRunnerActiveProcessRegistry.withIsolatedStateForTesting(operation)
+    }
+
+    static func withIsolatedActiveProcessRegistryForAsyncTesting<T>(
+        _ operation: () async throws -> T) async rethrows -> T
+    {
+        try await TTYCommandRunnerActiveProcessRegistry.withIsolatedStateForAsyncTesting(operation)
     }
 
     static func withPostDeadlineDrainDurationOverrideForTesting<T>(

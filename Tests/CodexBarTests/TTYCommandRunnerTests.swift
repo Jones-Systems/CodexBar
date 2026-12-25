@@ -388,6 +388,38 @@ struct TTYCommandRunnerEnvTests {
     }
 
     @Test
+    func `one-shot claude command can finish saving after an early stop`() throws {
+        let directory = TestFixtureScratch.root
+            .appendingPathComponent("codexbar-tty-exit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = directory.appendingPathComponent("saved")
+        let claude = directory.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        echo 'login done'
+        read -r line
+        /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
+        /bin/sleep 1
+        echo "$line" > '\(saved.path)'
+        """.write(to: claude, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
+
+        let result = try TTYCommandRunner().run(
+            binary: claude.path,
+            send: "",
+            options: .init(
+                timeout: Self.harnessPTYTimeout,
+                workingDirectory: directory,
+                initialDelay: 0,
+                stopOnSubstrings: ["login done"],
+                settleAfterStop: 0))
+
+        #expect(result.completion == .outputCondition)
+        #expect((try? String(contentsOf: saved, encoding: .utf8)) == "/exit\n")
+    }
+
+    @Test
     func `claude runner uses probe directory with deep link registration disabled when requested`() throws {
         let runner = TTYCommandRunner()
         let fakeClaude = try Self.makeFakeClaudeCLI()
