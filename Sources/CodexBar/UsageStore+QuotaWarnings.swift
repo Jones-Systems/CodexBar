@@ -31,6 +31,8 @@ extension UsageStore {
         var lastRemaining: Double?
         var firedThresholds: Set<Int> = []
         var source: SessionQuotaWindowSource?
+        /// When the window these thresholds were announced for ends.
+        var resetsAt: Date?
     }
 }
 
@@ -39,6 +41,7 @@ extension UsageStore {
     private struct QuotaWarningAccountContext {
         let discriminator: String?
         let displayName: String?
+        let observedAt: Date
     }
 
     func handleQuotaWarningTransitions(
@@ -51,27 +54,24 @@ extension UsageStore {
 
         let accountContext = QuotaWarningAccountContext(
             discriminator: accountDiscriminator,
-            displayName: self.quotaWarningAccountDisplayName(provider: provider, snapshot: snapshot))
+            displayName: self.quotaWarningAccountDisplayName(provider: provider, snapshot: snapshot),
+            observedAt: snapshot.updatedAt)
         let source: SessionQuotaWindowSource? = nil
         let primaryWindow = snapshot.primary
         let secondaryWindow = snapshot.secondary
-        let primaryWindowDisplayLabel: String? = nil
-        let secondaryWindowDisplayLabel: String? = nil
         if notificationsEnabled {
             self.handleQuotaWarningTransition(
                 provider: provider,
                 window: .session,
                 rateWindow: primaryWindow,
                 source: source,
-                accountContext: accountContext,
-                windowDisplayLabel: primaryWindowDisplayLabel)
+                accountContext: accountContext)
             self.handleQuotaWarningTransition(
                 provider: provider,
                 window: .weekly,
                 rateWindow: secondaryWindow,
                 source: source,
-                accountContext: accountContext,
-                windowDisplayLabel: secondaryWindowDisplayLabel)
+                accountContext: accountContext)
             self.handleClaudeExtraWindowQuotaWarnings(
                 provider: provider,
                 snapshot: snapshot,
@@ -160,6 +160,14 @@ extension UsageStore {
             return
         }
         var state = previousState ?? QuotaWarningState(source: source)
+        if let windowEnd = state.resetsAt,
+           accountContext.observedAt >= windowEnd,
+           Self.limitResetBoundaryAdvanced(previous: windowEnd, current: rateWindow.resetsAt)
+        {
+            // The window already announced has ended, so its thresholds must not silence the new one. Waiting
+            // for the end keeps a reset time that moves within one window from repeating a warning.
+            state = QuotaWarningState(source: source)
+        }
         let cleared = QuotaWarningNotificationLogic.thresholdsToClear(
             currentRemaining: currentRemaining,
             alreadyFired: state.firedThresholds)
@@ -186,6 +194,7 @@ extension UsageStore {
         }
 
         state.lastRemaining = currentRemaining
+        state.resetsAt = rateWindow.resetsAt ?? state.resetsAt
         self.quotaWarningState[key] = state
     }
 
@@ -195,6 +204,14 @@ extension UsageStore {
         }
         for key in keys {
             self.quotaWarningState.removeValue(forKey: key)
+        }
+    }
+
+    /// Forgets warnings whose account is unknown. Warnings tied to an account stay, so returning to that
+    /// account, or reading its usage from another source, does not repeat them.
+    func clearUnownedQuotaWarningState(provider: UsageProvider) {
+        self.quotaWarningState = self.quotaWarningState.filter {
+            $0.key.provider != provider || $0.key.accountDiscriminator != nil
         }
     }
 
