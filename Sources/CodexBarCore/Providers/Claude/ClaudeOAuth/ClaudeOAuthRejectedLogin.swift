@@ -69,6 +69,70 @@ struct ClaudeOAuthRejectedLogin: LocalizedError, Equatable {
         }
     }
 
+    /// Ends a pause after the login worked again.
+    static func clearTemporary(for credentials: ClaudeOAuthCredentials, environment: [String: String]) {
+        let key = self.key(environment: environment)
+        let login = self.fingerprint(credentials)
+        self.recordLock.withLock {
+            var records = self.load(key: key)
+            guard let record = records[login],
+                  record["reason"].flatMap(Reason.init(rawValue:))?.isFinal != true
+            else { return }
+            records[login] = nil
+            self.save(records, key: key)
+        }
+    }
+
+    /// Runs a request with the saved login. If that login is only paused, a login in Claude Code's file is used
+    /// instead, as if the paused one were not saved.
+    static func withFileLogin<Response>(
+        insteadOf saved: ClaudeOAuthCredentialRecord,
+        environment: [String: String],
+        isAllowed: Bool,
+        request: (ClaudeOAuthCredentials) async throws -> Response) async throws
+        -> (record: ClaudeOAuthCredentialRecord, response: Response)
+    {
+        do {
+            return try await (saved, request(saved.credentials))
+        } catch let rejected as ClaudeOAuthRejectedLogin {
+            guard isAllowed, !rejected.reason.isFinal, saved.owner != .environment,
+                  let other = self.fileLogin(insteadOf: saved.credentials, environment: environment)
+            else { throw rejected }
+            return try await (other, request(other.credentials))
+        }
+    }
+
+    /// Whether the usage service rejected the only login CodexBar can read. The age of the rejection does not matter:
+    /// an expired login is not sent again, and one that works again has no record.
+    static func isOnlyLoginRejected(environment: [String: String]) -> Bool {
+        // A selected native profile is an authority boundary, like explicit OAuth.
+        guard !ClaudeNativeProfileSelection.isSelected(environment: environment),
+              let saved = try? ClaudeOAuthCredentialsStore.loadRecord(
+                  environment: environment,
+                  allowKeychainPrompt: false,
+                  respectKeychainPromptCooldown: true,
+                  allowClaudeKeychainRepairWithoutPrompt: false,
+                  clearInvalidCache: false),
+              saved.owner != .environment,
+              self.load(key: self.key(environment: environment))[self.fingerprint(saved.credentials)] != nil
+        else { return false }
+        return self.fileLogin(insteadOf: saved.credentials, environment: environment) == nil
+    }
+
+    private static func fileLogin(
+        insteadOf credentials: ClaudeOAuthCredentials,
+        environment: [String: String]) -> ClaudeOAuthCredentialRecord?
+    {
+        guard let data = try? ClaudeOAuthCredentialsStore.loadFromFile(environment: environment),
+              let login = try? ClaudeOAuthCredentials.parse(data: data),
+              login.accessToken != credentials.accessToken,
+              !login.isExpired,
+              login.scopes.contains("user:profile"),
+              self.recorded(for: login, environment: environment) == nil
+        else { return nil }
+        return ClaudeOAuthCredentialRecord(credentials: login, owner: .claudeCLI, source: .credentialsFile)
+    }
+
     private static func time(of record: [String: String]) -> TimeInterval {
         record["at"].flatMap { TimeInterval($0) } ?? 0
     }

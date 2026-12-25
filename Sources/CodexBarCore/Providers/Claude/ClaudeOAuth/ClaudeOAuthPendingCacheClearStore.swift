@@ -278,8 +278,8 @@ final class ClaudeOAuthPendingCacheClearUserDefaultsStore: ClaudeOAuthPendingCac
         }
     }
 
-    // Neither takes the lock, so a transaction can read the marker. A sign-out sets it before the transaction that
-    // removes the login: a save sees the marker and stops, or it finishes first and its login is removed.
+    /// Neither takes the lock, so both work inside a transaction. A sign-out sets the marker in the transaction that
+    /// removes the login, so nobody can read the new marker together with the old login.
     func signOutMarker(profileIdentifier: String) -> String? {
         self.userDefaults.synchronize()
         return self.userDefaults.string(forKey: self.signOutKey(profileIdentifier: profileIdentifier))

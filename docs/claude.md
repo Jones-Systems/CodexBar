@@ -70,14 +70,16 @@ Admin API key setup:
 - Once a refresh has succeeded, its callers return only after the save, however long another process holds the lock.
   A failed save is retried for a few seconds. After that the login stays usable in memory per profile until the app
   quits, and each load tries to save it again. It gives way to another saved login or a sign-out, not to a missing entry.
-- A deliberate sign-out leaves a marker per profile that the app and the CLI share. A refresh whose login was loaded
-  before the sign-out saves nothing.
+- A deliberate sign-out leaves a marker per profile that the app and the CLI share, set under the same lock as the
+  removal. A refresh whose login was loaded before the sign-out saves nothing.
 - After an account mismatch, only the login behind the mismatched result is removed.
 - A login rejected with `invalid_grant` stays saved but is not sent again until it or the credentials file changes.
 - A login the usage endpoint rejects is not sent again until it changes, in Auto, explicit OAuth and after a delegated
   refresh. The last eight rejected logins of a profile are remembered. A 401 does not prove the login is gone: it is
-  tried again after an hour or when the user refreshes, and never removes the login. After a final rejection (revoked,
-  or missing the scope), Auto also removes that exact login so another source can be found.
+  tried again after an hour or when the user refreshes, and never removes the login. Meanwhile Auto uses a different
+  login from the credentials file, or else falls back to the Claude CLI under the same conditions as for a missing
+  login. A successful request ends the pause. After a final rejection (revoked, or missing the scope), Auto also
+  removes that exact login so another source can be found.
 - Credentials:
   - CodexBar OAuth cache when available.
   - File fallback: `~/.claude/.credentials.json`.

@@ -330,16 +330,19 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
         func load(allowDelegatedRetry: Bool) async throws -> ClaudeUsageSnapshot {
             do {
                 let promptPolicy = ClaudeUsageFetcher.currentClaudeOAuthInteractivePromptPolicy()
-                let credentialRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
+                let savedRecord = try await ClaudeUsageFetcher.loadOAuthCredentialRecord(
                     environment: self.fetcher.environment,
                     allowKeychainPrompt: false,
                     respectKeychainPromptCooldown: promptPolicy.shouldRespectKeychainPromptCooldown,
                     safeCredentialSourcesOnly: self.fetcher.oauthSafeCredentialSourcesOnly,
                     clearInvalidCache: !self.fetcher.preserveInvalidOAuthCache)
+                try self.validateRequiredOAuthScope(savedRecord.credentials)
+                let (credentialRecord, usage) = try await ClaudeOAuthRejectedLogin.withFileLogin(
+                    insteadOf: savedRecord,
+                    environment: self.fetcher.environment,
+                    isAllowed: !self.fetcher.preserveInvalidOAuthCache,
+                    request: self.fetchUsage)
                 let credentials = credentialRecord.credentials
-
-                try self.validateRequiredOAuthScope(credentials)
-                let usage = try await self.fetchUsage(credentials)
                 // History is scoped by the credential's one-way owner identifier. Do not compare the winning
                 // credential with Claude Code's foreign Keychain item after a successful request.
                 let keychainMatch: ClaudeKeychainCredentialMatch = credentialRecord.owner == .claudeCLI
@@ -519,10 +522,12 @@ public struct ClaudeUsageFetcher: ClaudeUsageFetching, Sendable {
                 throw rejected
             }
             do {
-                return try await ClaudeUsageFetcher.fetchOAuthUsage(
+                let usage = try await ClaudeUsageFetcher.fetchOAuthUsage(
                     accessToken: credentials.accessToken,
                     detectClaudeVersion: self.fetcher.runtime == .app,
                     environment: environment)
+                ClaudeOAuthRejectedLogin.clearTemporary(for: credentials, environment: environment)
+                return usage
             } catch let error as ClaudeOAuthFetchError {
                 guard let reason = error.credentialRejection else { throw error }
                 let rejected = ClaudeOAuthRejectedLogin(reason: reason)

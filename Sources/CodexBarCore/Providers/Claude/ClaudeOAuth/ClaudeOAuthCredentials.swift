@@ -1060,11 +1060,12 @@ public enum ClaudeOAuthCredentialsStore {
                 let profileIdentifier = ClaudeOAuthCredentialsStore.credentialsProfileIdentifier(
                     environment: environment)
                 ClaudeOAuthCredentialsStore.invalidatePromptAttemptOutcome()
+                ClaudeOAuthCredentialsStore.signOut(profileIdentifier: profileIdentifier)
+                // Last, because a load can copy the login to memory until it is removed.
                 ClaudeOAuthCredentialsStore.writeMemoryCache(
                     record: nil,
                     timestamp: nil,
                     profileIdentifier: nil)
-                ClaudeOAuthCredentialsStore.signOut(profileIdentifier: profileIdentifier)
             }
         }
 
@@ -3261,13 +3262,17 @@ public enum ClaudeOAuthCredentialsStore {
 
     /// Removes whatever is saved, on purpose. The only change that does not compare first.
     private static func signOut(profileIdentifier: String) {
-        self.currentPendingCodexBarOAuthKeychainCacheClearStore.markSignOut(profileIdentifier: profileIdentifier)
+        let store = self.currentPendingCodexBarOAuthKeychainCacheClearStore
         self.dropUnsavedRotation(profileIdentifier: profileIdentifier)
         guard self.shouldUseCodexBarOAuthKeychainCache else {
+            store.markSignOut(profileIdentifier: profileIdentifier)
             self.markPendingCodexBarOAuthKeychainCacheClear(profileIdentifier: profileIdentifier)
             return
         }
-        self.changeSavedLogin(.delete, profileIdentifier: profileIdentifier, ifCurrent: nil)
+        // The change sets the marker itself, unless it could not take the lock.
+        if case .unknown = self.changeSavedLogin(.delete, profileIdentifier: profileIdentifier, ifCurrent: nil) {
+            store.markSignOut(profileIdentifier: profileIdentifier)
+        }
     }
 
     private enum SavedLoginChange {
@@ -3296,7 +3301,8 @@ public enum ClaudeOAuthCredentialsStore {
         guard self.shouldUseCodexBarOAuthKeychainCache else { return .unknown }
         let key = self.cacheKey(profileIdentifier: profileIdentifier)
         var result = SavedLoginChangeResult.unknown
-        self.currentPendingCodexBarOAuthKeychainCacheClearStore.withCacheTransaction(
+        let store = self.currentPendingCodexBarOAuthKeychainCacheClearStore
+        store.withCacheTransaction(
             profileIdentifier: profileIdentifier,
             // Without the lock nothing was compared, so only a deliberate sign-out may queue a removal.
             markPendingOnLockFailure: isExpected == nil,
@@ -3319,6 +3325,8 @@ public enum ClaudeOAuthCredentialsStore {
                         result = .differs(current)
                         return
                     }
+                } else {
+                    store.markSignOut(profileIdentifier: profileIdentifier)
                 }
                 switch change {
                 case let .save(entry, retiresCurrentOnFailure):

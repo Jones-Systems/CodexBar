@@ -591,6 +591,17 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
         }
     }
 
+    /// For Auto only. The usage service may reject a login that stays saved, while Claude Code holds a working one
+    /// that CodexBar cannot read. Explicit OAuth keeps the strict check above.
+    func directCredentialIsMissingOrRejected(environment: [String: String]) -> Bool {
+        if self.directCredentialIsMissing(environment: environment) { return true }
+        #if DEBUG
+        guard Self.directCredentialIsMissingOverride == nil, Self.nonInteractiveCredentialRecordOverride == nil
+        else { return false }
+        #endif
+        return ClaudeOAuthRejectedLogin.isOnlyLoginRejected(environment: environment)
+    }
+
     private func isClaudeCLIAvailable(environment: [String: String]) -> Bool {
         #if DEBUG
         if let override = Self.claudeCLIAvailableOverride {
@@ -1032,7 +1043,7 @@ struct ClaudeCLIFetchStrategy: ProviderFetchStrategy {
                 binary: binary,
                 environment: context.env,
                 oauthCredentialsConfirmedAbsent: {
-                    ClaudeOAuthFetchStrategy().directCredentialIsMissing(environment: context.env)
+                    ClaudeOAuthFetchStrategy().directCredentialIsMissingOrRejected(environment: context.env)
                 })
         }
 
