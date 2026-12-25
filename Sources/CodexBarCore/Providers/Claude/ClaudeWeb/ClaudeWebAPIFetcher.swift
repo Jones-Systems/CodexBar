@@ -1335,7 +1335,8 @@ private enum ClaudeWebExtraUsageCost {
     }
 
     static func parse(from value: Any?) -> ProviderCostSnapshot? {
-        guard let extraUsage = value as? [String: Any] else { return nil }
+        // Enterprise answers leave `is_enabled` out. A limit that was switched off is no longer in use.
+        guard let extraUsage = value as? [String: Any], extraUsage["is_enabled"] as? Bool != false else { return nil }
         guard let used = Self.doubleValue(extraUsage["used_credits"]),
               let limit = Self.doubleValue(extraUsage["monthly_limit"] ?? extraUsage["monthly_credit_limit"]),
               limit > 0 else { return nil }
