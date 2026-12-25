@@ -93,9 +93,9 @@ enum OpenAISubscription {
         }
         try Task.checkCancellation()
 
-        _ = webView.load(OpenAIDashboardFetcher.usageURLRequest(url: self.billingURL))
+        _ = webView.load(TestLiveAccess.page(OpenAIDashboardFetcher.usageURLRequest(url: self.billingURL)))
         let billingDeadline = min(deadline, Date().addingTimeInterval(8))
-        defer { _ = webView.load(OpenAIDashboardFetcher.usageURLRequest(url: self.usageURL)) }
+        defer { _ = webView.load(TestLiveAccess.page(OpenAIDashboardFetcher.usageURLRequest(url: self.usageURL))) }
 
         while Date() < billingDeadline {
             try await Task.sleep(for: .milliseconds(400))

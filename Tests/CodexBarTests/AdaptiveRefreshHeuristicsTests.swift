@@ -204,6 +204,7 @@ struct AdaptiveRefreshHeuristicsTests {
     /// tests has a real `~/.codex` login (CI runners do not).
     private static func makeStoreWithStubbedCodex(suite: String, frequency: RefreshFrequency) -> UsageStore {
         let store = Self.makeStore(suite: suite, frequency: frequency)
+        store.settings.statusChecksEnabled = false
         let metadata = ProviderRegistry.shared.metadata[.codex]!
         store.settings._test_liveSystemCodexAccount = ObservedSystemCodexAccount(
             email: Self.stubbedCodexEmail,

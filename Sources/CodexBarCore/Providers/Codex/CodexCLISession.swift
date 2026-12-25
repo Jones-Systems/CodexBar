@@ -318,6 +318,7 @@ actor CodexCLISession {
         defer { TTYCommandRunner.endActiveProcessLaunchForAppShutdown() }
 
         do {
+            try TestLiveAccess.checkTool(binary)
             try proc.run()
         } catch {
             try? primaryHandle.close()

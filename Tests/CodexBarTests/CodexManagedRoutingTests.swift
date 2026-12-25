@@ -309,6 +309,8 @@ struct CodexManagedRoutingTests {
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
             startupBehavior: .testing)
+        settings.statusChecksEnabled = false
+        self.stubCodexAnswer(in: store)
 
         #expect(settings.codexActiveSource != .liveSystem)
 
@@ -338,6 +340,8 @@ struct CodexManagedRoutingTests {
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
             startupBehavior: .testing)
+        settings.statusChecksEnabled = false
+        self.stubCodexAnswer(in: store)
 
         #expect(settings.codexActiveSource != .liveSystem)
 
@@ -763,6 +767,23 @@ struct CodexManagedRoutingTests {
             fetcher: UsageFetcher(),
             claudeFetcher: ClaudeUsageFetcher(browserDetection: browserDetection),
             browserDetection: browserDetection)
+    }
+
+    /// Keeps a refresh from starting the Codex installed on this computer.
+    private func stubCodexAnswer(in store: UsageStore) {
+        store.providerSpecs[.codex] = CodexAccountScopedRefreshTests.makeCodexProviderSpec(
+            baseSpec: store.providerSpecs[.codex]!)
+        {
+            UsageSnapshot(
+                primary: RateWindow(usedPercent: 20, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                secondary: nil,
+                updatedAt: Date(),
+                identity: ProviderIdentitySnapshot(
+                    providerID: .codex,
+                    accountEmail: "live@example.com",
+                    accountOrganization: nil,
+                    loginMethod: "pro"))
+        }
     }
 
     private func makeSettingsStore(suite: String) -> SettingsStore {

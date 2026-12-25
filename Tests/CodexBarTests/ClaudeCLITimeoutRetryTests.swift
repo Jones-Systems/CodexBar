@@ -362,6 +362,7 @@ struct ClaudeCLITimeoutRetryTests {
         handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data),
         operation: () async throws -> T) async rethrows -> T
     {
+        _ = TestLiveAccess.sharedSession // The class registered last answers first.
         let registered = URLProtocol.registerClass(ClaudeAutoFetcherStubURLProtocol.self)
         ClaudeAutoFetcherStubURLProtocol.handler = handler
         defer {
