@@ -3,13 +3,14 @@ import Foundation
 import Testing
 @testable import CodexBarCore
 
+/// Sol fixtures are dated after the 2026-08-21 repricing, so undated expected costs use the same rates.
 struct CostUsageScannerForkSplitTests {
     @Test
     func `codex report preserves short request pricing after copied fork prefix`() async throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -110,7 +111,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -202,7 +203,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -260,7 +261,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.4-mini"
@@ -346,16 +347,17 @@ struct CostUsageScannerForkSplitTests {
     func `copied fast prefix with later timestamp cannot replace persisted standard suffix`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
+        let dayMs = Int64(day.timeIntervalSince1970 * 1000)
         let model = "gpt-5.6-sol"
         let parent = CostUsageScanner.CodexUsageRow(
             day: dayKey,
             model: model,
             turnID: "fast-parent",
             eventIndex: 0,
-            timestampUnixMs: 2,
+            timestampUnixMs: dayMs + 2,
             input: 100_000,
             cached: 0,
             output: 10,
@@ -365,7 +367,7 @@ struct CostUsageScannerForkSplitTests {
             model: model,
             turnID: "standard-child",
             eventIndex: 1,
-            timestampUnixMs: 1,
+            timestampUnixMs: dayMs + 1,
             input: 100_000,
             cached: 0,
             output: 10,
@@ -416,16 +418,17 @@ struct CostUsageScannerForkSplitTests {
     func `zero owned fork rows use an empty suffix without hiding parent cost`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
+        let dayMs = Int64(day.timeIntervalSince1970 * 1000)
         let model = "gpt-5.6-sol"
         let parentRow = CostUsageScanner.CodexUsageRow(
             day: dayKey,
             model: model,
             turnID: "parent",
             eventIndex: 0,
-            timestampUnixMs: 1,
+            timestampUnixMs: dayMs + 1,
             input: 300_000,
             cached: 0,
             output: 10)
@@ -466,7 +469,7 @@ struct CostUsageScannerForkSplitTests {
     func `exact rows require complete request pricing coverage`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -534,7 +537,7 @@ struct CostUsageScannerForkSplitTests {
     func `project primary report propagates unresolved same model ownership`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -597,7 +600,7 @@ struct CostUsageScannerForkSplitTests {
     func `project primary report keeps priced models beside explicitly unpriced models`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 8, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let pricedModel = "gpt-5.6-sol"
