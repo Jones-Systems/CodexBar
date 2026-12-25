@@ -288,6 +288,23 @@ struct OverviewFleetAccountsTests {
     }
 
     @Test
+    func `overview keeps the other accounts when the selected login fails`() throws {
+        try self.withFixture(providers: [.codex, .claude]) { controller in
+            self.seedClaude(2, controller: controller)
+            try self.seedCodex(3, controller: controller)
+            for provider in [UsageProvider.codex, .claude] {
+                controller.store.snapshots[provider.instanceID] = nil
+                controller.store.errors[provider.instanceID] = "Synthetic failure"
+            }
+            let menu = controller.makeMenu()
+            controller.refreshMenuForOpenIfNeeded(menu, provider: nil)
+            let ids = self.identifiers(in: menu)
+            #expect(ids.count(where: { $0.hasPrefix("overviewAccount-codex-") }) == 2)
+            #expect(ids.count(where: { $0.hasPrefix("overviewAccount-claude-") }) == 1)
+        }
+    }
+
+    @Test
     func `segmented overview uses cached quota only for matching account id and owner`() throws {
         try self.withFixture(providers: [.codex]) { controller in
             let accounts = try self.seedCodex(3, controller: controller)

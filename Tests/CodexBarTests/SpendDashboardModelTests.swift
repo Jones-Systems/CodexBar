@@ -210,6 +210,22 @@ struct SpendDashboardModelTests {
     }
 
     @Test
+    func `shared usage names today as its last day`() throws {
+        let model = SpendDashboardModel.build(
+            inputs: [SpendDashboardModel.ProviderInput(
+                provider: .claude,
+                displayName: "Claude",
+                snapshot: Self.snapshot(currency: "USD", entries: [Self.entry(day: "2026-07-16", cost: 1)]))],
+            requestedDays: 7,
+            now: Self.now,
+            calendar: Self.calendar)
+        let payload = try #require(ShareStatsBuilder.make(model: model))
+
+        #expect(ShareStatsFormatting.dataThrough(payload.periodEnd, calendar: Self.calendar) ==
+            ShareStatsFormatting.dataThrough(Self.now, calendar: Self.calendar))
+    }
+
+    @Test
     func `currency coverage intersects disjoint provider windows`() throws {
         let earlier = try SpendDashboardModel.ProviderInput(
             id: "earlier",
