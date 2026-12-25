@@ -487,7 +487,8 @@ extension CodexBarWidgetProviderTests {
 
     @Test
     func `widget token titles disclose stale age for today and history rows`() {
-        let entryUpdatedAt = Date()
+        // Noon keeps the fresh figures on the same day as the clock passed below.
+        let entryUpdatedAt = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
         let staleToken = WidgetSnapshot.TokenUsageSummary(
             sessionCostUSD: 1.25,
             sessionTokens: 4200,
@@ -504,18 +505,21 @@ extension CodexBarWidgetProviderTests {
         let todayTitle = WidgetFormat.tokenRowTitle(
             staleToken.sessionLabel,
             summary: staleToken,
-            entryUpdatedAt: entryUpdatedAt)
+            entryUpdatedAt: entryUpdatedAt,
+            now: entryUpdatedAt)
         let historyTitle = WidgetFormat.tokenRowTitle(
             staleToken.last30DaysLabel,
             summary: staleToken,
-            entryUpdatedAt: entryUpdatedAt)
+            entryUpdatedAt: entryUpdatedAt,
+            now: entryUpdatedAt)
 
         #expect(todayTitle.hasPrefix("Today · "))
         #expect(historyTitle.hasPrefix("30d · "))
         #expect(WidgetFormat.tokenRowTitle(
             freshToken.sessionLabel,
             summary: freshToken,
-            entryUpdatedAt: entryUpdatedAt) == "Today")
+            entryUpdatedAt: entryUpdatedAt,
+            now: entryUpdatedAt) == "Today")
 
         let entry = WidgetSnapshot.ProviderEntry(
             provider: .codex,
