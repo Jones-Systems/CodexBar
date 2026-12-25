@@ -805,9 +805,11 @@ extension CLIServeWebUI {
         function renderCostChart(history) {
           // Daily spend as an inline SVG bar chart: one thin accent bar per day,
           // 2px gaps, no dual axes, native tooltips per bar. Height is scaled to
-          // the busiest day; a zero-spend range renders nothing.
+          // the busiest day; a zero-spend range renders nothing. A null cost is unknown.
           const days = history.slice(-30);
-          const max = Math.max(...days.map(day => day.cost), 0);
+          const unknownDays = days.filter(day => day.cost === null).length;
+          const period = `${days.length}d${unknownDays > 0 ? ` · ${unknownDays}d unknown` : ""}`;
+          const max = Math.max(...days.map(day => day.cost ?? 0), 0);
           if (!(max > 0) || days.length < 2) return null;
 
           const width = 100;
@@ -820,7 +822,8 @@ extension CLIServeWebUI {
           svg.setAttribute("preserveAspectRatio", "none");
           svg.classList.add("chart");
           svg.setAttribute("role", "img");
-          svg.setAttribute("aria-label", `Daily spend, last ${days.length} days`);
+          svg.setAttribute("aria-label", `Daily spend, last ${days.length} days` +
+            (unknownDays > 0 ? `, ${unknownDays} unknown` : ""));
 
           days.forEach((day, index) => {
             const barHeight = Math.max((day.cost / max) * height, day.cost > 0 ? 1 : 0);
@@ -831,7 +834,7 @@ extension CLIServeWebUI {
             rect.setAttribute("height", String(barHeight));
             rect.setAttribute("rx", "0.5");
             const title = document.createElementNS(svgNS, "title");
-            title.textContent = `${day.date} · ${dollars(day.cost)}`;
+            title.textContent = `${day.date} · ${day.cost === null ? "unknown" : dollars(day.cost)}`;
             rect.append(title);
             svg.append(rect);
           });
@@ -839,7 +842,7 @@ extension CLIServeWebUI {
           const wrap = node("div", "chart-wrap");
           wrap.append(svg);
           const caption = node("div", "chart-caption");
-          caption.append(node("span", "", `Daily spend · ${days.length}d`));
+          caption.append(node("span", "", `Daily spend · ${period}`));
           caption.append(node("span", "", `peak ${dollars(max)}`));
           wrap.append(caption);
           return wrap;
@@ -1208,7 +1211,7 @@ extension CLIServeWebUI {
               if (!Array.isArray(row.daily) || row.daily.length < 2) continue;
               histories[row.provider] = row.daily
                 .filter(day => day && typeof day.date === "string")
-                .map(day => ({ date: day.date, cost: finiteNumber(day.totalCost) }));
+                .map(day => ({ date: day.date, cost: finiteNumber(day.totalCost ?? NaN, null) }));
             }
             state.costHistories = histories;
           } catch (error) {
