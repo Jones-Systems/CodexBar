@@ -682,12 +682,12 @@ extension UsageStore {
                 result: result,
                 context: context)
             self.handleQuotaWarningTransitions(
-                provider: provider,
-                snapshot: backfilled,
-                accountDiscriminator: warningAccountDiscriminator)
+                provider: provider, snapshot: backfilled, accountDiscriminator: warningAccountDiscriminator)
+            // The login keeps a used-up session from being announced again after a switch away and back.
             self.handleSessionQuotaTransition(
                 provider: provider,
                 snapshot: backfilled,
+                login: warningAccountDiscriminator,
                 codexOwnerKey: provider == .codex ? context.codexSessionQuotaOwnerKey : nil)
             self.handlePredictivePaceWarningTransitions(
                 provider: provider,

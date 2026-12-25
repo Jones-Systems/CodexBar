@@ -1,4 +1,5 @@
 import CodexBarCore
+import Foundation
 
 @MainActor
 final class ClaudeProviderRuntime: ProviderRuntime {
@@ -6,6 +7,9 @@ final class ClaudeProviderRuntime: ProviderRuntime {
     private var lastSwapConfiguration: Configuration?
     private(set) var lastNativeProfileIdentity: String?
     private(set) var nativeProfileTransitionPending = false
+    /// When the session each login was told is used up ends. The last reading is cleared when the login changes; this
+    /// stays, so returning to a login does not announce the same session again.
+    var usedUpSessionEnds: [String: Date] = [:]
 
     func reconcileNativeProfileEnvironment(
         _ environment: [String: String], store: UsageStore, invalidateInFlight: Bool)
