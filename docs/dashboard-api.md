@@ -264,7 +264,8 @@ while leaving the ambient Claude row intact.
   Antigravity model family and an unreported session limit. Only the producer can set this: a client cannot tell a real
   zero `usedPercent` from one that stands for missing usage.
 - `providers[].credits`: Remaining credits or balance when available.
-- `providers[].cost`: Local cost data when available.
+- `providers[].cost`: Local cost data when available. `incomplete` is `true` while the scan has not read every session
+  file yet, so the amounts are too low. The key appears only when it is `true` (additive schema-v1 extension).
 - `providers[].display`: UI hints for ordering and coloring.
 - `providers[].error`: Provider error payload when the latest fetch failed.
 - `providers[].updatedAt`: Best-known update timestamp for the provider row.

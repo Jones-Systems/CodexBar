@@ -450,7 +450,8 @@ enum DashboardSnapshotBuilder {
         guard todayUSD != nil || cost.last30DaysCostUSD != nil else { return nil }
         return DashboardCostPayload(
             todayUSD: todayUSD,
-            last30DaysUSD: cost.last30DaysCostUSD)
+            last30DaysUSD: cost.last30DaysCostUSD,
+            incomplete: cost.historyCoverageIsEstablished == false)
     }
 
     private static func todayCostUSD(_ cost: CostPayload, referenceDate: Date) -> Double? {
