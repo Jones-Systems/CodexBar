@@ -676,7 +676,8 @@ struct ClaudeActiveAccountIdentityInvalidationTests {
     private func makeFixture(
         source: ClaudeUsageDataSource,
         outcome: ProviderFetchOutcome,
-        environment: [String: String] = [:]) throws -> ClaudeIdentityFixture
+        environment: [String: String] = [:],
+        notifier: any SessionQuotaNotifying = ClaudeQuotaWarningSpy()) throws -> ClaudeIdentityFixture
     {
         var config = testConfigWithAllProvidersDisabled()
         let claudeIndex = try #require(config.providers.firstIndex { $0.id == UsageProvider.claude.instanceID })
@@ -702,6 +703,7 @@ struct ClaudeActiveAccountIdentityInvalidationTests {
             fetcher: UsageFetcher(environment: environment),
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
+            sessionQuotaNotifier: notifier,
             startupBehavior: .testing,
             environmentBase: environment)
         store._test_providerFetchOutcomeOverride = { _ in outcome }
@@ -1419,5 +1421,73 @@ private actor ClaudeRefreshCompletionFlag {
 
     func isCompleted() -> Bool {
         self.completed
+    }
+}
+
+extension ClaudeActiveAccountIdentityInvalidationTests {
+    @Test
+    func `returning to a warned Claude login does not repeat its quota warning`() async throws {
+        try await self.withMissingCredentialsFile { _ in
+            let notifier = await MainActor.run { ClaudeQuotaWarningSpy() }
+            let fixture = try await MainActor.run {
+                let fixture = try self.makeFixture(
+                    source: .cli,
+                    outcome: Self.transientFailureOutcome(),
+                    notifier: notifier)
+                fixture.settings.quotaWarningNotificationsEnabled = true
+                fixture.settings.quotaWarningThresholds = [50]
+                fixture.settings.setQuotaWarningWindowEnabled(.session, enabled: true)
+                fixture.settings.setQuotaWarningWindowEnabled(.weekly, enabled: false)
+                fixture.settings.sessionQuotaNotificationsEnabled = false
+                fixture.settings.predictivePaceWarningNotificationsEnabled = false
+                return fixture
+            }
+            await self.persistIdentity("account-a", in: fixture)
+            let sequence: [(login: String, usedPercent: Double, warnings: Int)] = [
+                ("account-a", 40, 0),
+                ("account-a", 55, 1),
+                ("account-b", 40, 1),
+                ("account-a", 55, 1),
+                ("account-b", 55, 2),
+            ]
+
+            for (step, observation) in sequence.enumerated() {
+                let snapshot = UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: observation.usedPercent,
+                        windowMinutes: 300,
+                        resetsAt: nil,
+                        resetDescription: nil),
+                    secondary: nil,
+                    updatedAt: Date(timeIntervalSince1970: 1_800_001_000 + Double(step)))
+                await MainActor.run {
+                    fixture.store._test_providerFetchOutcomeOverride = { _ in Self.successOutcome(snapshot) }
+                }
+                await UsageStore.withActiveClaudeAccountUuidForTesting(observation.login) {
+                    await fixture.store.refreshProvider(.claude)
+                }
+                let result = await MainActor.run {
+                    (updatedAt: fixture.store.snapshot(for: .claude)?.updatedAt, warnings: notifier.warningCount)
+                }
+                #expect(result.updatedAt == snapshot.updatedAt)
+                #expect(result.warnings == observation.warnings, "step \(step)")
+            }
+        }
+    }
+}
+
+@MainActor
+private final class ClaudeQuotaWarningSpy: SessionQuotaNotifying {
+    private(set) var warningCount = 0
+
+    func post(transition _: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {}
+
+    func postQuotaWarning(
+        event _: QuotaWarningEvent,
+        provider _: UsageProvider,
+        soundEnabled _: Bool,
+        onScreenAlertEnabled _: Bool)
+    {
+        self.warningCount += 1
     }
 }
