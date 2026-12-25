@@ -13,6 +13,15 @@ struct CLIOutputTests {
     }
 
     @Test
+    func `a JSON answer that cannot be written is an error`() async throws {
+        let result = await #expect(processExitsWith: .exitCode(1), observing: [\.standardOutputContent]) {
+            CodexBarCLI.printJSON([Double.nan], pretty: false)
+        }
+        let output = try String(bytes: #require(result).standardOutputContent, encoding: .utf8)
+        #expect(output?.contains(#""message":"Error: Could not create the JSON output.""#) == true)
+    }
+
+    @Test
     func `argv bootstrap preferences recognize toon before Commander parsing`() {
         // This is the scanner CLIEntry uses to render a Program.resolve parse failure (an unknown
         // option, before ParsedValues exists), so it has to recognize --format toon independently
