@@ -68,6 +68,7 @@ struct UsageStoreTokenRefreshCadenceTests {
             startupBehavior: .testing,
             environmentBase: [:])
         let now = Date()
+        settings.costUsageBucketTimeZoneIdentifier = Self.timeZoneIdentifierAwayFromMidnight(at: now)
         store._setTokenSnapshotForTesting(Self.tokenSnapshot(updatedAt: now), provider: .codex)
         store.lastTokenFetchScope[.codex] = store.tokenSnapshotScopeSignature(for: .codex)
         var scanCount = 0
@@ -80,6 +81,45 @@ struct UsageStoreTokenRefreshCadenceTests {
         store.lastTokenFetchAt[.codex] = now.addingTimeInterval(-15 * 60 - 1)
         await store.refreshTokenUsage(.codex, force: false)
         #expect(scanCount == 1)
+    }
+
+    @Test
+    func `token cost from yesterday or a later clock is not reused`() {
+        let settings = testSettingsStore(suiteName: "UsageStoreTokenRefreshCadenceTests-day")
+        settings.refreshFrequency = .fiveMinutes
+        settings.costUsageEnabled = true
+        settings.costUsageBucketTimeZoneIdentifier = "GMT"
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let midnight = Date(timeIntervalSince1970: 1_768_435_200)
+        store._setTokenSnapshotForTesting(Self.tokenSnapshot(updatedAt: midnight), provider: .codex)
+        let scope = store.tokenSnapshotScopeSignature(for: .codex)
+        store.lastTokenFetchScope[.codex] = scope
+        func reuses(fetchedAt: TimeInterval, now: TimeInterval) -> Bool {
+            store.lastTokenFetchAt[.codex] = midnight.addingTimeInterval(fetchedAt)
+            return store.tokenRefreshCanReuseCurrentSnapshot(
+                provider: .codex,
+                now: midnight.addingTimeInterval(now),
+                costScopeSignature: scope)
+        }
+
+        let sameDay = reuses(fetchedAt: 60, now: 360)
+        let acrossMidnight = reuses(fetchedAt: -60, now: 60)
+        let clockSetBack = reuses(fetchedAt: 7200, now: 3600)
+        #expect(sameDay)
+        #expect(!acrossMidnight)
+        #expect(!clockSetBack)
+    }
+
+    /// A new day always allows another scan, so the interval test must not straddle midnight.
+    private static func timeZoneIdentifierAwayFromMidnight(at date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return (1..<23).contains(calendar.component(.hour, from: date)) ? "GMT" : "Asia/Tokyo"
     }
 
     private static func tokenSnapshot(updatedAt: Date) -> CostUsageTokenSnapshot {

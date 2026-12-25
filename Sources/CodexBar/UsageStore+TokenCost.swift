@@ -335,8 +335,8 @@ extension UsageStore {
         else {
             return false
         }
-        guard let tokenFetchTTL = self.tokenFetchTTL else { return false }
-        return now.timeIntervalSince(last) < tokenFetchTTL
+        guard let ttl = self.tokenFetchTTL, last <= now, now.timeIntervalSince(last) < ttl else { return false }
+        return self.settings.costUsageBucketCalendar.isDate(last, inSameDayAs: now)
     }
 
     func tokenRefreshPublicationIsCurrent(
