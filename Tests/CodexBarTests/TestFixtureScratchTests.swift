@@ -83,6 +83,33 @@ struct TestFixtureScratchTests {
     }
 
     @Test
+    func `cost caches stay below the prepared parent`() {
+        let parent = TestFixtureScratch.root.pathComponents
+        for url in [
+            CostUsageStore().databaseURL,
+            CostUsageClaudeCacheIO.cacheFileURL(provider: .claude),
+            PiSessionCostCacheIO.cacheFileURL(),
+        ] {
+            #expect(url.pathComponents.starts(with: parent), "\(url.lastPathComponent)")
+        }
+    }
+
+    /// A plain suite name leaves a file in `~/Library/Preferences` on every run, even when the test empties the suite.
+    @Test
+    func `tests keep their settings suites out of the home folder`() throws {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let plainSuite = try Regex(#"\bUserDefaults\((suiteName:|\))"#).wordBoundaryKind(.simple)
+        var offenders: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+            where name.hasSuffix(".swift")
+        {
+            let source = try String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
+            if source.contains(plainSuite) { offenders.append(name) }
+        }
+        #expect(offenders.isEmpty, "Use ScratchUserDefaults or InMemoryUserDefaults: \(offenders)")
+    }
+
+    @Test
     func `isolated Codex probe ignores an inherited external temporary directory`() throws {
         let support = try CodexStatusProbeIsolation.supportDirectory(environment: [
             "TMPDIR": "/synthetic-unread-external-temporary-directory",
