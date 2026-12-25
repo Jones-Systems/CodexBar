@@ -145,6 +145,8 @@ extension UsageStore {
             return
         }
         guard let rateWindow else {
+            // A reading can leave out a window that is still running. Forgetting it would repeat its warnings.
+            if let windowEnd = self.quotaWarningState[key]?.resetsAt, accountContext.observedAt < windowEnd { return }
             self.quotaWarningState.removeValue(forKey: key)
             return
         }
