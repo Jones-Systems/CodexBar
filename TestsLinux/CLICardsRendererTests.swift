@@ -297,6 +297,33 @@ struct CLICardsRendererTests {
     }
 
     @Test
+    func `brief warnings include a used up limit that the table does not show`() {
+        let card = CLICardModel(
+            provider: .codex,
+            title: "Codex",
+            sourceLabel: "oauth",
+            planBadge: nil,
+            accountLine: nil,
+            infoLines: [],
+            metrics: [
+                CLICardMetric(label: "Session", remainingPercent: 90, resetText: nil),
+                CLICardMetric(label: "Weekly", remainingPercent: 0, resetText: nil),
+            ],
+            extraLines: [],
+            statusLine: nil)
+
+        let output = CLICardsBriefRenderer.render(
+            rows: CLICardsBriefRenderer.makeRows(cards: [card]),
+            failures: [],
+            terminalWidth: 80,
+            useColor: false,
+            now: Date(timeIntervalSince1970: 0))
+
+        #expect(output.contains("⚠ Warnings: Codex Weekly: 100% used"))
+        #expect(!output.contains("Codex Session:"))
+    }
+
+    @Test
     func `brief rows preserve account identity`() {
         let cards = [
             CLICardModel(
