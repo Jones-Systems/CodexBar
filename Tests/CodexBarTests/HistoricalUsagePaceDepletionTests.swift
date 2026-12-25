@@ -247,7 +247,7 @@ extension HistoricalUsagePaceTests {
         let store = HistoricalUsageHistoryStore(fileURL: Self.makeTempURL())
         // The reset is stored a minute early, so a reading 30 seconds before it falls after the stored time.
         let reset = Date(timeIntervalSince1970: 1_770_000_000 + 60)
-        let confirmedAt = 1 - 30.0 / 604800
+        let confirmedAt = 1 - 30.0 / 604_800
         let samples: [(u: Double, used: Double)] = [
             (0, 0),
             (0.1, 20),
