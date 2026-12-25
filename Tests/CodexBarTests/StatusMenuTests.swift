@@ -57,6 +57,10 @@ struct StatusMenuTests {
     func makeCodexStore(settings: SettingsStore, dashboardAuthorized: Bool) -> UsageStore {
         let now = Date()
         let store = self.makeStore(settings: settings)
+        // A refresh can outlive its test. It then finds no Codex, instead of the one installed on this computer.
+        store.providerSpecs[.codex] = CodexAccountScopedRefreshTests.makeCodexProviderSpec(
+            baseSpec: store.providerSpecs[.codex]!,
+            resolveStrategies: { _ in [] })
         store._setSnapshotForTesting(
             UsageSnapshot(
                 primary: RateWindow(
