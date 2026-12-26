@@ -11,7 +11,22 @@ import Foundation
 /// established **before** any bytes are written, then atomically published — the same secure shape
 /// `CodexOAuthCredentials` already uses. Also repairs the mode of a pre-existing file so users who
 /// upgrade from a build that wrote `0644` are corrected on first access.
-enum CredentialFileWriter {
+package enum CredentialFileWriter {
+    /// The parent can be a caller-supplied location or shared temporary directory. Only set modes on creation.
+    static func createPrivateDirectory(at directory: URL) throws {
+        if mkdir(directory.path, 0o700) == 0 { return }
+        let error = errno
+        if error == EEXIST { return }
+        let parent = directory.deletingLastPathComponent()
+        guard error == ENOENT, parent.path != directory.path else {
+            throw Self.posixError(error, path: directory.path)
+        }
+        try self.createPrivateDirectory(at: parent)
+        guard mkdir(directory.path, 0o700) == 0 || errno == EEXIST else {
+            throw Self.posixError(errno, path: directory.path)
+        }
+    }
+
     /// Atomically write `data` to `url` as an owner-only (`0600`) file. The bytes are written to a
     /// staged temp file created with `O_EXCL|O_CREAT` at mode `0600` (so the credential is never
     /// world-readable, even momentarily), fsync'd, then atomically `rename(2)`d over `url`.
@@ -21,14 +36,14 @@ enum CredentialFileWriter {
     ///
     /// `beforePublish` runs against the staged (already `0600`) file after the bytes are written and
     /// before the atomic rename, for callers that need to validate or post-process before publishing.
-    static func writePrivate(
+    package static func writePrivate(
         _ data: Data,
         to url: URL,
         beforePublish: ((URL) throws -> Void)? = nil) throws
     {
         let fm = FileManager.default
         let directory = url.deletingLastPathComponent()
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try self.createPrivateDirectory(at: directory)
 
         let staged = directory.appendingPathComponent(
             ".\(url.lastPathComponent).codexbar-staged-\(UUID().uuidString)", isDirectory: false)
@@ -40,7 +55,7 @@ enum CredentialFileWriter {
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var handleOpen = true
         do {
-            // Belt-and-braces: force 0600 even if umask or a permissive O_CREAT mode widened it.
+            // Restore owner access if a restrictive umask removed it.
             guard fchmod(descriptor, mode_t(0o600)) == 0 else { throw Self.posixError(errno, path: staged.path) }
             try handle.write(contentsOf: data)
             try handle.synchronize()

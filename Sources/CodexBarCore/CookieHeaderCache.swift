@@ -804,12 +804,10 @@ public enum CookieHeaderCache {
 
     static func store(_ entry: Entry, to url: URL) {
         do {
-            let dir = url.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             let data = try encoder.encode(entry)
-            try data.write(to: url, options: [.atomic])
+            try CredentialFileWriter.writePrivate(data, to: url)
         } catch {
             self.log.error("Failed to persist cookie cache: \(error)")
         }
@@ -865,9 +863,7 @@ public enum CookieHeaderCache {
     private static func withLegacyMutationLock<T>(_ operation: () throws -> T) throws -> T {
         try self.legacyMutationLock.withLock {
             let lockURL = self.legacyMutationLockURL
-            try FileManager.default.createDirectory(
-                at: lockURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true)
+            try CredentialFileWriter.createPrivateDirectory(at: lockURL.deletingLastPathComponent())
             let fd = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
             guard fd >= 0 else {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
