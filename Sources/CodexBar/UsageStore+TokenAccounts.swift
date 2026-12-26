@@ -210,7 +210,7 @@ extension UsageStore {
             self.codexAccountSnapshots = []
             return
         }
-        let managedAccountIDsWithReadableAuthAtStart = self.codexManagedAccountIDsWithReadableAuth()
+        let readableManagedIDs = self.codexManagedAccountIDsWithReadableAuth()
 
         let originalVisibleAccountID = projection.activeVisibleAccountID
         let originalSelectionSource = originalVisibleAccountID.flatMap { id in
@@ -219,7 +219,7 @@ extension UsageStore {
         let originalVisibleAccount = originalVisibleAccountID.flatMap { id in
             accounts.first { $0.id == id }
         }
-        let priorSnapshots = self.codexAccountSnapshots
+        let priorSnapshots = self.codexSnapshotsClearingUnavailableCandidates(readableIDs: readableManagedIDs)
         var snapshots: [CodexAccountUsageSnapshot] = []
         var selectedOutcome: (ProviderFetchOutcome, requiresCurrentCredential: Bool)?
         var selectedAccount: CodexVisibleAccount?
@@ -238,7 +238,7 @@ extension UsageStore {
               self.isCurrentProviderRefreshGeneration(.codex, generation: generation)
         else { return }
         let currentProjection = self.freshCodexVisibleAccountProjectionForAccountRefresh(
-            requireLiveManagedAuthFor: managedAccountIDsWithReadableAuthAtStart)
+            requireLiveManagedAuthFor: readableManagedIDs)
         for result in results {
             let account = result.account
             let priorSnapshot = Self.codexPriorAccountSnapshot(matching: account, in: priorSnapshots)
@@ -262,7 +262,7 @@ extension UsageStore {
             let resolved = self.resolveCodexAccountOutcome(
                 outcome,
                 account: account,
-                priorSnapshot: priorSnapshot,
+                cache: (priorSnapshot, account.hasUnavailableManagedAuth(readableIDs: readableManagedIDs)),
                 resetBackfillSnapshots: result.limitResetOwnerKey == nil
                     ? []
                     : self.codexResetBackfillSnapshots(
@@ -327,7 +327,7 @@ extension UsageStore {
 
         let selectedProjection = requiresCurrentCredential
             ? self.freshCodexVisibleAccountProjectionForAccountRefresh(
-                requireLiveManagedAuthFor: managedAccountIDsWithReadableAuthAtStart)
+                requireLiveManagedAuthFor: readableManagedIDs)
             : currentProjection
         let allowSelectedAuthFingerprintMismatch =
             !requiresCurrentCredential && (try? selectedOutcome.result.get()) != nil
@@ -399,7 +399,7 @@ extension UsageStore {
             requireLiveManagedAuthFor: accountIDs)
     }
 
-    private func codexManagedAccountIDsWithReadableAuth() -> Set<UUID> {
+    func codexManagedAccountIDsWithReadableAuth() -> Set<UUID> {
         Set(
             self.settings.codexAccountReconciliationSnapshot.storedAccounts.compactMap { account in
                 CodexAuthFingerprint.fingerprint(homePath: account.managedHomePath) == nil ? nil : account.id
@@ -1309,7 +1309,7 @@ extension UsageStore {
     private func resolveCodexAccountOutcome(
         _ outcome: ProviderFetchOutcome,
         account: CodexVisibleAccount,
-        priorSnapshot: CodexAccountUsageSnapshot? = nil,
+        cache: (prior: CodexAccountUsageSnapshot?, managedAuthWasUnavailable: Bool),
         resetBackfillSnapshots: [UsageSnapshot] = []) -> ResolvedCodexAccountOutcome
     {
         switch outcome.result {
@@ -1319,9 +1319,9 @@ extension UsageStore {
                resultEmail != CodexIdentityResolver.normalizeEmail(account.email)
             {
                 return ResolvedCodexAccountOutcome(
-                    snapshot: priorSnapshot,
+                    snapshot: cache.prior,
                     usage: nil,
-                    sourceLabel: priorSnapshot?.sourceLabel)
+                    sourceLabel: cache.prior?.sourceLabel)
             }
             let labeled = self.applyCodexVisibleAccountLabel(scoped, account: account)
             let backfilled =
@@ -1334,7 +1334,7 @@ extension UsageStore {
                 sourceLabel: result.sourceLabel,
                 credits: CodexMonthlyCreditPreservation.merging(
                     incoming: result.credits,
-                    prior: priorSnapshot?.credits,
+                    prior: cache.prior?.credits,
                     enrichmentFailed: result.codexMonthlyLimitEnrichmentFailed))
             return ResolvedCodexAccountOutcome(
                 snapshot: snapshot,
@@ -1342,7 +1342,7 @@ extension UsageStore {
                 sourceLabel: result.sourceLabel)
         case let .failure(error):
             if Self.errorIsCancellation(error) {
-                if let priorSnapshot, priorSnapshot.snapshot != nil {
+                if let priorSnapshot = cache.prior, priorSnapshot.snapshot != nil {
                     return ResolvedCodexAccountOutcome(
                         snapshot: priorSnapshot,
                         usage: priorSnapshot.snapshot,
@@ -1351,20 +1351,20 @@ extension UsageStore {
                 return ResolvedCodexAccountOutcome(snapshot: nil, usage: nil, sourceLabel: nil)
             }
             let errorMessage = self.tokenAccountSnapshotErrorMessage(error)
-            if Self.shouldPreserveCodexAccountSnapshotOnFailure(errorMessage),
-               let priorSnapshot,
-               let priorUsage = priorSnapshot.snapshot
-            {
+            let cached = self.codexCachedSnapshotToPreserve(
+                after: error, message: errorMessage, account: account, cache: cache)
+
+            if let cached {
                 let snapshot = CodexAccountUsageSnapshot(
                     account: account,
-                    snapshot: priorUsage,
+                    snapshot: cached.snapshot,
                     error: errorMessage,
-                    sourceLabel: priorSnapshot.sourceLabel,
-                    credits: priorSnapshot.credits)
+                    sourceLabel: cached.sourceLabel,
+                    credits: cached.credits)
                 return ResolvedCodexAccountOutcome(
                     snapshot: snapshot,
-                    usage: priorUsage,
-                    sourceLabel: priorSnapshot.sourceLabel)
+                    usage: cached.snapshot,
+                    sourceLabel: cached.sourceLabel)
             }
             let snapshot = CodexAccountUsageSnapshot(
                 account: account,

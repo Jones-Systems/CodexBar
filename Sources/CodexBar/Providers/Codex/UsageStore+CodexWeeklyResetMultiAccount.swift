@@ -9,6 +9,23 @@ extension CodexAccountUsageSnapshot {
     func weeklyResetCandidate(matching account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate? {
         self.weeklyResetCandidate.flatMap { $0.matchesCredential(of: account) ? $0 : nil }
     }
+
+    func withWeeklyResetCandidate(_ candidate: CodexWeeklyResetPublicationCandidate?) -> Self {
+        Self(
+            account: self.account,
+            snapshot: self.snapshot,
+            error: self.error,
+            sourceLabel: self.sourceLabel,
+            credits: self.credits,
+            weeklyResetCandidate: candidate)
+    }
+}
+
+extension CodexVisibleAccount {
+    func hasUnavailableManagedAuth(readableIDs: Set<UUID>) -> Bool {
+        guard case let .managedAccount(id) = self.selectionSource else { return false }
+        return !readableIDs.contains(id)
+    }
 }
 
 extension UsageStore {
@@ -51,14 +68,7 @@ extension UsageStore {
         _ prior: CodexAccountUsageSnapshot?,
         candidate: CodexWeeklyResetPublicationCandidate?) -> [CodexAccountUsageSnapshot]
     {
-        guard let prior else { return [] }
-        return [CodexAccountUsageSnapshot(
-            account: prior.account,
-            snapshot: prior.snapshot,
-            error: prior.error,
-            sourceLabel: prior.sourceLabel,
-            credits: prior.credits,
-            weeklyResetCandidate: candidate)]
+        prior.map { [$0.withWeeklyResetCandidate(candidate)] } ?? []
     }
 
     /// Stores fan-out rows and schedules weekly-reset follow-ups for the fetched rows. When `priorSnapshots` is
@@ -75,12 +85,10 @@ extension UsageStore {
         } ?? fetched
         let currentSnapshots = Self.codexAccountSnapshots(merged, reconciledWith: projection)
         if results.contains(where: { !$0.admitsCurrentCredential(in: projection) }) {
-            self.storeCodexWeeklyResetRowsAfterCredentialChange(
-                currentSnapshots, visibleAccounts: projection.visibleAccounts)
+            self.storeCodexWeeklyResetRowsAfterCredentialChange(currentSnapshots, projection: projection)
         } else {
             self.codexAccountSnapshots = currentSnapshots
-            self.codexAccountUsageSnapshotStore?.store(
-                currentSnapshots, retaining: .unavailableSources(self.codexUnavailableSnapshotSources(in: projection)))
+            self.storeCodexAccountSnapshotsPreservingUnavailable(currentSnapshots, projection: projection)
         }
         for row in currentSnapshots where fetchedIDs.contains(row.id) {
             self.scheduleCodexWeeklyResetFollowUp(for: row.account, candidate: row.weeklyResetCandidate)
@@ -88,18 +96,61 @@ extension UsageStore {
         return currentSnapshots
     }
 
-    private func codexUnavailableSnapshotSources(in projection: CodexVisibleAccountProjection) -> [CodexActiveSource] {
+    func storeCodexAccountSnapshotsPreservingUnavailable(
+        _ snapshots: [CodexAccountUsageSnapshot],
+        projection suppliedProjection: CodexVisibleAccountProjection? = nil)
+    {
+        guard let snapshotStore = self.codexAccountUsageSnapshotStore else { return }
+        let projection = suppliedProjection ?? self.freshCodexVisibleAccountProjectionForAccountRefresh()
         let managed = self.settings.codexAccountReconciliationSnapshot.storedAccounts
         let configuredSources: [CodexActiveSource] = [.liveSystem]
             + managed.map { .managedAccount(id: $0.id) }
             + projection.configuredProfileHomePaths.map { .profileHome(path: $0) }
+        let readableManagedIDs = self.codexManagedAccountIDsWithReadableAuth()
         // A configured source can lack a visible account or have only a placeholder while auth is unavailable.
-        return configuredSources.filter { source in
-            !projection.visibleAccounts.contains { account in
+        // Managed rows can also retain saved workspace and fingerprint fields when their auth file is unreadable.
+        let unavailableSources = configuredSources.filter { source in
+            if case let .managedAccount(id) = source, !readableManagedIDs.contains(id) { return true }
+            return !projection.visibleAccounts.contains { account in
                 account
                     .selectionSource == source && (account.authFingerprint != nil || account.workspaceAccountID != nil)
             }
         }
+        let retention = CodexAccountSnapshotCacheRetention(
+            unavailableSources: unavailableSources,
+            managedAccountStoreUnreadable: projection.hasUnreadableAddedAccountStore)
+        let records = snapshots.compactMap { row -> CodexAccountUsageSnapshot? in
+            let source = row.account.selectionSource
+            if retention.includes(source) { return row.withWeeklyResetCandidate(nil) }
+            return configuredSources.contains(source) ? row : nil
+        }
+        snapshotStore.store(records, retaining: retention)
+    }
+
+    static func isCodexMissingCredentialFailure(_ error: Error) -> Bool {
+        if case .notFound? = error as? CodexOAuthCredentialsError { return true }
+        if case .noAvailableStrategy(.codex)? = error as? ProviderFetchError { return true }
+        return false
+    }
+
+    func codexSnapshotsClearingUnavailableCandidates(readableIDs: Set<UUID>) -> [CodexAccountUsageSnapshot] {
+        self.codexAccountSnapshots.map { row in
+            row.account.hasUnavailableManagedAuth(readableIDs: readableIDs) ? row.withWeeklyResetCandidate(nil) : row
+        }
+    }
+
+    func codexCachedSnapshotToPreserve(
+        after error: Error,
+        message: String,
+        account: CodexVisibleAccount,
+        cache: (prior: CodexAccountUsageSnapshot?, managedAuthWasUnavailable: Bool)) -> CodexAccountUsageSnapshot?
+    {
+        if cache.managedAuthWasUnavailable, Self.isCodexMissingCredentialFailure(error) {
+            return cache.prior ?? self.codexAccountUsageSnapshotStore?.load(for: [account]).first
+        }
+        guard cache.prior?.snapshot != nil,
+              Self.shouldPreserveCodexAccountSnapshotOnFailure(message) else { return nil }
+        return cache.prior
     }
 
     /// Replaces only the fetched rows of an account-scoped refresh, keeping every other row and its position.

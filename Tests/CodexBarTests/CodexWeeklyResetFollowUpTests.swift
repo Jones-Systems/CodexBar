@@ -102,6 +102,114 @@ extension CodexAccountScopedRefreshTests {
         }
     }
 
+    @Test(arguments: [CodexOAuthCredentialSource.legacyCodexHome, .openCode], ExternalOAuthConfirmationCase.allCases)
+    func `external OAuth usage at zero requires two reads under the same credential`(
+        source: CodexOAuthCredentialSource,
+        scenario: ExternalOAuthConfirmationCase) async throws
+    {
+        let home = CodexCredentialFixtures.root
+        let path = source == .legacyCodexHome ? ".config/codex" : ".local/share/opencode"
+        let directory = home.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let auth = if source == .legacyCodexHome {
+            """
+            {"tokens":{"access_token":"fixture-token","refresh_token":"fixture-refresh"},
+             "last_refresh":"2099-01-01T00:00:00Z"}
+            """
+        } else {
+            #"{"openai":{"type":"oauth","access":"fixture-token","expires":4102444800000}}"#
+        }
+        let authFile = directory.appendingPathComponent("auth.json")
+        let authData = Data(auth.utf8)
+        try authData.write(to: authFile)
+        let fingerprint = CodexAuthFingerprint.fingerprint(data: authData)
+        let browserDetection = BrowserDetection(homeDirectory: home.path, cacheTTL: 0)
+        let context = ProviderFetchContext(
+            runtime: .app,
+            sourceMode: .oauth,
+            includeCredits: false,
+            webTimeout: 1,
+            webDebugDumpHTML: false,
+            verbose: false,
+            env: [:],
+            settings: nil,
+            fetcher: UsageFetcher(environment: [:]),
+            claudeFetcher: ClaudeUsageFetcher(browserDetection: browserDetection),
+            browserDetection: browserDetection)
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let boundary = now.addingTimeInterval(7 * 86400)
+        let initial = self.codexWeeklySnapshot(
+            email: "external@example.test", weeklyUsedPercent: 0, weeklyReset: boundary, updatedAt: now)
+        let confirmed = self.codexWeeklySnapshot(
+            email: "external@example.test",
+            weeklyUsedPercent: 0,
+            weeklyReset: boundary,
+            updatedAt: now.addingTimeInterval(1))
+        let transport = ProviderHTTPTransportStub { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            if url.path.hasSuffix("/rate-limit-reset-credits") {
+                return (Data(#"{"credits":[]}"#.utf8), response)
+            }
+            try #require(url.path.hasSuffix("/usage"))
+            let body = """
+            {"plan_type":"pro","rate_limit":{"secondary_window":
+              {"used_percent":0,"reset_at":\(Int(boundary.timeIntervalSince1970)),"limit_window_seconds":604800}}}
+            """
+            return (Data(body.utf8), response)
+        }
+        let fetch: @Sendable (UsageSnapshot, Bool) async -> ProviderFetchOutcome = { usage, rotate in
+            do {
+                if rotate {
+                    let replacement = auth.replacingOccurrences(of: "fixture-token", with: "rotated-token")
+                    try Data(replacement.utf8).write(to: authFile, options: .atomic)
+                }
+                let loaded = try CodexOAuthCredentialsStore.loadForUsageWithFingerprint(
+                    env: [:], allowExternalSources: true, homeDirectory: home)
+                #expect(loaded.credentials.source == source)
+                try #require(loaded.authFingerprint != nil)
+                #expect((loaded.authFingerprint == fingerprint) == !rotate)
+                let result = try await CodexOAuthFetchStrategy._fetchForTesting(
+                    context: context, credentials: loaded.credentials, authFingerprint: loaded.authFingerprint)
+                return ProviderFetchOutcome(result: .success(result), attempts: []).replacingUsage(usage)
+            } catch {
+                Issue.record("Fixture OAuth fetch failed: \(error)")
+                return ProviderFetchOutcome(result: .failure(error), attempts: [])
+            }
+        }
+
+        let admission = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            await UsageStore.codexOutcomeAdmittedForPublication(
+                initialOutcome: fetch(initial, false),
+                previousSnapshot: nil,
+                previousSourceLabel: nil,
+                missingWindowBackfillSnapshot: nil,
+                credentialBinding: .init(
+                    selectionSource: .liveSystem, authFingerprint: scenario == .nativeSelected ? fingerprint : nil),
+                observedAt: now,
+                fetchConfirmation: { await fetch(confirmed, scenario == .rotated) })
+        }
+
+        let usageTokens = await transport.requests().filter { $0.url?.path.hasSuffix("/usage") == true }
+            .compactMap { $0.value(forHTTPHeaderField: "Authorization") }
+        switch scenario {
+        case .matching:
+            #expect(usageTokens == ["Bearer fixture-token", "Bearer fixture-token"])
+            let published = try #require(admission.outcome)
+            let result = try published.result.get()
+            #expect(result.usage.secondary?.usedPercent == 0)
+            #expect(result.usage.updatedAt == confirmed.updatedAt)
+        case .rotated:
+            #expect(usageTokens == ["Bearer fixture-token", "Bearer rotated-token"])
+            #expect(admission.outcome == nil)
+        case .nativeSelected:
+            #expect(usageTokens == ["Bearer fixture-token"])
+            #expect(admission.outcome == nil)
+        }
+        #expect(admission.requiresCurrentCredential)
+        #expect(admission.pendingCandidate == nil)
+    }
+
     @Test
     func `idle account reset gets one delayed confirmation after switching away`() async throws {
         let suite = "CodexWeeklyResetFollowUpTests-switch-away"
@@ -791,6 +899,136 @@ extension CodexAccountScopedRefreshTests {
         #expect(returned.weeklyResetCandidate == nil)
     }
 
+    @Test(arguments: [false, true])
+    func `stacked refresh preserves a managed account when its auth is missing at the start`(
+        diskOnly: Bool) async throws
+    {
+        let suite = "CodexWeeklyResetFollowUpTests-missing-managed-auth-\(diskOnly)"
+        let settings = self.makeSettingsStore(suite: suite)
+        settings.refreshFrequency = .manual
+        settings.codexCookieSource = .off
+        settings.codexUsageDataSource = .oauth
+        settings.multiAccountMenuLayout = .stacked
+        let accounts = try ["active", "missing"].map { name in
+            try self.makeManagedCodexWeeklyPublicationAccount(
+                id: UUID(),
+                email: "\(name)@example.test",
+                workspaceID: "\(name)-workspace",
+                workspaceLabel: name,
+                homeURL: CodexCredentialFixtures.root.appendingPathComponent(name, isDirectory: true))
+        }
+        let managedURL = try self.makeManagedAccountStoreURL(accounts: accounts)
+        settings._test_managedCodexAccountStoreURL = managedURL
+        settings.codexActiveSource = .managedAccount(id: accounts[0].id)
+        let initialAccounts = settings.codexVisibleAccountProjection.visibleAccounts
+        let missing = try #require(initialAccounts.first { !$0.isActive })
+        let active = try #require(initialAccounts.first { $0.isActive })
+        let missingHome = accounts[1].managedHomePath
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let prior = self.codexWeeklySnapshot(
+            email: missing.email, weeklyUsedPercent: 82, weeklyReset: now.addingTimeInterval(86400), updatedAt: now)
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: now, snapshot: prior, credentialBinding: missing.weeklyResetCredentialBinding)
+        let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: now)
+        let disk = FileCodexAccountUsageSnapshotStore(
+            fileURL: CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json"))
+        disk.store([.init(
+            account: missing,
+            snapshot: prior,
+            error: nil,
+            sourceLabel: "oauth",
+            credits: credits,
+            weeklyResetCandidate: candidate)])
+        let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
+        try #require(store.codexAccountSnapshots.first?.weeklyResetCandidate != nil)
+        if diskOnly { store.codexAccountSnapshots = [] }
+        try FileManager.default.removeItem(at: CodexAuthFingerprint.authFileURL(homePath: missingHome))
+        let refreshedAccount = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first {
+            $0.id == missing.id
+        })
+        #expect(refreshedAccount.authFingerprint == missing.authFingerprint)
+        #expect(refreshedAccount.workspaceAccountID == missing.workspaceAccountID)
+        let activeUsage = self.codexWeeklySnapshot(
+            email: active.email, weeklyUsedPercent: 45, weeklyReset: now.addingTimeInterval(86400), updatedAt: now)
+        let base = try #require(store.providerSpecs[.codex])
+        store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: base) { context in
+            if context.env["CODEX_HOME"] == missingHome { return [CodexOAuthFetchStrategy()] }
+            return [TestCodexFetchStrategy(loader: { activeUsage })]
+        }
+        let transport = ProviderHTTPTransportStub { _ in
+            Issue.record("The missing credential must not reach the network")
+            throw URLError(.cancelled)
+        }
+
+        await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+            await store.refreshProvider(.codex, allowDisabled: true)
+        }
+
+        let memory = try #require(store.codexAccountSnapshots.first { $0.id == missing.id })
+        let persisted = try #require(disk.load(for: [missing]).first)
+        for row in [memory, persisted] {
+            #expect(row.snapshot?.secondary?.usedPercent == 82)
+            #expect(row.credits?.remaining == 7)
+            #expect(row.sourceLabel == "oauth")
+            #expect(row.error == ProviderFetchError.noAvailableStrategy(.codex).localizedDescription)
+            #expect(row.weeklyResetCandidate == nil)
+        }
+        #expect(store.snapshots[.codex]?.secondary?.usedPercent == 45)
+    }
+
+    @Test
+    func `credits persistence keeps an unavailable sibling retained by a stacked refresh`() async throws {
+        let suite = "CodexWeeklyResetFollowUpTests-credits-retention"
+        let fixture = try self.makeFleetAliasFollowUpFixture(suite: suite, sharedSeat: false)
+        let settings = fixture.settings
+        settings.multiAccountMenuLayout = .stacked
+        let missingHome = CodexCredentialFixtures.root.appendingPathComponent("missing-sibling", isDirectory: true)
+        let email = "sibling@example.test"
+        try Self.writeCodexAuthFile(homeURL: missingHome, email: email, plan: "Pro", accountId: "sibling-workspace")
+        settings._test_codexFleetProfileDiscovery = .available([
+            fixture.firstHome.path, fixture.secondHome.path, missingHome.path,
+        ])
+        let missing = try #require(settings.codexVisibleAccountProjection.visibleAccounts.first { $0.email == email })
+        let prior = self.codexWeeklySnapshot(
+            email: email, weeklyUsedPercent: 67, weeklyReset: fixture.prior.secondary?.resetsAt, updatedAt: fixture.now)
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: fixture.now, snapshot: prior, credentialBinding: missing.weeklyResetCredentialBinding)
+        let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: prior.updatedAt)
+        let disk = FileCodexAccountUsageSnapshotStore(
+            fileURL: CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json"))
+        disk.store([.init(
+            account: missing,
+            snapshot: prior,
+            error: nil,
+            sourceLabel: "oauth",
+            credits: credits,
+            weeklyResetCandidate: candidate)])
+        let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
+        try FileManager.default.removeItem(at: missingHome.appendingPathComponent("auth.json"))
+        let firstUsage = fixture.snapshot(48, fixture.now)
+        let siblingUsage = fixture.siblingUsage
+        let firstHomePath = fixture.firstHome.path
+        self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { context in
+            context.env["CODEX_HOME"] == firstHomePath ? firstUsage : siblingUsage
+        }
+        await store.refreshProvider(.codex, allowDisabled: true)
+        try #require(!store.codexAccountSnapshots.contains { $0.id == missing.id })
+        let retained = try #require(disk.load(for: [missing]).first)
+        #expect(retained.weeklyResetCandidate == nil)
+
+        let active = try #require(store.codexAccountSnapshots.first { $0.account.isActive })
+        store.lastCreditsSnapshotOwnerGuard = UsageStore.codexScopedRefreshGuard(for: active.account)
+        store.credits = CreditsSnapshot(remaining: 12, events: [], updatedAt: fixture.now)
+        store.persistPublishedCodexCreditsIntoAccountSnapshotsIfNeeded()
+
+        #expect(disk.load(for: [active.account]).first?.credits?.remaining == 12)
+        let persisted = try #require(disk.load(for: [missing]).first)
+        #expect(persisted.snapshot?.secondary?.usedPercent == 67)
+        #expect(persisted.credits?.remaining == 7)
+        #expect(persisted.sourceLabel == "oauth")
+        #expect(persisted.weeklyResetCandidate == nil)
+    }
+
     @Test(arguments: [MultiAccountMenuLayout.stacked, .segmented])
     func `confirmation read under a temporary credential cannot publish after it reverts`(
         layout: MultiAccountMenuLayout) async throws
@@ -1134,6 +1372,10 @@ extension CodexAccountScopedRefreshTests {
 
 enum CodexWeeklyFollowUpStop: CaseIterable, Sendable {
     case credentials, cli, pat, disabled, expired
+}
+
+enum ExternalOAuthConfirmationCase: CaseIterable, Sendable {
+    case matching, rotated, nativeSelected
 }
 
 private actor CodexWeeklyFollowUpGate {

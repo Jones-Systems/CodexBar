@@ -18,7 +18,8 @@ extension UsageStore {
             return Self.recordCodexWeeklyResetPersistenceDecision(.accountChanged)
         }
 
-        let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let visibleAccounts = projection.visibleAccounts
         let activeMatches = visibleAccounts.filter { account in
             let accountGuard = Self.codexScopedRefreshGuard(for: account)
             return account.isActive && Self.codexScopedRefreshGuardsMatchAccount(currentGuard, accountGuard) &&
@@ -71,7 +72,7 @@ extension UsageStore {
                 weeklyResetCandidate: candidate))
         }
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.store(records)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records, projection: projection)
         self.scheduleCodexWeeklyResetFollowUp(for: account, candidate: candidate)
         // The store has a Void contract and handles disk errors internally; this is not a write-success claim.
         return Self.recordCodexWeeklyResetPersistenceDecision(
@@ -82,22 +83,22 @@ extension UsageStore {
         let managedIDs = Set(self.settings.codexAccountReconciliationSnapshot.storedAccounts.map(\.id))
         let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh(requireLiveManagedAuthFor: managedIDs)
         let reconciled = Self.codexAccountSnapshots(self.codexAccountSnapshots, reconciledWith: projection)
-        self.storeCodexWeeklyResetRowsAfterCredentialChange(reconciled, visibleAccounts: projection.visibleAccounts)
+        self.storeCodexWeeklyResetRowsAfterCredentialChange(reconciled, projection: projection)
     }
 
     func storeCodexWeeklyResetRowsAfterCredentialChange(
         _ reconciled: [CodexAccountUsageSnapshot],
-        visibleAccounts: [CodexVisibleAccount])
+        projection: CodexVisibleAccountProjection)
     {
         var records = reconciled
-        let persisted = self.codexAccountUsageSnapshotStore?.load(for: visibleAccounts) ?? []
+        let persisted = self.codexAccountUsageSnapshotStore?.load(for: projection.visibleAccounts) ?? []
         records += persisted.filter { row in !records.contains { $0.id == row.id } }
         // A missing auth file can hide an account for one read. Retain its last good usage and credits.
         records += self.codexAccountSnapshots.filter { row in !records.contains { $0.id == row.id } }.flatMap {
             Self.codexSnapshotsRetainingCandidate($0, candidate: nil)
         }
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.store(records, retaining: .unfetched)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records, projection: projection)
     }
 
     /// Schedules one noninteractive, account-scoped confirmation read for an eligible delayed candidate.

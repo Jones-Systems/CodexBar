@@ -600,6 +600,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
                 credits: credits,
                 sourceLabel: "oauth",
                 codexAuthFingerprint: authFingerprint,
+                codexOAuthCredentialSource: credentials.source,
                 codexResetCreditsAttempted: codexResetCreditsAttempted)
         }
 
@@ -625,6 +626,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             credits: credits,
             sourceLabel: "oauth",
             codexAuthFingerprint: authFingerprint,
+            codexOAuthCredentialSource: credentials.source,
             codexResetCreditsAttempted: codexResetCreditsAttempted)
     }
 
@@ -664,6 +666,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             strategyID: oauthResult.strategyID,
             strategyKind: oauthResult.strategyKind,
             codexAuthFingerprint: oauthResult.codexAuthFingerprint,
+            codexOAuthCredentialSource: oauthResult.codexOAuthCredentialSource,
             codexResetCreditsAttempted: oauthResult.codexResetCreditsAttempted,
             codexMonthlyLimitEnrichmentFailed: oauthResult.codexMonthlyLimitEnrichmentFailed,
             diagnostic: oauthResult.diagnostic)
@@ -751,6 +754,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             strategyID: result.strategyID,
             strategyKind: result.strategyKind,
             codexAuthFingerprint: result.codexAuthFingerprint,
+            codexOAuthCredentialSource: result.codexOAuthCredentialSource,
             codexResetCreditsAttempted: result.codexResetCreditsAttempted,
             codexMonthlyLimitEnrichmentFailed: result.codexMonthlyLimitEnrichmentFailed,
             diagnostic: result.diagnostic,
@@ -832,9 +836,10 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
 extension CodexOAuthFetchStrategy {
     static func _fetchForTesting(
         context: ProviderFetchContext,
-        credentials: CodexOAuthCredentials) async throws -> ProviderFetchResult
+        credentials: CodexOAuthCredentials,
+        authFingerprint: String? = nil) async throws -> ProviderFetchResult
     {
-        try await self.fetch(context: context, credentials: credentials)
+        try await self.fetch(context: context, credentials: credentials, authFingerprint: authFingerprint)
     }
 
     static func _prepareCredentialsForTesting(

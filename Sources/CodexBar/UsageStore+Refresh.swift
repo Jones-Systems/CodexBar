@@ -904,7 +904,7 @@ extension UsageStore {
             currentSnapshots.append(refreshed)
         }
         self.codexAccountSnapshots = currentSnapshots
-        self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(currentSnapshots, projection: cached.projection)
     }
 
     private func clearDisabledProviderRefreshState(_ provider: UsageProvider) async {

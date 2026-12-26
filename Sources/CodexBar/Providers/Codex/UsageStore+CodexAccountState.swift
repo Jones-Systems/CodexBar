@@ -43,16 +43,18 @@ extension UsageStore {
         else { return }
         let prior = records[index]
         let message = self.tokenAccountSnapshotErrorMessage(error)
-        let preserve = Self.shouldPreserveCodexAccountSnapshotOnFailure(message)
+        let missingManagedCredential = Self.isCodexMissingCredentialFailure(error) &&
+            prior.account.hasUnavailableManagedAuth(readableIDs: self.codexManagedAccountIDsWithReadableAuth())
+        let preserve = missingManagedCredential || Self.shouldPreserveCodexAccountSnapshotOnFailure(message)
         records[index] = CodexAccountUsageSnapshot(
             account: prior.account,
             snapshot: preserve ? prior.snapshot : nil,
             error: message,
             sourceLabel: preserve ? prior.sourceLabel : nil,
             credits: preserve ? prior.credits : nil,
-            weeklyResetCandidate: preserve ? prior.weeklyResetCandidate : nil)
+            weeklyResetCandidate: preserve && !missingManagedCredential ? prior.weeklyResetCandidate : nil)
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.store(records)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records)
     }
 
     func accountScopedTokenSnapshot(for provider: UsageProvider) -> CostUsageTokenSnapshot? {

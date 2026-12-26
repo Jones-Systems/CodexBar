@@ -99,7 +99,7 @@ enum CodexMonthlyCreditPreservation {
 
 protocol CodexAccountUsageSnapshotStoring: Sendable {
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot]
-    func store(_ snapshots: [CodexAccountUsageSnapshot])
+    /// Writes to the shared cache supply a retention policy for rows outside the refresh.
     func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention)
 }
 
@@ -258,16 +258,11 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
 
     /// Keep eligible rows that were missing from this refresh, with credential-bound evidence cleared.
     func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention) {
-        if case let .unavailableSources(sources) = retaining, sources.isEmpty {
+        if retaining.unavailableSources.isEmpty, !retaining.managedAccountStoreUnreadable {
             self.store(snapshots)
             return
         }
         let cached = self.loadPayload()
-        if case .unfetched = retaining,
-           cached == nil, self.fileManager.fileExists(atPath: self.fileURL.path)
-        {
-            return
-        }
         var records = Self.records(from: snapshots)
         let updatedIDs = Set(records.map(\.id))
         for var record in cached?.records ?? [] where !updatedIDs.contains(record.id) {
@@ -288,16 +283,13 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 }
 
-enum CodexAccountSnapshotCacheRetention: Sendable {
-    case unfetched
-    case unavailableSources([CodexActiveSource])
+struct CodexAccountSnapshotCacheRetention: Sendable {
+    let unavailableSources: [CodexActiveSource]
+    let managedAccountStoreUnreadable: Bool
 
     func includes(_ source: CodexActiveSource?) -> Bool {
-        switch self {
-        case .unfetched:
-            true
-        case let .unavailableSources(sources):
-            source.map { sources.contains($0) } ?? false
-        }
+        guard let source else { return false }
+        if self.managedAccountStoreUnreadable, case .managedAccount = source { return true }
+        return self.unavailableSources.contains(source)
     }
 }

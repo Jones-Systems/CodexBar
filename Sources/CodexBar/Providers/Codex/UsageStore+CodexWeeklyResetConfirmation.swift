@@ -55,6 +55,8 @@ extension UsageStore {
         guard case let .success(rawInitialResult) = initialOutcome.result else {
             return CodexWeeklyResetPublicationAdmission(outcome: initialOutcome, pendingCandidate: candidateForRetry)
         }
+        let externalOAuthSource = rawInitialResult.codexExternalOAuthSource
+        if externalOAuthSource != nil { candidateForRetry = nil }
         let rawInitialSnapshot = rawInitialResult.usage.scoped(to: .codex)
         let cachedBaseline = [previousSnapshot, missingWindowBackfillSnapshot]
             .compactMap(\.self)
@@ -112,9 +114,13 @@ extension UsageStore {
 
         // The selected home can change during either read and return to its original state before publication.
         // PAT can come from an ambient home, so bind its second read to the actual first PAT read.
+        // An external OAuth read can establish its own binding only when the selected home has no native fingerprint.
         let usesPAT = Self.isCodexPATResult(rawInitialResult)
-        let expectedFingerprint = usesPAT ? rawInitialResult.codexAuthFingerprint : credentialBinding?.authFingerprint
-        guard Self.codexWeeklyReadMatchesCredential(rawInitialResult, expectedFingerprint, binding: credentialBinding)
+        let expectedFingerprint = usesPAT || externalOAuthSource != nil
+            ? rawInitialResult.codexAuthFingerprint
+            : credentialBinding?.authFingerprint
+        guard externalOAuthSource == nil || (credentialBinding?.authFingerprint == nil && expectedFingerprint != nil),
+              Self.codexWeeklyReadMatchesCredential(rawInitialResult, expectedFingerprint, binding: credentialBinding)
         else {
             return CodexWeeklyResetPublicationAdmission(outcome: nil, pendingCandidate: nil, usesConfirmation: true)
         }
@@ -162,6 +168,7 @@ extension UsageStore {
                 outcome: nil, pendingCandidate: candidateForRetry, usesConfirmation: true)
         }
         guard Self.isCodexPATResult(confirmationResult) == usesPAT,
+              confirmationResult.codexExternalOAuthSource == externalOAuthSource,
               Self.codexWeeklyReadMatchesCredential(confirmationResult, expectedFingerprint, binding: credentialBinding)
         else {
             return CodexWeeklyResetPublicationAdmission(outcome: nil, pendingCandidate: nil, usesConfirmation: true)
@@ -236,7 +243,7 @@ extension UsageStore {
         _ expectedFingerprint: String?,
         binding: CodexWeeklyResetCredentialBinding?) -> Bool
     {
-        guard binding != nil else { return true }
+        guard binding != nil || expectedFingerprint != nil else { return true }
         // CLI RPC supplies account usage without the OAuth/PAT fingerprint. Its observation still
         // goes through the two-read account and reset checks and the caller's current-account guard.
         if result.strategyKind == .cli, result.strategyID == "codex.cli", result.codexAuthFingerprint == nil {
@@ -253,6 +260,8 @@ extension UsageStore {
         credentialBinding: CodexWeeklyResetCredentialBinding?,
         observedAt: Date) -> CodexWeeklyResetPublicationCandidate?
     {
+        // Persisted candidates bind to a native home fingerprint. External OAuth can confirm within one refresh.
+        guard results.initial.codexExternalOAuthSource == nil else { return nil }
         let evaluation = CodexWeeklyResetConfirmation.evaluateDelayedCandidateCreation(
             previous: trace.previousSnapshot,
             initial: trace.initialSnapshot,
@@ -483,5 +492,12 @@ extension UsageStore {
         metadata["\(prefix).creditsAvailableCount"] = snapshot.codexResetCredits.map {
             String($0.availableCount)
         } ?? "nil"
+    }
+}
+
+extension ProviderFetchResult {
+    fileprivate var codexExternalOAuthSource: CodexOAuthCredentialSource? {
+        guard let source = self.codexOAuthCredentialSource, source != .codexHome else { return nil }
+        return source
     }
 }
