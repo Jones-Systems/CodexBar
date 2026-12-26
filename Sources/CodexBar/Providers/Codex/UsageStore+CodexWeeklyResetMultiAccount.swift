@@ -79,12 +79,27 @@ extension UsageStore {
                 currentSnapshots, visibleAccounts: projection.visibleAccounts)
         } else {
             self.codexAccountSnapshots = currentSnapshots
-            self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+            self.codexAccountUsageSnapshotStore?.store(
+                currentSnapshots, retaining: .unavailableSources(self.codexUnavailableSnapshotSources(in: projection)))
         }
         for row in currentSnapshots where fetchedIDs.contains(row.id) {
             self.scheduleCodexWeeklyResetFollowUp(for: row.account, candidate: row.weeklyResetCandidate)
         }
         return currentSnapshots
+    }
+
+    private func codexUnavailableSnapshotSources(in projection: CodexVisibleAccountProjection) -> [CodexActiveSource] {
+        let managed = self.settings.codexAccountReconciliationSnapshot.storedAccounts
+        let configuredSources: [CodexActiveSource] = [.liveSystem]
+            + managed.map { .managedAccount(id: $0.id) }
+            + projection.configuredProfileHomePaths.map { .profileHome(path: $0) }
+        // A configured source can lack a visible account or have only a placeholder while auth is unavailable.
+        return configuredSources.filter { source in
+            !projection.visibleAccounts.contains { account in
+                account
+                    .selectionSource == source && (account.authFingerprint != nil || account.workspaceAccountID != nil)
+            }
+        }
     }
 
     /// Replaces only the fetched rows of an account-scoped refresh, keeping every other row and its position.

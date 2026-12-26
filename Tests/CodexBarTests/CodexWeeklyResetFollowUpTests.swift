@@ -6,6 +6,102 @@ import Testing
 
 @MainActor
 extension CodexAccountScopedRefreshTests {
+    @Test(arguments: [CodexUsageDataSource.cli, .auto], [false, true])
+    func `CLI usage at zero publishes after a second observation`(
+        source: CodexUsageDataSource,
+        hasPriorUsage: Bool) async throws
+    {
+        let suite = "CodexWeeklyResetFollowUpTests-cli-zero-\(source)-\(hasPriorUsage)"
+        let settings = self.makeSettingsStore(suite: suite)
+        settings.refreshFrequency = .manual
+        settings.codexCookieSource = .off
+        settings.codexUsageDataSource = source
+        let home = CodexCredentialFixtures.root.appendingPathComponent("cli-home", isDirectory: true)
+        let email = "cli-weekly@example.test"
+        try Self.writeCodexAuthFile(homeURL: home, email: email, plan: "Pro", accountId: "cli-workspace")
+        let disk = FileCodexAccountUsageSnapshotStore(
+            fileURL: CodexCredentialFixtures.root.appendingPathComponent("cli-cached-usage.json"))
+        settings._test_codexReconciliationEnvironment = ["CODEX_HOME": home.path]
+        let account = try #require(settings.codexVisibleAccountProjection.visibleAccounts.first { $0.isLive })
+        try #require(account.authFingerprint != nil)
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        if hasPriorUsage {
+            let prior = self.codexWeeklySnapshot(
+                email: email, weeklyUsedPercent: 81, weeklyReset: now, updatedAt: now.addingTimeInterval(-300))
+            disk.store([.init(account: account, snapshot: prior, error: nil, sourceLabel: "codex-cli")])
+        }
+        let boundary = now.addingTimeInterval(7 * 86400)
+        let initial = self.codexWeeklySnapshot(
+            email: email, weeklyUsedPercent: 0, weeklyReset: boundary, updatedAt: now)
+        let confirmation = self.codexWeeklySnapshot(
+            email: email, weeklyUsedPercent: 0, weeklyReset: boundary, updatedAt: now.addingTimeInterval(1))
+        let loader = SequencedCodexSnapshotLoader(steps: [.success(initial), .success(confirmation)])
+        let store = self.makeCodexWeeklyPublicationStore(
+            settings: settings, suite: suite, snapshotStore: disk, codexHomeOverride: home)
+        let base = try #require(store.providerSpecs[.codex])
+        // The real CLI strategy returns no credential fingerprint, including when Auto falls back to it.
+        let cli = TestCodexFetchStrategy(
+            loader: { try await loader.load() }, id: "codex.cli", kind: .cli, sourceLabel: "codex-cli")
+        store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: base) { _ in [cli] }
+
+        await store.refreshProvider(.codex, allowDisabled: true)
+
+        #expect(await loader.callCount == 2)
+        #expect(store.snapshots[.codex]?.updatedAt == confirmation.updatedAt)
+        #expect(store.snapshots[.codex]?.secondary?.usedPercent == 0)
+        #expect(store.lastSourceLabels[.codex] == "codex-cli")
+        #expect(disk.load(for: [account]).first?.weeklyResetCandidate == nil)
+    }
+
+    @Test(arguments: [ProviderFetchKind.cli, .oauth, .apiToken], [nil, "other-credential"] as [String?])
+    func `OAuth and PAT confirmation reads require matching fingerprints`(
+        initialKind: ProviderFetchKind,
+        invalidFingerprint: String?) async
+    {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let boundary = now.addingTimeInterval(7 * 86400)
+        let initial = self.codexWeeklySnapshot(
+            email: "weekly@example.test", weeklyUsedPercent: 0, weeklyReset: boundary, updatedAt: now)
+        let confirmation = self.codexWeeklySnapshot(
+            email: "weekly@example.test",
+            weeklyUsedPercent: 0,
+            weeklyReset: boundary,
+            updatedAt: now.addingTimeInterval(1))
+        let binding = CodexWeeklyResetCredentialBinding(selectionSource: .liveSystem, authFingerprint: "selected")
+        let expectedFingerprint = initialKind == .apiToken ? "ambient-pat" : "selected"
+        func outcome(_ usage: UsageSnapshot, kind: ProviderFetchKind, fingerprint: String?) -> ProviderFetchOutcome {
+            let (id, label) = switch kind {
+            case .apiToken: ("codex.pat", "pat")
+            case .oauth: ("codex.oauth", "oauth")
+            default: ("codex.cli", "codex-cli")
+            }
+            return ProviderFetchOutcome(result: .success(ProviderFetchResult(
+                usage: usage,
+                credits: nil,
+                dashboard: nil,
+                sourceLabel: label,
+                strategyID: id,
+                strategyKind: kind,
+                codexAuthFingerprint: fingerprint)), attempts: [])
+        }
+        let first = outcome(initial, kind: initialKind, fingerprint: initialKind == .cli ? nil : expectedFingerprint)
+        let confirmationKind: ProviderFetchKind = initialKind == .apiToken ? .apiToken : .oauth
+        for fingerprint in [expectedFingerprint, invalidFingerprint] {
+            let second = outcome(confirmation, kind: confirmationKind, fingerprint: fingerprint)
+            let admission = await UsageStore.codexOutcomeAdmittedForPublication(
+                initialOutcome: first,
+                previousSnapshot: nil,
+                previousSourceLabel: nil,
+                missingWindowBackfillSnapshot: nil,
+                credentialBinding: binding,
+                observedAt: now,
+                fetchConfirmation: { second })
+            #expect(admission.requiresCurrentCredential)
+            #expect((admission.outcome != nil) == (fingerprint == expectedFingerprint))
+            #expect(admission.pendingCandidate == nil)
+        }
+    }
+
     @Test
     func `idle account reset gets one delayed confirmation after switching away`() async throws {
         let suite = "CodexWeeklyResetFollowUpTests-switch-away"
@@ -573,13 +669,22 @@ extension CodexAccountScopedRefreshTests {
         let home = CodexCredentialFixtures.root.appendingPathComponent("live-home", isDirectory: true)
         let email = "missing-live@example.test"
         try Self.writeCodexAuthFile(homeURL: home, email: email, plan: "Pro", accountId: "missing-live-workspace")
-        let siblingHome = CodexCredentialFixtures.root.appendingPathComponent("sibling-home", isDirectory: true)
-        let siblingEmail = "available-sibling@example.test"
-        try Self.writeCodexAuthFile(homeURL: siblingHome, email: siblingEmail, plan: "Pro", accountId: "sibling-space")
-        settings._test_codexFleetProfileDiscovery = .available([siblingHome.path])
+        let removedEmail = "removed-sibling@example.test"
+        let siblings = try ["first", "second", "removed"].map { name in
+            let siblingHome = CodexCredentialFixtures.root.appendingPathComponent(name, isDirectory: true)
+            let siblingEmail = "\(name)-sibling@example.test"
+            try Self.writeCodexAuthFile(
+                homeURL: siblingHome, email: siblingEmail, plan: "Pro", accountId: "\(name)-workspace")
+            return (home: siblingHome, email: siblingEmail)
+        }
+        let remainingSiblings = siblings.filter { $0.email != removedEmail }
+        settings._test_codexFleetProfileDiscovery = .available(siblings.map(\.home.path))
         settings._test_codexReconciliationEnvironment = ["CODEX_HOME": home.path]
-        let account = try #require(settings.codexVisibleAccountProjection.visibleAccounts.first { $0.isLive })
+        let originalAccounts = settings.codexVisibleAccountProjection.visibleAccounts
+        let account = try #require(originalAccounts.first { $0.isLive })
+        let removed = try #require(originalAccounts.first { $0.email == removedEmail })
         let authURL = home.appendingPathComponent("auth.json")
+        let authData = try Data(contentsOf: authURL)
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let prior = self.codexWeeklySnapshot(
             email: email,
@@ -606,7 +711,12 @@ extension CodexAccountScopedRefreshTests {
         let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: prior.updatedAt)
         let url = CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json")
         let disk = FileCodexAccountUsageSnapshotStore(fileURL: url)
-        disk.store([.init(
+        let removedUsage = self.codexWeeklySnapshot(
+            email: removedEmail,
+            weeklyUsedPercent: 62,
+            weeklyReset: initial.secondary?.resetsAt,
+            updatedAt: prior.updatedAt)
+        disk.store([.init(account: removed, snapshot: removedUsage, error: nil, sourceLabel: "oauth"), .init(
             account: account,
             snapshot: prior,
             error: nil,
@@ -615,12 +725,24 @@ extension CodexAccountScopedRefreshTests {
             weeklyResetCandidate: candidate)])
         let store = self.makeCodexWeeklyPublicationStore(
             settings: settings, suite: suite, snapshotStore: disk, codexHomeOverride: home)
-        try #require(store.codexAccountSnapshots.first?.weeklyResetCandidate != nil)
+        try #require(store.codexAccountSnapshots.first { $0.id == account.id }?.weeklyResetCandidate != nil)
         let loader = SequencedCodexSnapshotLoader(steps: [.success(initial), .success(confirmation, gated: true)])
-        let sibling = self.codexWeeklySnapshot(
-            email: siblingEmail, weeklyUsedPercent: 64, weeklyReset: initial.secondary?.resetsAt, updatedAt: now)
+        let later = now.addingTimeInterval(60)
+        let siblingLoaders = Dictionary(uniqueKeysWithValues: siblings.map { sibling in
+            let steps = [now, later].map { date in
+                SequencedCodexSnapshotLoadStep.success(self.codexWeeklySnapshot(
+                    email: sibling.email,
+                    weeklyUsedPercent: 64,
+                    weeklyReset: initial.secondary?.resetsAt,
+                    updatedAt: date))
+            }
+            return (sibling.home.path, SequencedCodexSnapshotLoader(steps: layout == .stacked ? steps : [steps[1]]))
+        })
         self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { context in
-            context.env["CODEX_HOME"] == home.path ? try await loader.load() : sibling
+            let homePath = try #require(context.env["CODEX_HOME"])
+            if homePath == home.path { return try await loader.load() }
+            let siblingLoader = try #require(siblingLoaders[homePath])
+            return try await siblingLoader.load()
         }
 
         await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(now) {
@@ -644,6 +766,29 @@ extension CodexAccountScopedRefreshTests {
             #expect(row.sourceLabel == "oauth")
             #expect(row.weeklyResetCandidate == nil)
         }
+
+        try #require(disk.load(for: [removed]).count == 1)
+        settings._test_codexFleetProfileDiscovery = .available(remainingSiblings.map(\.home.path))
+        settings.multiAccountMenuLayout = .stacked
+        await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(later) {
+            await store.refreshProvider(.codex, allowDisabled: true)
+        }
+        #expect(await loader.callCount == 2)
+        #expect(store.codexAccountSnapshots.map(\.account.email).sorted() == remainingSiblings.map(\.email).sorted())
+        #expect(store.codexAccountSnapshots.allSatisfy { $0.snapshot?.updatedAt == later })
+        #expect(disk.load(for: [removed]).isEmpty)
+
+        try authData.write(to: authURL, options: .atomic)
+        let accounts = store.freshCodexVisibleAccountsForSnapshotHydration()
+        try #require(accounts.contains { $0.id == account.id })
+        let saved = FileCodexAccountUsageSnapshotStore(fileURL: url).load(for: accounts)
+        #expect(saved.count == 3)
+        let returned = try #require(saved.first { $0.id == account.id })
+        #expect(returned.snapshot?.updatedAt == prior.updatedAt)
+        #expect(returned.snapshot?.secondary?.usedPercent == 81)
+        #expect(returned.credits?.remaining == 7)
+        #expect(returned.sourceLabel == "oauth")
+        #expect(returned.weeklyResetCandidate == nil)
     }
 
     @Test(arguments: [MultiAccountMenuLayout.stacked, .segmented])
@@ -751,8 +896,10 @@ extension CodexAccountScopedRefreshTests {
         }
     }
 
-    @Test
-    func `first refresh hydrates restored managed usage after native credential rotation`() async throws {
+    @Test(arguments: [false, true])
+    func `first refresh hydrates restored managed usage after native credential rotation`(
+        rotateAfterRestore: Bool) async throws
+    {
         let suite = "CodexWeeklyResetFollowUpTests-managed-rotation-startup"
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
@@ -791,14 +938,19 @@ extension CodexAccountScopedRefreshTests {
         let auth = try String(contentsOf: authURL, encoding: .utf8)
         let replacement = auth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
         try #require(replacement != auth)
-        try Data(replacement.utf8).write(to: authURL, options: .atomic)
+        if !rotateAfterRestore {
+            try Data(replacement.utf8).write(to: authURL, options: .atomic)
+        }
         let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
         let restored = try #require(store.codexAccountSnapshots.first)
-        #expect(restored.account.authFingerprint != original.authFingerprint)
+        #expect((restored.account.authFingerprint == original.authFingerprint) == rotateAfterRestore)
         #expect(settings.codexVisibleAccountProjection.visibleAccounts.first { $0.isActive }?.authFingerprint
             == original.authFingerprint)
         #expect(restored.snapshot?.updatedAt == now)
-        #expect(restored.weeklyResetCandidate == nil)
+        #expect((restored.weeklyResetCandidate != nil) == rotateAfterRestore)
+        if rotateAfterRestore {
+            try Data(replacement.utf8).write(to: authURL, options: .atomic)
+        }
 
         let loader = SequencedCodexSnapshotLoader(steps: [.failure("Fixture fetch unavailable", gated: true)])
         self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { _ in
@@ -808,7 +960,10 @@ extension CodexAccountScopedRefreshTests {
         #expect(await loader.waitUntilCallCount(1))
         #expect(store.snapshots[.codex]?.updatedAt == now)
         #expect(store.credits?.remaining == 7)
+        #expect(store.lastSourceLabels[.codex] == "oauth")
         #expect(store.codexAccountSnapshots.first?.snapshot?.secondary?.usedPercent == 81)
+        #expect(store.codexAccountSnapshots.first?.account.authFingerprint ==
+            CodexAuthFingerprint.fingerprint(homePath: home.path))
         #expect(store.codexAccountSnapshots.first?.weeklyResetCandidate == nil)
         await loader.release(call: 1)
         await refresh.value

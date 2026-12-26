@@ -218,6 +218,51 @@ struct AppDelegateTests {
         #expect(notifications.withLock { $0 } == 2)
     }
 
+    @Test(arguments: [false, true])
+    func `failed settings reload allows a later event for the same valid bytes`(missing: Bool) throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-reload-failed-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        let original = try store.encodedData(for: testConfigWithAllProvidersDisabled())
+        try original.write(to: fileURL, options: .atomic)
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: store,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let notifications = OSAllocatedUnfairLock(initialState: 0)
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) {
+            notifications.withLock { $0 += 1 }
+        }
+        settings.configFileWatcher = watcher
+        // Deliver events explicitly to control what the queued reload sees.
+        let edit = try store.encodedData(for: testConfig(enabledProviders: [.codex]))
+        try queue.sync {
+            watcher.noteAppWrite(data: original)
+            try edit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+            if missing {
+                try FileManager.default.removeItem(at: fileURL)
+            } else {
+                try Data("{".utf8).write(to: fileURL, options: .atomic)
+            }
+        }
+
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == original)
+        #expect(notifications.withLock { $0 } == 1)
+
+        try queue.sync {
+            try edit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+        }
+        try #require(notifications.withLock { $0 } == 2)
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == edit)
+    }
+
     enum ConfigSave: CaseIterable {
         case debounced, immediate, quit
     }

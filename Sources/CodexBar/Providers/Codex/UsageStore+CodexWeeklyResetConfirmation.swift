@@ -237,6 +237,11 @@ extension UsageStore {
         binding: CodexWeeklyResetCredentialBinding?) -> Bool
     {
         guard binding != nil else { return true }
+        // CLI RPC supplies account usage without the OAuth/PAT fingerprint. Its observation still
+        // goes through the two-read account and reset checks and the caller's current-account guard.
+        if result.strategyKind == .cli, result.strategyID == "codex.cli", result.codexAuthFingerprint == nil {
+            return true
+        }
         guard let expectedFingerprint else { return false }
         return expectedFingerprint == result.codexAuthFingerprint
     }

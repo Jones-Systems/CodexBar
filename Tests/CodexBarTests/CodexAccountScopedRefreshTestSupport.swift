@@ -339,7 +339,7 @@ final class RecordingCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotSt
         self.snapshotsStored = snapshots
     }
 
-    func storeAfterWeeklyResetCredentialChange(_ snapshots: [CodexAccountUsageSnapshot]) {
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining _: CodexAccountSnapshotCacheRetention) {
         self.store(snapshots)
     }
 }

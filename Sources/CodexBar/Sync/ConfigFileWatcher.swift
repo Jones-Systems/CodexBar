@@ -9,6 +9,7 @@ final class ConfigFileWatcher: @unchecked Sendable {
     private let changeHandler: ChangeHandler
     private let lock = NSLock()
     private var source: DispatchSourceFileSystemObject?
+    private var lastAppliedHash: String?
     private var lastKnownHash: String?
     private var started = false
     private var stopped = false
@@ -25,7 +26,7 @@ final class ConfigFileWatcher: @unchecked Sendable {
         self.queue.async { [weak self] in
             guard let self, !self.started else { return }
             self.started = true
-            self.lastKnownHash = initialHash
+            self.recordAppliedHash(initialHash)
             self.arm()
         }
     }
@@ -42,15 +43,25 @@ final class ConfigFileWatcher: @unchecked Sendable {
 
     /// Called on the watcher queue after the app publishes the bytes.
     func noteAppWrite(data: Data) {
-        dispatchPrecondition(condition: .onQueue(self.queue))
-        self.lastKnownHash = CanonicalSyncJSON.hash(data: data)
+        self.recordAppliedHash(CanonicalSyncJSON.hash(data: data))
     }
 
     func noteAppliedFile(data: Data) {
-        dispatchPrecondition(condition: .onQueue(self.queue))
-        self.lastKnownHash = CanonicalSyncJSON.hash(data: data)
+        self.recordAppliedHash(CanonicalSyncJSON.hash(data: data))
         // The file can revert to the last observed bytes before this reload finishes reading.
         self.reconcileCurrentFile()
+    }
+
+    func noteReloadFailed() {
+        dispatchPrecondition(condition: .onQueue(self.queue))
+        // Leave the next retry to a filesystem event so a corrupt file cannot cause a reload loop.
+        self.lastKnownHash = self.lastAppliedHash
+    }
+
+    private func recordAppliedHash(_ hash: String?) {
+        dispatchPrecondition(condition: .onQueue(self.queue))
+        self.lastAppliedHash = hash
+        self.lastKnownHash = hash
     }
 
     private func arm() {

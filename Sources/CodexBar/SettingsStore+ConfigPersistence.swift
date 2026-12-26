@@ -184,9 +184,17 @@ extension SettingsStore {
             let loaded: CodexBarConfig? = if let watcher = self.configFileWatcher {
                 // Acknowledge the decoded bytes in order with app writes and watcher callbacks.
                 try self.configWriter.queue.sync {
-                    guard let file = try self.configStore.loadWithData() else { return nil }
-                    watcher.noteAppliedFile(data: file.data)
-                    return file.config
+                    do {
+                        guard let file = try self.configStore.loadWithData() else {
+                            watcher.noteReloadFailed()
+                            return nil
+                        }
+                        watcher.noteAppliedFile(data: file.data)
+                        return file.config
+                    } catch {
+                        watcher.noteReloadFailed()
+                        throw error
+                    }
                 }
             } else {
                 try self.configStore.load()

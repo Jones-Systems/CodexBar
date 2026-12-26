@@ -97,7 +97,7 @@ extension UsageStore {
             Self.codexSnapshotsRetainingCandidate($0, candidate: nil)
         }
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.storeAfterWeeklyResetCredentialChange(records)
+        self.codexAccountUsageSnapshotStore?.store(records, retaining: .unfetched)
     }
 
     /// Schedules one noninteractive, account-scoped confirmation read for an eligible delayed candidate.

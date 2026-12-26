@@ -100,7 +100,7 @@ enum CodexMonthlyCreditPreservation {
 protocol CodexAccountUsageSnapshotStoring: Sendable {
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot]
     func store(_ snapshots: [CodexAccountUsageSnapshot])
-    func storeAfterWeeklyResetCredentialChange(_ snapshots: [CodexAccountUsageSnapshot])
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention)
 }
 
 struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @unchecked Sendable {
@@ -256,13 +256,22 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             .appendingPathComponent("codex-account-snapshots.json", isDirectory: false)
     }
 
-    /// A temporarily hidden account can exist only in the disk cache. Clear its evidence without evicting it.
-    func storeAfterWeeklyResetCredentialChange(_ snapshots: [CodexAccountUsageSnapshot]) {
+    /// Keep eligible rows that were missing from this refresh, with credential-bound evidence cleared.
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention) {
+        if case let .unavailableSources(sources) = retaining, sources.isEmpty {
+            self.store(snapshots)
+            return
+        }
         let cached = self.loadPayload()
-        guard cached != nil || !self.fileManager.fileExists(atPath: self.fileURL.path) else { return }
+        if case .unfetched = retaining,
+           cached == nil, self.fileManager.fileExists(atPath: self.fileURL.path)
+        {
+            return
+        }
         var records = Self.records(from: snapshots)
         let updatedIDs = Set(records.map(\.id))
         for var record in cached?.records ?? [] where !updatedIDs.contains(record.id) {
+            guard retaining.includes(record.accountIdentity?.selectionSource) else { continue }
             record.weeklyResetCandidate = nil
             records.append(record)
         }
@@ -276,5 +285,19 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
               payload.version == Self.currentVersion
         else { return nil }
         return payload
+    }
+}
+
+enum CodexAccountSnapshotCacheRetention: Sendable {
+    case unfetched
+    case unavailableSources([CodexActiveSource])
+
+    func includes(_ source: CodexActiveSource?) -> Bool {
+        switch self {
+        case .unfetched:
+            true
+        case let .unavailableSources(sources):
+            source.map { sources.contains($0) } ?? false
+        }
     }
 }
