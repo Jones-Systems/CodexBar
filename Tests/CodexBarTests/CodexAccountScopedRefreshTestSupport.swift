@@ -350,6 +350,7 @@ struct TestCodexFetchStrategy: ProviderFetchStrategy {
     var id = "test-codex"
     var kind: ProviderFetchKind = .cli
     var sourceLabel = "test-codex"
+    var monthlyLimitEnrichmentFailed = false
 
     func isAvailable(_: ProviderFetchContext) async -> Bool {
         true
@@ -357,10 +358,11 @@ struct TestCodexFetchStrategy: ProviderFetchStrategy {
 
     func fetch(_: ProviderFetchContext) async throws -> ProviderFetchResult {
         let snapshot = try await self.loader()
-        return self.makeResult(
+        let result = self.makeResult(
             usage: snapshot,
             credits: self.credits,
             sourceLabel: self.sourceLabel)
+        return self.monthlyLimitEnrichmentFailed ? result.markingMonthlyLimitEnrichmentFailed() : result
     }
 
     func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {

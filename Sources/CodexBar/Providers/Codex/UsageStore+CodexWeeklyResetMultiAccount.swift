@@ -135,8 +135,17 @@ extension UsageStore {
         return CodexUIErrorMapper.looksCodexCLILoginRequired(lower: error.localizedDescription.lowercased())
     }
 
-    func codexSnapshotsClearingUnavailableCandidates(readableIDs: Set<UUID>) -> [CodexAccountUsageSnapshot] {
-        self.codexAccountSnapshots.map { row in
+    func codexPriorAccountSnapshots(
+        for accounts: [CodexVisibleAccount],
+        readableIDs: Set<UUID>) -> [CodexAccountUsageSnapshot]
+    {
+        // A temporarily unavailable account can be absent from memory while its row survives on disk.
+        var snapshots = self.codexAccountSnapshots
+        let uncachedAccounts = accounts.filter { Self.codexPriorAccountSnapshot(matching: $0, in: snapshots) == nil }
+        if !uncachedAccounts.isEmpty {
+            snapshots += self.codexAccountUsageSnapshotStore?.load(for: uncachedAccounts) ?? []
+        }
+        return snapshots.map { row in
             row.account.hasUnavailableManagedAuth(readableIDs: readableIDs) ? row.withWeeklyResetCandidate(nil) : row
         }
     }
@@ -150,7 +159,7 @@ extension UsageStore {
         if cache.managedAuthWasUnavailable, Self.isCodexMissingCredentialFailure(error) {
             return cache.prior ?? self.codexAccountUsageSnapshotStore?.load(for: [account]).first
         }
-        guard cache.prior?.snapshot != nil,
+        guard cache.prior?.snapshot != nil || cache.prior?.credits != nil,
               Self.shouldPreserveCodexAccountSnapshotOnFailure(message) else { return nil }
         return cache.prior
     }

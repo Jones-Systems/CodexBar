@@ -219,7 +219,7 @@ extension UsageStore {
         let originalVisibleAccount = originalVisibleAccountID.flatMap { id in
             accounts.first { $0.id == id }
         }
-        let priorSnapshots = self.codexSnapshotsClearingUnavailableCandidates(readableIDs: readableManagedIDs)
+        let priorSnapshots = self.codexPriorAccountSnapshots(for: accounts, readableIDs: readableManagedIDs)
         var snapshots: [CodexAccountUsageSnapshot] = []
         var selectedOutcome: (ProviderFetchOutcome, requiresCurrentCredential: Bool)?
         var selectedAccount: CodexVisibleAccount?
@@ -1161,7 +1161,7 @@ extension UsageStore {
         return prior.id == account.id
     }
 
-    private nonisolated static func codexPriorAccountSnapshot(
+    nonisolated static func codexPriorAccountSnapshot(
         matching account: CodexVisibleAccount,
         in snapshots: [CodexAccountUsageSnapshot]) -> CodexAccountUsageSnapshot?
     {

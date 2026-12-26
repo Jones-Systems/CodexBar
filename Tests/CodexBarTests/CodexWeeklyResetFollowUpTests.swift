@@ -899,6 +899,80 @@ extension CodexAccountScopedRefreshTests {
         #expect(returned.weeklyResetCandidate == nil)
     }
 
+    @Test
+    func `credits-only row survives confirmation recovery and a disk-only stacked refresh`() async throws {
+        let suite = "CodexWeeklyResetFollowUpTests-credits-only-confirmation"
+        let fixture = try self.makeFleetAliasFollowUpFixture(suite: suite, sharedSeat: false)
+        fixture.settings.multiAccountMenuLayout = .stacked
+        let account = fixture.first
+        let homePath = fixture.firstHome.path
+        let authURL = fixture.firstHome.appendingPathComponent("auth.json")
+        let auth = try Data(contentsOf: authURL)
+        let limit = CodexCreditLimitSnapshot(
+            used: 27, limit: 1000, remainingPercent: 97.3, resetsAt: nil, updatedAt: fixture.now)
+        let credits = CreditsSnapshot(remaining: 0, events: [], updatedAt: fixture.now, codexCreditLimit: limit)
+        let disk = FileCodexAccountUsageSnapshotStore(
+            fileURL: CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json"))
+        disk.store([.init(account: account, snapshot: nil, error: nil, sourceLabel: "oauth", credits: credits)])
+        let store = self.makeCodexWeeklyPublicationStore(settings: fixture.settings, suite: suite, snapshotStore: disk)
+        try #require(store.codexAccountSnapshots.first { $0.id == account.id }?.credits == credits)
+
+        let loader = SequencedCodexSnapshotLoader(steps: [
+            .success(fixture.snapshot(0, fixture.now)),
+            .success(fixture.snapshot(0, fixture.now.addingTimeInterval(1)), gated: true),
+        ])
+        let siblingUsage = fixture.siblingUsage
+        self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { context in
+            if context.env["CODEX_HOME"] == homePath { return try await loader.load() }
+            return siblingUsage
+        }
+
+        await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(fixture.now) {
+            let refresh = Task { await store.refreshProvider(.codex, allowDisabled: true) }
+            if await loader.waitUntilCallCount(2) {
+                #expect(throws: Never.self) { try FileManager.default.removeItem(at: authURL) }
+                #expect(store.freshCodexVisibleAccountsForSnapshotHydration().allSatisfy { $0.id != account.id })
+            } else {
+                Issue.record("The refresh did not start its confirmation read")
+            }
+            await loader.release(call: 2)
+            await refresh.value
+        }
+
+        let recovered = store.codexAccountSnapshots.first { $0.id == account.id }
+        for row in [recovered, disk.load(for: [account]).first] {
+            #expect(row?.snapshot == nil)
+            #expect(row?.credits == credits)
+            #expect(row?.sourceLabel == "oauth")
+            #expect(row?.weeklyResetCandidate == nil)
+        }
+
+        try auth.write(to: authURL, options: .atomic)
+        fixture.settings.codexActiveSource = fixture.second.selectionSource
+        store.codexAccountSnapshots.removeAll { $0.id == account.id }
+        let refreshed = fixture.snapshot(45, fixture.now.addingTimeInterval(60))
+        let refreshWithFailedLimit = TestCodexFetchStrategy(
+            loader: { refreshed },
+            kind: .oauth,
+            sourceLabel: "oauth",
+            monthlyLimitEnrichmentFailed: true)
+        let base = try #require(store.providerSpecs[.codex])
+        store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: base) { context in
+            if context.env["CODEX_HOME"] == homePath {
+                return [refreshWithFailedLimit]
+            }
+            return [TestCodexFetchStrategy(loader: { siblingUsage })]
+        }
+
+        await store.refreshProvider(.codex, allowDisabled: true)
+
+        let memory = store.codexAccountSnapshots.first { $0.id == account.id }
+        for row in [memory, disk.load(for: [account]).first] {
+            #expect(row?.snapshot?.updatedAt == refreshed.updatedAt)
+            #expect(row?.credits == credits)
+        }
+    }
+
     @Test(arguments: [CodexUsageDataSource.oauth, .cli], [false, true])
     func `stacked refresh preserves a managed account when its auth is missing at the start`(
         source: CodexUsageDataSource,
