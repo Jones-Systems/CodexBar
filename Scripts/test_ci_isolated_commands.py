@@ -5,8 +5,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +16,56 @@ import ci_swift_test_by_suite as runner
 
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+class WorkflowSecurityTests(unittest.TestCase):
+    def test_checkout_and_release_permissions(self):
+        for name in ("ci", "release-cli", "upstream-monitor"):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text()
+            settings, jobs = workflow.split("\njobs:\n", 1)
+            if name != "upstream-monitor":
+                self.assertIn("\npermissions:\n  contents: read\n", settings)
+            checkouts = jobs.split("uses: actions/checkout@")[1:]
+            self.assertTrue(checkouts, name)
+            for checkout in checkouts:
+                self.assertIn("persist-credentials: false", checkout.split("\n      - ", 1)[0], name)
+            if name == "release-cli":
+                self.assertEqual(jobs.count("contents: write"), 1)
+                publish = jobs.split("\n  publish:\n", 1)[1].split("\n  update-homebrew-tap:", 1)[0]
+                self.assertIn("contents: write", publish)
+                self.assertIn("github.event_name == 'release'", publish)
+                self.assertIn("gh release upload", publish)
+                self.assertNotIn("actions/checkout@", publish)
+
+    def test_commit_summaries_stay_inside_distinct_output_and_markdown_boundaries(self):
+        workflow = (ROOT / ".github/workflows/upstream-monitor.yml").read_text()
+        command = workflow.split("id: check\n        run: |\n", 1)[1].split("\n      - name:", 1)[0]
+        fixture = """
+            git() {
+              case "$1" in
+                symbolic-ref) echo main ;;
+                rev-parse) return 0 ;;
+                log) printf '%s\\n' 'abc123 fixture ```` subject' 'EOF' ;;
+                *) return 1 ;;
+              esac
+            }
+        """
+        with tempfile.TemporaryDirectory(dir=runner.fixture_scratch_parent(dict(os.environ))) as root:
+            output = Path(root) / "step output"
+            subprocess.run(["bash", "-e", "-c", fixture + textwrap.dedent(command)], cwd=root,
+                           env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(output)}, check=True, timeout=10)
+            lines = output.read_text().splitlines()
+        delimiters = set()
+        for key in ("upstream_summary", "quotio_summary"):
+            start = next(i for i, line in enumerate(lines) if line.startswith(key + "<<"))
+            delimiter = lines[start].split("<<")[1]
+            delimiters.add(delimiter)
+            self.assertIn("fixture", lines[start + 1])
+            self.assertNotIn("```", lines[start + 1])
+            self.assertNotEqual(delimiter, "EOF")
+            self.assertEqual(lines[start + 2:start + 4], ["EOF", delimiter])
+        self.assertEqual(len(delimiters), 2)
+
 
 class IsolatedCICommandsTests(unittest.TestCase):
     def setUp(self):
