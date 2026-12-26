@@ -270,13 +270,13 @@ struct AppDelegateTests {
 
 private final class ConfigWriteGate: FileManager, @unchecked Sendable {
     let started = TestConditionSignal()
-    private let directoryPath: String
+    private let filePath: String
     private let resumeWrite = DispatchSemaphore(value: 0)
     private let writerQueueKey = DispatchSpecificKey<Bool>()
     private let tracking = OSAllocatedUnfairLock(initialState: (enabled: false, writes: [Bool]()))
 
     init(fileURL: URL) {
-        self.directoryPath = fileURL.deletingLastPathComponent().path
+        self.filePath = fileURL.path
         super.init()
     }
 
@@ -294,7 +294,8 @@ private final class ConfigWriteGate: FileManager, @unchecked Sendable {
     }
 
     override func fileExists(atPath path: String) -> Bool {
-        if path == self.directoryPath {
+        // Each save checks the current file once before replacing it.
+        if path == self.filePath {
             let isFirstWrite = self.tracking.withLock { tracking in
                 guard tracking.enabled else { return false }
                 tracking.writes.append(DispatchQueue.getSpecific(key: self.writerQueueKey) == true)
