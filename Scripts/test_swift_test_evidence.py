@@ -157,6 +157,22 @@ class DiscoveryRecoveryTests(unittest.TestCase):
 
 
 class CacheContractTests(unittest.TestCase):
+    def test_macos_cache_is_seeded_immediately_after_export_by_trusted_runs_only(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        producer = workflow.split("  swift-build-macos:\n", 1)[1].split("  swift-test-macos:\n", 1)[0]
+        steps = producer.split("\n      - ")[1:]
+        export = next(i for i, step in enumerate(steps) if "id: swift-build\n" in step)
+        record, save, upload = steps[export + 1:export + 4]
+        self.assertIn("run: python3 Scripts/ci_macos_input_mtimes.py record", record)
+        self.assertIn("if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && "
+                      "((github.event_name == 'push' && github.ref == 'refs/heads/main') || "
+                      "(github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}", record)
+        self.assertEqual(producer.count("uses: actions/cache/save@"), 2)
+        self.assertIn("uses: actions/cache/save@", save)
+        self.assertIn("if: ${{ success() && steps.input-mtimes.outcome == 'success' }}", save)
+        self.assertIn("key: ${{ steps.swift-cache.outputs.cache-primary-key }}", save)
+        self.assertIn("uses: actions/upload-artifact@", upload)
+
     def test_cache_saves_new_source_builds_with_a_toolchain_bound_fallback(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         job = re.search(r"(?ms)^  swift-build-macos:\n(.*?)(?=^  [\w-]+:|\Z)", workflow).group(1)
@@ -182,6 +198,52 @@ class CacheContractTests(unittest.TestCase):
         self.assertEqual(re.search(r"(?m)^          key: (.+)$", skew).group(1), key)
         self.assertEqual(re.search(r"(?m)^          restore-keys: \|\n((?:            .+\n)+)", skew).group(1), restore)
         self.assertIn('./Scripts/test.sh --use-build "$CODEXBAR_TEST_BUILD_ROOT"', worker)
+
+    def test_swiftformat_cache_is_separate_and_saved_only_after_required_lint_passes(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        producer = workflow.split("  swift-build-macos:\n", 1)[1].split("  swift-test-macos:\n", 1)[0]
+        steps = producer.split("\n      - ")[1:]
+        restore = next(step for step in steps if "id: swiftformat-cache\n" in step)
+        start = next(step for step in steps if "./Scripts/lint.sh lint-macos" in step)
+        wait = next(step for step in steps if "steps.lint-macos-start.outcome" in step)
+        save = next(step for step in steps if "steps.swiftformat-cache.outputs.cache-primary-key" in step)
+        self.assertLess(steps.index(restore), steps.index(start))
+        self.assertLess(steps.index(start), steps.index(wait))
+        self.assertLess(steps.index(wait), steps.index(save))
+        self.assertIn("uses: actions/cache/restore@", restore)
+        self.assertIn("if: ${{ github.event_name != 'workflow_dispatch' || inputs.cache_mode != 'cold' }}", restore)
+        self.assertIn("hashFiles('.swiftformat', 'Scripts/install_lint_tools.sh')", restore)
+        key = re.search(r"(?m)^          key: (.+)$", restore).group(1)
+        self.assertTrue(key.endswith("${{ github.sha }}"))
+        self.assertIn("restore-keys: |\n            " + key.removesuffix("${{ github.sha }}") + "\n", restore)
+        path = "${{ runner.temp }}/swiftformat.cache"
+        self.assertIn("path: " + path, restore)
+        self.assertIn("CODEXBAR_SWIFTFORMAT_CACHE: " + path, start)
+        self.assertIn('if [[ "$status" != 0 ]]', wait)
+        self.assertIn("uses: actions/cache/save@", save)
+        self.assertIn("path: " + path, save)
+        self.assertIn("if: ${{ success() && steps.swiftformat-cache.outputs.cache-hit != 'true' && "
+                      "github.event_name == 'push' && github.ref == 'refs/heads/main' }}", save)
+
+    def test_swiftformat_cache_preserves_lint_inputs_and_failure_status(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            script = root / "Scripts/lint.sh"
+            script.parent.mkdir()
+            script.write_bytes((ROOT / "Scripts/lint.sh").read_bytes())
+            tool = root / ".build/lint-tools/bin/swiftformat"
+            tool.parent.mkdir(parents=True)
+            tool.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\nexit 1\n')
+            tool.chmod(0o700)
+            for cache in ("", str(root / "lint cache")):
+                with self.subTest(cache=cache):
+                    result = subprocess.run(
+                        ["bash", script, "--run-check", "run_swiftformat_lint_installed"], cwd=root,
+                        env={"PATH": os.environ["PATH"], "CODEXBAR_SWIFTFORMAT_CACHE": cache},
+                        capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(),
+                                     ["Sources", "Tests", "--lint"] + (["--cache", cache] if cache else []))
 
 
 class MacOSTimeoutContractTests(unittest.TestCase):
@@ -222,7 +284,7 @@ class CampaignActivationTests(unittest.TestCase):
         self.assertIn("github.event_name == 'schedule' && format('ci-nightly-{0}-{1}', github.workflow, github.ref)", group)
         self.assertIn("format('ci-{0}-{1}', github.workflow, github.ref)", group)
         self.assertIn("format('ci-manual-{0}-{1}-{2}-{3}', github.workflow, github.ref, github.run_id, github.run_attempt)", group)
-        self.assertIn("cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}", workflow)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
         self.assertIn("CODEXBAR_TEST_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.test_profile || 'normal' }}", workflow)
 
     def test_manual_campaign_has_explicit_validated_controls(self):
@@ -1078,7 +1140,7 @@ class LinuxCacheTests(unittest.TestCase):
                       "format('ci-nightly-{0}-{1}', github.workflow, github.ref) || "
                       "format('ci-{0}-{1}', github.workflow, github.ref) }}",
                       workflow)
-        self.assertIn("cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}", workflow)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
         linux = workflow.split("  build-linux-cli:\n", 1)[1]
         self.assertIn("actions: read", linux)
         self.assertLess(linux.index("Validate Linux campaign source"), linux.index("Restore Swift toolchain cache"))
