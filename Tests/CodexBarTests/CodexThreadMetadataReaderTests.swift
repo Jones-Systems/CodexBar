@@ -1,4 +1,3 @@
-import CodexBarCore
 import Foundation
 #if canImport(SQLite3)
 import SQLite3
@@ -6,6 +5,7 @@ import SQLite3
 import CSQLite3
 #endif
 import Testing
+@testable import CodexBarCore
 
 #if canImport(SQLite3) || canImport(CSQLite3)
 struct CodexThreadMetadataReaderTests {
@@ -99,6 +99,50 @@ struct CodexThreadMetadataReaderTests {
             environment: ["CODEX_SQLITE_HOME": link.path + "/../state"])
 
         #expect(reader.databaseURL.resolvingSymlinksInPath() == databaseURL.resolvingSymlinksInPath())
+    }
+
+    @Test
+    func `scan resolver keeps distinct symlink parent paths`() throws {
+        let root = TestFixtureScratch.root
+            .appendingPathComponent("codex-thread-metadata-scan-symlink-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("target/project", isDirectory: true)
+        let link = root.appendingPathComponent("linked-project", isDirectory: true)
+        let plainProject = root.appendingPathComponent("plain-project", isDirectory: true)
+        let linkedState = root.appendingPathComponent("target/state", isDirectory: true)
+        let plainState = root.appendingPathComponent("state", isDirectory: true)
+        for directory in [target, plainProject, linkedState, plainState] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let linkedDatabase = linkedState.appendingPathComponent("state_6.sqlite")
+        let plainDatabase = plainState.appendingPathComponent("state_7.sqlite")
+        try Self.createDatabase(at: linkedDatabase)
+        try Self.createDatabase(at: plainDatabase)
+
+        var resolver = CodexThreadMetadataReader.ScanResolver(
+            codexHomeDirectory: root,
+            environment: ["CODEX_SQLITE_HOME": "../state"])
+        let linkedReader = resolver.reader(resolvedWorkingDirectory: link)
+        let plainReader = resolver.reader(resolvedWorkingDirectory: plainProject)
+
+        #expect(linkedReader.databaseURL.resolvingSymlinksInPath() == linkedDatabase.resolvingSymlinksInPath())
+        #expect(plainReader.databaseURL.resolvingSymlinksInPath() == plainDatabase.resolvingSymlinksInPath())
+    }
+
+    @Test
+    func `reader ignores sqlite home beyond the user config read limit`() throws {
+        let root = TestFixtureScratch.root
+            .appendingPathComponent("codex-thread-metadata-config-limit-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let configuredHome = root.appendingPathComponent("configured", isDirectory: true)
+        let config = String(repeating: "#", count: 256 * 1024) + "\nsqlite_home = '\(configuredHome.path)'\n"
+        try config.write(to: root.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
+
+        let reader = CodexThreadMetadataReader(codexHomeDirectory: root, environment: [:])
+
+        #expect(reader.databaseURL.path == root.appendingPathComponent("state_5.sqlite").path)
     }
 
     @Test

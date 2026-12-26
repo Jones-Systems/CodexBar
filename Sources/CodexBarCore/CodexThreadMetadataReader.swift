@@ -25,24 +25,20 @@ public struct CodexThreadMetadataReader: Sendable {
         resolvedWorkingDirectory: URL? = nil,
         fileManager: FileManager = .default)
     {
-        let sqliteHomeDirectory = Self.sqliteHomeDirectory(
+        var resolver = ScanResolver(
             codexHomeDirectory: codexHomeDirectory,
             environment: environment,
-            resolvedWorkingDirectory: resolvedWorkingDirectory)
-        let candidates = (try? fileManager.contentsOfDirectory(
-            at: sqliteHomeDirectory,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles])) ?? []
-        self.databaseURL = candidates
-            .filter { $0.pathExtension == "sqlite" && $0.deletingPathExtension().lastPathComponent.hasPrefix("state_") }
-            .max { Self.stateVersion($0) < Self.stateVersion($1) }
-            ?? sqliteHomeDirectory.appendingPathComponent("state_5.sqlite")
-        self.sessionIndexURL = codexHomeDirectory.appendingPathComponent("session_index.jsonl")
+            fileManager: fileManager)
+        self = resolver.reader(resolvedWorkingDirectory: resolvedWorkingDirectory)
     }
 
     public init(databaseURL: URL) {
+        self.init(databaseURL: databaseURL, sessionIndexURL: nil)
+    }
+
+    private init(databaseURL: URL, sessionIndexURL: URL?) {
         self.databaseURL = databaseURL
-        self.sessionIndexURL = nil
+        self.sessionIndexURL = sessionIndexURL
     }
 
     public func metadata(for sessionIDs: Set<String>) -> [String: CodexThreadMetadata] {
@@ -140,20 +136,81 @@ public struct CodexThreadMetadataReader: Sendable {
         return names
     }
 
+    struct ScanResolver {
+        private let codexHomeDirectory: URL
+        private let configuredSQLiteHome: URL?
+        private let environment: [String: String]
+        private let sessionIndexURL: URL
+        private let listDirectory: (URL) -> [URL]
+        private var databaseURLBySQLiteHome: [String: URL] = [:]
+
+        init(codexHomeDirectory: URL, environment: [String: String], fileManager: FileManager = .default) {
+            self.init(
+                codexHomeDirectory: codexHomeDirectory,
+                environment: environment,
+                readConfigData: CodexThreadMetadataReader.readConfigData,
+                listDirectory: { directory in
+                    (try? fileManager.contentsOfDirectory(
+                        at: directory,
+                        includingPropertiesForKeys: nil,
+                        options: [.skipsHiddenFiles])) ?? []
+                })
+        }
+
+        init(
+            codexHomeDirectory: URL,
+            environment: [String: String],
+            readConfigData: (URL) -> Data?,
+            listDirectory: @escaping (URL) -> [URL])
+        {
+            self.codexHomeDirectory = codexHomeDirectory
+            self.configuredSQLiteHome = CodexThreadMetadataReader.configuredSQLiteHome(
+                codexHomeDirectory: codexHomeDirectory,
+                readConfigData: readConfigData)
+            self.environment = environment
+            self.sessionIndexURL = codexHomeDirectory.appendingPathComponent("session_index.jsonl")
+            self.listDirectory = listDirectory
+        }
+
+        mutating func reader(resolvedWorkingDirectory: URL?) -> CodexThreadMetadataReader {
+            let sqliteHomeDirectory = CodexThreadMetadataReader.sqliteHomeDirectory(
+                codexHomeDirectory: self.codexHomeDirectory,
+                configuredSQLiteHome: self.configuredSQLiteHome,
+                environment: self.environment,
+                resolvedWorkingDirectory: resolvedWorkingDirectory)
+
+            // Standardizing a path can collapse a symlink followed by ".." before the filesystem resolves it.
+            let key = sqliteHomeDirectory.path
+            let databaseURL: URL
+            if let cached = self.databaseURLBySQLiteHome[key] {
+                databaseURL = cached
+            } else {
+                databaseURL = self.listDirectory(sqliteHomeDirectory)
+                    .filter {
+                        $0.pathExtension == "sqlite" && $0.deletingPathExtension().lastPathComponent.hasPrefix("state_")
+                    }
+                    .max {
+                        CodexThreadMetadataReader.stateVersion($0) < CodexThreadMetadataReader.stateVersion($1)
+                    } ?? sqliteHomeDirectory.appendingPathComponent("state_5.sqlite")
+                self.databaseURLBySQLiteHome[key] = databaseURL
+            }
+            return CodexThreadMetadataReader(databaseURL: databaseURL, sessionIndexURL: self.sessionIndexURL)
+        }
+    }
+
     private static func stateVersion(_ url: URL) -> Int {
         Int(url.deletingPathExtension().lastPathComponent.dropFirst("state_".count)) ?? 0
     }
 
     private static func sqliteHomeDirectory(
         codexHomeDirectory: URL,
+        configuredSQLiteHome: URL?,
         environment: [String: String],
         resolvedWorkingDirectory: URL?)
         -> URL
     {
-        if let configuredPath = configuredSQLiteHome(
-            codexHomeDirectory: codexHomeDirectory)
-        {
-            return configuredPath
+        if let configuredSQLiteHome {
+            return configuredSQLiteHome
         }
 
         if let rawPath = environment["CODEX_SQLITE_HOME"]?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -172,7 +229,11 @@ public struct CodexThreadMetadataReader: Sendable {
         return codexHomeDirectory
     }
 
-    private static func configuredSQLiteHome(codexHomeDirectory: URL) -> URL? {
+    private static func configuredSQLiteHome(
+        codexHomeDirectory: URL,
+        readConfigData: (URL) -> Data?)
+        -> URL?
+    {
         // Only the user config is stable after a rollout is written. Codex can also apply trusted
         // project, managed, profile, and invocation layers, but their effective values are not
         // persisted in rollout metadata and may have changed by the time CodexBar scans it. Do not
@@ -180,14 +241,18 @@ public struct CodexThreadMetadataReader: Sendable {
         // files. Explicit names from session_index.jsonl and agent paths persisted in rollouts take
         // precedence; this database lookup is a best-effort title fallback.
         let configURL = codexHomeDirectory.appendingPathComponent("config.toml")
-        guard let handle = try? FileHandle(forReadingFrom: configURL) else { return nil }
-        defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: 256 * 1024),
+        guard let data = readConfigData(configURL),
               let contents = String(data: data, encoding: .utf8),
               let rawPath = Self.topLevelSQLiteHome(from: contents),
               (rawPath as NSString).isAbsolutePath
         else { return nil }
         return URL(fileURLWithPath: rawPath, isDirectory: true)
+    }
+
+    private static func readConfigData(at configURL: URL) -> Data? {
+        guard let handle = try? FileHandle(forReadingFrom: configURL) else { return nil }
+        defer { try? handle.close() }
+        return try? handle.read(upToCount: 256 * 1024)
     }
 
     private static func topLevelSQLiteHome(from contents: String) -> String? {
