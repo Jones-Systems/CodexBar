@@ -468,13 +468,13 @@ enum SpendDashboardSource {
             }
             if !pendingAccounts.isEmpty {
                 do {
-                    try await withThrowingTaskGroup(of: (Int, String, SpendDashboardModel.ProviderInput?)
-                        .self)
-                    { group in
+                    typealias AccountResult = (Int, String, SpendDashboardModel.ProviderInput?)
+                    try await withThrowingTaskGroup(of: AccountResult.self) { group in
+                        var results: [AccountResult] = []
                         var pendingCount = 0
                         for (index, account) in pendingAccounts.enumerated() {
-                            if pendingCount >= 3 {
-                                _ = try await group.next()
+                            if pendingCount >= 3, let result = try await group.next() {
+                                results.append(result)
                                 pendingCount -= 1
                             }
                             group.addTask {
@@ -514,24 +514,24 @@ enum SpendDashboardSource {
                             }
                             pendingCount += 1
                         }
-                        var results: [(Int, String, SpendDashboardModel.ProviderInput?)] = []
+
                         for try await result in group {
                             results.append(result)
                         }
+
+                        // Restore request order across both the throttled results and the final drain.
                         results.sort { $0.0 < $1.0 }
-                        for (_, sourceID, input) in results {
+                        for (index, sourceID, input) in results {
                             if let input {
                                 inputs.append(input)
-                            } else {
-                                // Distinguish invalidated (auth changed) vs plain failure by re-checking.
-                                if !self.codexAuthFingerprintMatches(
-                                    pendingAccounts.first { sourceID == "codex:\($0.id)" }!)
-                                {
-                                    failedSourceIDs.insert(sourceID)
-                                    invalidatedSourceIDs.insert(sourceID)
-                                } else {
-                                    failedSourceIDs.insert(sourceID)
-                                }
+                                continue
+                            }
+
+                            // Distinguish invalidated (auth changed) vs plain failure by re-checking.
+                            let account = pendingAccounts[index]
+                            failedSourceIDs.insert(sourceID)
+                            if !self.codexAuthFingerprintMatches(account) {
+                                invalidatedSourceIDs.insert(sourceID)
                             }
                         }
                     }
