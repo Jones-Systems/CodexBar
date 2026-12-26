@@ -512,18 +512,22 @@ public struct CostUsageFetcher: Sendable {
             var sessions: [CostUsageSessionBreakdown] = []
             var piDaily: CostUsageDailyReport?
             var staleSnapshotUpdatedAt: Date?
+            var codexHistoryCoverageIsEstablished: Bool?
             if provider == .codex {
                 let roots = CostUsageScanner.codexSessionsRoots(options: options.scanOptions)
-                let view = CostUsageStoreAccess.readView(
+                let rootsFingerprint = CostUsageScanner.codexRootsFingerprint(options: options.scanOptions)
+                let rawView = CostUsageStoreAccess.readView(
                     cacheRoot: options.scanOptions.cacheRoot,
                     calendar: options.scanOptions.calendar,
-                    purpose: .report).scoped(to: roots)
+                    purpose: .report)
+                let view = rawView.scoped(to: roots)
+                if rawView.loadedFromStore {
+                    codexHistoryCoverageIsEstablished = view.isCatchUpCoverageEstablished(
+                        rootsFingerprint: rootsFingerprint)
+                }
                 let range = CostUsageScanner.CostUsageDayRange(
                     since: since, until: now, calendar: options.scanOptions.calendar)
-                if let previous = view.previousReport(
-                    range: range,
-                    rootsFingerprint: CostUsageScanner.codexRootsFingerprint(options: options.scanOptions))
-                {
+                if let previous = view.previousReport(range: range, rootsFingerprint: rootsFingerprint) {
                     staleSnapshotUpdatedAt = previous.updatedAt
                 } else {
                     projects = view.projects(
@@ -564,7 +568,8 @@ public struct CostUsageFetcher: Sendable {
                 sessions: sessions,
                 staleSnapshotUpdatedAt: staleSnapshotUpdatedAt,
                 historyCoverageIsEstablished: provider != .codex
-                    || Self.codexHistoryCoverageIsEstablished(options: options.scanOptions))
+                    || (codexHistoryCoverageIsEstablished
+                        ?? Self.codexHistoryCoverageIsEstablished(options: options.scanOptions)))
         }
     }
 

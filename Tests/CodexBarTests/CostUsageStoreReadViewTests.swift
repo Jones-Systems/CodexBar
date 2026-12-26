@@ -2,7 +2,111 @@ import Foundation
 import Testing
 @testable import CodexBarCore
 
+#if canImport(SQLite3)
+import SQLite3
+#elseif canImport(CSQLite3)
+import CSQLite3
+#endif
+
 extension CostUsageStoreReadWorkTests {
+    enum PostScanState: CaseIterable {
+        case complete, incomplete, retry, stale, scopeMismatch, missingFreshness, reportBusy
+    }
+
+    @Test(arguments: PostScanState.allCases)
+    func `post scan coverage reuses the report unless its database read fails`(
+        state: PostScanState) async throws
+    {
+        let pending = [.incomplete, .retry, .stale].contains(state)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: pending)
+        defer { fixture.remove() }
+        var cache = fixture.canonical
+        let path = try #require(cache.files.keys.min())
+        if state == .incomplete {
+            cache.files[path]?.codexBufferedUnresolvedForkLines = nil
+            cache.codexScanCatchUpPending = false
+        } else if state == .retry {
+            cache.files[path]?.codexScanComplete = true
+            cache.codexScanCatchUpPending = false
+        } else if state == .stale {
+            var previous = cache
+            previous.lastScanUnixMs -= 60000
+            cache.codexPreviousReport = CostUsageCodexPreviousReport(
+                report: fixture.fullReport(cache),
+                cache: previous,
+                reportSinceKey: fixture.range.sinceKey,
+                reportUntilKey: fixture.range.untilKey)
+        }
+        if pending {
+            #expect(!fixture.save(cache).catchUpRequired)
+        }
+
+        let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
+        // The scanner's full baseline precedes the post-scan report and is separate from view work.
+        CostUsageStore.codexBaselineReadCheckpointForTesting = (fixture.store.databaseURL, {
+            CostUsageStore.readWorkRecorderForTesting = recorder
+        })
+        defer {
+            CostUsageStore.codexBaselineReadCheckpointForTesting = nil
+            CostUsageStore.readWorkRecorderForTesting = nil
+            CostUsageStore.codexReportReadCheckpointForTesting = nil
+        }
+        if state == .scopeMismatch || state == .missingFreshness {
+            let writer = try BaselineSQLiteConnection(url: fixture.store.databaseURL)
+            CostUsageStore.codexReportReadCheckpointForTesting = (fixture.store.databaseURL, {
+                // Model a metadata change between the scan and the fresh report connection.
+                let field = state == .scopeMismatch ? "rootMtimes" : "lastScanUnixMs"
+                try writer.execute("""
+                UPDATE scan_metadata SET payload = CAST(json_set(CAST(payload AS TEXT), '$.\(field)',
+                    \(state == .scopeMismatch ? "NULL" : "0")) AS BLOB)
+                """)
+            })
+        } else if state == .reportBusy {
+            CostUsageStore.codexReportReadCheckpointForTesting = (fixture.store.databaseURL, {
+                throw CostUsageStore.StoreError.sqlite(SQLITE_BUSY)
+            })
+        }
+
+        let snapshot = try await CostUsageFetcher.loadTokenSnapshot(
+            provider: .codex,
+            now: fixture.now,
+            historyDays: 1,
+            allowPricingRefresh: false,
+            includePiSessions: false,
+            scannerOptions: fixture.options)
+        let work = recorder.snapshot()
+        #expect(work.readViewConversions == 1)
+        #expect(work.integrityChecks == (state == .reportBusy ? 2 : 1))
+        #expect(work.fileRows == fixture.fileCount)
+        #expect(work.usageRows == (state == .reportBusy ? 0 : fixture.rowCount))
+        let status = await CostUsageFetcher(scannerOptions: fixture.options).codexScanCatchUpStatus()
+        #expect((status.progressKey == "scope-mismatch") == (state == .scopeMismatch))
+        #expect(snapshot.historyCoverageIsEstablished == (!status.pending && status.progressKey != "scope-mismatch"))
+        #expect(snapshot.historyCoverageIsEstablished == (!pending && state != .scopeMismatch))
+        #expect(snapshot.last30DaysTokens == 104)
+        if state == .stale || state == .reportBusy {
+            #expect(snapshot.updatedAt == (state == .stale ? fixture.now.addingTimeInterval(-60) : fixture.now))
+            #expect(snapshot.projects.isEmpty)
+            #expect(snapshot.sessions.isEmpty)
+        } else if state == .complete {
+            #expect(snapshot == fixture.fullCachedSnapshot(cache: fixture.canonical))
+        }
+    }
+}
+
+extension CostUsageStoreReadWorkTests {
+    @Test
+    func `time zone mismatch is a successful read without coverage`() throws {
+        let fixture = try ReadWorkFixture(fileCount: 1, rowsPerFile: 1)
+        defer { fixture.remove() }
+        var calendar = fixture.calendar
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 3600))
+        let view = fixture.store.syncLoadCodexReadView(calendar: calendar, purpose: .report)
+        #expect(view.loadedFromStore)
+        #expect(!view.isCatchUpCoverageEstablished(
+            rootsFingerprint: CostUsageScanner.codexRootsFingerprint(options: fixture.options)))
+    }
+
     @Test
     func `malformed retained replay keeps read only coverage incomplete without reading its body`() async throws {
         let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
