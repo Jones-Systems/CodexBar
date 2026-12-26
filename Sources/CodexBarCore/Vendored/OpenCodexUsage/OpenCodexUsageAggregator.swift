@@ -353,10 +353,14 @@ enum OpenCodexUsageAggregator {
             || usage?.cacheReadTokens != nil
             || usage?.cacheCreationInputTokens != nil
         guard hasTokenData else { return nil }
-        let input = max(0, usage?.inputTokens ?? 0)
+        let reportedRead = max(0, usage?.cacheReadTokens ?? 0)
+        let reportedWrite = max(0, usage?.cacheCreationInputTokens ?? 0)
+        // Without an inclusive input total, only the reported cache tokens are known.
+        // The catalog resolver also needs this total to avoid clamping them away.
+        let input = max(0, usage?.inputTokens ?? Int(clamping: UInt(reportedRead) + UInt(reportedWrite)))
         let output = usage?.outputTokens ?? 0
-        let cacheRead = min(input, max(0, usage?.cacheReadTokens ?? 0))
-        let cacheWrite = min(input - cacheRead, max(0, usage?.cacheCreationInputTokens ?? 0))
+        let cacheRead = min(input, reportedRead)
+        let cacheWrite = min(input - cacheRead, reportedWrite)
         let provider = entry.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let overlayProvider = provider.isEmpty ? CostUsagePricing.codexModelsDevProviderID : provider
         if let rates = customPricing.rates(providerID: overlayProvider, model: entry.model)

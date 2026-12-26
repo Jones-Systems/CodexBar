@@ -537,20 +537,15 @@ extension CostUsageScanner {
     static func codexFileUsageByFilteringRows(
         _ usage: CostUsageFileUsage,
         rows: [CodexUsageRow],
-        context: CodexFileScanContext) -> CostUsageFileUsage
+        range: CostUsageDayRange,
+        priorityTurns: [String: CodexPriorityTurnMetadata]) -> CostUsageFileUsage
     {
-        var days = Self.fileDaysOutsideScanWindow(usage.days, range: context.range)
+        var days = Self.fileDaysOutsideScanWindow(usage.days, range: range)
         let rowsInScanWindow = rows.filter {
-            CostUsageDayRange.isInRange(
-                dayKey: $0.day,
-                since: context.range.scanSinceKey,
-                until: context.range.scanUntilKey)
+            CostUsageDayRange.isInRange(dayKey: $0.day, since: range.scanSinceKey, until: range.scanUntilKey)
         }
         Self.mergeFileDays(existing: &days, delta: Self.codexFileDays(rows: rowsInScanWindow))
-        let modeTokens = Self.codexModeTokenMaps(
-            rows: rows,
-            range: context.range,
-            priorityTurns: context.resources.priorityTurns)
+        let modeTokens = Self.codexModeTokenMaps(rows: rows, range: range, priorityTurns: priorityTurns)
 
         return Self.makeFileUsage(
             mtimeUnixMs: usage.mtimeUnixMs,
@@ -572,16 +567,16 @@ extension CostUsageScanner {
             projectPath: usage.projectPath,
             canonicalProjectPath: usage.canonicalProjectPath,
             codexCostNanos: Self.mergeCostMaps(
-                Self.costMapOutsideScanWindow(usage.codexCostNanos, range: context.range),
-                Self.codexCostNanos(rows: rows, range: context.range)),
+                Self.costMapOutsideScanWindow(usage.codexCostNanos, range: range),
+                Self.codexCostNanos(rows: rows, range: range)),
             codexPrioritySurchargeNanos: nil,
             codexStandardCostNanos: nil,
             codexPriorityCostNanos: nil,
             codexStandardTokens: Self.mergeIntMaps(
-                Self.intMapOutsideScanWindow(usage.codexStandardTokens, range: context.range),
+                Self.intMapOutsideScanWindow(usage.codexStandardTokens, range: range),
                 modeTokens.standard),
             codexPriorityTokens: Self.mergeIntMaps(
-                Self.intMapOutsideScanWindow(usage.codexPriorityTokens, range: context.range),
+                Self.intMapOutsideScanWindow(usage.codexPriorityTokens, range: range),
                 modeTokens.priority),
             codexTurnIDs: Self.mergeCodexTurnIDs(nil, rows: rows),
             codexRows: rows,
@@ -792,7 +787,11 @@ extension CostUsageScanner {
                 return true
             }
             Self.applyFileDays(cache: &cache, fileDays: cached.days, sign: -1)
-            let filtered = Self.codexFileUsageByFilteringRows(cached, rows: uniqueRows, context: context)
+            let filtered = Self.codexFileUsageByFilteringRows(
+                cached,
+                rows: uniqueRows,
+                range: Self.retainedCodexRange(context, cache: cache),
+                priorityTurns: context.resources.priorityTurns)
             cache.files[input.metadata.path] = filtered
             Self.applyFileDays(cache: &cache, fileDays: filtered.days, sign: 1)
             Self.rememberScannedCodexFile(
@@ -962,7 +961,7 @@ extension CostUsageScanner {
                   try Self.canResumeCodexForkAccounting(cached, context: context) else { return false }
         }
         // Subsequent pages of a replacement must cover the same retained history as the first.
-        let range = isResumablePartial ? Self.retainedCodexRange(context.range, cache: cache) : context.range
+        let range = isResumablePartial ? Self.retainedCodexRange(context, cache: cache) : context.range
         let delta = try Self.parseCodexFileCancellable(
             fileURL: input.fileURL,
             range: range,
@@ -1042,7 +1041,11 @@ extension CostUsageScanner {
 
         let rewritesCachedRows = sessionAlreadyContributed || !delta.replacedLegacyRowIndices.isEmpty
         let migratedCached = rewritesCachedRows
-            ? Self.codexFileUsageByFilteringRows(migrated, rows: retainedCachedRows, context: context)
+            ? Self.codexFileUsageByFilteringRows(
+                migrated,
+                rows: retainedCachedRows,
+                range: Self.retainedCodexRange(context, cache: cache),
+                priorityTurns: context.resources.priorityTurns)
             : migrated
         if sessionAlreadyContributed, migratedCached.days.isEmpty, uniqueRows.isEmpty {
             Self.dropCachedCodexFile(path: input.metadata.path, cached: cached, cache: &cache)
@@ -1146,7 +1149,9 @@ extension CostUsageScanner {
         return true
     }
 
-    private static func retainedCodexRange(_ range: CostUsageDayRange, cache: CostUsageCache) -> CostUsageDayRange {
+    static func retainedCodexRange(_ context: CodexFileScanContext, cache: CostUsageCache) -> CostUsageDayRange {
+        let range = context.range
+        guard !context.dropDeferredCodexRows else { return range }
         let first = min(cache.scanSinceKey ?? range.scanSinceKey, range.scanSinceKey)
         let last = max(cache.scanUntilKey ?? range.scanUntilKey, range.scanUntilKey)
         // The persisted scan bounds already include the one-day padding added by CostUsageDayRange.
@@ -1183,8 +1188,8 @@ extension CostUsageScanner {
         // A replacement invalidates the entire file, including days outside this report.
         // Rebuild the coverage the cache still advertises before publishing the new file stamp.
         let reusable = Self.validatedCodexPrefix(input)
-        let range = input.cached != nil && reusable == nil && !context.dropDeferredCodexRows
-            ? Self.retainedCodexRange(context.range, cache: cache)
+        let range = input.cached != nil && reusable == nil
+            ? Self.retainedCodexRange(context, cache: cache)
             : context.range
         let migratedCached = reusable.map { Self.codexFileUsageWithPricingMetadata($0, context: context) }
         var usageDays = context.dropDeferredCodexRows

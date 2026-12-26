@@ -69,6 +69,9 @@ extension CostUsageScanner {
             }
         }
         guard !aliases.isEmpty, !owned.isEmpty else { return }
+        // A replaced page can establish ownership outside today's report. Remove its mirrors
+        // and rebuild their aggregates over the same history the replacement scan retained.
+        let range = Self.retainedCodexRange(context, cache: cache)
         var replacements: [String: [CodexUsageRow]] = [:]
         var removals: [String: Set<Int>] = [:]
         for (path, file) in cache.files {
@@ -77,7 +80,7 @@ extension CostUsageScanner {
             for (index, row) in rows.enumerated() {
                 guard row.responseID == nil,
                       CostUsageDayRange.isInRange(
-                          dayKey: row.day, since: context.range.scanSinceKey, until: context.range.scanUntilKey),
+                          dayKey: row.day, since: range.scanSinceKey, until: range.scanUntilKey),
                       let match = (row.requestMirrorKeys ?? []).compactMap({ aliases[scope + "\u{1F}" + $0] })
                           .compactMap({ owned[$0] }).first
                 else { continue }
@@ -102,7 +105,8 @@ extension CostUsageScanner {
             let rows = (replacements[path] ?? old.codexRows ?? []).enumerated().compactMap { index, row in
                 removals[path]?.contains(index) == true ? nil : row
             }
-            let updated = Self.codexFileUsageByFilteringRows(old, rows: rows, context: context)
+            let updated = Self.codexFileUsageByFilteringRows(
+                old, rows: rows, range: range, priorityTurns: context.resources.priorityTurns)
             Self.applyFileDays(cache: &cache, fileDays: old.days, sign: -1)
             cache.files[path] = updated
             Self.applyFileDays(cache: &cache, fileDays: updated.days, sign: 1)

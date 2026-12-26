@@ -22,29 +22,46 @@ struct OpenCodexPricingTests {
                     cost: ModelsDevCost(input: 3, output: 5, cacheRead: 0.5, cacheWrite: 11), limit: nil),
             ]),
         ])
-        func cost(_ pricing: CostUsageCustomPricing, _ app: CostUsageCustomPricing, writes: Int) throws -> Double {
+        func cost(
+            _ pricing: CostUsageCustomPricing,
+            _ app: CostUsageCustomPricing,
+            _ usage: OpenCodexTokenUsage) throws -> Double
+        {
             let entry = OpenCodexUsageEntry(
                 requestID: "cached",
                 timestamp: now,
                 provider: route,
                 model: "fixture-model",
                 usageStatus: .reported,
-                usage: OpenCodexTokenUsage(
-                    inputTokens: 10000, outputTokens: 0, cacheReadInputTokens: 8000, cacheCreationInputTokens: writes))
+                usage: usage)
             let snapshot = OpenCodexUsageAggregator.snapshot(
                 entries: [entry], now: now, historyDays: 1, calendar: .current,
                 customPricing: pricing, modelsDevCatalog: catalog, customPricingOverlay: app)
             return try #require(snapshot.sessionCostUSD)
         }
-        // Reads consume 8,000 of the 10,000 tokens. Writes can consume at most the remaining 2,000.
-        for (writes, own, app, catalogCost) in [
-            (0, 0.018, 0.036, 0.010),
-            (1000, 0.020, 0.040, 0.018),
-            (3000, 0.022, 0.044, 0.026),
-        ] {
-            #expect(try abs(cost(custom, overlay, writes: writes) - own) < 1e-10)
-            #expect(try abs(cost(.empty, overlay, writes: writes) - app) < 1e-10)
-            #expect(try abs(cost(.empty, .empty, writes: writes) - catalogCost) < 1e-10)
+        let cases: [(OpenCodexTokenUsage, Double, Double, Double)] = [
+            // Reads consume 8,000 of the 10,000 tokens. Writes can consume at most the remaining 2,000.
+            (.init(inputTokens: 10000, cacheReadInputTokens: 8000), 0.018, 0.036, 0.010),
+            (
+                .init(inputTokens: 10000, cacheReadInputTokens: 8000, cacheCreationInputTokens: 1000),
+                0.020,
+                0.040,
+                0.018),
+            (
+                .init(inputTokens: 10000, cacheReadInputTokens: 8000, cacheCreationInputTokens: 3000),
+                0.022,
+                0.044,
+                0.026),
+            // An absent total leaves cache usage billable. An explicit zero caps it.
+            (.init(inputTokens: nil, cacheReadInputTokens: 8000), 0.008, 0.016, 0.004),
+            (.init(inputTokens: nil, cacheCreationInputTokens: 4000), 0.028, 0.056, 0.044),
+            (.init(inputTokens: nil, cacheReadInputTokens: 8000, cacheCreationInputTokens: 4000), 0.036, 0.072, 0.048),
+            (.init(inputTokens: 0, cacheReadInputTokens: 8000, cacheCreationInputTokens: 4000), 0, 0, 0),
+        ]
+        for (usage, own, app, catalogCost) in cases {
+            #expect(try abs(cost(custom, overlay, usage) - own) < 1e-10)
+            #expect(try abs(cost(.empty, overlay, usage) - app) < 1e-10)
+            #expect(try abs(cost(.empty, .empty, usage) - catalogCost) < 1e-10)
         }
     }
 

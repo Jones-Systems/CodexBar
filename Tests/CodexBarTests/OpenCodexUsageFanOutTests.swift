@@ -802,11 +802,13 @@ private enum OpenCodexUsageSnapshotReference {
             || usage?.cacheReadTokens != nil
             || usage?.cacheCreationInputTokens != nil
         guard hasTokenData else { return nil }
-        let input = usage?.inputTokens ?? 0
+        let reads = usage?.cacheReadTokens ?? 0
+        let writes = usage?.cacheCreationInputTokens ?? 0
+        let input = usage?.inputTokens ?? (reads + writes)
         let output = usage?.outputTokens ?? 0
-        let cacheRead = min(input, usage?.cacheReadTokens ?? 0)
+        let cacheRead = min(input, reads)
         let remaining = input - cacheRead
-        let cacheWrite = min(remaining, usage?.cacheCreationInputTokens ?? 0)
+        let cacheWrite = min(remaining, writes)
         let provider = entry.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let overlayProvider = provider.isEmpty ? "openai" : provider
         if let rates = customPricing.rates(providerID: overlayProvider, model: entry.model)
