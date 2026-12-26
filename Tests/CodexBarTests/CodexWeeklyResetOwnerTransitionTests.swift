@@ -64,7 +64,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "owner-before"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -90,7 +90,7 @@ extension CodexAccountScopedRefreshTests {
             store: store,
             settings: settings,
             snapshot: previous)
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "owner-after"))
         self.installContextualCodexProvider(on: store) { _ in try await loader.load() }

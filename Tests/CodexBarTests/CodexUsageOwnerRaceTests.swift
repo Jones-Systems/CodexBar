@@ -29,7 +29,7 @@ extension CodexAccountScopedRefreshTests {
             snapshot: prior,
             error: nil)
 
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: "member-b@example.com",
             identity: .providerAccount(id: "shared-workspace"))
         store._test_codexCreditsLoaderOverride = { self.credits(remaining: 23) }
@@ -294,7 +294,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: "owner-a@example.com",
             identity: .providerAccount(id: "owner-a"))
         defer { settings._test_liveSystemCodexAccount = nil }

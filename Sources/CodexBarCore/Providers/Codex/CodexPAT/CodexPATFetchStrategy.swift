@@ -10,15 +10,16 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
         let credentialEnv = Self.credentialEnvironment(context.env)
-        let credentials = try CodexOAuthCredentialsStore.loadPAT(env: credentialEnv)
+        let loaded = try CodexOAuthCredentialsStore.loadPATWithFingerprint(env: credentialEnv)
         let fetched = try await CodexPATUsageFetcher.fetchUsage(
-            credentials: credentials,
+            credentials: loaded.credentials,
             cliVersion: Self.resolvedCLIVersion(context: context),
             env: credentialEnv)
         return try Self.makeResult(
             usageResponse: fetched.usage,
             whoami: fetched.whoami,
-            updatedAt: Date())
+            updatedAt: Date(),
+            authFingerprint: loaded.authFingerprint)
     }
 
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {
@@ -92,7 +93,8 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
     private static func makeResult(
         usageResponse: CodexUsageResponse,
         whoami: CodexPATWhoami?,
-        updatedAt: Date) throws -> ProviderFetchResult
+        updatedAt: Date,
+        authFingerprint: String? = nil) throws -> ProviderFetchResult
     {
         let credits = Self.mapCredits(response: usageResponse, updatedAt: updatedAt)
         let reconciled = CodexReconciledState.fromPAT(
@@ -108,7 +110,8 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
                     : .exact
             return Self.patResult(
                 usage: reconciled.toUsageSnapshot().withDataConfidence(dataConfidence),
-                credits: credits)
+                credits: credits,
+                authFingerprint: authFingerprint)
         }
 
         guard credits != nil else {
@@ -122,7 +125,8 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
                 tertiary: nil,
                 updatedAt: updatedAt,
                 identity: CodexReconciledState.patIdentity(response: usageResponse, whoami: whoami)),
-            credits: credits)
+            credits: credits,
+            authFingerprint: authFingerprint)
     }
 
     private static func mapCredits(
@@ -139,8 +143,10 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
             codexCreditLimit: creditLimit)
     }
 
-    private static func patResult(usage: UsageSnapshot, credits: CreditsSnapshot?)
-        -> ProviderFetchResult
+    private static func patResult(
+        usage: UsageSnapshot,
+        credits: CreditsSnapshot?,
+        authFingerprint: String?) -> ProviderFetchResult
     {
         ProviderFetchResult(
             usage: usage,
@@ -149,6 +155,7 @@ struct CodexPATFetchStrategy: ProviderFetchStrategy {
             sourceLabel: CodexUsageDataSource.pat.sourceLabel,
             strategyID: "codex.pat",
             strategyKind: .apiToken,
+            codexAuthFingerprint: authFingerprint,
             codexResetCreditsAttempted: true)
     }
 }

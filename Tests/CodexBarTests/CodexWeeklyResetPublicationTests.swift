@@ -14,7 +14,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-persisted-delayed-confirmation"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -156,7 +156,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-expired-stalled-relaunch"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -240,7 +240,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-candidate-owner"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -308,7 +308,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-startup-hydrated"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -395,7 +395,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-shared-workspace"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -427,7 +427,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-current-workspace"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -499,7 +499,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-missing-weekly"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -543,7 +543,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-gated-rebound"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -616,7 +616,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-confirmed-low"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -671,7 +671,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-unchanged-boundary-low"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -904,7 +904,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-early-rolling-boundary"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -967,7 +967,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-rejected-\(rejection.rawValue)"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -1041,7 +1041,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-post-reset-stale"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -1106,7 +1106,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-owner-transition-a"))
         defer { settings._test_liveSystemCodexAccount = nil }
@@ -1139,7 +1139,7 @@ extension CodexAccountScopedRefreshTests {
             settings: settings,
             snapshot: prior,
             error: nil)
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-owner-transition-b"))
         self.installContextualCodexProvider(on: store) { _ in try await loader.load() }

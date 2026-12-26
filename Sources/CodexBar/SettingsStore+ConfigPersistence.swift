@@ -181,7 +181,17 @@ extension SettingsStore {
     {
         guard !self.configLoading else { return }
         do {
-            guard let loaded = try self.configStore.load() else { return }
+            let loaded: CodexBarConfig? = if let watcher = self.configFileWatcher {
+                // Acknowledge the decoded bytes in order with app writes and watcher callbacks.
+                try self.configWriter.queue.sync {
+                    guard let file = try self.configStore.loadWithData() else { return nil }
+                    watcher.noteAppliedFile(data: file.data)
+                    return file.config
+                }
+            } else {
+                try self.configStore.load()
+            }
+            guard let loaded else { return }
             self.applyExternalConfig(
                 loaded,
                 reason: "reload-\(reason)",

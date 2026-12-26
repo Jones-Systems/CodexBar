@@ -46,6 +46,13 @@ final class ConfigFileWatcher: @unchecked Sendable {
         self.lastKnownHash = CanonicalSyncJSON.hash(data: data)
     }
 
+    func noteAppliedFile(data: Data) {
+        dispatchPrecondition(condition: .onQueue(self.queue))
+        self.lastKnownHash = CanonicalSyncJSON.hash(data: data)
+        // The file can revert to the last observed bytes before this reload finishes reading.
+        self.reconcileCurrentFile()
+    }
+
     private func arm() {
         guard !self.lock.withLock({ self.stopped }) else { return }
         self.source?.cancel()

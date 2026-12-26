@@ -251,8 +251,8 @@ extension UsageStore {
 
     private func prepareCodexRefreshPublication() -> CodexRefreshPublicationPreparation {
         let previousGuard = self.lastCodexUsagePublicationGuard
-        let expectedGuard = self.freshCodexAccountScopedRefreshGuard()
-        let projection = self.settings.codexVisibleAccountProjection
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let expectedGuard = self.currentCodexAccountScopedRefreshGuard()
         let visibleAccounts = projection.visibleAccounts
         let ownerKey = self.codexLimitResetOwnerKey(
             expectedGuard: expectedGuard,

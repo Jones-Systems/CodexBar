@@ -171,6 +171,53 @@ struct AppDelegateTests {
         #expect(changes.withLock { $0 } == 1)
     }
 
+    @Test
+    func `settings reloads the reverted file after applying an intermediate edit`() async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-revert-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        try store.save(testConfigWithAllProvidersDisabled())
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: store,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let notifications = OSAllocatedUnfairLock(initialState: 0)
+        let reloaded = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) { [weak settings] in
+            let count = notifications.withLock { count in
+                count += 1
+                return count
+            }
+            // The test delivers the first reload itself to control which edit it reads.
+            guard count == 2 else { return }
+            Task { @MainActor in
+                settings?.reloadConfig(reason: "file-watch", origin: .localFile)
+                reloaded.signal()
+            }
+        }
+        settings.configFileWatcher = watcher
+        let firstEdit = try store.encodedData(for: testConfig(enabledProviders: [.codex]))
+        let intermediate = try store.encodedData(for: testConfig(enabledProviders: [.codex, .claude]))
+        try queue.sync {
+            try firstEdit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+            try intermediate.write(to: fileURL, options: .atomic)
+        }
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == intermediate)
+
+        try queue.sync {
+            try firstEdit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+        }
+        try #require(await reloaded.wait())
+        #expect(try store.encodedData(for: settings.config) == firstEdit)
+        #expect(notifications.withLock { $0 } == 2)
+    }
+
     enum ConfigSave: CaseIterable {
         case debounced, immediate, quit
     }

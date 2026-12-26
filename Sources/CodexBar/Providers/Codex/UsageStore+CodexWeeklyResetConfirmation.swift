@@ -5,7 +5,7 @@ extension UsageStore {
     typealias CodexWeeklyConfirmationFetch = @Sendable () async -> ProviderFetchOutcome
 
     struct CodexWeeklyResetPublicationAdmission {
-        let outcome: ProviderFetchOutcome?
+        var outcome: ProviderFetchOutcome?
         let pendingCandidate: CodexWeeklyResetPublicationCandidate?
         /// Nil publication alone cannot distinguish a withheld success from a failed confirmation.
         var withheldSuccess: ProviderFetchResult?
@@ -110,6 +110,14 @@ extension UsageStore {
             break
         }
 
+        // The selected home can change during either read and return to its original state before publication.
+        // PAT can come from an ambient home, so bind its second read to the actual first PAT read.
+        let usesPAT = Self.isCodexPATResult(rawInitialResult)
+        let expectedFingerprint = usesPAT ? rawInitialResult.codexAuthFingerprint : credentialBinding?.authFingerprint
+        guard Self.codexWeeklyReadMatchesCredential(rawInitialResult, expectedFingerprint, binding: credentialBinding)
+        else {
+            return CodexWeeklyResetPublicationAdmission(outcome: nil, pendingCandidate: nil, usesConfirmation: true)
+        }
         if let pendingCandidate = candidateForRetry {
             let evaluation = CodexWeeklyResetConfirmation.evaluateDelayedCandidate(
                 previous: previousSnapshot,
@@ -150,53 +158,87 @@ extension UsageStore {
         guard !Task.isCancelled,
               case let .success(confirmationResult) = confirmationOutcome.result
         else {
-            return CodexWeeklyResetPublicationAdmission(outcome: nil, pendingCandidate: candidateForRetry)
+            return CodexWeeklyResetPublicationAdmission(
+                outcome: nil, pendingCandidate: candidateForRetry, usesConfirmation: true)
         }
-        let confirmationSnapshot = confirmationResult.usage.scoped(to: .codex)
-        let confirmationTrace = CodexWeeklyResetPublicationTrace(
+        guard Self.isCodexPATResult(confirmationResult) == usesPAT,
+              Self.codexWeeklyReadMatchesCredential(confirmationResult, expectedFingerprint, binding: credentialBinding)
+        else {
+            return CodexWeeklyResetPublicationAdmission(outcome: nil, pendingCandidate: nil, usesConfirmation: true)
+        }
+        let trace = CodexWeeklyResetPublicationTrace(
             previousSnapshot: previousSnapshot,
             missingWindowBackfillSnapshot: missingWindowBackfillSnapshot,
             publicationBaseline: publicationBaseline,
             initialSnapshot: rawInitialSnapshot,
-            confirmationSnapshot: confirmationSnapshot)
-        guard CodexIdentityResolver.normalizeEmail(rawInitialSnapshot.accountEmail(for: .codex)) ==
+            confirmationSnapshot: confirmationResult.usage.scoped(to: .codex))
+        return Self.codexConfirmedAdmission(
+            outcome: confirmationOutcome,
+            results: (initial: rawInitialResult, confirmation: confirmationResult),
+            previousSourceLabel: previousSourceLabel,
+            trace: trace,
+            evidence: (binding: credentialBinding, observedAt: observedAt))
+    }
+
+    private nonisolated static func codexConfirmedAdmission(
+        outcome: ProviderFetchOutcome,
+        results: (initial: ProviderFetchResult, confirmation: ProviderFetchResult),
+        previousSourceLabel: String?,
+        trace: CodexWeeklyResetPublicationTrace,
+        evidence: (binding: CodexWeeklyResetCredentialBinding?, observedAt: Date))
+        -> CodexWeeklyResetPublicationAdmission
+    {
+        let confirmationSnapshot = results.confirmation.usage.scoped(to: .codex)
+        guard CodexIdentityResolver.normalizeEmail(trace.initialSnapshot.accountEmail(for: .codex)) ==
             CodexIdentityResolver.normalizeEmail(confirmationSnapshot.accountEmail(for: .codex))
         else {
             Self.logCodexWeeklyResetPublicationDecision(
                 stage: "confirmation",
                 decision: "preservePreviousAccountMismatch",
-                trace: confirmationTrace)
+                trace: trace)
             return CodexWeeklyResetPublicationAdmission(
                 outcome: nil,
-                pendingCandidate: nil)
+                pendingCandidate: nil,
+                usesConfirmation: true)
         }
         let confirmationDecision = CodexWeeklyResetConfirmation.confirmationDecision(
-            previous: publicationBaseline,
-            previousEvidence: previousSnapshot,
-            initial: rawInitialSnapshot,
+            previous: trace.publicationBaseline,
+            previousEvidence: trace.previousSnapshot,
+            initial: trace.initialSnapshot,
             confirmation: confirmationSnapshot)
         Self.logCodexWeeklyResetPublicationDecision(
             stage: "confirmation",
             decision: String(describing: confirmationDecision),
-            trace: confirmationTrace)
+            trace: trace)
         switch confirmationDecision {
         case .publishConfirmation:
             return CodexWeeklyResetPublicationAdmission(
-                outcome: confirmationOutcome.backfillingCodexResetWindows(from: missingWindowBackfillSnapshot),
+                outcome: outcome.backfillingCodexResetWindows(from: trace.missingWindowBackfillSnapshot),
                 pendingCandidate: nil,
                 usesConfirmation: true)
         case .preservePrevious:
             let candidate = Self.makeCodexDelayedCandidate(
                 previousSourceLabel: previousSourceLabel,
-                results: (initial: rawInitialResult, confirmation: confirmationResult),
-                trace: confirmationTrace,
-                credentialBinding: credentialBinding,
-                observedAt: observedAt)
+                results: results,
+                trace: trace,
+                credentialBinding: evidence.binding,
+                observedAt: evidence.observedAt)
             return CodexWeeklyResetPublicationAdmission(
                 outcome: nil,
                 pendingCandidate: candidate,
-                withheldSuccess: confirmationResult)
+                withheldSuccess: results.confirmation,
+                usesConfirmation: true)
         }
+    }
+
+    private nonisolated static func codexWeeklyReadMatchesCredential(
+        _ result: ProviderFetchResult,
+        _ expectedFingerprint: String?,
+        binding: CodexWeeklyResetCredentialBinding?) -> Bool
+    {
+        guard binding != nil else { return true }
+        guard let expectedFingerprint else { return false }
+        return expectedFingerprint == result.codexAuthFingerprint
     }
 
     private nonisolated static func makeCodexDelayedCandidate(

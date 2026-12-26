@@ -48,11 +48,11 @@ extension UsageStore {
     {
         guard resolution.provider == .codex else { return (resolution.initialOutcome, false) }
         guard !Task.isCancelled,
-              self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
+              self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation),
+              let expectedGuard = resolution.expectedGuard
         else { return nil }
         if case let .success(result) = resolution.initialOutcome.result,
            !Self.isCodexPATOutcome(resolution.initialOutcome),
-           let expectedGuard = resolution.expectedGuard,
            !self.shouldApplyCodexUsageResult(
                expectedGuard: expectedGuard,
                usage: result.usage.scoped(to: .codex))
@@ -63,7 +63,7 @@ extension UsageStore {
             return nil
         }
         let pendingCandidate = resolution.pendingWeeklyResetCandidate.flatMap { candidate in
-            resolution.expectedGuard == self.freshCodexAccountScopedRefreshGuard() ? candidate : nil
+            expectedGuard == self.freshCodexAccountScopedRefreshGuard() ? candidate : nil
         }
         let admission = await Self.codexOutcomeAdmittedForPublication(
             initialOutcome: resolution.initialOutcome,
@@ -71,12 +71,12 @@ extension UsageStore {
             previousSourceLabel: resolution.previousSourceLabel,
             missingWindowBackfillSnapshot: resolution.missingWindowBackfillSnapshot,
             pendingCandidate: pendingCandidate,
-            credentialBinding: resolution.expectedGuard?.weeklyResetCredentialBinding,
+            credentialBinding: expectedGuard.weeklyResetCredentialBinding,
             fetchConfirmation: resolution.fetchOutcome)
         guard !Task.isCancelled,
               self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
         else { return nil }
-        if admission.requiresCurrentCredential, let expectedGuard = resolution.expectedGuard,
+        if admission.requiresCurrentCredential,
            expectedGuard.weeklyResetCredentialBinding != self.freshCodexAccountScopedRefreshGuard()
                .weeklyResetCredentialBinding
         {
@@ -86,15 +86,13 @@ extension UsageStore {
         }
         self.persistCodexWeeklyResetPublicationCandidate(
             admission.pendingCandidate,
-            expectedGuard: resolution.expectedGuard,
+            expectedGuard: expectedGuard,
             previousSnapshot: resolution.previousSnapshot)
         guard let admittedOutcome = admission.outcome else {
-            if let expectedGuard = resolution.expectedGuard {
-                self.retireCodexStateIfRefreshOwnerChanged(
-                    expectedGuard: expectedGuard,
-                    generation: resolution.generation)
-            }
-            if let success = admission.withheldSuccess, let expectedGuard = resolution.expectedGuard {
+            self.retireCodexStateIfRefreshOwnerChanged(
+                expectedGuard: expectedGuard,
+                generation: resolution.generation)
+            if let success = admission.withheldSuccess {
                 self.clearCodexFetchErrorAfterWithheldPublication(
                     success: success,
                     expectedGuard: expectedGuard,
@@ -104,7 +102,6 @@ extension UsageStore {
         }
         if case let .success(result) = admittedOutcome.result,
            !Self.isCodexPATOutcome(admittedOutcome),
-           let expectedGuard = resolution.expectedGuard,
            !self.shouldApplyCodexUsageResult(
                expectedGuard: expectedGuard,
                usage: result.usage.scoped(to: .codex))

@@ -66,15 +66,21 @@ extension UsageStore {
     func storeCodexVisibleAccountRefreshRows(
         _ fetched: [CodexAccountUsageSnapshot],
         priorSnapshots: [CodexAccountUsageSnapshot]?,
-        fetchedIDs: Set<String>,
+        results: [CodexAccountFetchResult],
         projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot]
     {
+        let fetchedIDs = Set(results.map(\.account.id))
         let merged = priorSnapshots.map {
             Self.codexAccountSnapshots($0, replacingFetched: fetchedIDs, with: fetched)
         } ?? fetched
         let currentSnapshots = Self.codexAccountSnapshots(merged, reconciledWith: projection)
-        self.codexAccountSnapshots = currentSnapshots
-        self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        if results.contains(where: { !$0.admitsCurrentCredential(in: projection) }) {
+            self.storeCodexWeeklyResetRowsAfterCredentialChange(
+                currentSnapshots, visibleAccounts: projection.visibleAccounts)
+        } else {
+            self.codexAccountSnapshots = currentSnapshots
+            self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        }
         for row in currentSnapshots where fetchedIDs.contains(row.id) {
             self.scheduleCodexWeeklyResetFollowUp(for: row.account, candidate: row.weeklyResetCandidate)
         }

@@ -100,6 +100,7 @@ enum CodexMonthlyCreditPreservation {
 protocol CodexAccountUsageSnapshotStoring: Sendable {
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot]
     func store(_ snapshots: [CodexAccountUsageSnapshot])
+    func storeAfterWeeklyResetCredentialChange(_ snapshots: [CodexAccountUsageSnapshot])
 }
 
 struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @unchecked Sendable {
@@ -115,7 +116,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         let error: String?
         let sourceLabel: String?
         let credits: CreditsSnapshot?
-        let weeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
+        var weeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
     }
 
     private struct AccountIdentity: Codable, Equatable {
@@ -159,13 +160,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot] {
-        guard self.fileManager.fileExists(atPath: self.fileURL.path),
-              let data = try? Data(contentsOf: self.fileURL),
-              let payload = try? JSONDecoder().decode(Payload.self, from: data),
-              payload.version == Self.currentVersion
-        else {
-            return []
-        }
+        guard let payload = self.loadPayload() else { return [] }
 
         let accountsByID = Dictionary(grouping: accounts, by: \.id)
         let snapshots = payload.records.compactMap { record -> CodexAccountUsageSnapshot? in
@@ -185,20 +180,25 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     func store(_ snapshots: [CodexAccountUsageSnapshot]) {
-        let payload = Payload(
-            version: Self.currentVersion,
-            records: snapshots.compactMap { snapshot in
-                let identity = AccountIdentity(account: snapshot.account)
-                guard identity.normalizedEmail != nil, identity.workspaceAccountID != nil else { return nil }
-                return Record(
-                    id: snapshot.id,
-                    accountIdentity: identity,
-                    snapshot: snapshot.snapshot,
-                    error: snapshot.error,
-                    sourceLabel: snapshot.sourceLabel,
-                    credits: snapshot.credits,
-                    weeklyResetCandidate: snapshot.weeklyResetCandidate)
-            })
+        self.writePayload(Payload(version: Self.currentVersion, records: Self.records(from: snapshots)))
+    }
+
+    private static func records(from snapshots: [CodexAccountUsageSnapshot]) -> [Record] {
+        snapshots.compactMap { snapshot in
+            let identity = AccountIdentity(account: snapshot.account)
+            guard identity.normalizedEmail != nil, identity.workspaceAccountID != nil else { return nil }
+            return Record(
+                id: snapshot.id,
+                accountIdentity: identity,
+                snapshot: snapshot.snapshot,
+                error: snapshot.error,
+                sourceLabel: snapshot.sourceLabel,
+                credits: snapshot.credits,
+                weeklyResetCandidate: snapshot.weeklyResetCandidate)
+        }
+    }
+
+    private func writePayload(_ payload: Payload) {
         let directory = self.fileURL.deletingLastPathComponent()
         do {
             if !self.fileManager.fileExists(atPath: directory.path) {
@@ -254,5 +254,27 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         return base
             .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
             .appendingPathComponent("codex-account-snapshots.json", isDirectory: false)
+    }
+
+    /// A temporarily hidden account can exist only in the disk cache. Clear its evidence without evicting it.
+    func storeAfterWeeklyResetCredentialChange(_ snapshots: [CodexAccountUsageSnapshot]) {
+        let cached = self.loadPayload()
+        guard cached != nil || !self.fileManager.fileExists(atPath: self.fileURL.path) else { return }
+        var records = Self.records(from: snapshots)
+        let updatedIDs = Set(records.map(\.id))
+        for var record in cached?.records ?? [] where !updatedIDs.contains(record.id) {
+            record.weeklyResetCandidate = nil
+            records.append(record)
+        }
+        self.writePayload(Payload(version: Self.currentVersion, records: records))
+    }
+
+    private func loadPayload() -> Payload? {
+        guard self.fileManager.fileExists(atPath: self.fileURL.path),
+              let data = try? Data(contentsOf: self.fileURL),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data),
+              payload.version == Self.currentVersion
+        else { return nil }
+        return payload
     }
 }

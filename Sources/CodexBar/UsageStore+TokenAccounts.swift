@@ -213,8 +213,8 @@ extension UsageStore {
         let managedAccountIDsWithReadableAuthAtStart = self.codexManagedAccountIDsWithReadableAuth()
 
         let originalVisibleAccountID = projection.activeVisibleAccountID
-        let originalSelectionSource = originalVisibleAccountID.flatMap {
-            projection.source(forVisibleAccountID: $0)
+        let originalSelectionSource = originalVisibleAccountID.flatMap { id in
+            projection.source(forVisibleAccountID: id)
         }
         let originalVisibleAccount = originalVisibleAccountID.flatMap { id in
             accounts.first { $0.id == id }
@@ -290,7 +290,7 @@ extension UsageStore {
         let currentSnapshots = self.storeCodexVisibleAccountRefreshRows(
             snapshots,
             priorSnapshots: requestedAccountIDs == nil ? nil : priorSnapshots,
-            fetchedIDs: Set(accounts.map(\.id)),
+            results: results,
             projection: currentProjection)
 
         // An account-scoped refresh of an inactive row owns that row, not the selected presentation.
@@ -905,10 +905,10 @@ extension UsageStore {
                 {
                     admission = admitted
                 } else {
-                    admission = CodexWeeklyResetPublicationAdmission(
-                        outcome: nil,
-                        pendingCandidate: admitted.pendingCandidate,
-                        withheldSuccess: admitted.withheldSuccess)
+                    // Keep the credential requirement so the caller can reconcile stale evidence.
+                    var withheld = admitted
+                    withheld.outcome = nil
+                    admission = withheld
                 }
             } else {
                 admission = nil
