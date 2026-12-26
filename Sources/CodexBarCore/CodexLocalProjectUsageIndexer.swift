@@ -712,15 +712,21 @@ extension CodexLocalProjectUsageIndexer {
         calendar: Calendar = .current) -> CodexModelsAnalyticsPeriods
     {
         let currentStart = calendar.startOfDay(for: since)
-        let currentEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: until)) ?? until
+        let currentEnd = calendar.dateInterval(of: .day, for: until)?.end ?? until
         let current = DateInterval(start: currentStart, end: currentEnd)
         let previousEnd = current.start
-        let dayCount = max(1, calendar.dateComponents([.day], from: currentStart, to: currentEnd).day ?? 1)
-        let previousStart = calendar.date(byAdding: .day, value: -dayCount, to: previousEnd)
+
+        func noon(_ date: Date) -> Date {
+            calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
+        }
+
+        // Count from noon to noon because a midnight clock change can make a day start at 01:00.
+        let dayCount = max(1, calendar.dateComponents([.day], from: noon(currentStart), to: noon(currentEnd)).day ?? 1)
+        let previousDay = calendar.date(byAdding: .day, value: -dayCount, to: previousEnd)
             ?? previousEnd.addingTimeInterval(-current.duration)
         return CodexModelsAnalyticsPeriods(
             current: current,
-            previous: DateInterval(start: previousStart, end: previousEnd))
+            previous: DateInterval(start: calendar.startOfDay(for: previousDay), end: previousEnd))
     }
 
     static func modelsAnalyticsScanStart(

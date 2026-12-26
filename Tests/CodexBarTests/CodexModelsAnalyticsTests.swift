@@ -124,6 +124,27 @@ struct CodexModelsAnalyticsTests {
     }
 
     @Test
+    func `midnight spring forward keeps complete Santiago calendar days`() throws {
+        var calendar = self.calendar
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        func local(_ month: Int, _ day: Int, hour: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
+        }
+
+        let start = try local(9, 6, hour: 1)
+        let since = try local(9, 6, hour: 12)
+        for (until, end, previous) in try [
+            (since, local(9, 7), local(9, 5)),
+            (local(9, 12), local(9, 13), local(8, 30)),
+        ] {
+            let periods = CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
+                since: since, until: until, calendar: calendar)
+            #expect(periods.current == DateInterval(start: start, end: end))
+            #expect(periods.previous == DateInterval(start: previous, end: start))
+        }
+    }
+
+    @Test
     func `timestamp filtering uses half open current and previous boundaries`() {
         let intervals = self.intervals(days: 2)
         let current = [
