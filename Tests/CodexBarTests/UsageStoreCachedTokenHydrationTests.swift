@@ -283,6 +283,65 @@ struct UsageStoreCachedTokenHydrationTests {
         #expect(store.tokenLastAttemptAt(for: .codex) == nil)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func `clear invalidates suspended token loads and their freshness`(
+        hydrate: Bool,
+        clearDisk: Bool) async throws
+    {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            costUsageFetcher: CostUsageFetcher(cacheRoot: env.cacheRoot),
+            settings: Self.makeCodexOnlySettings(historyDays: 1),
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let directory = env.cacheRoot.appendingPathComponent("cost-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        store.costCache.directoryForTesting = directory
+        let gate = SpendDashboardPendingLoads<Void>()
+        defer { gate.close() }
+        let snapshot = Self.cachedTokenSnapshot()
+        store._test_cachedCodexTokenSnapshotLoaderOverride = { now, _, _ in
+            await gate.suspend()
+            return (snapshot, now, nil)
+        }
+        store._test_tokenUsageSnapshotLoaderOverride = { _, _, _, _, _ in
+            try await gate.load()
+            return snapshot
+        }
+        store._test_codexCostCatchUpStatusOverride = { _ in
+            CostUsageFetcher.CodexScanCatchUpStatus(pending: false, progressKey: "complete")
+        }
+
+        let load = if hydrate {
+            try #require(store.hydrateCachedTokenSnapshots())
+        } else {
+            Task { await store.refreshTokenUsage(.codex, force: true) }
+        }
+        try await gate.waitForPendingCount(1)
+        if clearDisk {
+            #expect(await store.clearCostUsageCache() == nil)
+        } else {
+            store.clearTokenSnapshots()
+        }
+        gate.resume()
+        await load.value
+
+        #expect(FileManager.default.fileExists(atPath: directory.path) == !clearDisk)
+        #expect(store.tokenSnapshot(for: .codex) == nil)
+        #expect(store.tokenSnapshotPublicationForCurrentProviderConfig(for: .codex) == nil)
+        #expect(store.tokenLastAttemptAt(for: .codex) == nil)
+        #expect(store.lastTokenFetchScope[.codex] == nil)
+        #expect(store.tokenRefreshRetryProviders.isEmpty)
+        #expect(store.tokenError(for: .codex) == nil)
+        var attempts = 0
+        store._test_tokenUsageRefreshOverride = { _, _ in attempts += 1 }
+        await store.refreshTokenUsage(.codex, force: false)
+        #expect(attempts == 1)
+    }
+
     private static func makeCodexOnlySettings(historyDays: Int) -> SettingsStore {
         let suite = "UsageStoreCachedTokenHydrationTests-\(UUID().uuidString)"
         let defaults = ScratchUserDefaults(suiteName: suite)!

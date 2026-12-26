@@ -27,9 +27,9 @@ extension UsageStore {
     func startCodexCostCatchUpIfNeeded(mode: CodexCostCatchUpMode = .automatic) {
         let scope = self.tokenCostScope(for: .codex)
         let scopeSignature = self.tokenSnapshotScopeSignature(for: .codex)
-        if self.codexCostCatchUpTask != nil,
-           self.codexCostCatchUpScopeSignature == scopeSignature
-        {
+        guard self.costCache.clearTask == nil else { return }
+
+        if self.codexCostCatchUpTask != nil, self.codexCostCatchUpScopeSignature == scopeSignature {
             if self.codexCostCatchUpMode == mode {
                 // Hydration can observe a complete cache while the foreground refresh that follows it
                 // creates new tail work. Keep one restart queued so that refresh cannot lose the race

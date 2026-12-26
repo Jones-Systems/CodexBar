@@ -398,7 +398,7 @@ final class UsageStore {
     /// Energy/WidgetKit floor for expensive local-history scans and their additional snapshot publications.
     /// Faster provider refreshes still update quota/status normally, but reuse token-cost history within this TTL.
     static let minimumTokenFetchTTL: TimeInterval = 15 * 60
-
+    @ObservationIgnored var costCache = TokenCostCacheState()
     var tokenFetchTTL: TimeInterval? {
         Self.tokenFetchTTL(
             for: self.settings.refreshFrequency,
@@ -1276,7 +1276,8 @@ extension UsageStore {
             return
         }
 
-        guard !self.tokenRefreshInFlight.contains(provider.instanceID) else { return }
+        guard let generation = self.costCache.activeGeneration,
+              !self.tokenRefreshInFlight.contains(provider.instanceID) else { return }
 
         let now = Date()
         let historyDays = self.settings.costUsageHistoryDays
@@ -1319,6 +1320,7 @@ extension UsageStore {
                 codexHomePath: costScope.codexHomePath,
                 historyDays: historyDays)
             try Task.checkCancellation()
+            guard self.costCache.generation == generation else { return }
             guard self.tokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,
@@ -1352,6 +1354,7 @@ extension UsageStore {
             self.tokenFailureGates[provider.instanceID]?.recordSuccess()
             self.persistWidgetSnapshot(reason: "token-usage")
         } catch {
+            guard self.costCache.generation == generation else { return }
             guard self.tokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,
