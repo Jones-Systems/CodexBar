@@ -343,12 +343,9 @@ struct UsageStoreCachedTokenHydrationTests {
     }
 
     private static func makeCodexOnlySettings(historyDays: Int) -> SettingsStore {
-        let suite = "UsageStoreCachedTokenHydrationTests-\(UUID().uuidString)"
-        let defaults = ScratchUserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite))
+        let settings = testSettingsStore(suiteName: "UsageStoreCachedTokenHydrationTests") { defaults in
+            defaults.set(true, forKey: "codexbar.legacySecretsMigrationCompleted")
+        }
         settings.refreshFrequency = .fiveMinutes
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
