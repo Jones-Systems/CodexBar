@@ -146,22 +146,11 @@ extension UsageStore {
 
     func prunedCodexAccountSnapshots(for projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot] {
         projection.visibleAccounts.compactMap { account in
-            // A managed account with the same email and workspace can keep its last good usage after rotation.
-            let isManaged = if case .managedAccount = account.selectionSource { true } else { false }
-            let matches = self.codexAccountSnapshots.filter { row in
-                row.id == account.id && Self.currentCodexVisibleAccount(
-                    matching: row.account,
-                    projection: projection,
-                    allowProviderAccountAuthFingerprintMismatch: isManaged && row.error == nil)?.id == account.id
-            }
-            guard matches.count == 1, let row = matches.first else { return nil }
-            return CodexAccountUsageSnapshot(
-                account: account,
-                snapshot: row.snapshot,
-                error: row.error,
-                sourceLabel: row.sourceLabel,
-                credits: row.credits,
-                weeklyResetCandidate: row.weeklyResetCandidate(matching: account))
+            let matches = self.codexAccountSnapshots
+                .filter { $0.id == account.id }
+                .compactMap { Self.codexAccountSnapshot($0, reconciledWith: projection) }
+                .filter { $0.id == account.id }
+            return matches.count == 1 ? matches.first : nil
         }
     }
 

@@ -514,14 +514,21 @@ struct StatusMenuCodexSwitcherPresentationTests {
             noFingerprint,
         ] {
             let hydrated = store.load(for: [current])
-            #expect(hydrated.map(\.id) == (failed ? [] : [current.id]))
-            #expect(hydrated.first?.snapshot?.primary?.usedPercent == (failed ? nil : 71))
+            #expect(hydrated.map(\.id) == [current.id])
+            #expect(hydrated.first?.snapshot?.primary?.usedPercent == 71)
+            #expect(hydrated.first?.error == nil)
         }
 
         persist(noFingerprint)
         let withoutFingerprint = store.load(for: [noFingerprint])
         #expect(withoutFingerprint.first?.snapshot?.primary?.usedPercent == 71)
         #expect(withoutFingerprint.first?.error == error)
+
+        if let error {
+            store.store([.init(account: oldAccount, snapshot: nil, error: error, sourceLabel: nil)])
+            #expect(store.load(for: [oldAccount]).first?.error == error)
+            #expect(store.load(for: [account(fingerprint: "new-auth-fingerprint")]).isEmpty)
+        }
     }
 
     @Test(arguments: [false, true])

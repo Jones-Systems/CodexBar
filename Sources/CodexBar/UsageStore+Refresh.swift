@@ -866,8 +866,8 @@ extension UsageStore {
               currentOwnerKey == expectedOwnerKey
         else { return }
 
-        let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
-        let activeMatches = visibleAccounts.filter {
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let activeMatches = projection.visibleAccounts.filter {
             $0.isActive && $0.selectionSource == currentGuard.source &&
                 CodexIdentityResolver.normalizeEmail($0.email) == currentGuard.accountKey &&
                 Self.codexRefreshCredentialMatches(Self.codexScopedRefreshGuard(for: $0), context: context)
@@ -879,7 +879,7 @@ extension UsageStore {
               snapshotEmail == CodexIdentityResolver.normalizeEmail(account.email),
               self.codexLimitResetOwnerKey(
                   forVisibleAccount: account,
-                  visibleAccounts: visibleAccounts) == currentOwnerKey
+                  visibleAccounts: projection.visibleAccounts) == currentOwnerKey
         else { return }
 
         let identity = snapshot.identity(for: .codex)
@@ -891,7 +891,7 @@ extension UsageStore {
         guard let cached = self.settings.cachedCodexAccountMenuProjection,
               cached.activeSource == currentGuard.source
         else { return }
-        var currentSnapshots = self.prunedCodexAccountSnapshots(for: cached.projection)
+        var currentSnapshots = self.prunedCodexAccountSnapshots(for: projection)
         let refreshed = CodexAccountUsageSnapshot(
             account: account,
             snapshot: relabeled,
@@ -904,7 +904,7 @@ extension UsageStore {
             currentSnapshots.append(refreshed)
         }
         self.codexAccountSnapshots = currentSnapshots
-        self.storeCodexAccountSnapshotsPreservingUnavailable(currentSnapshots, projection: cached.projection)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(currentSnapshots, projection: projection)
     }
 
     private func clearDisabledProviderRefreshState(_ provider: UsageProvider) async {

@@ -94,9 +94,11 @@ extension UsageStore {
         let persisted = self.codexAccountUsageSnapshotStore?.load(for: projection.visibleAccounts) ?? []
         records += persisted.filter { row in !records.contains { $0.id == row.id } }
         // A missing auth file can hide an account for one read. Retain its last good usage and credits.
-        records += self.codexAccountSnapshots.filter { row in !records.contains { $0.id == row.id } }.flatMap {
-            Self.codexSnapshotsRetainingCandidate($0, candidate: nil)
-        }
+        records += self.codexAccountSnapshots.filter { row in
+            row.snapshot != nil && !records.contains { $0.id == row.id } && !projection.visibleAccounts.contains {
+                $0.selectionSource == row.account.selectionSource && $0.authFingerprint != nil
+            }
+        }.map { $0.withWeeklyResetCandidate(nil) }
         self.codexAccountSnapshots = records
         self.storeCodexAccountSnapshotsPreservingUnavailable(records, projection: projection)
     }

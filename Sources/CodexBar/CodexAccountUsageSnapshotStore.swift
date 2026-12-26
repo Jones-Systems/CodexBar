@@ -113,7 +113,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         let id: String
         let accountIdentity: AccountIdentity?
         let snapshot: UsageSnapshot?
-        let error: String?
+        var error: String?
         let sourceLabel: String?
         let credits: CreditsSnapshot?
         var weeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
@@ -150,7 +150,6 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     private static let currentVersion = 1
-
     private let fileURL: URL
     private let fileManager: FileManager
 
@@ -161,19 +160,20 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
 
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot] {
         guard let payload = self.loadPayload() else { return [] }
-
         let accountsByID = Dictionary(grouping: accounts, by: \.id)
         let snapshots = payload.records.compactMap { record -> CodexAccountUsageSnapshot? in
             guard let matches = accountsByID[record.id], matches.count == 1, let account = matches.first,
-                  record.accountIdentity?.matches(account, requiresCurrentCredential: record.error != nil) == true
+                  let identity = record.accountIdentity, identity.matches(account, requiresCurrentCredential: false)
             else { return nil }
+            let matchesCurrentCredential = identity.matches(account, requiresCurrentCredential: true)
+            guard matchesCurrentCredential || record.snapshot != nil else { return nil }
             return CodexAccountUsageSnapshot(
                 account: account,
                 snapshot: Self.relabelSnapshot(record.snapshot, for: account),
-                error: record.error,
+                error: matchesCurrentCredential ? record.error : nil,
                 sourceLabel: record.sourceLabel,
                 credits: record.credits,
-                weeklyResetCandidate: Self.relabelCandidate(record, for: account))
+                weeklyResetCandidate: matchesCurrentCredential ? Self.relabelCandidate(record, for: account) : nil)
         }
         let snapshotsByID = Dictionary(grouping: snapshots, by: \.id)
         return snapshots.filter { snapshotsByID[$0.id]?.count == 1 }
@@ -235,7 +235,6 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     {
         // Version 1 could persist evidence beside a replacement fingerprint. The candidate needs its own binding.
         guard let candidate = record.weeklyResetCandidate,
-              record.accountIdentity?.matches(account, requiresCurrentCredential: true) == true,
               candidate.matchesCredential(of: account),
               let snapshot = relabelSnapshot(candidate.snapshot, for: account)
         else {
@@ -256,18 +255,23 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             .appendingPathComponent("codex-account-snapshots.json", isDirectory: false)
     }
 
-    /// Keep eligible rows that were missing from this refresh, with credential-bound evidence cleared.
+    /// Retain configured accounts omitted by a partial write and keep credential-bound data only when verified.
     func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention) {
-        if retaining.unavailableSources.isEmpty, !retaining.managedAccountStoreUnreadable {
-            self.store(snapshots)
-            return
-        }
         let cached = self.loadPayload()
         var records = Self.records(from: snapshots)
         let updatedIDs = Set(records.map(\.id))
+        let updatedSources = records.compactMap { $0.accountIdentity?.selectionSource }
         for var record in cached?.records ?? [] where !updatedIDs.contains(record.id) {
-            guard retaining.includes(record.accountIdentity?.selectionSource) else { continue }
-            record.weeklyResetCandidate = nil
+            guard let identity = record.accountIdentity, let source = identity.selectionSource,
+                  retaining.includes(source), !updatedSources.contains(source)
+            else { continue }
+            let account = retaining.verifiedAccounts.first { $0.selectionSource == source }
+            if let account, !identity.matches(account, requiresCurrentCredential: false) { continue }
+            if account.map({ identity.matches($0, requiresCurrentCredential: true) }) != true {
+                guard record.snapshot != nil else { continue }
+                record.error = nil
+                record.weeklyResetCandidate = nil
+            }
             records.append(record)
         }
         self.writePayload(Payload(version: Self.currentVersion, records: records))
@@ -284,12 +288,12 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
 }
 
 struct CodexAccountSnapshotCacheRetention: Sendable {
-    let unavailableSources: [CodexActiveSource]
+    let configuredSources: [CodexActiveSource]
+    let verifiedAccounts: [CodexVisibleAccount]
     let managedAccountStoreUnreadable: Bool
 
-    func includes(_ source: CodexActiveSource?) -> Bool {
-        guard let source else { return false }
+    func includes(_ source: CodexActiveSource) -> Bool {
         if self.managedAccountStoreUnreadable, case .managedAccount = source { return true }
-        return self.unavailableSources.contains(source)
+        return self.configuredSources.contains(source)
     }
 }

@@ -107,22 +107,24 @@ extension UsageStore {
             + managed.map { .managedAccount(id: $0.id) }
             + projection.configuredProfileHomePaths.map { .profileHome(path: $0) }
         let readableManagedIDs = self.codexManagedAccountIDsWithReadableAuth()
-        // A configured source can lack a visible account or have only a placeholder while auth is unavailable.
         // Managed rows can also retain saved workspace and fingerprint fields when their auth file is unreadable.
-        let unavailableSources = configuredSources.filter { source in
-            if case let .managedAccount(id) = source, !readableManagedIDs.contains(id) { return true }
-            return !projection.visibleAccounts.contains { account in
-                account
-                    .selectionSource == source && (account.authFingerprint != nil || account.workspaceAccountID != nil)
-            }
+        let availableAccounts = projection.visibleAccounts.filter { account in
+            (account.authFingerprint != nil || account.workspaceAccountID != nil) &&
+                !account.hasUnavailableManagedAuth(readableIDs: readableManagedIDs)
         }
+        let verifiedAccounts = availableAccounts.filter { $0.authFingerprint != nil && $0.workspaceAccountID != nil }
         let retention = CodexAccountSnapshotCacheRetention(
-            unavailableSources: unavailableSources,
+            configuredSources: configuredSources,
+            verifiedAccounts: verifiedAccounts,
             managedAccountStoreUnreadable: projection.hasUnreadableAddedAccountStore)
         let records = snapshots.compactMap { row -> CodexAccountUsageSnapshot? in
             let source = row.account.selectionSource
-            if retention.includes(source) { return row.withWeeklyResetCandidate(nil) }
-            return configuredSources.contains(source) ? row : nil
+            guard retention.includes(source) else { return nil }
+            if verifiedAccounts.contains(where: { $0.id == row.id && $0.selectionSource == source }) {
+                return Self.codexAccountSnapshot(row, reconciledWith: projection)
+            }
+            let sourceIsAvailable = availableAccounts.contains { $0.selectionSource == source }
+            return sourceIsAvailable ? row : row.withWeeklyResetCandidate(nil)
         }
         snapshotStore.store(records, retaining: retention)
     }
@@ -130,7 +132,7 @@ extension UsageStore {
     static func isCodexMissingCredentialFailure(_ error: Error) -> Bool {
         if case .notFound? = error as? CodexOAuthCredentialsError { return true }
         if case .noAvailableStrategy(.codex)? = error as? ProviderFetchError { return true }
-        return false
+        return CodexUIErrorMapper.looksCodexCLILoginRequired(lower: error.localizedDescription.lowercased())
     }
 
     func codexSnapshotsClearingUnavailableCandidates(readableIDs: Set<UUID>) -> [CodexAccountUsageSnapshot] {
@@ -169,22 +171,26 @@ extension UsageStore {
         _ snapshots: [CodexAccountUsageSnapshot],
         reconciledWith projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot]
     {
-        snapshots.compactMap { snapshot in
-            guard let currentAccount = currentCodexVisibleAccount(
-                matching: snapshot.account,
-                projection: projection,
-                allowProviderAccountAuthFingerprintMismatch: snapshot.error == nil)
-            else { return nil }
-            guard currentAccount != snapshot.account else { return snapshot }
-            return CodexAccountUsageSnapshot(
-                account: currentAccount,
-                snapshot: codexVisibleAccountSnapshotRelabeledForCurrentProjection(
-                    snapshot.snapshot,
-                    account: currentAccount),
-                error: snapshot.error,
-                sourceLabel: snapshot.sourceLabel,
-                credits: snapshot.credits,
-                weeklyResetCandidate: snapshot.weeklyResetCandidate(matching: currentAccount))
-        }
+        snapshots.compactMap { Self.codexAccountSnapshot($0, reconciledWith: projection) }
+    }
+
+    static func codexAccountSnapshot(
+        _ row: CodexAccountUsageSnapshot,
+        reconciledWith projection: CodexVisibleAccountProjection) -> CodexAccountUsageSnapshot?
+    {
+        guard let currentAccount = currentCodexVisibleAccount(
+            matching: row.account,
+            projection: projection,
+            allowProviderAccountAuthFingerprintMismatch: row.snapshot != nil)
+        else { return nil }
+        guard currentAccount != row.account else { return row }
+        return CodexAccountUsageSnapshot(
+            account: currentAccount,
+            snapshot: Self.codexVisibleAccountSnapshotRelabeledForCurrentProjection(
+                row.snapshot, account: currentAccount),
+            error: row.hasSameCredential(as: currentAccount) ? row.error : nil,
+            sourceLabel: row.sourceLabel,
+            credits: row.credits,
+            weeklyResetCandidate: row.weeklyResetCandidate(matching: currentAccount))
     }
 }

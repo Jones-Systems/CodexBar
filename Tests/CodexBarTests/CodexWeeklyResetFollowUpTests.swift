@@ -899,15 +899,16 @@ extension CodexAccountScopedRefreshTests {
         #expect(returned.weeklyResetCandidate == nil)
     }
 
-    @Test(arguments: [false, true])
+    @Test(arguments: [CodexUsageDataSource.oauth, .cli], [false, true])
     func `stacked refresh preserves a managed account when its auth is missing at the start`(
+        source: CodexUsageDataSource,
         diskOnly: Bool) async throws
     {
-        let suite = "CodexWeeklyResetFollowUpTests-missing-managed-auth-\(diskOnly)"
+        let suite = "CodexWeeklyResetFollowUpTests-missing-managed-auth-\(source)-\(diskOnly)"
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
+        settings.codexUsageDataSource = source
         settings.multiAccountMenuLayout = .stacked
         let accounts = try ["active", "missing"].map { name in
             try self.makeManagedCodexWeeklyPublicationAccount(
@@ -930,19 +931,23 @@ extension CodexAccountScopedRefreshTests {
         let candidate = CodexWeeklyResetPublicationCandidate(
             firstObservedAt: now, snapshot: prior, credentialBinding: missing.weeklyResetCredentialBinding)
         let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: now)
+        let sourceLabel = source == .cli ? "codex-cli" : "oauth"
+        let cliError = RPCWireError.requestFailed("Codex account authentication required to read rate limits")
         let disk = FileCodexAccountUsageSnapshotStore(
             fileURL: CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json"))
         disk.store([.init(
             account: missing,
             snapshot: prior,
             error: nil,
-            sourceLabel: "oauth",
+            sourceLabel: sourceLabel,
             credits: credits,
             weeklyResetCandidate: candidate)])
         let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
         try #require(store.codexAccountSnapshots.first?.weeklyResetCandidate != nil)
         if diskOnly { store.codexAccountSnapshots = [] }
-        try FileManager.default.removeItem(at: CodexAuthFingerprint.authFileURL(homePath: missingHome))
+        let authURL = CodexAuthFingerprint.authFileURL(homePath: missingHome)
+        let originalAuth = try String(contentsOf: authURL, encoding: .utf8)
+        try FileManager.default.removeItem(at: authURL)
         let refreshedAccount = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first {
             $0.id == missing.id
         })
@@ -952,8 +957,13 @@ extension CodexAccountScopedRefreshTests {
             email: active.email, weeklyUsedPercent: 45, weeklyReset: now.addingTimeInterval(86400), updatedAt: now)
         let base = try #require(store.providerSpecs[.codex])
         store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: base) { context in
-            if context.env["CODEX_HOME"] == missingHome { return [CodexOAuthFetchStrategy()] }
-            return [TestCodexFetchStrategy(loader: { activeUsage })]
+            guard context.env["CODEX_HOME"] == missingHome else {
+                return [TestCodexFetchStrategy(loader: { activeUsage })]
+            }
+            if source == .cli {
+                return [TestCodexFetchStrategy(loader: { throw cliError }, id: "codex.cli", sourceLabel: sourceLabel)]
+            }
+            return [CodexOAuthFetchStrategy()]
         }
         let transport = ProviderHTTPTransportStub { _ in
             Issue.record("The missing credential must not reach the network")
@@ -966,18 +976,43 @@ extension CodexAccountScopedRefreshTests {
 
         let memory = try #require(store.codexAccountSnapshots.first { $0.id == missing.id })
         let persisted = try #require(disk.load(for: [missing]).first)
+        let error = source == .cli ? cliError.localizedDescription
+            : ProviderFetchError.noAvailableStrategy(.codex).localizedDescription
         for row in [memory, persisted] {
             #expect(row.snapshot?.secondary?.usedPercent == 82)
             #expect(row.credits?.remaining == 7)
-            #expect(row.sourceLabel == "oauth")
-            #expect(row.error == ProviderFetchError.noAvailableStrategy(.codex).localizedDescription)
+            #expect(row.sourceLabel == sourceLabel)
+            #expect(row.error == error)
             #expect(row.weeklyResetCandidate == nil)
         }
         #expect(store.snapshots[.codex]?.secondary?.usedPercent == 45)
+
+        if source == .oauth {
+            let rotatedAuth = originalAuth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
+            try #require(rotatedAuth != originalAuth)
+            try Data(rotatedAuth.utf8).write(to: authURL, options: .atomic)
+            let projection = store.freshCodexVisibleAccountProjectionForAccountRefresh()
+            let rotated = try #require(projection.visibleAccounts.first { $0.id == missing.id })
+            try #require(rotated.authFingerprint != missing.authFingerprint)
+            let restored = [
+                disk.load(for: [rotated]).first,
+                UsageStore.codexAccountSnapshots([memory], reconciledWith: projection).first,
+                store.prunedCodexAccountSnapshots(for: projection).first { $0.id == rotated.id },
+            ]
+            for restoredRow in restored {
+                let row = try #require(restoredRow)
+                #expect(row.account == rotated)
+                #expect(row.snapshot?.secondary?.usedPercent == 82)
+                #expect(row.credits?.remaining == 7)
+                #expect(row.sourceLabel == "oauth")
+                #expect(row.error == nil)
+                #expect(row.weeklyResetCandidate == nil)
+            }
+        }
     }
 
-    @Test
-    func `credits persistence keeps an unavailable sibling retained by a stacked refresh`() async throws {
+    @Test(arguments: [false, true])
+    func `credits persistence keeps a sibling omitted by a stacked refresh`(restoreAuth: Bool) async throws {
         let suite = "CodexWeeklyResetFollowUpTests-credits-retention"
         let fixture = try self.makeFleetAliasFollowUpFixture(suite: suite, sharedSeat: false)
         let settings = fixture.settings
@@ -999,12 +1034,14 @@ extension CodexAccountScopedRefreshTests {
         disk.store([.init(
             account: missing,
             snapshot: prior,
-            error: nil,
+            error: "Previous refresh failed",
             sourceLabel: "oauth",
             credits: credits,
             weeklyResetCandidate: candidate)])
         let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
-        try FileManager.default.removeItem(at: missingHome.appendingPathComponent("auth.json"))
+        let authURL = missingHome.appendingPathComponent("auth.json")
+        let auth = try Data(contentsOf: authURL)
+        try FileManager.default.removeItem(at: authURL)
         let firstUsage = fixture.snapshot(48, fixture.now)
         let siblingUsage = fixture.siblingUsage
         let firstHomePath = fixture.firstHome.path
@@ -1014,7 +1051,15 @@ extension CodexAccountScopedRefreshTests {
         await store.refreshProvider(.codex, allowDisabled: true)
         try #require(!store.codexAccountSnapshots.contains { $0.id == missing.id })
         let retained = try #require(disk.load(for: [missing]).first)
+        #expect(retained.error == nil)
         #expect(retained.weeklyResetCandidate == nil)
+        if restoreAuth {
+            try auth.write(to: authURL, options: .atomic)
+            let returned = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first {
+                $0.id == missing.id
+            })
+            #expect(returned.authFingerprint == missing.authFingerprint)
+        }
 
         let active = try #require(store.codexAccountSnapshots.first { $0.account.isActive })
         store.lastCreditsSnapshotOwnerGuard = UsageStore.codexScopedRefreshGuard(for: active.account)
@@ -1026,6 +1071,7 @@ extension CodexAccountScopedRefreshTests {
         #expect(persisted.snapshot?.secondary?.usedPercent == 67)
         #expect(persisted.credits?.remaining == 7)
         #expect(persisted.sourceLabel == "oauth")
+        #expect(persisted.error == nil)
         #expect(persisted.weeklyResetCandidate == nil)
     }
 
