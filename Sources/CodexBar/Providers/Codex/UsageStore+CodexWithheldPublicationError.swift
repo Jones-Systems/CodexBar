@@ -12,7 +12,8 @@ extension UsageStore {
               self.isCurrentProviderRefreshGeneration(.codex, generation: generation),
               self.shouldApplyCodexUsageResult(expectedGuard: expectedGuard, usage: success.usage.scoped(to: .codex))
         else { return }
-        let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let visibleAccounts = projection.visibleAccounts
         let matches = visibleAccounts.filter {
             $0.isActive && Self.codexScopedRefreshGuardsMatchAccount(
                 expectedGuard, Self.codexScopedRefreshGuard(for: $0))
@@ -37,7 +38,7 @@ extension UsageStore {
         Self.shouldPreserveCodexAccountSnapshotOnFailure(error)
         else { return }
         persisted[index] = Self.clearingCodexConnectivityError(persisted[index])
-        snapshotStore.store(persisted)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(persisted, projection: projection)
     }
 
     func recordCodexWithheldFetchSuccess() {

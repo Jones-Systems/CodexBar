@@ -1,5 +1,6 @@
 import AppKit
 import CodexBarCore
+import os.lock
 import Testing
 @testable import CodexBar
 
@@ -21,11 +22,15 @@ struct AppDelegateTests {
         let dummyStatusController = DummyStatusController()
         let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator()
 
-        let configStore = testConfigStore(suiteName: "AppDelegateTests")
-        let settings = SettingsStore(configStore: configStore)
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let account = fetcher.loadAccountInfo()
+        let settings = testSettingsStore(suiteName: "AppDelegateTests")
+        let configStore = settings.configStore
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let account = AccountInfo(email: nil, plan: nil)
         let promotionCoordinator = CodexAccountPromotionCoordinator(
             settingsStore: settings,
             usageStore: store,
@@ -71,6 +76,238 @@ struct AppDelegateTests {
         #expect(dummyStatusController.shutdowns == 1)
         #expect(ttyShutdowns == 1)
         #expect(FileManager.default.fileExists(atPath: configStore.fileURL.path))
+    }
+
+    @Test(arguments: ConfigSave.allCases)
+    func `newest settings write wins over an in flight delayed write`(save: ConfigSave) async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-write-\(UUID().uuidString).json")
+        let gate = ConfigWriteGate(fileURL: fileURL)
+        let configStore = CodexBarConfigStore(fileURL: fileURL, fileManager: gate)
+        try configStore.save(testConfigWithAllProvidersDisabled())
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let changes = OSAllocatedUnfairLock(initialState: [Data]())
+        let changed = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) {
+            if let data = try? Data(contentsOf: fileURL) {
+                changes.withLock { $0.append(data) }
+                changed.signal()
+            }
+        }
+        settings.configFileWatcher = watcher
+        watcher.start()
+        defer {
+            watcher.stop()
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+
+        gate.startTracking(on: queue)
+        settings.config = testConfig(enabledProviders: [.codex])
+        let older = try configStore.encodedData(for: settings.config)
+        settings.persistConfigAfterDelay(delay: .zero)
+        let delayedWrite = try #require(settings.configPersistTask)
+        guard await gate.started.wait() else {
+            gate.resume()
+            await delayedWrite.value
+            Issue.record("The delayed write did not reach the file store")
+            return
+        }
+
+        settings.config = testConfig(enabledProviders: [.codex, .claude])
+        switch save {
+        case .debounced:
+            settings.persistConfigAfterDelay(delay: .zero)
+            gate.resume()
+            await settings.configPersistTask?.value
+        case .immediate, .quit:
+            DispatchQueue.global(qos: .utility).async { gate.resume() }
+            if save == .quit {
+                settings.persistPendingConfigNow()
+            } else {
+                try settings.persistConfigNow()
+            }
+        }
+        let newest = try configStore.encodedData(for: settings.config)
+        #expect(try Data(contentsOf: fileURL) == newest)
+        await delayedWrite.value
+        #expect(try Data(contentsOf: fileURL) == newest)
+        #expect(gate.writesOnWriterQueue == [true, true])
+        queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 }.isEmpty)
+
+        // Reverting to the older app-written bytes is now an external edit.
+        try older.write(to: fileURL, options: .atomic)
+        try #require(await changed.wait())
+        #expect(changes.withLock { $0 } == [older])
+    }
+
+    @Test
+    func `stale queued revision leaves the newer synchronous write and watcher baseline intact`() async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-stale-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        let writer = SettingsConfigWriter(store: store)
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: writer.queue) {
+            changes.withLock { $0 += 1 }
+        }
+        let older = testConfig(enabledProviders: [.codex])
+        let newer = testConfig(enabledProviders: [.codex, .claude])
+        let staleRevision = writer.reserveRevision()
+        try writer.writeNow(newer, revision: writer.reserveRevision(), watcher: watcher)
+
+        try await writer.writeInBackground(older, revision: staleRevision, watcher: watcher)
+
+        #expect(try Data(contentsOf: fileURL) == store.encodedData(for: newer))
+        writer.queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 } == 0)
+        try store.encodedData(for: older).write(to: fileURL, options: .atomic)
+        writer.queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 } == 1)
+    }
+
+    @Test
+    func `settings reloads the reverted file after applying an intermediate edit`() async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-revert-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        try store.save(testConfigWithAllProvidersDisabled())
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: store,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let notifications = OSAllocatedUnfairLock(initialState: 0)
+        let reloaded = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) { [weak settings] in
+            let count = notifications.withLock { count in
+                count += 1
+                return count
+            }
+            // The test delivers the first reload itself to control which edit it reads.
+            guard count == 2 else { return }
+            Task { @MainActor in
+                settings?.reloadConfig(reason: "file-watch", origin: .localFile)
+                reloaded.signal()
+            }
+        }
+        settings.configFileWatcher = watcher
+        let firstEdit = try store.encodedData(for: testConfig(enabledProviders: [.codex]))
+        let intermediate = try store.encodedData(for: testConfig(enabledProviders: [.codex, .claude]))
+        try queue.sync {
+            try firstEdit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+            try intermediate.write(to: fileURL, options: .atomic)
+        }
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == intermediate)
+
+        try queue.sync {
+            try firstEdit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+        }
+        try #require(await reloaded.wait())
+        #expect(try store.encodedData(for: settings.config) == firstEdit)
+        #expect(notifications.withLock { $0 } == 2)
+    }
+
+    @Test(arguments: [false, true])
+    func `failed settings reload allows a later event for the same valid bytes`(missing: Bool) throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-reload-failed-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        let original = try store.encodedData(for: testConfigWithAllProvidersDisabled())
+        try original.write(to: fileURL, options: .atomic)
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: store,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let notifications = OSAllocatedUnfairLock(initialState: 0)
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) {
+            notifications.withLock { $0 += 1 }
+        }
+        settings.configFileWatcher = watcher
+        // Deliver events explicitly to control what the queued reload sees.
+        let edit = try store.encodedData(for: testConfig(enabledProviders: [.codex]))
+        try queue.sync {
+            watcher.noteAppWrite(data: original)
+            try edit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+            if missing {
+                try FileManager.default.removeItem(at: fileURL)
+            } else {
+                try Data("{".utf8).write(to: fileURL, options: .atomic)
+            }
+        }
+
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == original)
+        #expect(notifications.withLock { $0 } == 1)
+
+        try queue.sync {
+            try edit.write(to: fileURL, options: .atomic)
+            watcher.reconcileCurrentFile()
+        }
+        try #require(notifications.withLock { $0 } == 2)
+        settings.reloadConfig(reason: "file-watch", origin: .localFile)
+        #expect(try store.encodedData(for: settings.config) == edit)
+    }
+
+    enum ConfigSave: CaseIterable {
+        case debounced, immediate, quit
+    }
+}
+
+private final class ConfigWriteGate: FileManager, @unchecked Sendable {
+    let started = TestConditionSignal()
+    private let directoryPath: String
+    private let resumeWrite = DispatchSemaphore(value: 0)
+    private let writerQueueKey = DispatchSpecificKey<Bool>()
+    private let tracking = OSAllocatedUnfairLock(initialState: (enabled: false, writes: [Bool]()))
+
+    init(fileURL: URL) {
+        self.directoryPath = fileURL.deletingLastPathComponent().path
+        super.init()
+    }
+
+    var writesOnWriterQueue: [Bool] {
+        self.tracking.withLock { $0.writes }
+    }
+
+    func startTracking(on queue: DispatchQueue) {
+        queue.setSpecific(key: self.writerQueueKey, value: true)
+        self.tracking.withLock { $0.enabled = true }
+    }
+
+    func resume() {
+        self.resumeWrite.signal()
+    }
+
+    override func fileExists(atPath path: String) -> Bool {
+        if path == self.directoryPath {
+            let isFirstWrite = self.tracking.withLock { tracking in
+                guard tracking.enabled else { return false }
+                tracking.writes.append(DispatchQueue.getSpecific(key: self.writerQueueKey) == true)
+                return tracking.writes.count == 1
+            }
+            if isFirstWrite {
+                self.started.signal()
+                if self.resumeWrite.wait(timeout: .now() + 10) != .success {
+                    Issue.record("The test did not release the config write")
+                }
+            }
+        }
+        return super.fileExists(atPath: path)
     }
 }
 

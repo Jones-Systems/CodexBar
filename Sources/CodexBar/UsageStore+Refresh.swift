@@ -25,12 +25,12 @@ extension UsageStore {
         let generation: UInt64
         let claudeUsesConsumerAutoPipeline: Bool
         let codexExpectedGuard: CodexAccountScopedRefreshGuard?
+        let requiresCurrentCodexCredential: Bool
         let tokenAccount: ProviderTokenAccount?
         let priorTokenAccountSnapshot: TokenAccountUsageSnapshot?
         let codexLimitResetOwnerKey: CodexLimitResetOwnerKey?
         let claudeOAuthHistoryPersistentRefHash: String?
         let claudeOAuthActiveAccountObservation: ClaudeOAuthActiveAccountObservation
-
         var codexSessionQuotaOwnerKey: CodexSessionQuotaOwnerKey? {
             UsageStore.codexSessionQuotaOwnerKey(for: self.codexExpectedGuard)
         }
@@ -251,8 +251,8 @@ extension UsageStore {
 
     private func prepareCodexRefreshPublication() -> CodexRefreshPublicationPreparation {
         let previousGuard = self.lastCodexUsagePublicationGuard
-        let expectedGuard = self.freshCodexAccountScopedRefreshGuard()
-        let projection = self.settings.codexVisibleAccountProjection
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let expectedGuard = self.currentCodexAccountScopedRefreshGuard()
         let visibleAccounts = projection.visibleAccounts
         let ownerKey = self.codexLimitResetOwnerKey(
             expectedGuard: expectedGuard,
@@ -379,7 +379,7 @@ extension UsageStore {
                 return await group.next()!
             }
         }
-        guard let outcome = await self.resolvedCodexRefreshOutcome(.init(
+        guard let (outcome, requiresCurrentCredential) = await self.resolvedCodexRefreshOutcome(.init(
             provider: provider,
             initialOutcome: initialOutcome,
             expectedGuard: codexExpectedGuard,
@@ -389,9 +389,8 @@ extension UsageStore {
             pendingWeeklyResetCandidate: codexPreparation?.pendingWeeklyResetCandidate,
             fetchOutcome: fetchOutcome,
             generation: generation))
-        else {
-            return nil
-        }
+        else { return nil }
+
         let (codexPublicationGuard, publishedCodexLimitResetOwnerKey) = Self.codexPublicationRefreshOverrides(
             provider: provider,
             outcome: outcome,
@@ -417,6 +416,7 @@ extension UsageStore {
                 hasTokenAccount: tokenAccount != nil,
                 removedTokenAccountAuthority: tokenAccountPreparation.removesAccountAuthority),
             codexExpectedGuard: codexPublicationGuard,
+            requiresCurrentCodexCredential: requiresCurrentCredential,
             tokenAccount: tokenAccount,
             priorTokenAccountSnapshot: priorTokenAccountSnapshot,
             codexLimitResetOwnerKey: publishedCodexLimitResetOwnerKey,
@@ -444,11 +444,11 @@ extension UsageStore {
             source: publicationSource,
             accountEmail: scoped.accountEmail(for: .codex))
         self.lastCodexUsagePublicationGuard = self.lastCodexAccountScopedRefreshGuard
+        // A confirmed reset still needs the original credential when persistence refreshes the projection.
         self.persistSingleCodexAccountSnapshot(
             backfilled,
             sourceLabel: result.sourceLabel,
-            expectedGuard: context.codexExpectedGuard,
-            expectedOwnerKey: context.codexLimitResetOwnerKey)
+            context: context)
     }
 
     private func completeProviderRefreshPass(
@@ -632,7 +632,7 @@ extension UsageStore {
         // Provider-specific by design: Codex results are discarded when managed-account ownership changes mid-fetch.
         if provider == .codex,
            let codexExpectedGuard = context.codexExpectedGuard,
-           !self.shouldApplyCodexUsageResult(expectedGuard: codexExpectedGuard, usage: rawScoped)
+           !self.shouldApplyCodexRefreshSuccess(rawScoped, context: context)
         {
             self.retireCodexStateIfRefreshOwnerChanged(
                 expectedGuard: codexExpectedGuard,
@@ -660,7 +660,7 @@ extension UsageStore {
             }
             if provider == .codex,
                let codexExpectedGuard = context.codexExpectedGuard,
-               !self.shouldApplyCodexUsageResult(expectedGuard: codexExpectedGuard, usage: rawScoped)
+               !self.shouldApplyCodexRefreshSuccess(rawScoped, context: context)
             {
                 self.retireCodexStateIfRefreshOwnerChanged(
                     expectedGuard: codexExpectedGuard,
@@ -851,26 +851,26 @@ extension UsageStore {
     private func persistSingleCodexAccountSnapshot(
         _ snapshot: UsageSnapshot,
         sourceLabel: String,
-        expectedGuard: CodexAccountScopedRefreshGuard?,
-        expectedOwnerKey: CodexLimitResetOwnerKey?)
+        context: ProviderRefreshOutcomeContext)
     {
-        guard let expectedGuard,
-              let expectedOwnerKey
+        guard let expectedGuard = context.codexExpectedGuard,
+              let expectedOwnerKey = context.codexLimitResetOwnerKey
         else { return }
 
         let currentGuard = self.freshCodexAccountScopedRefreshGuard()
         guard Self.codexScopedRefreshGuardsMatchAccount(expectedGuard, currentGuard),
+              Self.codexRefreshCredentialMatches(currentGuard, context: context),
               let currentOwnerKey = CodexLimitResetOwnerKey(
                   identity: currentGuard.identity,
                   accountEmail: currentGuard.accountKey),
               currentOwnerKey == expectedOwnerKey
         else { return }
 
-        let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
-        let activeMatches = visibleAccounts.filter {
-            $0.isActive &&
-                $0.selectionSource == currentGuard.source &&
-                CodexIdentityResolver.normalizeEmail($0.email) == currentGuard.accountKey
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let activeMatches = projection.visibleAccounts.filter {
+            $0.isActive && $0.selectionSource == currentGuard.source &&
+                CodexIdentityResolver.normalizeEmail($0.email) == currentGuard.accountKey &&
+                Self.codexRefreshCredentialMatches(Self.codexScopedRefreshGuard(for: $0), context: context)
         }
         guard activeMatches.count == 1,
               let account = activeMatches.first,
@@ -879,7 +879,7 @@ extension UsageStore {
               snapshotEmail == CodexIdentityResolver.normalizeEmail(account.email),
               self.codexLimitResetOwnerKey(
                   forVisibleAccount: account,
-                  visibleAccounts: visibleAccounts) == currentOwnerKey
+                  visibleAccounts: projection.visibleAccounts) == currentOwnerKey
         else { return }
 
         let identity = snapshot.identity(for: .codex)
@@ -891,7 +891,7 @@ extension UsageStore {
         guard let cached = self.settings.cachedCodexAccountMenuProjection,
               cached.activeSource == currentGuard.source
         else { return }
-        var currentSnapshots = self.prunedCodexAccountSnapshots(for: cached.projection)
+        var currentSnapshots = self.prunedCodexAccountSnapshots(for: projection)
         let refreshed = CodexAccountUsageSnapshot(
             account: account,
             snapshot: relabeled,
@@ -904,7 +904,7 @@ extension UsageStore {
             currentSnapshots.append(refreshed)
         }
         self.codexAccountSnapshots = currentSnapshots
-        self.codexAccountUsageSnapshotStore?.store(currentSnapshots)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(currentSnapshots, projection: projection)
     }
 
     private func clearDisabledProviderRefreshState(_ provider: UsageProvider) async {
@@ -1522,5 +1522,24 @@ extension UsageStore {
         // Older snapshots also lacked pool identity for Session and Weekly.
         guard provider != .antigravity else { return nil }
         return self.lastKnownResetSnapshots[provider.instanceID]
+    }
+
+    private func shouldApplyCodexRefreshSuccess(
+        _ usage: UsageSnapshot,
+        context: ProviderRefreshOutcomeContext) -> Bool
+    {
+        guard let expectedGuard = context.codexExpectedGuard else { return true }
+        return self.shouldApplyCodexUsageResult(
+            expectedGuard: expectedGuard,
+            usage: usage,
+            requiresCurrentCredential: context.requiresCurrentCodexCredential)
+    }
+
+    private static func codexRefreshCredentialMatches(
+        _ currentGuard: CodexAccountScopedRefreshGuard,
+        context: ProviderRefreshOutcomeContext) -> Bool
+    {
+        !context.requiresCurrentCodexCredential ||
+            context.codexExpectedGuard?.weeklyResetCredentialBinding == currentGuard.weeklyResetCredentialBinding
     }
 }

@@ -21,11 +21,12 @@ extension CodexAccountScopedRefreshTests {
             weeklyUsedPercent: 80,
             weeklyReset: now.addingTimeInterval(500_000),
             updatedAt: now)
-        let candidate = CodexWeeklyResetPublicationCandidate(firstObservedAt: now, snapshot: previous)
         let recordingStore = RecordingCodexAccountUsageSnapshotStore(initialSnapshots: [])
         let store = self.makeCodexWeeklyPublicationStore(
             settings: settings, suite: suite, snapshotStore: recordingStore)
         let expected = store.freshCodexAccountScopedRefreshGuard()
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: now, snapshot: previous, credentialBinding: expected.weeklyResetCredentialBinding)
         let wrongAccount = CodexAccountScopedRefreshGuard(
             source: expected.source,
             identity: .providerAccount(id: "different-account"),

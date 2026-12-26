@@ -7,6 +7,10 @@ extension UsageStore {
         var boundaryRefreshAt: Date
     }
 
+    var resetBoundaryRefreshTask: Task<Void, Never>? {
+        self.resetBoundaryRefresh?.task
+    }
+
     func scheduleResetBoundaryRefreshIfNeeded(
         normalRefreshInterval: TimeInterval?,
         now: Date = Date())
@@ -33,17 +37,20 @@ extension UsageStore {
         }
 
         self.cancelResetBoundaryRefresh()
+        let token = UUID()
         self.scheduledResetBoundaryRefreshAt = refreshAt
-        self.resetBoundaryRefreshTask = Task.detached(priority: .utility) { [weak self] in
+        let task = Task.detached(priority: .utility) { [weak self] in
             let delay = max(0, refreshAt.timeIntervalSince(Date()))
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            await self?.runResetBoundaryRefresh(boundaryRefreshAt: candidate.boundaryRefreshAt)
+            await self?.runResetBoundaryRefresh(boundaryRefreshAt: candidate.boundaryRefreshAt, token: token)
         }
+        self.resetBoundaryRefresh = (token, task)
     }
 
-    func runResetBoundaryRefresh(boundaryRefreshAt: Date) async {
-        self.resetBoundaryRefreshTask = nil
+    func runResetBoundaryRefresh(boundaryRefreshAt: Date, token: UUID? = nil) async {
+        guard !Task.isCancelled, token == nil || token == self.resetBoundaryRefresh?.token else { return }
+        self.resetBoundaryRefresh = nil
         self.scheduledResetBoundaryRefreshAt = nil
         guard Self.shouldRecordResetBoundaryAttempt(isRefreshing: self.isRefreshing) else { return }
         // Mark the boundary before the pass so runRefresh cannot schedule the same stale boundary again.
@@ -63,8 +70,8 @@ extension UsageStore {
     }
 
     func cancelResetBoundaryRefresh() {
-        self.resetBoundaryRefreshTask?.cancel()
-        self.resetBoundaryRefreshTask = nil
+        self.resetBoundaryRefresh?.task.cancel()
+        self.resetBoundaryRefresh = nil
         self.scheduledResetBoundaryRefreshAt = nil
     }
 

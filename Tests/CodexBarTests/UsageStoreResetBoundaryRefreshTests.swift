@@ -130,6 +130,54 @@ struct UsageStoreResetBoundaryRefreshTests {
 
     @Test
     @MainActor
+    func `stale or cancelled timer entering the main actor cannot consume the current schedule`() async throws {
+        let settings = testSettingsStore(
+            suiteName: "UsageStoreResetBoundaryRefreshTests-superseded",
+            config: testConfigWithAllProvidersDisabled(),
+            prepareDefaults: { $0.set(false, forKey: "openAIWebAccessEnabled") })
+        settings.refreshFrequency = .manual
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let now = Date()
+        let firstReset = now.addingTimeInterval(31 * 60)
+        let nextReset = firstReset.addingTimeInterval(60)
+        let grace = UsageStore.resetBoundaryRefreshGraceSeconds
+        store.snapshots[.codex] = Self.snapshot(updatedAt: now, primaryResetsAt: firstReset)
+        store.scheduleResetBoundaryRefreshIfNeeded(normalRefreshInterval: 3600, now: now)
+        defer { store.cancelResetBoundaryRefresh() }
+        let staleToken = try #require(store.resetBoundaryRefresh?.token)
+
+        store.snapshots[.codex] = Self.snapshot(updatedAt: now, primaryResetsAt: nextReset)
+        store.scheduleResetBoundaryRefreshIfNeeded(normalRefreshInterval: 3600, now: now)
+        let currentToken = try #require(store.resetBoundaryRefresh?.token)
+        #expect(currentToken != staleToken)
+
+        // Enter where the detached timer would land after its own cancellation check.
+        await store.runResetBoundaryRefresh(boundaryRefreshAt: firstReset.addingTimeInterval(grace), token: staleToken)
+        try #require(store.resetBoundaryRefresh?.token == currentToken)
+        #expect(store.attemptedResetBoundaryRefreshes.isEmpty)
+        #expect(store.requiredRefreshRequestGeneration == 0)
+
+        let scheduled = nextReset.addingTimeInterval(grace)
+        let cancelled = Task { @MainActor in
+            await store.runResetBoundaryRefresh(boundaryRefreshAt: scheduled, token: currentToken)
+        }
+        cancelled.cancel()
+        await cancelled.value
+
+        #expect(store.resetBoundaryRefresh?.token == currentToken)
+        #expect(store.resetBoundaryRefreshTask != nil)
+        #expect(store.scheduledResetBoundaryRefreshAt == scheduled)
+        #expect(store.attemptedResetBoundaryRefreshes.isEmpty)
+        #expect(store.requiredRefreshRequestGeneration == 0)
+    }
+
+    @Test
+    @MainActor
     func `boundary refresh records its attempt before waiting for forced enrichment`() async {
         let settings = testSettingsStore(suiteName: "UsageStoreResetBoundaryRefreshTests-waits-for-tail")
         settings.statusChecksEnabled = false

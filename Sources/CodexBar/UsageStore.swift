@@ -353,7 +353,7 @@ final class UsageStore {
     @ObservationIgnored var lastStorageRefreshAt: Date?
     @ObservationIgnored var managedCodexAccountsForStorageOverride: [ManagedCodexAccount]?
     @ObservationIgnored private var pathDebugRefreshTask: Task<Void, Never>?
-    @ObservationIgnored var resetBoundaryRefreshTask: Task<Void, Never>?
+    @ObservationIgnored var resetBoundaryRefresh: (token: UUID, task: Task<Void, Never>)?
     @ObservationIgnored var scheduledResetBoundaryRefreshAt: Date?
     @ObservationIgnored var attemptedResetBoundaryRefreshes: Set<Date> = []
     @ObservationIgnored var codexPlanHistoryBackfillTask: Task<Void, Never>?
@@ -891,7 +891,7 @@ final class UsageStore {
                         try? await Task.sleep(for: sleepDuration)
                     }
                     guard !Task.isCancelled else { return }
-                    await self?.refresh(enrichmentMode: .automatic)
+                    await self?.refreshFromTimer()
                 }
             }
             return
@@ -921,7 +921,7 @@ final class UsageStore {
                     try await Task.sleep(for: duration)
                 },
                 refresh: { [weak self] in
-                    await self?.refresh(enrichmentMode: .automatic)
+                    await self?.refreshFromTimer()
                 })
         }
     }
@@ -941,7 +941,7 @@ final class UsageStore {
         self.startupConnectivityRetryTask?.cancel()
         self.storageRefreshTask?.cancel()
         self.codexPlanHistoryBackfillTask?.cancel()
-        self.resetBoundaryRefreshTask?.cancel()
+        self.resetBoundaryRefresh?.task.cancel()
         self.planUtilizationHistoryLoadTask?.cancel()
     }
 

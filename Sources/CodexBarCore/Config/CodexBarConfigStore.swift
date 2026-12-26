@@ -30,12 +30,16 @@ public struct CodexBarConfigStore: @unchecked Sendable {
     }
 
     public func load() throws -> CodexBarConfig? {
+        try self.loadWithData()?.config
+    }
+
+    public func loadWithData() throws -> (config: CodexBarConfig, data: Data)? {
         guard self.fileManager.fileExists(atPath: self.fileURL.path) else { return nil }
         let data = try Data(contentsOf: self.fileURL)
         let decoder = JSONDecoder()
         do {
             let decoded = try decoder.decode(CodexBarConfig.self, from: data)
-            return decoded.normalized()
+            return (decoded.normalized(), data)
         } catch {
             throw CodexBarConfigStoreError.decodeFailed(error.localizedDescription)
         }

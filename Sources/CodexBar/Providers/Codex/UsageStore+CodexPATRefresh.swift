@@ -44,15 +44,15 @@ extension UsageStore {
     }
 
     func resolvedCodexRefreshOutcome(
-        _ resolution: CodexRefreshOutcomeResolution) async -> ProviderFetchOutcome?
+        _ resolution: CodexRefreshOutcomeResolution) async -> (ProviderFetchOutcome, requiresCurrentCredential: Bool)?
     {
-        guard resolution.provider == .codex else { return resolution.initialOutcome }
+        guard resolution.provider == .codex else { return (resolution.initialOutcome, false) }
         guard !Task.isCancelled,
-              self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
+              self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation),
+              let expectedGuard = resolution.expectedGuard
         else { return nil }
         if case let .success(result) = resolution.initialOutcome.result,
            !Self.isCodexPATOutcome(resolution.initialOutcome),
-           let expectedGuard = resolution.expectedGuard,
            !self.shouldApplyCodexUsageResult(
                expectedGuard: expectedGuard,
                usage: result.usage.scoped(to: .codex))
@@ -62,27 +62,37 @@ extension UsageStore {
                 generation: resolution.generation)
             return nil
         }
+        let pendingCandidate = resolution.pendingWeeklyResetCandidate.flatMap { candidate in
+            expectedGuard == self.freshCodexAccountScopedRefreshGuard() ? candidate : nil
+        }
         let admission = await Self.codexOutcomeAdmittedForPublication(
             initialOutcome: resolution.initialOutcome,
             previousSnapshot: resolution.previousSnapshot,
             previousSourceLabel: resolution.previousSourceLabel,
             missingWindowBackfillSnapshot: resolution.missingWindowBackfillSnapshot,
-            pendingCandidate: resolution.pendingWeeklyResetCandidate,
+            pendingCandidate: pendingCandidate,
+            credentialBinding: expectedGuard.weeklyResetCredentialBinding,
             fetchConfirmation: resolution.fetchOutcome)
         guard !Task.isCancelled,
               self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
         else { return nil }
+        if admission.requiresCurrentCredential,
+           expectedGuard.weeklyResetCredentialBinding != self.freshCodexAccountScopedRefreshGuard()
+               .weeklyResetCredentialBinding
+        {
+            self.reconcileCodexWeeklyResetRowsAfterCredentialChange()
+            self.retireCodexStateIfRefreshOwnerChanged(expectedGuard: expectedGuard, generation: resolution.generation)
+            return nil
+        }
         self.persistCodexWeeklyResetPublicationCandidate(
             admission.pendingCandidate,
-            expectedGuard: resolution.expectedGuard,
+            expectedGuard: expectedGuard,
             previousSnapshot: resolution.previousSnapshot)
         guard let admittedOutcome = admission.outcome else {
-            if let expectedGuard = resolution.expectedGuard {
-                self.retireCodexStateIfRefreshOwnerChanged(
-                    expectedGuard: expectedGuard,
-                    generation: resolution.generation)
-            }
-            if let success = admission.withheldSuccess, let expectedGuard = resolution.expectedGuard {
+            self.retireCodexStateIfRefreshOwnerChanged(
+                expectedGuard: expectedGuard,
+                generation: resolution.generation)
+            if let success = admission.withheldSuccess {
                 self.clearCodexFetchErrorAfterWithheldPublication(
                     success: success,
                     expectedGuard: expectedGuard,
@@ -92,7 +102,6 @@ extension UsageStore {
         }
         if case let .success(result) = admittedOutcome.result,
            !Self.isCodexPATOutcome(admittedOutcome),
-           let expectedGuard = resolution.expectedGuard,
            !self.shouldApplyCodexUsageResult(
                expectedGuard: expectedGuard,
                usage: result.usage.scoped(to: .codex))
@@ -102,6 +111,6 @@ extension UsageStore {
                 generation: resolution.generation)
             return nil
         }
-        return admittedOutcome
+        return (admittedOutcome, admission.requiresCurrentCredential)
     }
 }

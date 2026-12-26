@@ -128,7 +128,7 @@ struct CodexUIErrorMapper {
             || (lower.contains("binary not found") && lower.contains("codex"))
     }
 
-    private static func looksCodexCLILoginRequired(lower: String) -> Bool {
+    static func looksCodexCLILoginRequired(lower: String) -> Bool {
         lower.contains("codex account authentication required")
             || lower.contains("account authentication required to read rate limits")
             || lower.contains("requiresopenaiauth")

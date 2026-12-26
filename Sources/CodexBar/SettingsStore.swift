@@ -216,6 +216,7 @@ final class SettingsStore {
 
     @ObservationIgnored let userDefaults: UserDefaults
     @ObservationIgnored let configStore: CodexBarConfigStore
+    @ObservationIgnored let configWriter: SettingsConfigWriter
     @ObservationIgnored let keychainAccessPolicy: SettingsStoreKeychainAccessPolicy
     @ObservationIgnored var config: CodexBarConfig
     @ObservationIgnored var configPersistTask: Task<Void, Never>?
@@ -321,6 +322,7 @@ final class SettingsStore {
             stores: legacyStores)
         self.userDefaults = userDefaults
         self.configStore = configStore
+        self.configWriter = SettingsConfigWriter(store: configStore)
         self.keychainAccessPolicy = keychainAccessPolicy
         self.config = config
         self.configLoading = true
