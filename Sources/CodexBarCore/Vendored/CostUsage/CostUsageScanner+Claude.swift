@@ -349,10 +349,10 @@ extension CostUsageScanner {
         return rows
     }
 
-    private static func rebuildClaudeDays(cache: inout CostUsageCache) {
+    private static func rebuildClaudeDays(cache: inout CostUsageCache, reconciledRows: [ClaudeUsageRow]) {
         var days: [String: [String: [Int]]] = [:]
 
-        for row in Self.reconciledClaudeRows(cache: cache) {
+        for row in reconciledRows {
             var dayModels = days[row.dayKey] ?? [:]
             var packed = dayModels[row.model] ?? [0, 0, 0, 0, 0, 0, 0, 0]
             packed[0] = (packed[safe: 0] ?? 0) + row.input
@@ -706,6 +706,7 @@ extension CostUsageScanner {
             && !scanConfigurationChanged
         let shouldMutateCache = shouldRefresh && (!hasStableProcessBaseline || options.forceRescan || windowExpanded)
         let pricingResolver = CostUsagePricing.ClaudeResolver(now: now, cacheRoot: options.cacheRoot)
+        var reconciledRows: [ClaudeUsageRow]?
 
         if shouldMutateCache {
             try checkCancellation?()
@@ -744,7 +745,9 @@ extension CostUsageScanner {
                 cache.files.removeValue(forKey: key)
             }
 
-            Self.rebuildClaudeDays(cache: &cache)
+            let rows = Self.reconciledClaudeRows(cache: cache)
+            Self.rebuildClaudeDays(cache: &cache, reconciledRows: rows)
+            reconciledRows = rows
             Self.pruneDays(cache: &cache, sinceKey: range.scanSinceKey, untilKey: range.scanUntilKey)
             cache.scanSinceKey = range.scanSinceKey
             cache.scanUntilKey = range.scanUntilKey
@@ -754,7 +757,8 @@ extension CostUsageScanner {
         let report = Self.buildClaudeReportFromCache(
             cache: cache,
             range: range,
-            pricingResolver: pricingResolver)
+            pricingResolver: pricingResolver,
+            reconciledRows: reconciledRows)
         try checkCancellation?()
 
         artifact.usage = cache
@@ -822,7 +826,8 @@ extension CostUsageScanner {
     private static func buildClaudeReportFromCache(
         cache: CostUsageCache,
         range: CostUsageDayRange,
-        pricingResolver: CostUsagePricing.ClaudeResolver) -> CostUsageDailyReport
+        pricingResolver: CostUsagePricing.ClaudeResolver,
+        reconciledRows: [ClaudeUsageRow]?) -> CostUsageDailyReport
     {
         var entries: [CostUsageDailyReport.Entry] = []
         var totalInput = 0
@@ -834,7 +839,7 @@ extension CostUsageScanner {
         var costSeen = false
         let costScale = 1_000_000_000.0
         var repricedCosts: [ClaudeDayModelKey: ClaudeRepricedCost] = [:]
-        let rows = Self.reconciledClaudeRows(cache: cache)
+        let rows = reconciledRows ?? Self.reconciledClaudeRows(cache: cache)
         if !rows.isEmpty {
             pricingResolver.prepareCatalog()
         }

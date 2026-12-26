@@ -119,7 +119,8 @@ struct CostUsageScannerClaudeMemoTests {
         let day = try env.makeLocalNoon(year: 2026, month: 7, day: 1)
         _ = try self.writeEvent(env: env, day: day, path: "project/session.jsonl", id: "first", input: 10)
         let options = self.options(env: env)
-        let initial = self.load(day: day, options: options)
+        let (initial, coldMetrics) = self.recordedLoad(day: day, options: options)
+        #expect(coldMetrics.reconciliations == 1)
         let cacheURL = self.cacheURL(env: env)
         let cacheStamp = CostUsageClaudeFileStamp.read(at: cacheURL)
 
@@ -178,15 +179,29 @@ struct CostUsageScannerClaudeMemoTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 7, day: 3)
-        let fileURL = try self.writeEvent(
-            env: env,
-            day: day,
-            path: "project/session.jsonl",
-            id: "first",
-            input: 10)
+        let pricedModel = "claude-test-priced"
+        let unpricedModel = "claude-test-unpriced"
+        #expect(try ModelsDevCache.save(
+            catalog: self.catalog(model: pricedModel, inputRate: 125_000),
+            fetchedAt: day,
+            cacheRoot: env.cacheRoot))
+        let parent = self.event(env: env, day: day, id: "shared", input: 8, model: pricedModel)
+        var sidechain = self.event(env: env, day: day, id: "shared", input: 80, model: pricedModel)
+        sidechain["isSidechain"] = true
+        let unkeyed: [String: Any] = [
+            "type": "assistant",
+            "timestamp": env.isoString(for: day),
+            "message": ["model": unpricedModel, "usage": ["input_tokens": 20]],
+        ]
+        _ = try env.writeClaudeProjectFile(
+            relativePath: "project/session.jsonl",
+            contents: env.jsonl([parent, unkeyed]))
+        let fileURL = try env.writeClaudeProjectFile(
+            relativePath: "project/session/subagents/agent.jsonl",
+            contents: env.jsonl([sidechain]))
         let options = self.options(env: env)
         _ = self.load(day: day, options: options)
-        let appended = try env.jsonl([self.event(env: env, day: day, id: "second", input: 20)])
+        let appended = try env.jsonl([unkeyed])
         let handle = try FileHandle(forWritingTo: fileURL)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data(appended.utf8))
@@ -194,9 +209,36 @@ struct CostUsageScannerClaudeMemoTests {
 
         let (report, metrics) = self.recordedLoad(day: day, options: options)
 
-        #expect(report.summary?.totalInputTokens == 30)
+        let dayKey = "2026-07-03"
+        #expect(report.data == [CostUsageDailyReport.Entry(
+            date: dayKey,
+            inputTokens: 48,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0,
+            totalTokens: 48,
+            costUSD: 1,
+            modelsUsed: [pricedModel, unpricedModel],
+            modelBreakdowns: [
+                .init(modelName: pricedModel, costUSD: 1, totalTokens: 8),
+                .init(modelName: unpricedModel, costUSD: nil, totalTokens: 40),
+            ])])
+        #expect(report.summary == CostUsageDailyReport.Summary(
+            totalInputTokens: 48,
+            totalOutputTokens: 0,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0,
+            totalTokens: 48,
+            totalCostUSD: 1))
+        let artifact = CostUsageClaudeCacheIO.load(provider: .claude, cacheRoot: env.cacheRoot)
+        #expect(artifact.usage.days == [dayKey: [
+            pricedModel: [8, 0, 0, 0, 1_000_000_000, 1, 1, 0],
+            unpricedModel: [40, 0, 0, 0, 0, 2, 0, 0],
+        ]])
         #expect(metrics.cacheDecodes == 1)
         #expect(metrics.transcriptParses == 1)
+        #expect(metrics.incrementalTranscriptParses == 1)
+        #expect(metrics.reconciliations == 1)
         #expect(metrics.cacheEncodes == 1)
     }
 
@@ -226,6 +268,7 @@ struct CostUsageScannerClaudeMemoTests {
         #expect(report.summary?.totalInputTokens == 20)
         #expect(metrics.cacheDecodes == 1)
         #expect(metrics.transcriptParses == 0)
+        #expect(metrics.reconciliations == 1)
         #expect(metrics.cacheEncodes == 1)
     }
 
@@ -285,6 +328,7 @@ struct CostUsageScannerClaudeMemoTests {
         #expect(report.summary?.totalInputTokens == 10)
         #expect(metrics.cacheDecodes == 1)
         #expect(metrics.transcriptParses == 1)
+        #expect(metrics.reconciliations == 1)
         #expect(metrics.cacheEncodes == 1)
         #expect(metrics.repricedRows == 1)
     }
@@ -311,16 +355,23 @@ struct CostUsageScannerClaudeMemoTests {
         let cacheURL = self.cacheURL(env: env)
         let cacheStamp = CostUsageClaudeFileStamp.read(at: cacheURL)
         #expect(abs((first.summary?.totalCostUSD ?? 0) - 0.001) < 0.000000001)
-        #expect(try ModelsDevCache.save(
-            catalog: self.catalog(model: model, inputRate: 20),
+        let pricingURL = ModelsDevCache.cacheFileURL(cacheRoot: env.cacheRoot)
+        let replacement = try ModelsDevCacheArtifact(
+            version: ModelsDevCache.artifactVersion,
             fetchedAt: day.addingTimeInterval(1),
-            cacheRoot: env.cacheRoot))
+            catalog: self.catalog(model: model, inputRate: 20))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        // Change the size as well as the file identity to invalidate the decoded catalog memo.
+        encoder.outputFormatting = [.prettyPrinted]
+        try encoder.encode(replacement).write(to: pricingURL, options: .atomic)
 
         let (repriced, metrics) = self.recordedLoad(day: day, options: options)
 
         #expect(abs((repriced.summary?.totalCostUSD ?? 0) - 0.002) < 0.000000001)
         #expect(metrics.cacheDecodes == 1)
         #expect(metrics.transcriptParses == 0)
+        #expect(metrics.reconciliations == 1)
         #expect(metrics.cacheEncodes == 0)
         #expect(metrics.repricedRows == 1)
         #expect(CostUsageClaudeFileStamp.read(at: cacheURL) == cacheStamp)
