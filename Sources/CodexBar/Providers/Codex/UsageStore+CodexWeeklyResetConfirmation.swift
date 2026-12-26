@@ -9,6 +9,11 @@ extension UsageStore {
         let pendingCandidate: CodexWeeklyResetPublicationCandidate?
         /// Nil publication alone cannot distinguish a withheld success from a failed confirmation.
         var withheldSuccess: ProviderFetchResult?
+        var usesConfirmation = false
+
+        var requiresCurrentCredential: Bool {
+            self.usesConfirmation || self.pendingCandidate != nil
+        }
     }
 
     struct CodexWeeklyResetPublicationTrace {
@@ -34,10 +39,12 @@ extension UsageStore {
         previousSourceLabel: String?,
         missingWindowBackfillSnapshot: UsageSnapshot?,
         pendingCandidate: CodexWeeklyResetPublicationCandidate? = nil,
+        credentialBinding: CodexWeeklyResetCredentialBinding? = nil,
         observedAt: Date = CodexWeeklyResetConfirmation.observationDate,
         fetchConfirmation: @escaping CodexWeeklyConfirmationFetch) async -> CodexWeeklyResetPublicationAdmission
     {
         var candidateForRetry: CodexWeeklyResetPublicationCandidate? = pendingCandidate.flatMap {
+            guard $0.credentialBinding == credentialBinding else { return nil }
             if let reason = CodexWeeklyResetConfirmation.delayedCandidateRejection($0, observedAt: observedAt) {
                 Self.logCodexWeeklyResetCandidateDecision(
                     stage: "candidateRetention", decision: "discardCandidate", reason: reason)
@@ -124,7 +131,8 @@ extension UsageStore {
             case .publishCurrent:
                 return CodexWeeklyResetPublicationAdmission(
                     outcome: publicationInitialOutcome,
-                    pendingCandidate: nil)
+                    pendingCandidate: nil,
+                    usesConfirmation: true)
             case .retainCandidate:
                 return CodexWeeklyResetPublicationAdmission(
                     outcome: nil,
@@ -175,13 +183,14 @@ extension UsageStore {
         case .publishConfirmation:
             return CodexWeeklyResetPublicationAdmission(
                 outcome: confirmationOutcome.backfillingCodexResetWindows(from: missingWindowBackfillSnapshot),
-                pendingCandidate: nil)
+                pendingCandidate: nil,
+                usesConfirmation: true)
         case .preservePrevious:
             let candidate = Self.makeCodexDelayedCandidate(
                 previousSourceLabel: previousSourceLabel,
-                initialResult: rawInitialResult,
-                confirmationResult: confirmationResult,
+                results: (initial: rawInitialResult, confirmation: confirmationResult),
                 trace: confirmationTrace,
+                credentialBinding: credentialBinding,
                 observedAt: observedAt)
             return CodexWeeklyResetPublicationAdmission(
                 outcome: nil,
@@ -192,21 +201,22 @@ extension UsageStore {
 
     private nonisolated static func makeCodexDelayedCandidate(
         previousSourceLabel: String?,
-        initialResult: ProviderFetchResult,
-        confirmationResult: ProviderFetchResult,
+        results: (initial: ProviderFetchResult, confirmation: ProviderFetchResult),
         trace: CodexWeeklyResetPublicationTrace,
+        credentialBinding: CodexWeeklyResetCredentialBinding?,
         observedAt: Date) -> CodexWeeklyResetPublicationCandidate?
     {
         let evaluation = CodexWeeklyResetConfirmation.evaluateDelayedCandidateCreation(
             previous: trace.previousSnapshot,
             initial: trace.initialSnapshot,
-            confirmation: confirmationResult.usage.scoped(to: .codex),
+            confirmation: results.confirmation.usage.scoped(to: .codex),
             sourceEvidence: .init(
                 previousIsExactOAuth: previousSourceLabel?
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                     .lowercased() == "oauth",
-                initialIsExactOAuth: Self.isExactCodexOAuthResult(initialResult),
-                confirmationIsExactOAuth: Self.isExactCodexOAuthResult(confirmationResult)),
+                initialIsExactOAuth: Self.isExactCodexOAuthResult(results.initial),
+                confirmationIsExactOAuth: Self.isExactCodexOAuthResult(results.confirmation)),
+            credentialBinding: credentialBinding,
             observedAt: observedAt)
         Self.logCodexWeeklyResetPublicationDecision(
             stage: "candidateCreation",

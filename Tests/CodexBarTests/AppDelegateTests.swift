@@ -146,6 +146,31 @@ struct AppDelegateTests {
         #expect(changes.withLock { $0 } == [older])
     }
 
+    @Test
+    func `stale queued revision leaves the newer synchronous write and watcher baseline intact`() async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-stale-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let store = CodexBarConfigStore(fileURL: fileURL)
+        let writer = SettingsConfigWriter(store: store)
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: writer.queue) {
+            changes.withLock { $0 += 1 }
+        }
+        let older = testConfig(enabledProviders: [.codex])
+        let newer = testConfig(enabledProviders: [.codex, .claude])
+        let staleRevision = writer.reserveRevision()
+        try writer.writeNow(newer, revision: writer.reserveRevision(), watcher: watcher)
+
+        try await writer.writeInBackground(older, revision: staleRevision, watcher: watcher)
+
+        #expect(try Data(contentsOf: fileURL) == store.encodedData(for: newer))
+        writer.queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 } == 0)
+        try store.encodedData(for: older).write(to: fileURL, options: .atomic)
+        writer.queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 } == 1)
+    }
+
     enum ConfigSave: CaseIterable {
         case debounced, immediate, quit
     }

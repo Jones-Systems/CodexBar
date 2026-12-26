@@ -27,6 +27,9 @@ extension UsageStore {
         guard activeMatches.count == 1, let account = activeMatches.first else {
             return Self.recordCodexWeeklyResetPersistenceDecision(.ambiguousActiveAccount)
         }
+        guard candidate?.matchesCredential(of: account) != false else {
+            return Self.recordCodexWeeklyResetPersistenceDecision(.accountChanged)
+        }
 
         // Recover any persisted sibling rows absent from memory without replacing their snapshots or credits.
         var records = self.codexAccountSnapshots
@@ -75,6 +78,15 @@ extension UsageStore {
             self.codexAccountUsageSnapshotStore == nil ? .storeUnavailable : .storeRequested)
     }
 
+    func reconcileCodexWeeklyResetRowsAfterCredentialChange() {
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        var records = Self.codexAccountSnapshots(self.codexAccountSnapshots, reconciledWith: projection)
+        let persisted = self.codexAccountUsageSnapshotStore?.load(for: projection.visibleAccounts) ?? []
+        records += persisted.filter { row in !records.contains { $0.id == row.id } }
+        self.codexAccountSnapshots = records
+        self.codexAccountUsageSnapshotStore?.store(records)
+    }
+
     /// Schedules one noninteractive, account-scoped confirmation read for an eligible delayed candidate.
     /// The read is bound to `account`: switching away refreshes only that account's row, and credential,
     /// source, PAT, enablement or expiry changes stop it. It never starts another follow-up or a retry loop.
@@ -91,7 +103,8 @@ extension UsageStore {
             self.codexWeeklyResetFollowUps.removeValue(forKey: id)
         }
         let now = CodexWeeklyResetConfirmation.observationDate
-        guard let candidate, self.codexWeeklyResetFollowUps[account.id] == nil,
+        guard let candidate, candidate.matchesCredential(of: account),
+              self.codexWeeklyResetFollowUps[account.id] == nil,
               CodexWeeklyResetConfirmation.delayedCandidateRejection(candidate, observedAt: now) == nil
         else { return }
         let age = now.timeIntervalSince(candidate.createdAt)

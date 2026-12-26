@@ -354,10 +354,13 @@ extension UsageStore {
 
     func shouldApplyCodexUsageResult(
         expectedGuard: CodexAccountScopedRefreshGuard,
-        usage: UsageSnapshot) -> Bool
+        usage: UsageSnapshot,
+        requiresCurrentCredential: Bool = false) -> Bool
     {
         let currentGuard = self.freshCodexAccountScopedRefreshGuard()
-        guard currentGuard.source == expectedGuard.source else { return false }
+        guard currentGuard.source == expectedGuard.source,
+              !requiresCurrentCredential || Self.codexGuardAuthFingerprintMatches(currentGuard, expectedGuard)
+        else { return false }
         let fingerprintsAllowApply = Self.codexGuardAuthFingerprintAllowsUsageApply(
             currentGuard,
             expectedGuard)

@@ -3,12 +3,11 @@ import Foundation
 
 extension CodexAccountUsageSnapshot {
     func hasSameCredential(as account: CodexVisibleAccount) -> Bool {
-        self.account.selectionSource == account.selectionSource &&
-            self.account.authFingerprint == account.authFingerprint
+        self.account.weeklyResetCredentialBinding == account.weeklyResetCredentialBinding
     }
 
     func weeklyResetCandidate(matching account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate? {
-        self.hasSameCredential(as: account) ? self.weeklyResetCandidate : nil
+        self.weeklyResetCandidate.flatMap { $0.matchesCredential(of: account) ? $0 : nil }
     }
 }
 
@@ -20,6 +19,15 @@ extension UsageStore {
         let limitResetOwnerKey: CodexLimitResetOwnerKey?
         let pendingWeeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
         let withheldSuccess: ProviderFetchResult?
+        let requiresCurrentCredential: Bool
+
+        @MainActor
+        func admitsCurrentCredential(in projection: CodexVisibleAccountProjection) -> Bool {
+            !self.requiresCurrentCredential || UsageStore.currentCodexVisibleAccount(
+                matching: self.account,
+                projection: projection,
+                allowProviderAccountAuthFingerprintMismatch: false) != nil
+        }
 
         func candidate(for prior: CodexAccountUsageSnapshot?) -> CodexWeeklyResetPublicationCandidate? {
             prior?.hasSameCredential(as: self.account) == true ? self.pendingWeeklyResetCandidate : nil

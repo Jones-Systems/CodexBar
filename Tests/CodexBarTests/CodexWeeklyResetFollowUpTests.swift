@@ -164,7 +164,8 @@ extension CodexAccountScopedRefreshTests {
             weeklyReset: now.addingTimeInterval(86400),
             updatedAt: now,
             dataConfidence: .exact)
-        let candidate = CodexWeeklyResetPublicationCandidate(firstObservedAt: now, snapshot: low)
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: now, snapshot: low, credentialBinding: visible.weeklyResetCredentialBinding)
         self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { _ in
             Issue.record("Invalidated follow-up must not fetch")
             return low
@@ -325,11 +326,12 @@ extension CodexAccountScopedRefreshTests {
         let confirmedLow = snapshot(0, reset: boundary, at: now.addingTimeInterval(-10))
         let retained = snapshot(0, reset: boundary, at: now)
         let final = snapshot(0, reset: boundary, at: now.addingTimeInterval(50))
+        let visible = try #require(settings.codexVisibleAccountProjection.visibleAccounts.first)
         let candidate = CodexWeeklyResetPublicationCandidate(
             firstObservedAt: now.addingTimeInterval(-11),
             createdAt: now.addingTimeInterval(-10),
-            snapshot: confirmedLow)
-        let visible = try #require(settings.codexVisibleAccountProjection.visibleAccounts.first)
+            snapshot: confirmedLow,
+            credentialBinding: visible.weeklyResetCredentialBinding)
         let snapshotURL = TestFixtureScratch.root
             .appendingPathComponent("codex-weekly-follow-up-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: snapshotURL) }
@@ -345,6 +347,8 @@ extension CodexAccountScopedRefreshTests {
         let relaunched = self.makeCodexWeeklyPublicationStore(
             settings: settings, suite: suite, snapshotStore: snapshotStore)
         #expect(relaunched.codexAccountSnapshots.first?.weeklyResetCandidate?.createdAt == candidate.createdAt)
+        #expect(relaunched.codexAccountSnapshots.first?.weeklyResetCandidate?.credentialBinding
+            == visible.weeklyResetCredentialBinding)
         #expect(relaunched.codexWeeklyResetFollowUps.isEmpty)
         let loader = SequencedCodexSnapshotLoader(steps: [.success(retained), .success(final)])
         self.installContextualCodexProvider(on: relaunched, sourceLabel: "oauth", kind: .oauth) { _ in
@@ -416,7 +420,10 @@ extension CodexAccountScopedRefreshTests {
         }
         let prior = snapshot(81, reset: priorBoundary, at: now.addingTimeInterval(-600))
         let priorLow = snapshot(0, reset: boundary, at: now.addingTimeInterval(-120))
-        let candidate = CodexWeeklyResetPublicationCandidate(firstObservedAt: priorLow.updatedAt, snapshot: priorLow)
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: priorLow.updatedAt,
+            snapshot: priorLow,
+            credentialBinding: originalAccount.weeklyResetCredentialBinding)
         let currentLow = snapshot(0, reset: boundary, at: now)
         let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: prior.updatedAt)
         let snapshotURL = TestFixtureScratch.root.appendingPathComponent("reset-replacement-\(UUID().uuidString).json")
@@ -462,6 +469,131 @@ extension CodexAccountScopedRefreshTests {
         #expect(await loader.callCount == 2)
         #expect(relaunched.snapshots[.codex]?.secondary?.usedPercent == 81)
         #expect(relaunched.codexWeeklyResetFollowUps.isEmpty)
+    }
+
+    @Test(arguments: [MultiAccountMenuLayout.stacked, .segmented])
+    func `rotating the credential in flight preserves cached usage until fresh confirmation`(
+        layout: MultiAccountMenuLayout) async throws
+    {
+        let fixture = try self.makeFleetAliasFollowUpFixture(
+            suite: "CodexWeeklyResetFollowUpTests-in-flight-\(layout)", sharedSeat: false)
+        let store = fixture.store
+        fixture.settings.multiAccountMenuLayout = layout
+        let snapshotStore = try #require(
+            store.codexAccountUsageSnapshotStore as? RecordingCodexAccountUsageSnapshotStore)
+        let index = try #require(store.codexAccountSnapshots.firstIndex { $0.id == fixture.first.id })
+        let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: fixture.prior.updatedAt)
+        store.codexAccountSnapshots[index] = CodexAccountUsageSnapshot(
+            account: fixture.first,
+            snapshot: fixture.prior,
+            error: nil,
+            sourceLabel: "oauth",
+            credits: credits,
+            weeklyResetCandidate: fixture.candidate)
+
+        let boundary = try #require(fixture.prior.secondary?.resetsAt)
+        func rollover(at offset: TimeInterval) -> UsageSnapshot {
+            self.codexWeeklySnapshot(
+                email: fixture.first.email,
+                weeklyUsedPercent: 0,
+                weeklyReset: boundary.addingTimeInterval(7 * 86400),
+                updatedAt: boundary.addingTimeInterval(offset),
+                dataConfidence: .exact)
+        }
+        let delayed = fixture.snapshot(0, fixture.now.addingTimeInterval(60))
+        // Stacked refresh can reuse delayed evidence. Segmented refresh also has to guard its second read.
+        let initial: [SequencedCodexSnapshotLoadStep] = if layout == .stacked {
+            [.success(delayed, gated: true)]
+        } else {
+            [.success(rollover(at: 1)), .success(rollover(at: 2), gated: true)]
+        }
+        let final = rollover(at: 5)
+        let loader = SequencedCodexSnapshotLoader(steps: initial + [
+            .success(rollover(at: 3)), .failure("Confirmation unavailable"), .success(rollover(at: 4)), .success(final),
+        ])
+        let firstHomePath = fixture.firstHome.path
+        let siblingUsage = fixture.siblingUsage
+        self.installContextualCodexProvider(on: store, sourceLabel: "oauth", kind: .oauth) { context in
+            guard context.env["CODEX_HOME"] == firstHomePath else { return siblingUsage }
+            return try await loader.load()
+        }
+        let authURL = fixture.firstHome.appendingPathComponent("auth.json")
+        let auth = try String(contentsOf: authURL, encoding: .utf8)
+        let replacement = auth.replacingOccurrences(of: "\"access-token\"", with: "\"replacement-access-token\"")
+        try #require(replacement != auth)
+        let gatedCall = initial.count
+        let observedAt = layout == .stacked ? delayed.updatedAt : boundary.addingTimeInterval(2)
+        await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(observedAt) {
+            let refresh = Task { await store.refreshProvider(.codex, allowDisabled: true) }
+            if await loader.waitUntilCallCount(gatedCall) {
+                #expect(throws: Never.self) { try Data(replacement.utf8).write(to: authURL, options: .atomic) }
+            } else {
+                Issue.record("The selected account fetch did not reach the credential rotation gate")
+            }
+            await loader.release(call: gatedCall)
+            await refresh.value
+        }
+
+        let currentAccount = try #require(store.freshCodexVisibleAccountProjectionForAccountRefresh()
+            .visibleAccounts.first { $0.id == fixture.first.id })
+        #expect(currentAccount.authFingerprint != fixture.first.authFingerprint)
+        #expect(await loader.callCount == gatedCall)
+        #expect(store.snapshots[.codex]?.updatedAt == fixture.prior.updatedAt)
+        let cached = try #require(snapshotStore.storedSnapshots.first { $0.id == currentAccount.id })
+        #expect(cached.snapshot?.secondary?.usedPercent == 5)
+        #expect(cached.credits?.remaining == 7)
+        #expect(cached.weeklyResetCandidate == nil)
+        #expect(store.codexAccountSnapshots.first { $0.id == currentAccount.id }?.weeklyResetCandidate == nil)
+
+        await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(boundary.addingTimeInterval(3)) {
+            await store.refreshProvider(.codex, allowDisabled: true)
+        }
+        #expect(await loader.callCount == gatedCall + 2)
+        #expect(store.snapshots[.codex]?.updatedAt == fixture.prior.updatedAt)
+
+        await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(final.updatedAt) {
+            await store.refreshProvider(.codex, allowDisabled: true)
+        }
+        #expect(await loader.callCount == gatedCall + 4)
+        #expect(store.snapshots[.codex]?.updatedAt == final.updatedAt)
+        #expect(snapshotStore.storedSnapshots.first { $0.id == currentAccount.id }?.snapshot?.updatedAt
+            == final.updatedAt)
+    }
+
+    @Test
+    func `legacy evidence is dropped even when the cache row already names the replacement credential`() throws {
+        let fixture = try self.makeFleetAliasFollowUpFixture(
+            suite: "CodexWeeklyResetFollowUpTests-v1-upgrade", sharedSeat: false)
+        let authURL = fixture.firstHome.appendingPathComponent("auth.json")
+        let auth = try String(contentsOf: authURL, encoding: .utf8)
+        let replacement = auth.replacingOccurrences(of: "\"access-token\"", with: "\"replacement-access-token\"")
+        try Data(replacement.utf8).write(to: authURL, options: .atomic)
+        let current = try #require(fixture.store.freshCodexVisibleAccountProjectionForAccountRefresh()
+            .visibleAccounts.first { $0.id == fixture.first.id })
+        try #require(current.authFingerprint != fixture.first.authFingerprint)
+        let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: fixture.prior.updatedAt)
+        let url = TestFixtureScratch.root.appendingPathComponent("reset-v1-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = FileCodexAccountUsageSnapshotStore(fileURL: url)
+        writer.store([CodexAccountUsageSnapshot(
+            account: current, snapshot: fixture.prior, error: nil, sourceLabel: "oauth", credits: credits)])
+        var payload = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var records = try #require(payload["records"] as? [[String: Any]])
+        records[0]["weeklyResetCandidate"] = try [
+            "evidenceVersion": 1,
+            "firstObservedAt": fixture.candidate.firstObservedAt.timeIntervalSinceReferenceDate,
+            "createdAt": fixture.candidate.createdAt.timeIntervalSinceReferenceDate,
+            "snapshot": JSONSerialization.jsonObject(with: JSONEncoder().encode(fixture.candidate.snapshot)),
+        ]
+        payload["records"] = records
+        try JSONSerialization.data(withJSONObject: payload).write(to: url, options: .atomic)
+
+        let restored = try #require(FileCodexAccountUsageSnapshotStore(fileURL: url).load(for: [current]).first)
+        #expect(restored.snapshot?.updatedAt == fixture.prior.updatedAt)
+        #expect(restored.snapshot?.secondary?.usedPercent == 5)
+        #expect(restored.credits?.remaining == 7)
+        #expect(restored.sourceLabel == "oauth")
+        #expect(restored.weeklyResetCandidate == nil)
     }
 }
 
@@ -550,7 +682,10 @@ extension CodexAccountScopedRefreshTests {
             clock: OSAllocatedUnfairLock(initialState: now),
             prior: prior,
             siblingUsage: siblingUsage,
-            candidate: CodexWeeklyResetPublicationCandidate(firstObservedAt: now, snapshot: snapshot(0, now)),
+            candidate: CodexWeeklyResetPublicationCandidate(
+                firstObservedAt: now,
+                snapshot: snapshot(0, now),
+                credentialBinding: first.weeklyResetCredentialBinding),
             snapshot: snapshot)
     }
 

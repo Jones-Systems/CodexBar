@@ -306,6 +306,9 @@ struct CodexBaselineCharacterizationTests {
         (#""resetsAt":1e30,"resets_at":1735689600.9"#, 1_735_689_600),
         (#""resets_at":" 1735689600 ""#, 1_735_689_600),
         (#""resetsAt":"1735689600.9""#, nil),
+        (#""resetsAt":"NaN""#, nil),
+        (#""resetsAt":"Infinity""#, nil),
+        (#""resetsAt":"-Infinity""#, nil),
     ])
     func `Codex CLI strategy maps monthly credit limit with an optional reset`(
         resetFields: String,
@@ -334,6 +337,24 @@ struct CodexBaselineCharacterizationTests {
         case let .failure(error):
             Issue.record("Unexpected failure: \(error)")
         }
+    }
+
+    @Test(arguments: [("-123.9", -123), (String(Double(Int.min)), Int.min)])
+    func `monthly credit reset decoding handles the signed integer boundary`(timestamp: String, expected: Int) throws {
+        let data = Data(#"{"resetsAt":\#(timestamp)}"#.utf8)
+        let limit = try JSONDecoder().decode(RPCSpendControlLimitSnapshot.self, from: data)
+        #expect(limit.resetsAt == expected)
+    }
+
+    @Test(arguments: ["NaN", "Infinity", "-Infinity"])
+    func `monthly credit decoding ignores quoted nonfinite numbers`(text: String) throws {
+        let data = Data(
+            #"{"limit":"\#(text)","used":"\#(text)","remainingPercent":"\#(text)","remaining_percent":92.239}"#
+                .utf8)
+        let limit = try JSONDecoder().decode(RPCSpendControlLimitSnapshot.self, from: data)
+        #expect(limit.limit == nil)
+        #expect(limit.used == nil)
+        #expect(limit.remainingPercent == 92.239)
     }
 
     @Test

@@ -640,7 +640,7 @@ private struct RPCCreditsSnapshot: Decodable, Encodable {
     let balance: String?
 }
 
-private struct RPCSpendControlLimitSnapshot: Decodable, Encodable {
+struct RPCSpendControlLimitSnapshot: Decodable, Encodable {
     let limit: Double?
     let used: Double?
     let remainingPercent: Double?
@@ -678,13 +678,13 @@ private struct RPCSpendControlLimitSnapshot: Decodable, Encodable {
         forKey key: CodingKeys) -> Double?
     {
         if let value = try? container.decodeIfPresent(Double.self, forKey: key) {
-            return value
+            return value.isFinite ? value : nil
         }
         if let value = try? container.decodeIfPresent(Int.self, forKey: key) {
             return Double(value)
         }
-        if let value = try? container.decodeIfPresent(String.self, forKey: key) {
-            return Double(value.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let text = try? container.decodeIfPresent(String.self, forKey: key) {
+            return Double(text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isFinite ? $0 : nil }
         }
         return nil
     }

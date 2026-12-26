@@ -221,7 +221,7 @@ extension UsageStore {
         }
         let priorSnapshots = self.codexAccountSnapshots
         var snapshots: [CodexAccountUsageSnapshot] = []
-        var selectedOutcome: ProviderFetchOutcome?
+        var selectedOutcome: (ProviderFetchOutcome, requiresCurrentCredential: Bool)?
         var selectedAccount: CodexVisibleAccount?
         var selectedSnapshot: UsageSnapshot?
         var selectedSourceLabel: String?
@@ -241,17 +241,17 @@ extension UsageStore {
             requireLiveManagedAuthFor: managedAccountIDsWithReadableAuthAtStart)
         for result in results {
             let account = result.account
-            let priorSnapshot = Self.codexPriorAccountSnapshot(
-                matching: account,
-                in: priorSnapshots)
-            guard let outcome = result.outcome else {
-                let authorizedSuccess = result.withheldSuccess != nil && Self.currentCodexVisibleAccount(
-                    matching: account,
-                    projection: currentProjection,
-                    allowProviderAccountAuthFingerprintMismatch: false) != nil
+            let priorSnapshot = Self.codexPriorAccountSnapshot(matching: account, in: priorSnapshots)
+            let credentialIsCurrent = result.admitsCurrentCredential(in: currentProjection)
+            guard credentialIsCurrent, let outcome = result.outcome else {
+                let authorizedSuccess = credentialIsCurrent && result.withheldSuccess != nil &&
+                    Self.currentCodexVisibleAccount(
+                        matching: account,
+                        projection: currentProjection,
+                        allowProviderAccountAuthFingerprintMismatch: false) != nil
                 snapshots += Self.codexSnapshotsRetainingCandidate(
                     authorizedSuccess ? priorSnapshot.map(Self.clearingCodexConnectivityError) : priorSnapshot,
-                    candidate: result.candidate(for: priorSnapshot))
+                    candidate: credentialIsCurrent ? result.candidate(for: priorSnapshot) : nil)
                 if account.id == originalVisibleAccountID {
                     selectedWithheldSuccess = authorizedSuccess
                     selectedAccount = account
@@ -279,7 +279,7 @@ extension UsageStore {
                     weeklyResetCandidate: result.pendingWeeklyResetCandidate))
             }
             if account.id == originalVisibleAccountID {
-                selectedOutcome = outcome
+                selectedOutcome = (outcome, result.requiresCurrentCredential)
                 selectedAccount = account
                 selectedSnapshot = resolved.usage
                 selectedSourceLabel = resolved.sourceLabel
@@ -301,7 +301,7 @@ extension UsageStore {
             originalSelectionSource: originalSelectionSource,
             originalAccount: originalVisibleAccount,
             currentProjection: currentProjection)
-        guard let selectedOutcome, let selectedAccount else {
+        guard let (selectedOutcome, requiresCurrentCredential) = selectedOutcome, let selectedAccount else {
             if selectionStillMatches, selectedWithheldSuccess {
                 self.recordCodexWithheldFetchSuccess()
             }
@@ -325,16 +325,16 @@ extension UsageStore {
             return
         }
 
+        let selectedProjection = requiresCurrentCredential
+            ? self.freshCodexVisibleAccountProjectionForAccountRefresh(
+                requireLiveManagedAuthFor: managedAccountIDsWithReadableAuthAtStart)
+            : currentProjection
         let allowSelectedAuthFingerprintMismatch =
-            switch selectedOutcome.result {
-            case .success:
-                true
-            case .failure:
-                false
-            }
+            !requiresCurrentCredential && (try? selectedOutcome.result.get()) != nil
+
         let currentSelectedAccount = Self.currentCodexVisibleAccount(
             matching: selectedAccount,
-            projection: currentProjection,
+            projection: selectedProjection,
             allowProviderAccountAuthFingerprintMismatch: allowSelectedAuthFingerprintMismatch)
         if let currentSelectedAccount {
             let currentSelectedSnapshot = Self.codexVisibleAccountSnapshotRelabeledForCurrentProjection(
@@ -898,13 +898,12 @@ extension UsageStore {
                     previousSourceLabel: request.previousSourceLabel,
                     missingWindowBackfillSnapshot: request.missingWindowBackfillSnapshot,
                     pendingCandidate: request.pendingWeeklyResetCandidate,
+                    credentialBinding: request.account.weeklyResetCredentialBinding,
                     fetchConfirmation: fetchOutcome)
                 if let outcome = admitted.outcome,
                    Self.codexUsageOutcomeMatchesVisibleAccount(outcome, account: request.account)
                 {
-                    admission = CodexWeeklyResetPublicationAdmission(
-                        outcome: outcome,
-                        pendingCandidate: admitted.pendingCandidate)
+                    admission = admitted
                 } else {
                     admission = CodexWeeklyResetPublicationAdmission(
                         outcome: nil,
@@ -920,7 +919,8 @@ extension UsageStore {
                 outcome: admission?.outcome,
                 limitResetOwnerKey: request.limitResetOwnerKey,
                 pendingWeeklyResetCandidate: admission?.pendingCandidate,
-                withheldSuccess: admission?.withheldSuccess)
+                withheldSuccess: admission?.withheldSuccess,
+                requiresCurrentCredential: admission?.requiresCurrentCredential == true)
         }
     }
 

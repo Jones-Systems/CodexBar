@@ -24,7 +24,7 @@ struct CodexAccountUsageSnapshot: Identifiable {
         self.error = error
         self.sourceLabel = sourceLabel
         self.credits = credits
-        self.weeklyResetCandidate = weeklyResetCandidate
+        self.weeklyResetCandidate = weeklyResetCandidate.flatMap { $0.matchesCredential(of: account) ? $0 : nil }
     }
 }
 
@@ -233,10 +233,10 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         _ record: Record,
         for account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate?
     {
-        // Confirmation evidence stays scoped to the credential that observed it.
+        // Version 1 could persist evidence beside a replacement fingerprint. The candidate needs its own binding.
         guard let candidate = record.weeklyResetCandidate,
               record.accountIdentity?.matches(account, requiresCurrentCredential: true) == true,
-              candidate.evidenceVersion == CodexWeeklyResetPublicationCandidate.currentEvidenceVersion,
+              candidate.matchesCredential(of: account),
               let snapshot = relabelSnapshot(candidate.snapshot, for: account)
         else {
             return nil
@@ -244,7 +244,8 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         return CodexWeeklyResetPublicationCandidate(
             firstObservedAt: candidate.firstObservedAt,
             createdAt: candidate.createdAt,
-            snapshot: snapshot)
+            snapshot: snapshot,
+            credentialBinding: candidate.credentialBinding)
     }
 
     static func defaultURL() -> URL {

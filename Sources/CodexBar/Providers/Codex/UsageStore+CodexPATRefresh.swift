@@ -44,9 +44,9 @@ extension UsageStore {
     }
 
     func resolvedCodexRefreshOutcome(
-        _ resolution: CodexRefreshOutcomeResolution) async -> ProviderFetchOutcome?
+        _ resolution: CodexRefreshOutcomeResolution) async -> (ProviderFetchOutcome, requiresCurrentCredential: Bool)?
     {
-        guard resolution.provider == .codex else { return resolution.initialOutcome }
+        guard resolution.provider == .codex else { return (resolution.initialOutcome, false) }
         guard !Task.isCancelled,
               self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
         else { return nil }
@@ -71,10 +71,19 @@ extension UsageStore {
             previousSourceLabel: resolution.previousSourceLabel,
             missingWindowBackfillSnapshot: resolution.missingWindowBackfillSnapshot,
             pendingCandidate: pendingCandidate,
+            credentialBinding: resolution.expectedGuard?.weeklyResetCredentialBinding,
             fetchConfirmation: resolution.fetchOutcome)
         guard !Task.isCancelled,
               self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)
         else { return nil }
+        if admission.requiresCurrentCredential, let expectedGuard = resolution.expectedGuard,
+           expectedGuard.weeklyResetCredentialBinding != self.freshCodexAccountScopedRefreshGuard()
+               .weeklyResetCredentialBinding
+        {
+            self.reconcileCodexWeeklyResetRowsAfterCredentialChange()
+            self.retireCodexStateIfRefreshOwnerChanged(expectedGuard: expectedGuard, generation: resolution.generation)
+            return nil
+        }
         self.persistCodexWeeklyResetPublicationCandidate(
             admission.pendingCandidate,
             expectedGuard: resolution.expectedGuard,
@@ -105,6 +114,6 @@ extension UsageStore {
                 generation: resolution.generation)
             return nil
         }
-        return admittedOutcome
+        return (admittedOutcome, admission.requiresCurrentCredential)
     }
 }
