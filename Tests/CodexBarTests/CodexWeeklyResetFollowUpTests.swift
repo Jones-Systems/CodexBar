@@ -1075,6 +1075,62 @@ extension CodexAccountScopedRefreshTests {
         #expect(persisted.weeklyResetCandidate == nil)
     }
 
+    @Test
+    func `a partial credits write preserves a credits-only sibling across credential changes`() throws {
+        let suite = "CodexWeeklyResetFollowUpTests-credits-only-retention"
+        let fixture = try self.makeFleetAliasFollowUpFixture(suite: suite, sharedSeat: false)
+        fixture.settings.multiAccountMenuLayout = .stacked
+        let sibling = fixture.second
+        let credits = CreditsSnapshot(remaining: 7, events: [], updatedAt: fixture.now)
+        let cached = CodexAccountUsageSnapshot(
+            account: sibling,
+            snapshot: nil,
+            error: "Previous refresh failed",
+            sourceLabel: "oauth",
+            credits: credits,
+            weeklyResetCandidate: CodexWeeklyResetPublicationCandidate(
+                firstObservedAt: fixture.now,
+                snapshot: fixture.siblingUsage,
+                credentialBinding: sibling.weeklyResetCredentialBinding))
+        try #require(cached.weeklyResetCandidate != nil)
+        let disk = FileCodexAccountUsageSnapshotStore(
+            fileURL: CodexCredentialFixtures.root.appendingPathComponent("cached-usage.json"))
+        disk.store([cached])
+        let store = self.makeCodexWeeklyPublicationStore(settings: fixture.settings, suite: suite, snapshotStore: disk)
+
+        let authURL = fixture.secondHome.appendingPathComponent("auth.json")
+        let auth = try String(contentsOf: authURL, encoding: .utf8)
+        try FileManager.default.removeItem(at: authURL)
+        store.codexAccountSnapshots = fixture.store.codexAccountSnapshots.filter { $0.id == fixture.first.id }
+        store.lastCreditsSnapshotOwnerGuard = UsageStore.codexScopedRefreshGuard(for: fixture.first)
+        store.credits = CreditsSnapshot(remaining: 12, events: [], updatedAt: fixture.now)
+        store.persistPublishedCodexCreditsIntoAccountSnapshotsIfNeeded()
+        #expect(disk.load(for: [fixture.first]).first?.credits?.remaining == 12)
+
+        try Data(auth.utf8).write(to: authURL, options: .atomic)
+        let returned = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first { $0.id == sibling.id })
+        #expect(returned.authFingerprint == sibling.authFingerprint)
+        let restored = try #require(disk.load(for: [returned]).first)
+
+        // Restore the stale metadata so the rotation paths handle it directly.
+        disk.store([cached])
+        store.codexAccountSnapshots = [cached]
+        let rotatedAuth = auth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
+        try Data(rotatedAuth.utf8).write(to: authURL, options: .atomic)
+        let projection = store.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let rotated = try #require(projection.visibleAccounts.first { $0.id == sibling.id })
+        try #require(rotated.authFingerprint != sibling.authFingerprint)
+        let reloaded = try #require(disk.load(for: [rotated]).first)
+        let reconciled = try #require(UsageStore.codexAccountSnapshots([cached], reconciledWith: projection).first)
+        let pruned = try #require(store.prunedCodexAccountSnapshots(for: projection).first)
+        for row in [restored, reloaded, reconciled, pruned] {
+            #expect(row.snapshot == nil)
+            #expect(row.credits == credits)
+            #expect(row.error == nil)
+            #expect(row.weeklyResetCandidate == nil)
+        }
+    }
+
     @Test(arguments: [MultiAccountMenuLayout.stacked, .segmented])
     func `confirmation read under a temporary credential cannot publish after it reverts`(
         layout: MultiAccountMenuLayout) async throws

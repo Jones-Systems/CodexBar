@@ -166,7 +166,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
                   let identity = record.accountIdentity, identity.matches(account, requiresCurrentCredential: false)
             else { return nil }
             let matchesCurrentCredential = identity.matches(account, requiresCurrentCredential: true)
-            guard matchesCurrentCredential || record.snapshot != nil else { return nil }
+            guard matchesCurrentCredential || record.snapshot != nil || record.credits != nil else { return nil }
             return CodexAccountUsageSnapshot(
                 account: account,
                 snapshot: Self.relabelSnapshot(record.snapshot, for: account),
@@ -268,7 +268,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
             let account = retaining.verifiedAccounts.first { $0.selectionSource == source }
             if let account, !identity.matches(account, requiresCurrentCredential: false) { continue }
             if account.map({ identity.matches($0, requiresCurrentCredential: true) }) != true {
-                guard record.snapshot != nil else { continue }
+                guard record.snapshot != nil || record.credits != nil else { continue }
                 record.error = nil
                 record.weeklyResetCandidate = nil
             }

@@ -181,7 +181,7 @@ extension UsageStore {
         guard let currentAccount = currentCodexVisibleAccount(
             matching: row.account,
             projection: projection,
-            allowProviderAccountAuthFingerprintMismatch: row.snapshot != nil)
+            allowProviderAccountAuthFingerprintMismatch: row.snapshot != nil || row.credits != nil)
         else { return nil }
         guard currentAccount != row.account else { return row }
         return CodexAccountUsageSnapshot(
