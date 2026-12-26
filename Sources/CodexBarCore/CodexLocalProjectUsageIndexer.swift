@@ -715,7 +715,9 @@ extension CodexLocalProjectUsageIndexer {
         let currentEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: until)) ?? until
         let current = DateInterval(start: currentStart, end: currentEnd)
         let previousEnd = current.start
-        let previousStart = previousEnd.addingTimeInterval(-current.duration)
+        let dayCount = max(1, calendar.dateComponents([.day], from: currentStart, to: currentEnd).day ?? 1)
+        let previousStart = calendar.date(byAdding: .day, value: -dayCount, to: previousEnd)
+            ?? previousEnd.addingTimeInterval(-current.duration)
         return CodexModelsAnalyticsPeriods(
             current: current,
             previous: DateInterval(start: previousStart, end: previousEnd))
