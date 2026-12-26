@@ -877,8 +877,8 @@ extension SpendDashboardPublicationTests {
         let account = CodexSpendScanRequest(
             id: "fixture",
             displayName: "Codex",
-            source: .profileHome(path: env.codexHomeRoot.path),
-            homePath: env.codexHomeRoot.path,
+            source: .profileHome(path: Self.cacheClearHomePath),
+            homePath: Self.cacheClearHomePath,
             authFingerprint: nil,
             authFileWasReadable: false,
             cacheIdentity: "fixture")
@@ -921,6 +921,10 @@ extension SpendDashboardPublicationTests {
         #expect(store.lastForcedTokenRefreshStartedAt != nil)
     }
 
+    private static var cacheClearHomePath: String {
+        CodexCredentialFixtures.root.appendingPathComponent("codex-home", isDirectory: true).path
+    }
+
     private static func makeCacheClearStore(_ env: CostUsageTestEnvironment) -> UsageStore {
         let settings = testSettingsStore(
             suiteName: "SpendDashboardPublicationTests-clear",
@@ -928,7 +932,8 @@ extension SpendDashboardPublicationTests {
         {
             $0.set(true, forKey: "codexbar.legacySecretsMigrationCompleted")
         }
-        settings._test_codexReconciliationEnvironment = ["CODEX_HOME": env.codexHomeRoot.path]
+        let environment = ["CODEX_HOME": Self.cacheClearHomePath]
+        settings._test_codexReconciliationEnvironment = environment
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
         settings.codexCookieSource = .off
@@ -939,7 +944,7 @@ extension SpendDashboardPublicationTests {
             costUsageFetcher: CostUsageFetcher(cacheRoot: env.cacheRoot),
             settings: settings,
             startupBehavior: .testing,
-            environmentBase: ["CODEX_HOME": env.codexHomeRoot.path])
+            environmentBase: environment)
         store.costCache.directoryForTesting = env.cacheRoot
         store._test_spendDashboardCodexCostCatchUpStatusOverride = { _ in
             CostUsageFetcher.CodexScanCatchUpStatus(pending: false, progressKey: "complete")
