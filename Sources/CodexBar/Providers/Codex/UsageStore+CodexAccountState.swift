@@ -43,16 +43,18 @@ extension UsageStore {
         else { return }
         let prior = records[index]
         let message = self.tokenAccountSnapshotErrorMessage(error)
-        let preserve = Self.shouldPreserveCodexAccountSnapshotOnFailure(message)
+        let missingManagedCredential = Self.isCodexMissingCredentialFailure(error) &&
+            prior.account.hasUnavailableManagedAuth(readableIDs: self.codexManagedAccountIDsWithReadableAuth())
+        let preserve = missingManagedCredential || Self.shouldPreserveCodexAccountSnapshotOnFailure(message)
         records[index] = CodexAccountUsageSnapshot(
             account: prior.account,
             snapshot: preserve ? prior.snapshot : nil,
             error: message,
             sourceLabel: preserve ? prior.sourceLabel : nil,
             credits: preserve ? prior.credits : nil,
-            weeklyResetCandidate: preserve ? prior.weeklyResetCandidate : nil)
+            weeklyResetCandidate: preserve && !missingManagedCredential ? prior.weeklyResetCandidate : nil)
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.store(records)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records)
     }
 
     func accountScopedTokenSnapshot(for provider: UsageProvider) -> CostUsageTokenSnapshot? {
@@ -144,20 +146,11 @@ extension UsageStore {
 
     func prunedCodexAccountSnapshots(for projection: CodexVisibleAccountProjection) -> [CodexAccountUsageSnapshot] {
         projection.visibleAccounts.compactMap { account in
-            let matches = self.codexAccountSnapshots.filter { row in
-                row.id == account.id && Self.currentCodexVisibleAccount(
-                    matching: row.account,
-                    projection: projection,
-                    allowProviderAccountAuthFingerprintMismatch: false)?.id == account.id
-            }
-            guard matches.count == 1, let row = matches.first else { return nil }
-            return CodexAccountUsageSnapshot(
-                account: account,
-                snapshot: row.snapshot,
-                error: row.error,
-                sourceLabel: row.sourceLabel,
-                credits: row.credits,
-                weeklyResetCandidate: row.weeklyResetCandidate)
+            let matches = self.codexAccountSnapshots
+                .filter { $0.id == account.id }
+                .compactMap { Self.codexAccountSnapshot($0, reconciledWith: projection) }
+                .filter { $0.id == account.id }
+            return matches.count == 1 ? matches.first : nil
         }
     }
 
@@ -354,10 +347,13 @@ extension UsageStore {
 
     func shouldApplyCodexUsageResult(
         expectedGuard: CodexAccountScopedRefreshGuard,
-        usage: UsageSnapshot) -> Bool
+        usage: UsageSnapshot,
+        requiresCurrentCredential: Bool = false) -> Bool
     {
         let currentGuard = self.freshCodexAccountScopedRefreshGuard()
-        guard currentGuard.source == expectedGuard.source else { return false }
+        guard currentGuard.source == expectedGuard.source,
+              !requiresCurrentCredential || Self.codexGuardAuthFingerprintMatches(currentGuard, expectedGuard)
+        else { return false }
         let fingerprintsAllowApply = Self.codexGuardAuthFingerprintAllowsUsageApply(
             currentGuard,
             expectedGuard)

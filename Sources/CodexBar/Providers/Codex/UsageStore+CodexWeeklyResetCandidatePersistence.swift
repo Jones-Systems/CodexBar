@@ -12,17 +12,24 @@ extension UsageStore {
             return Self.recordCodexWeeklyResetPersistenceDecision(.missingExpectedGuard)
         }
         let currentGuard = self.freshCodexAccountScopedRefreshGuard()
-        guard Self.codexScopedRefreshGuardsMatchAccount(expectedGuard, currentGuard) else {
+        guard Self.codexScopedRefreshGuardsMatchAccount(expectedGuard, currentGuard),
+              Self.codexGuardAuthFingerprintMatches(expectedGuard, currentGuard)
+        else {
             return Self.recordCodexWeeklyResetPersistenceDecision(.accountChanged)
         }
 
-        let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
-        let activeMatches = visibleAccounts.filter {
-            $0.isActive && Self.codexScopedRefreshGuardsMatchAccount(
-                currentGuard, Self.codexScopedRefreshGuard(for: $0))
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh()
+        let visibleAccounts = projection.visibleAccounts
+        let activeMatches = visibleAccounts.filter { account in
+            let accountGuard = Self.codexScopedRefreshGuard(for: account)
+            return account.isActive && Self.codexScopedRefreshGuardsMatchAccount(currentGuard, accountGuard) &&
+                Self.codexGuardAuthFingerprintMatches(currentGuard, accountGuard)
         }
         guard activeMatches.count == 1, let account = activeMatches.first else {
             return Self.recordCodexWeeklyResetPersistenceDecision(.ambiguousActiveAccount)
+        }
+        guard candidate?.matchesCredential(of: account) != false else {
+            return Self.recordCodexWeeklyResetPersistenceDecision(.accountChanged)
         }
 
         // Recover any persisted sibling rows absent from memory without replacing their snapshots or credits.
@@ -31,7 +38,7 @@ extension UsageStore {
         records += persisted.filter { row in !records.contains { $0.id == row.id } }
         if let index = records.firstIndex(where: { $0.id == account.id }) {
             let existing = records[index]
-            guard Self.codexScopedRefreshGuardsMatchAccount(
+            guard existing.hasSameCredential(as: account), Self.codexScopedRefreshGuardsMatchAccount(
                 currentGuard, Self.codexScopedRefreshGuard(for: existing.account))
             else {
                 return Self.recordCodexWeeklyResetPersistenceDecision(.existingAccountChanged)
@@ -65,11 +72,36 @@ extension UsageStore {
                 weeklyResetCandidate: candidate))
         }
         self.codexAccountSnapshots = records
-        self.codexAccountUsageSnapshotStore?.store(records)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records, projection: projection)
         self.scheduleCodexWeeklyResetFollowUp(for: account, candidate: candidate)
         // The store has a Void contract and handles disk errors internally; this is not a write-success claim.
         return Self.recordCodexWeeklyResetPersistenceDecision(
             self.codexAccountUsageSnapshotStore == nil ? .storeUnavailable : .storeRequested)
+    }
+
+    func reconcileCodexWeeklyResetRowsAfterCredentialChange() {
+        let managedIDs = Set(self.settings.codexAccountReconciliationSnapshot.storedAccounts.map(\.id))
+        let projection = self.freshCodexVisibleAccountProjectionForAccountRefresh(requireLiveManagedAuthFor: managedIDs)
+        let reconciled = Self.codexAccountSnapshots(self.codexAccountSnapshots, reconciledWith: projection)
+        self.storeCodexWeeklyResetRowsAfterCredentialChange(reconciled, projection: projection)
+    }
+
+    func storeCodexWeeklyResetRowsAfterCredentialChange(
+        _ reconciled: [CodexAccountUsageSnapshot],
+        projection: CodexVisibleAccountProjection)
+    {
+        var records = reconciled
+        let persisted = self.codexAccountUsageSnapshotStore?.load(for: projection.visibleAccounts) ?? []
+        records += persisted.filter { row in !records.contains { $0.id == row.id } }
+        // A missing auth file can hide an account for one read. Retain its last good usage and credits.
+        records += self.codexAccountSnapshots.filter { row in
+            (row.snapshot != nil || row.credits != nil) && !records.contains { $0.id == row.id } &&
+                !projection.visibleAccounts.contains {
+                    $0.selectionSource == row.account.selectionSource && $0.authFingerprint != nil
+                }
+        }.map { $0.withWeeklyResetCandidate(nil) }
+        self.codexAccountSnapshots = records
+        self.storeCodexAccountSnapshotsPreservingUnavailable(records, projection: projection)
     }
 
     /// Schedules one noninteractive, account-scoped confirmation read for an eligible delayed candidate.
@@ -88,7 +120,8 @@ extension UsageStore {
             self.codexWeeklyResetFollowUps.removeValue(forKey: id)
         }
         let now = CodexWeeklyResetConfirmation.observationDate
-        guard let candidate, self.codexWeeklyResetFollowUps[account.id] == nil,
+        guard let candidate, candidate.matchesCredential(of: account),
+              self.codexWeeklyResetFollowUps[account.id] == nil,
               CodexWeeklyResetConfirmation.delayedCandidateRejection(candidate, observedAt: now) == nil
         else { return }
         let age = now.timeIntervalSince(candidate.createdAt)

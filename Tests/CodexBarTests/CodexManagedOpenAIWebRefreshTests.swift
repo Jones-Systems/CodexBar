@@ -614,6 +614,13 @@ struct CodexManagedOpenAIWebRefreshTests {
     }
 
     @Test
+    func `web dumps require explicit opt in independent of retry timeouts`() {
+        #expect(!OpenAIDashboardFetcher.debugDumpEnabled(environment: [:]))
+        #expect(!OpenAIDashboardFetcher.debugDumpEnabled(environment: ["CODEXBAR_WEB_DEBUG_DUMP_HTML": "0"]))
+        #expect(OpenAIDashboardFetcher.debugDumpEnabled(environment: ["CODEXBAR_WEB_DEBUG_DUMP_HTML": "1"]))
+    }
+
+    @Test
     func `post import retry timeout exceeds normal retry timeout`() {
         #expect(UsageStore.openAIWebDashboardFetchTimeout(didImportCookies: false) == 25)
         #expect(UsageStore.openAIWebDashboardFetchTimeout(didImportCookies: true) == 25)

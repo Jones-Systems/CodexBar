@@ -365,7 +365,7 @@ extension UsageStore {
             sourceLabel: row.sourceLabel,
             credits: self.credits,
             weeklyResetCandidate: row.weeklyResetCandidate)
-        self.codexAccountUsageSnapshotStore?.store(self.codexAccountSnapshots)
+        self.storeCodexAccountSnapshotsPreservingUnavailable(self.codexAccountSnapshots)
     }
 
     private static func codexAccountSnapshot(

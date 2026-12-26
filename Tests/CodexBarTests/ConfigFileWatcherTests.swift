@@ -1,5 +1,6 @@
 import CodexBarCore
 import Foundation
+import os.lock
 import Testing
 @testable import CodexBar
 
@@ -7,41 +8,105 @@ import Testing
 @MainActor
 struct ConfigFileWatcherTests {
     @Test
-    func `config watcher suppresses self writes and observes external atomic replacement`() async throws {
-        let directory = TestFixtureScratch.root
-            .appendingPathComponent("ConfigFileWatcherTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appendingPathComponent("config.json")
+    func `config watcher starts silently and observes only the external replacement`() async throws {
+        let url = TestFixtureScratch.root.appendingPathComponent("watcher-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
         let original = Data("{\"value\":1}".utf8)
         try original.write(to: url, options: .atomic)
-        let changes = LockedCounter()
-        let watcher = ConfigFileWatcher(fileURL: url) { changes.increment() }
+        let queue = DispatchQueue(label: "ConfigFileWatcherTests.app-write")
+        let observed = OSAllocatedUnfairLock(initialState: [Data]())
+        let changed = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: url, queue: queue) {
+            if let data = try? Data(contentsOf: url) {
+                observed.withLock { $0.append(data) }
+                changed.signal()
+            }
+        }
+        defer { watcher.stop() }
         watcher.start()
-        try await Task.sleep(for: .milliseconds(150))
 
         let ownWrite = Data("{\"value\":2}".utf8)
-        watcher.noteAppWrite(data: ownWrite)
-        try ownWrite.write(to: url, options: .atomic)
-        try await Task.sleep(for: .milliseconds(350))
-        #expect(changes.value == 0)
-
-        try Data("{\"value\":3}".utf8).write(to: url, options: .atomic)
-        try await Task.sleep(for: .milliseconds(500))
-        watcher.stop()
-        #expect(changes.value >= 1)
-    }
-}
-
-private final class LockedCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = 0
-
-    var value: Int {
-        self.lock.withLock { self.storage }
+        try queue.sync {
+            watcher.reconcileCurrentFile()
+            #expect(observed.withLock { $0 }.isEmpty)
+            try ownWrite.write(to: url, options: .atomic)
+            watcher.noteAppWrite(data: ownWrite)
+            watcher.reconcileCurrentFile()
+            #expect(observed.withLock { $0 }.isEmpty)
+        }
+        let external = Data("{\"value\":3}".utf8)
+        try external.write(to: url, options: .atomic)
+        try #require(await changed.wait())
+        #expect(observed.withLock { $0 } == [external])
     }
 
-    func increment() {
-        self.lock.withLock { self.storage += 1 }
+    @Test
+    func `acknowledging applied bytes detects a revert the watcher already ignored`() throws {
+        let url = TestFixtureScratch.root.appendingPathComponent("watcher-revert-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("{\"value\":1}".utf8).write(to: url, options: .atomic)
+        let firstEdit = Data("{\"value\":2}".utf8)
+        let appliedEdit = Data("{\"value\":3}".utf8)
+        let queue = DispatchQueue(label: "ConfigFileWatcherTests.revert")
+        let observed = OSAllocatedUnfairLock(initialState: [Data]())
+        let watcher = ConfigFileWatcher(fileURL: url, queue: queue) {
+            if let data = try? Data(contentsOf: url) {
+                observed.withLock { $0.append(data) }
+            }
+        }
+        defer { watcher.stop() }
+        watcher.start()
+
+        try queue.sync {
+            try firstEdit.write(to: url, options: .atomic)
+            watcher.reconcileCurrentFile()
+            #expect(observed.withLock { $0 } == [firstEdit])
+
+            // The queued reload reads the intermediate edit while the watcher still remembers the first edit.
+            try appliedEdit.write(to: url, options: .atomic)
+            let appliedBytes = try Data(contentsOf: url)
+            try firstEdit.write(to: url, options: .atomic)
+            watcher.reconcileCurrentFile()
+            #expect(observed.withLock { $0 } == [firstEdit])
+
+            watcher.noteAppliedFile(data: appliedBytes)
+            #expect(observed.withLock { $0 } == [firstEdit, firstEdit])
+            watcher.reconcileCurrentFile()
+            #expect(observed.withLock { $0 } == [firstEdit, firstEdit])
+        }
+    }
+
+    @Test
+    func `rearming observes a second atomic replacement in the gap`() async throws {
+        let url = TestFixtureScratch.root.appendingPathComponent("watcher-rearm-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("{\"value\":1}".utf8).write(to: url, options: .atomic)
+        let firstEdit = Data("{\"value\":2}".utf8)
+        let secondEdit = Data("{\"value\":3}".utf8)
+        let queue = DispatchQueue(label: "ConfigFileWatcherTests.rearm")
+        let observed = OSAllocatedUnfairLock(initialState: [Data]())
+        let changed = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: url, queue: queue) {
+            guard let data = try? Data(contentsOf: url) else { return }
+            observed.withLock { $0.append(data) }
+            if data == firstEdit {
+                // This block runs after the old source is cancelled and before its delayed replacement arms.
+                queue.async {
+                    do {
+                        try secondEdit.write(to: url, options: .atomic)
+                    } catch {
+                        Issue.record("Could not write the second fixture edit: \(error)")
+                    }
+                }
+            }
+            changed.signal()
+        }
+        defer { watcher.stop() }
+        watcher.start()
+
+        // The watcher has opened the original inode when this replacement runs.
+        try queue.sync { try firstEdit.write(to: url, options: .atomic) }
+        try #require(await changed.wait(until: 2))
+        #expect(observed.withLock { $0 } == [firstEdit, secondEdit])
     }
 }

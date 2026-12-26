@@ -1,19 +1,48 @@
 import CodexBarCore
 import Foundation
 
+struct CodexWeeklyResetCredentialBinding: Codable, Equatable, Sendable {
+    let selectionSource: CodexActiveSource
+    let authFingerprint: String?
+
+    init(selectionSource: CodexActiveSource, authFingerprint: String?) {
+        self.selectionSource = selectionSource
+        self.authFingerprint = CodexAuthFingerprint.normalize(authFingerprint)
+    }
+}
+
+extension CodexVisibleAccount {
+    var weeklyResetCredentialBinding: CodexWeeklyResetCredentialBinding {
+        CodexWeeklyResetCredentialBinding(selectionSource: self.selectionSource, authFingerprint: self.authFingerprint)
+    }
+}
+
+extension CodexAccountScopedRefreshGuard {
+    var weeklyResetCredentialBinding: CodexWeeklyResetCredentialBinding {
+        CodexWeeklyResetCredentialBinding(selectionSource: self.source, authFingerprint: self.authFingerprint)
+    }
+}
+
 struct CodexWeeklyResetPublicationCandidate: Codable, Sendable {
-    static let currentEvidenceVersion = 1
+    static let currentEvidenceVersion = 2
 
     let evidenceVersion: Int
     let firstObservedAt: Date
     let createdAt: Date
     let snapshot: UsageSnapshot
+    let credentialBinding: CodexWeeklyResetCredentialBinding?
 
-    init(firstObservedAt: Date, createdAt: Date? = nil, snapshot: UsageSnapshot) {
+    init(
+        firstObservedAt: Date,
+        createdAt: Date? = nil,
+        snapshot: UsageSnapshot,
+        credentialBinding: CodexWeeklyResetCredentialBinding? = nil)
+    {
         self.evidenceVersion = Self.currentEvidenceVersion
         self.firstObservedAt = firstObservedAt
         self.createdAt = createdAt ?? firstObservedAt
         self.snapshot = snapshot
+        self.credentialBinding = credentialBinding
     }
 
     init(from decoder: Decoder) throws {
@@ -22,6 +51,13 @@ struct CodexWeeklyResetPublicationCandidate: Codable, Sendable {
         self.firstObservedAt = try container.decode(Date.self, forKey: .firstObservedAt)
         self.createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? self.firstObservedAt
         self.snapshot = try container.decode(UsageSnapshot.self, forKey: .snapshot)
+        self.credentialBinding = try container.decodeIfPresent(
+            CodexWeeklyResetCredentialBinding.self, forKey: .credentialBinding)
+    }
+
+    func matchesCredential(of account: CodexVisibleAccount) -> Bool {
+        self.evidenceVersion == Self.currentEvidenceVersion &&
+            self.credentialBinding == account.weeklyResetCredentialBinding
     }
 }
 
@@ -239,6 +275,7 @@ struct CodexWeeklyResetConfirmation: Sendable {
         initial: UsageSnapshot,
         confirmation: UsageSnapshot,
         sourceEvidence: SourceEvidence,
+        credentialBinding: CodexWeeklyResetCredentialBinding? = nil,
         observedAt: Date? = nil) -> CandidateCreation
     {
         let observedAt = observedAt ?? self.observationDate
@@ -292,7 +329,8 @@ struct CodexWeeklyResetConfirmation: Sendable {
         return .created(CodexWeeklyResetPublicationCandidate(
             firstObservedAt: initial.updatedAt,
             createdAt: observedAt,
-            snapshot: confirmation))
+            snapshot: confirmation,
+            credentialBinding: credentialBinding))
     }
 
     static func evaluateDelayedCandidate(

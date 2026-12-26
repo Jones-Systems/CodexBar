@@ -408,8 +408,9 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
         try CodexProfileSelectionError.requireAvailable(context)
-        let credentials = try await Self.loadCredentials(context, rereadStaleNative: true)
-        return try await Self.fetch(context: context, credentials: credentials)
+        let loaded = try await Self.loadCredentials(context, rereadStaleNative: true)
+        return try await Self.fetch(
+            context: context, credentials: loaded.credentials, authFingerprint: loaded.authFingerprint)
     }
 
     /// Reads one credential snapshot for this fetch, absorbing a brief native publication race.
@@ -420,19 +421,19 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
     /// After the bounded retries, the final read keeps its original error category or stale state.
     private static func loadCredentials(
         _ context: ProviderFetchContext,
-        rereadStaleNative: Bool) async throws -> CodexOAuthCredentials
+        rereadStaleNative: Bool) async throws -> (credentials: CodexOAuthCredentials, authFingerprint: String?)
     {
         var retriesRemaining = Self.credentialPublicationRetryCount
         while true {
             try Task.checkCancellation()
             do {
-                let credentials = try CodexOAuthCredentialsStore.loadForUsage(
+                let loaded = try CodexOAuthCredentialsStore.loadForUsageWithFingerprint(
                     env: context.env,
                     allowExternalSources: context.settings?.codex?.allowExternalOAuthSources == true)
-                if !rereadStaleNative || credentials.source != .codexHome || !credentials.needsRefresh
+                if !rereadStaleNative || loaded.credentials.source != .codexHome || !loaded.credentials.needsRefresh
                     || retriesRemaining == 0
                 {
-                    return credentials
+                    return loaded
                 }
             } catch {
                 guard retriesRemaining > 0 else { throw error }
@@ -444,7 +445,8 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
 
     private static func fetch(
         context: ProviderFetchContext,
-        credentials initialCredentials: CodexOAuthCredentials) async throws -> ProviderFetchResult
+        credentials initialCredentials: CodexOAuthCredentials,
+        authFingerprint: String? = nil) async throws -> ProviderFetchResult
     {
         var credentials = try await Self.prepareCredentialsForUsage(
             initialCredentials,
@@ -478,6 +480,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             credentials: credentials,
             updatedAt: updatedAt,
             allowEmptyUsageForResetCreditEnrichment: Self.defersResetCreditFetchToApp(context),
+            authFingerprint: authFingerprint,
             codexResetCreditsAttempted: resetCreditsAttempted)
         let spendControlsResult = try await Self.applyingSpendControlsMonthlyLimit(
             oauthResult,
@@ -576,6 +579,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
         credentials: CodexOAuthCredentials,
         updatedAt: Date,
         allowEmptyUsageForResetCreditEnrichment: Bool = false,
+        authFingerprint: String? = nil,
         codexResetCreditsAttempted: Bool = false) throws -> ProviderFetchResult
     {
         let credits = Self.mapCredits(response: usageResponse, updatedAt: updatedAt)
@@ -589,13 +593,15 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
                 || usageResponse.additionalRateLimitsDecodeFailed
                 ? .unknown
                 : .exact
-            let result = CodexOAuthFetchStrategy().makeResult(
+            return CodexOAuthFetchStrategy().makeResult(
                 usage: reconciled.toUsageSnapshot()
                     .withCodexResetCredits(resetCredits)
                     .withDataConfidence(dataConfidence),
                 credits: credits,
-                sourceLabel: "oauth")
-            return Self.markResetCreditsAttempted(result, attempted: codexResetCreditsAttempted)
+                sourceLabel: "oauth",
+                codexAuthFingerprint: authFingerprint,
+                codexOAuthCredentialSource: credentials.source,
+                codexResetCreditsAttempted: codexResetCreditsAttempted)
         }
 
         guard credits != nil
@@ -607,7 +613,7 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
 
         // Credit balances and manual resets remain useful when OAuth omits
         // rate-limit windows. Keep the partial result instead of discarding it.
-        let result = CodexOAuthFetchStrategy().makeResult(
+        return CodexOAuthFetchStrategy().makeResult(
             usage: UsageSnapshot(
                 primary: nil,
                 secondary: nil,
@@ -618,31 +624,10 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
                     response: usageResponse,
                     credentials: credentials)),
             credits: credits,
-            sourceLabel: "oauth")
-        return Self.markResetCreditsAttempted(result, attempted: codexResetCreditsAttempted)
-    }
-
-    private static func markResetCreditsAttempted(
-        _ result: ProviderFetchResult,
-        attempted: Bool) -> ProviderFetchResult
-    {
-        guard attempted else { return result }
-        return ProviderFetchResult(
-            usage: result.usage,
-            credits: result.credits,
-            dashboard: result.dashboard,
-            sourceLabel: result.sourceLabel,
-            strategyID: result.strategyID,
-            strategyKind: result.strategyKind,
-            codexResetCreditsAttempted: true,
-            codexMonthlyLimitEnrichmentFailed: result.codexMonthlyLimitEnrichmentFailed,
-            diagnostic: result.diagnostic,
-            claudeOAuthKeychainPersistentRefHash: result.claudeOAuthKeychainPersistentRefHash,
-            claudeOAuthHistoryOwnerIdentifier: result.claudeOAuthHistoryOwnerIdentifier,
-            claudeOAuthCredentialOwner: result.claudeOAuthCredentialOwner,
-            claudeOAuthKeychainCredentialMismatch: result.claudeOAuthKeychainCredentialMismatch,
-            claudeOAuthKeychainCredentialAbsent: result.claudeOAuthKeychainCredentialAbsent,
-            claudeOAuthKeychainCredentialUnavailable: result.claudeOAuthKeychainCredentialUnavailable)
+            sourceLabel: "oauth",
+            codexAuthFingerprint: authFingerprint,
+            codexOAuthCredentialSource: credentials.source,
+            codexResetCreditsAttempted: codexResetCreditsAttempted)
     }
 
     private static func replacingWithCLIMonthlyLimitIfAvailable(
@@ -680,6 +665,8 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             sourceLabel: oauthResult.sourceLabel,
             strategyID: oauthResult.strategyID,
             strategyKind: oauthResult.strategyKind,
+            codexAuthFingerprint: oauthResult.codexAuthFingerprint,
+            codexOAuthCredentialSource: oauthResult.codexOAuthCredentialSource,
             codexResetCreditsAttempted: oauthResult.codexResetCreditsAttempted,
             codexMonthlyLimitEnrichmentFailed: oauthResult.codexMonthlyLimitEnrichmentFailed,
             diagnostic: oauthResult.diagnostic)
@@ -766,6 +753,8 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
             sourceLabel: result.sourceLabel,
             strategyID: result.strategyID,
             strategyKind: result.strategyKind,
+            codexAuthFingerprint: result.codexAuthFingerprint,
+            codexOAuthCredentialSource: result.codexOAuthCredentialSource,
             codexResetCreditsAttempted: result.codexResetCreditsAttempted,
             codexMonthlyLimitEnrichmentFailed: result.codexMonthlyLimitEnrichmentFailed,
             diagnostic: result.diagnostic,
@@ -847,9 +836,10 @@ struct CodexOAuthFetchStrategy: ProviderFetchStrategy {
 extension CodexOAuthFetchStrategy {
     static func _fetchForTesting(
         context: ProviderFetchContext,
-        credentials: CodexOAuthCredentials) async throws -> ProviderFetchResult
+        credentials: CodexOAuthCredentials,
+        authFingerprint: String? = nil) async throws -> ProviderFetchResult
     {
-        try await self.fetch(context: context, credentials: credentials)
+        try await self.fetch(context: context, credentials: credentials, authFingerprint: authFingerprint)
     }
 
     static func _prepareCredentialsForTesting(

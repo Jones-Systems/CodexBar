@@ -117,6 +117,9 @@ public struct ProviderFetchResult: Sendable {
     public let sourceLabel: String
     public let strategyID: String
     public let strategyKind: ProviderFetchKind
+    /// Fingerprint of the Codex auth bytes that supplied this request's credential.
+    public let codexAuthFingerprint: String?
+    public let codexOAuthCredentialSource: CodexOAuthCredentialSource?
     /// True when the Codex OAuth strategy already attempted reset-credit enrichment with its
     /// winning in-memory credential snapshot. Generic enrichment must not reload auth.json after
     /// that attempt fails, or it could attach another account's credits to this usage result.
@@ -149,6 +152,8 @@ public struct ProviderFetchResult: Sendable {
         sourceLabel: String,
         strategyID: String,
         strategyKind: ProviderFetchKind,
+        codexAuthFingerprint: String? = nil,
+        codexOAuthCredentialSource: CodexOAuthCredentialSource? = nil,
         codexResetCreditsAttempted: Bool = false,
         codexMonthlyLimitEnrichmentFailed: Bool = false,
         diagnostic: String? = nil,
@@ -165,6 +170,8 @@ public struct ProviderFetchResult: Sendable {
         self.sourceLabel = sourceLabel
         self.strategyID = strategyID
         self.strategyKind = strategyKind
+        self.codexAuthFingerprint = codexAuthFingerprint
+        self.codexOAuthCredentialSource = codexOAuthCredentialSource
         self.codexResetCreditsAttempted = codexResetCreditsAttempted
         self.codexMonthlyLimitEnrichmentFailed = codexMonthlyLimitEnrichmentFailed
         self.diagnostic = diagnostic
@@ -185,6 +192,8 @@ public struct ProviderFetchResult: Sendable {
             sourceLabel: self.sourceLabel,
             strategyID: self.strategyID,
             strategyKind: self.strategyKind,
+            codexAuthFingerprint: self.codexAuthFingerprint,
+            codexOAuthCredentialSource: self.codexOAuthCredentialSource,
             codexResetCreditsAttempted: self.codexResetCreditsAttempted,
             codexMonthlyLimitEnrichmentFailed: true,
             diagnostic: self.diagnostic,
@@ -287,6 +296,9 @@ extension ProviderFetchStrategy {
         credits: CreditsSnapshot? = nil,
         dashboard: OpenAIDashboardSnapshot? = nil,
         sourceLabel: String,
+        codexAuthFingerprint: String? = nil,
+        codexOAuthCredentialSource: CodexOAuthCredentialSource? = nil,
+        codexResetCreditsAttempted: Bool = false,
         diagnostic: String? = nil) -> ProviderFetchResult
     {
         ProviderFetchResult(
@@ -296,6 +308,9 @@ extension ProviderFetchStrategy {
             sourceLabel: sourceLabel,
             strategyID: self.id,
             strategyKind: self.kind,
+            codexAuthFingerprint: codexAuthFingerprint,
+            codexOAuthCredentialSource: codexOAuthCredentialSource,
+            codexResetCreditsAttempted: codexResetCreditsAttempted,
             diagnostic: diagnostic)
     }
 }

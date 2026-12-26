@@ -115,6 +115,12 @@ extension UsageStore {
         }
     }
 
+    func refreshFromTimer() async {
+        // A restart can cancel the timer while it waits to enter MainActor.
+        guard !Task.isCancelled else { return }
+        await self.refresh(enrichmentMode: .automatic)
+    }
+
     func logAdaptiveRefreshDecision(_ decision: AdaptiveRefreshPolicy.Decision) {
         // Reason and delay only; never provider/account/email/path/credential/response data.
         // No "adaptive refresh: " prefix — the adaptiveRefresh log category already identifies the source.
@@ -126,7 +132,7 @@ extension UsageStore {
     /// strong reference to `store`; returns nil once the store has deallocated, ending the loop.
     /// Kept as a separate call so the strong reference doesn't extend into the caller's `Task.sleep`.
     static func nextAdaptiveTimerSleepDuration(for store: UsageStore?) async -> Duration? {
-        guard let store else { return nil }
+        guard !Task.isCancelled, let store else { return nil }
         let now = Date()
         let decision = Self.adaptiveRefreshDecision(
             now: now,

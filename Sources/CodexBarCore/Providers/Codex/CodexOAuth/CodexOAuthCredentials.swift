@@ -136,6 +136,13 @@ public enum CodexOAuthCredentialsStore {
         try self.parsePAT(data: self.readAuthData(env: env), source: .codexHome)
     }
 
+    static func loadPATWithFingerprint(
+        env: [String: String]) throws -> (credentials: CodexPATCredentials, authFingerprint: String)
+    {
+        let data = try self.readAuthData(env: env)
+        return try (self.parsePAT(data: data, source: .codexHome), CodexAuthFingerprint.fingerprint(data: data))
+    }
+
     /// Load a PAT from the scoped `CODEX_HOME` when that home has one, otherwise from ambient
     /// `~/.codex`. Managed and fail-closed homes always use ambient.
     public static func loadPATResolvingScopedHome(
@@ -156,28 +163,43 @@ public enum CodexOAuthCredentialsStore {
         env: [String: String] = ProcessInfo.processInfo.environment,
         allowExternalSources: Bool = false) throws -> CodexOAuthCredentials
     {
-        try self.loadForUsage(env: env, homeDirectory: nil, allowExternalSources: allowExternalSources)
+        try self.loadForUsage(env: env, homeDirectory: nil, allowExternalSources: allowExternalSources).credentials
+    }
+
+    static func loadForUsageWithFingerprint(
+        env: [String: String],
+        allowExternalSources: Bool,
+        homeDirectory: URL? = nil) throws -> (credentials: CodexOAuthCredentials, authFingerprint: String?)
+    {
+        try self.loadForUsage(
+            env: env,
+            homeDirectory: homeDirectory,
+            allowExternalSources: allowExternalSources,
+            includeFingerprint: true)
     }
 
     private static func loadForUsage(
         env: [String: String],
         homeDirectory: URL?,
-        allowExternalSources: Bool) throws -> CodexOAuthCredentials
+        allowExternalSources: Bool,
+        includeFingerprint: Bool = false) throws -> (credentials: CodexOAuthCredentials, authFingerprint: String?)
     {
         guard CodexCredentialFileAccess.permits(self.authFilePath(env: env, homeDirectory: homeDirectory)) else {
             throw CodexOAuthCredentialsError.notFound
         }
         do {
-            return try self.loadNative(env: env, homeDirectory: homeDirectory)
+            let data = try self.readAuthData(env: env, homeDirectory: homeDirectory)
+            let credentials = try self.parse(data: data, source: .codexHome)
+            return (credentials, includeFingerprint ? CodexAuthFingerprint.fingerprint(data: data) : nil)
         } catch let nativeError as CodexOAuthCredentialsError {
             guard allowExternalSources,
                   self.shouldTryExternalFallback(nativeError, env: env)
             else { throw nativeError }
-            if let legacy = try? self.loadLegacyCodexCredentials(homeDirectory: homeDirectory) {
-                return legacy
-            }
-            if let openCode = try? self.loadOpenCodeCredentials(env: env, homeDirectory: homeDirectory) {
-                return openCode
+            if let external = (try? self.loadLegacyCodexCredentials(homeDirectory: homeDirectory))
+                ?? (try? self.loadOpenCodeCredentials(env: env, homeDirectory: homeDirectory))
+            {
+                let fingerprint = includeFingerprint ? CodexAuthFingerprint.fingerprint(data: external.data) : nil
+                return (external.credentials, fingerprint)
             }
             throw nativeError
         }
@@ -383,7 +405,7 @@ public enum CodexOAuthCredentialsStore {
 
     private static func loadLegacyCodexCredentials(
         fileManager: FileManager = .default,
-        homeDirectory: URL? = nil) throws -> CodexOAuthCredentials
+        homeDirectory: URL? = nil) throws -> (credentials: CodexOAuthCredentials, data: Data)
     {
         let home = homeDirectory ?? fileManager.homeDirectoryForCurrentUser
         let url =
@@ -391,9 +413,8 @@ public enum CodexOAuthCredentialsStore {
                 .appendingPathComponent(".config", isDirectory: true)
                 .appendingPathComponent("codex", isDirectory: true)
                 .appendingPathComponent("auth.json")
-        return try self.parseOAuthTokens(
-            data: self.readAuthData(at: url),
-            source: .legacyCodexHome)
+        let data = try self.readAuthData(at: url)
+        return try (self.parseOAuthTokens(data: data, source: .legacyCodexHome), data)
     }
 
     private static func parseOAuthTokens(
@@ -410,7 +431,7 @@ public enum CodexOAuthCredentialsStore {
     private static func loadOpenCodeCredentials(
         env: [String: String],
         fileManager: FileManager = .default,
-        homeDirectory: URL? = nil) throws -> CodexOAuthCredentials
+        homeDirectory: URL? = nil) throws -> (credentials: CodexOAuthCredentials, data: Data)
     {
         let root: URL =
             if let configured = self.nonEmpty(env["XDG_DATA_HOME"]),
@@ -426,7 +447,8 @@ public enum CodexOAuthCredentialsStore {
             root
                 .appendingPathComponent("opencode", isDirectory: true)
                 .appendingPathComponent("auth.json")
-        return try self.parseOpenCode(data: self.readAuthData(at: url))
+        let data = try self.readAuthData(at: url)
+        return try (self.parseOpenCode(data: data), data)
     }
 
     private static func parseOpenCode(data: Data) throws -> CodexOAuthCredentials {
@@ -581,7 +603,7 @@ extension CodexOAuthCredentialsStore {
             try self.loadForUsage(
                 env: env,
                 homeDirectory: homeDirectory,
-                allowExternalSources: allowExternalSources)
+                allowExternalSources: allowExternalSources).credentials
         }
     }
 

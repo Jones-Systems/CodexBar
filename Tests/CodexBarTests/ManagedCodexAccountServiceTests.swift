@@ -633,7 +633,7 @@ struct ManagedCodexAccountServiceTests {
     }
 
     @Test
-    func `auth failure cleanup uses managed root safety check`() async throws {
+    func `authentication rejects an unsafe destination before login and leaves it untouched`() async throws {
         let root = CodexCredentialFixtures.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let outsideHome = TestFixtureScratch.root.appendingPathComponent(
             UUID().uuidString,
@@ -643,6 +643,7 @@ struct ManagedCodexAccountServiceTests {
             try? FileManager.default.removeItem(at: outsideHome)
         }
 
+        try FileManager.default.createDirectory(at: outsideHome, withIntermediateDirectories: true)
         let store = InMemoryManagedCodexAccountStore(
             accounts: ManagedCodexAccountSet(version: 1, accounts: []))
         let service = ManagedCodexAccountService(
@@ -653,7 +654,7 @@ struct ManagedCodexAccountServiceTests {
             identityReader: StubManagedCodexIdentityReader.emails([]),
             workspaceResolver: StubManagedCodexWorkspaceResolver())
 
-        await #expect(throws: ManagedCodexAccountServiceError.self) {
+        await #expect(throws: ManagedCodexAccountServiceError.unsafeManagedHome(outsideHome.path)) {
             try await service.authenticateManagedAccount()
         }
 
@@ -795,6 +796,46 @@ struct ManagedCodexAccountServiceTests {
         #expect(store.snapshot.accounts.count == 1)
         #expect(store.snapshot.accounts.first?.managedHomePath == home.path)
         #expect(FileManager.default.fileExists(atPath: home.path))
+    }
+
+    @Test
+    func `cleanup refuses a symlink anywhere in the managed home path`() async throws {
+        let area = CodexCredentialFixtures.root
+        let root = area.appendingPathComponent("managed", isDirectory: true)
+        let outside = area.appendingPathComponent("other", isDirectory: true)
+        let original = outside.appendingPathComponent("account", isDirectory: true)
+        let link = root.appendingPathComponent("alias", isDirectory: true)
+        let home = link.appendingPathComponent("account", isDirectory: true)
+        let fm = FileManager.default
+        try fm.createDirectory(at: original, withIntermediateDirectories: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        let factory = ManagedCodexHomeFactory(root: root)
+        for target in [link, home, link.appendingPathComponent("missing")] {
+            #expect(throws: ManagedCodexAccountServiceError.unsafeManagedHome(target.path)) {
+                try factory.validateManagedHomeForDeletion(target)
+            }
+        }
+        #expect(throws: ManagedCodexAccountServiceError.unsafeManagedHome(home.path)) {
+            try ManagedCodexHomeFactory(root: link).validateManagedHomeForDeletion(home)
+        }
+        let account = ManagedCodexAccount(
+            id: UUID(),
+            email: "user@example.com",
+            managedHomePath: home.path,
+            createdAt: 1,
+            updatedAt: 1,
+            lastAuthenticatedAt: 1)
+        let store = InMemoryManagedCodexAccountStore(accounts: ManagedCodexAccountSet(version: 1, accounts: [account]))
+        let service = ManagedCodexAccountService(
+            store: store,
+            homeFactory: factory,
+            loginRunner: StubManagedCodexLoginRunner.success,
+            identityReader: StubManagedCodexIdentityReader.emails([]),
+            workspaceResolver: StubManagedCodexWorkspaceResolver())
+        try await service.removeManagedAccount(id: account.id)
+        #expect(store.snapshot.accounts.isEmpty)
+        #expect(fm.fileExists(atPath: original.path))
     }
 
     @Test

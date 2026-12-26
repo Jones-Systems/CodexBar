@@ -27,6 +27,12 @@ public struct OpenAIDashboardFetcher {
 
     public init() {}
 
+    package nonisolated static func debugDumpEnabled(
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool
+    {
+        environment["CODEXBAR_WEB_DEBUG_DUMP_HTML"] == "1"
+    }
+
     public nonisolated static func offscreenHostWindowFrame(for visibleFrame: CGRect) -> CGRect {
         let width: CGFloat = min(1200, visibleFrame.width)
         let height: CGFloat = min(1600, visibleFrame.height)
@@ -410,7 +416,7 @@ public struct OpenAIDashboardFetcher {
             return result
         }
 
-        log("Probe timed out (href=\(lastHref ?? "nil"))")
+        log("Probe timed out (route=\(Self.isUsageRoute(lastHref) ? "usage" : "other"))")
         let result = ProbeResult(
             href: lastHref,
             loginRequired: false,
@@ -567,8 +573,22 @@ public struct OpenAIDashboardFetcher {
     }
 
     func fetchDebugHTML(webView: WKWebView) async throws -> String? {
+        // Preserve the page layout without exporting script contents, cookies, form values or URL attributes.
         try await webView.evaluateJavaScript(
-            "document.documentElement ? String(document.documentElement.outerHTML || '') : ''") as? String
+            """
+            (() => {
+              const tags = new Set(['html', 'body', 'main', 'section', 'nav', 'header', 'footer', 'article',
+                'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'button', 'a', 'p', 'span',
+                'h1', 'h2', 'h3', 'h4', 'form', 'dialog', 'svg', 'canvas']);
+              const outline = (node, depth) => {
+                if (!node || depth > 64 || node.matches('head,script,style,template,noscript')) return '';
+                const tag = tags.has(node.localName) ? node.localName : 'div';
+                const contents = Array.from(node.children, child => outline(child, depth + 1)).join('');
+                return '<' + tag + '>' + contents + '</' + tag + '>';
+              };
+              return outline(document.documentElement, 0);
+            })()
+            """) as? String
     }
 
     private func makeWebView(

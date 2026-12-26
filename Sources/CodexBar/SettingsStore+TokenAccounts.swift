@@ -228,9 +228,7 @@ extension SettingsStore {
 
     func openTokenAccountsFile() {
         do {
-            let data = try self.configStore.encodedData(for: self.config)
-            self.configFileWatcher?.noteAppWrite(data: data)
-            try self.configStore.saveEncodedData(data)
+            try self.persistConfigNow()
         } catch {
             CodexBarLog.logger(LogCategories.tokenAccounts).error("Failed to persist config: \(error)")
             return

@@ -12,7 +12,7 @@ extension CodexAccountScopedRefreshTests {
         let settings = self.makeSettingsStore(suite: suite)
         settings.refreshFrequency = .manual
         settings.codexCookieSource = .off
-        settings._test_liveSystemCodexAccount = self.liveAccount(
+        settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "failure-baseline-owner"))
         defer { settings._test_liveSystemCodexAccount = nil }

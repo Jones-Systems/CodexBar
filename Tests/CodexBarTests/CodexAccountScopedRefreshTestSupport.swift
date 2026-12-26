@@ -83,7 +83,11 @@ extension CodexAccountScopedRefreshTests {
             environmentBase: environment)
     }
 
-    func liveAccount(email: String, identity: CodexIdentity = .unresolved) -> ObservedSystemCodexAccount {
+    func liveAccount(
+        email: String,
+        identity: CodexIdentity = .unresolved,
+        authFingerprint: String? = nil) -> ObservedSystemCodexAccount
+    {
         let workspaceAccountID: String? = switch identity {
         case let .providerAccount(id):
             id
@@ -93,9 +97,14 @@ extension CodexAccountScopedRefreshTests {
         return ObservedSystemCodexAccount(
             email: email,
             workspaceAccountID: workspaceAccountID,
+            authFingerprint: authFingerprint,
             codexHomePath: "/Users/test/.codex",
             observedAt: Date(),
             identity: identity)
+    }
+
+    func weeklyResetLiveAccount(email: String, identity: CodexIdentity) -> ObservedSystemCodexAccount {
+        self.liveAccount(email: email, identity: identity, authFingerprint: "weekly-fixture-\(identity)")
     }
 
     func codexSnapshot(email: String, usedPercent: Double) -> UsageSnapshot {
@@ -220,8 +229,10 @@ extension CodexAccountScopedRefreshTests {
         loader: @escaping @Sendable (ProviderFetchContext) async throws -> UsageSnapshot)
     {
         let baseSpec = store.providerSpecs[.codex]!
+        let syntheticLiveAccount = store.settings._test_liveSystemCodexAccount
         store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: baseSpec) { _ in
-            [ContextualTestCodexFetchStrategy(loader: loader, sourceLabel: sourceLabel, kind: kind)]
+            [ContextualTestCodexFetchStrategy(
+                loader: loader, sourceLabel: sourceLabel, syntheticLiveAccount: syntheticLiveAccount, kind: kind)]
         }
     }
 
@@ -327,6 +338,10 @@ final class RecordingCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotSt
         defer { self.lock.unlock() }
         self.snapshotsStored = snapshots
     }
+
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining _: CodexAccountSnapshotCacheRetention) {
+        self.store(snapshots)
+    }
 }
 
 struct TestCodexFetchStrategy: ProviderFetchStrategy {
@@ -335,6 +350,7 @@ struct TestCodexFetchStrategy: ProviderFetchStrategy {
     var id = "test-codex"
     var kind: ProviderFetchKind = .cli
     var sourceLabel = "test-codex"
+    var monthlyLimitEnrichmentFailed = false
 
     func isAvailable(_: ProviderFetchContext) async -> Bool {
         true
@@ -342,10 +358,11 @@ struct TestCodexFetchStrategy: ProviderFetchStrategy {
 
     func fetch(_: ProviderFetchContext) async throws -> ProviderFetchResult {
         let snapshot = try await self.loader()
-        return self.makeResult(
+        let result = self.makeResult(
             usage: snapshot,
             credits: self.credits,
             sourceLabel: self.sourceLabel)
+        return self.monthlyLimitEnrichmentFailed ? result.markingMonthlyLimitEnrichmentFailed() : result
     }
 
     func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {
@@ -356,6 +373,7 @@ struct TestCodexFetchStrategy: ProviderFetchStrategy {
 struct ContextualTestCodexFetchStrategy: ProviderFetchStrategy {
     let loader: @Sendable (ProviderFetchContext) async throws -> UsageSnapshot
     let sourceLabel: String
+    var syntheticLiveAccount: ObservedSystemCodexAccount?
 
     var id = "contextual-test-codex"
     var kind: ProviderFetchKind = .cli
@@ -365,11 +383,16 @@ struct ContextualTestCodexFetchStrategy: ProviderFetchStrategy {
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
+        let fallbackFingerprint = self.syntheticLiveAccount.flatMap {
+            $0.codexHomePath == context.env["CODEX_HOME"] ? $0.authFingerprint : nil
+        }
+        let fingerprint = CodexAuthFingerprint.fingerprint(env: context.env) ?? fallbackFingerprint
         let snapshot = try await self.loader(context)
         return self.makeResult(
             usage: snapshot,
             credits: nil,
-            sourceLabel: self.sourceLabel)
+            sourceLabel: self.sourceLabel,
+            codexAuthFingerprint: fingerprint)
     }
 
     func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {
@@ -533,14 +556,15 @@ extension CodexAccountScopedRefreshTests {
     func makeCodexWeeklyPublicationStore(
         settings: SettingsStore,
         suite: String,
-        snapshotStore: (any CodexAccountUsageSnapshotStoring)? = nil) -> UsageStore
+        snapshotStore: (any CodexAccountUsageSnapshotStoring)? = nil,
+        codexHomeOverride: URL? = nil) -> UsageStore
     {
         let root = CodexCredentialFixtures.root
             .appendingPathComponent("codexbar-weekly-publication-tests", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let environment = [
             "HOME": root.path,
-            "CODEX_HOME": root.appendingPathComponent(".codex", isDirectory: true).path,
+            "CODEX_HOME": (codexHomeOverride ?? root.appendingPathComponent(".codex", isDirectory: true)).path,
             "XDG_CONFIG_HOME": root.appendingPathComponent(".config", isDirectory: true).path,
             "CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS": "1",
         ]

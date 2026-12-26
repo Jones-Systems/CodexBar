@@ -359,7 +359,8 @@ extension CodexAccountScopedRefreshTests {
             canReauthenticate: false,
             canRemove: false)
         let usage = self.codexSnapshot(email: "biz@example.com", usedPercent: 12)
-        let candidate = CodexWeeklyResetPublicationCandidate(firstObservedAt: usage.updatedAt, snapshot: usage)
+        let candidate = CodexWeeklyResetPublicationCandidate(
+            firstObservedAt: usage.updatedAt, snapshot: usage, credentialBinding: account.weeklyResetCredentialBinding)
         store._setSnapshotForTesting(usage, provider: .codex)
         store.codexAccountSnapshots = [
             CodexAccountUsageSnapshot(

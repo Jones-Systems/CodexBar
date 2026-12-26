@@ -9,7 +9,6 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
     // JONES(trial-diagnostics): change the parent directory, retaining the original log filename.
     private static let debugLogDestination = JonesDiagnosticDestination.resolve(
         legacyURL: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("codexbar-buy-credits.log"))
-    private static let debugLogURL = debugLogDestination.url
     private static let autoStartScript = """
     (() => {
       if (window.__codexbarAutoBuyCreditsStarted) return 'already';
@@ -319,14 +318,9 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
           log('button_candidates', { count: candidates.length, buttons: candidates.slice(0, 8) });
         }
       };
-      log('auto_start', { href: location.href, ready: document.readyState });
-      const iframeSources = Array.from(document.querySelectorAll('iframe'))
-        .map(frame => frame.getAttribute('src') || '')
-        .filter(Boolean)
-        .slice(0, 6);
-      if (iframeSources.length) {
-        log('iframes', iframeSources);
-      }
+      log('auto_start', { ready: document.readyState });
+      const iframeCount = document.querySelectorAll('iframe').length;
+      if (iframeCount) log('iframes', { count: iframeCount });
       const shadowHostCount = Array.from(document.querySelectorAll('*')).filter(el => el.shadowRoot).length;
       if (shadowHostCount > 0) {
         log('shadow_roots', { count: shadowHostCount });
@@ -398,7 +392,7 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
         }
         Self.resetDebugLog()
         let accountValue = normalizedEmail == nil ? "none" : "set"
-        let sanitizedURL = Self.sanitizedURLString(purchaseURL)
+        let sanitizedURL = LogRedactor.redactDiagnostic(purchaseURL.absoluteString)
         Self.appendDebugLog(
             "show autoStart=\(autoStartPurchase) url=\(sanitizedURL) account=\(accountValue)")
         self.logger.info("Buy credits window opened")
@@ -458,7 +452,7 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard self.pendingAutoStart else { return }
         self.pendingAutoStart = false
-        let currentURL = webView.url?.absoluteString ?? "unknown"
+        let currentURL = LogRedactor.redactDiagnostic(webView.url?.absoluteString ?? "unknown")
         Self.appendDebugLog("didFinish url=\(currentURL)")
         self.logger.debug("Buy credits navigation finished", metadata: ["url": currentURL])
         webView.evaluateJavaScript(Self.autoStartScript) { [logger] result, error in
@@ -476,7 +470,7 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == Self.logHandlerName else { return }
-        let payload = String(describing: message.body)
+        let payload = LogRedactor.redactDiagnostic(String(describing: message.body))
         Self.appendDebugLog("js \(payload)")
         self.logger.debug("Auto-buy log", metadata: ["payload": payload])
     }
@@ -499,37 +493,15 @@ final class OpenAICreditsPurchaseWindowController: NSWindowController, WKNavigat
     }
 
     private static func appendDebugLog(_ message: String) {
+        guard OpenAIDashboardFetcher.debugDumpEnabled() else { return }
         let timestamp = ISO8601DateFormatter().string(from: Date())
-        let line = "[\(timestamp)] \(LogRedactor.redact(message))\n"
-        guard let data = line.data(using: .utf8) else { return }
         // JONES(trial-diagnostics): a diagnostic failure must not affect purchasing or use a shared fallback.
-        do {
-            try Self.debugLogDestination.prepareDirectory()
-        } catch {
-            return
-        }
-        if FileManager.default.fileExists(atPath: Self.debugLogURL.path) {
-            if let handle = try? FileHandle(forWritingTo: Self.debugLogURL) {
-                handle.seekToEndOfFile()
-                handle.write(data)
-                try? handle.close()
-            }
-        } else {
-            try? data.write(to: Self.debugLogURL, options: .atomic)
-        }
+        try? self.debugLogDestination.append("[\(timestamp)] \(message)\n")
     }
 
     private static func resetDebugLog() {
-        try? FileManager.default.removeItem(at: self.debugLogURL)
-    }
-
-    private static func sanitizedURLString(_ url: URL) -> String {
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return url.absoluteString
-        }
-        components.query = nil
-        components.fragment = nil
-        return components.string ?? url.absoluteString
+        guard OpenAIDashboardFetcher.debugDumpEnabled() else { return }
+        try? FileManager.default.removeItem(at: self.debugLogDestination.url)
     }
 }
 

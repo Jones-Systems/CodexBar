@@ -65,9 +65,11 @@ struct CodexSelectedAccountCacheTests {
         #expect(fixture.store.snapshots[.codex] == nil)
         #expect(fixture.store.codexAccountSnapshots.map(\.id) == [sibling.id])
 
-        fixture.store.codexAccountSnapshots = [self.cachedRow(self.replacingIdentity(
-            of: active,
-            fingerprint: "changed"))]
+        fixture.store.codexAccountSnapshots = [CodexAccountUsageSnapshot(
+            account: self.replacingIdentity(of: active, fingerprint: "changed"),
+            snapshot: nil,
+            error: "401 Unauthorized",
+            sourceLabel: nil)]
         #expect(fixture.store.hydrateSelectedCodexAccountSnapshot(
             expectedGuard: UsageStore.codexScopedRefreshGuard(for: active), projection: projection) == nil)
         #expect(fixture.store.codexAccountSnapshots.isEmpty)

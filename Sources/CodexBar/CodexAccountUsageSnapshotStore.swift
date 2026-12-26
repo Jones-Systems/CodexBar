@@ -24,7 +24,7 @@ struct CodexAccountUsageSnapshot: Identifiable {
         self.error = error
         self.sourceLabel = sourceLabel
         self.credits = credits
-        self.weeklyResetCandidate = weeklyResetCandidate
+        self.weeklyResetCandidate = weeklyResetCandidate.flatMap { $0.matchesCredential(of: account) ? $0 : nil }
     }
 }
 
@@ -99,7 +99,8 @@ enum CodexMonthlyCreditPreservation {
 
 protocol CodexAccountUsageSnapshotStoring: Sendable {
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot]
-    func store(_ snapshots: [CodexAccountUsageSnapshot])
+    /// Writes to the shared cache supply a retention policy for rows outside the refresh.
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention)
 }
 
 struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @unchecked Sendable {
@@ -112,10 +113,10 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         let id: String
         let accountIdentity: AccountIdentity?
         let snapshot: UsageSnapshot?
-        let error: String?
+        var error: String?
         let sourceLabel: String?
         let credits: CreditsSnapshot?
-        let weeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
+        var weeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
     }
 
     private struct AccountIdentity: Codable, Equatable {
@@ -149,7 +150,6 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     private static let currentVersion = 1
-
     private let fileURL: URL
     private let fileManager: FileManager
 
@@ -159,46 +159,46 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     func load(for accounts: [CodexVisibleAccount]) -> [CodexAccountUsageSnapshot] {
-        guard self.fileManager.fileExists(atPath: self.fileURL.path),
-              let data = try? Data(contentsOf: self.fileURL),
-              let payload = try? JSONDecoder().decode(Payload.self, from: data),
-              payload.version == Self.currentVersion
-        else {
-            return []
-        }
-
+        guard let payload = self.loadPayload() else { return [] }
         let accountsByID = Dictionary(grouping: accounts, by: \.id)
         let snapshots = payload.records.compactMap { record -> CodexAccountUsageSnapshot? in
             guard let matches = accountsByID[record.id], matches.count == 1, let account = matches.first,
-                  record.accountIdentity?.matches(account, requiresCurrentCredential: record.error != nil) == true
+                  let identity = record.accountIdentity, identity.matches(account, requiresCurrentCredential: false)
             else { return nil }
+            let matchesCurrentCredential = identity.matches(account, requiresCurrentCredential: true)
+            guard matchesCurrentCredential || record.snapshot != nil || record.credits != nil else { return nil }
             return CodexAccountUsageSnapshot(
                 account: account,
                 snapshot: Self.relabelSnapshot(record.snapshot, for: account),
-                error: record.error,
+                error: matchesCurrentCredential ? record.error : nil,
                 sourceLabel: record.sourceLabel,
                 credits: record.credits,
-                weeklyResetCandidate: Self.relabelCandidate(record.weeklyResetCandidate, for: account))
+                weeklyResetCandidate: matchesCurrentCredential ? Self.relabelCandidate(record, for: account) : nil)
         }
         let snapshotsByID = Dictionary(grouping: snapshots, by: \.id)
         return snapshots.filter { snapshotsByID[$0.id]?.count == 1 }
     }
 
     func store(_ snapshots: [CodexAccountUsageSnapshot]) {
-        let payload = Payload(
-            version: Self.currentVersion,
-            records: snapshots.compactMap { snapshot in
-                let identity = AccountIdentity(account: snapshot.account)
-                guard identity.normalizedEmail != nil, identity.workspaceAccountID != nil else { return nil }
-                return Record(
-                    id: snapshot.id,
-                    accountIdentity: identity,
-                    snapshot: snapshot.snapshot,
-                    error: snapshot.error,
-                    sourceLabel: snapshot.sourceLabel,
-                    credits: snapshot.credits,
-                    weeklyResetCandidate: snapshot.weeklyResetCandidate)
-            })
+        self.writePayload(Payload(version: Self.currentVersion, records: Self.records(from: snapshots)))
+    }
+
+    private static func records(from snapshots: [CodexAccountUsageSnapshot]) -> [Record] {
+        snapshots.compactMap { snapshot in
+            let identity = AccountIdentity(account: snapshot.account)
+            guard identity.normalizedEmail != nil, identity.workspaceAccountID != nil else { return nil }
+            return Record(
+                id: snapshot.id,
+                accountIdentity: identity,
+                snapshot: snapshot.snapshot,
+                error: snapshot.error,
+                sourceLabel: snapshot.sourceLabel,
+                credits: snapshot.credits,
+                weeklyResetCandidate: snapshot.weeklyResetCandidate)
+        }
+    }
+
+    private func writePayload(_ payload: Payload) {
         let directory = self.fileURL.deletingLastPathComponent()
         do {
             if !self.fileManager.fileExists(atPath: directory.path) {
@@ -230,11 +230,12 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     private static func relabelCandidate(
-        _ candidate: CodexWeeklyResetPublicationCandidate?,
+        _ record: Record,
         for account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate?
     {
-        guard let candidate,
-              candidate.evidenceVersion == CodexWeeklyResetPublicationCandidate.currentEvidenceVersion,
+        // Version 1 could persist evidence beside a replacement fingerprint. The candidate needs its own binding.
+        guard let candidate = record.weeklyResetCandidate,
+              candidate.matchesCredential(of: account),
               let snapshot = relabelSnapshot(candidate.snapshot, for: account)
         else {
             return nil
@@ -242,7 +243,8 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         return CodexWeeklyResetPublicationCandidate(
             firstObservedAt: candidate.firstObservedAt,
             createdAt: candidate.createdAt,
-            snapshot: snapshot)
+            snapshot: snapshot,
+            credentialBinding: candidate.credentialBinding)
     }
 
     static func defaultURL() -> URL {
@@ -251,5 +253,47 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
         return base
             .appendingPathComponent(JonesStateRoot.path("CodexBar"), isDirectory: true) // JONES(trial-identity)
             .appendingPathComponent("codex-account-snapshots.json", isDirectory: false)
+    }
+
+    /// Retain configured accounts omitted by a partial write and keep credential-bound data only when verified.
+    func store(_ snapshots: [CodexAccountUsageSnapshot], retaining: CodexAccountSnapshotCacheRetention) {
+        let cached = self.loadPayload()
+        var records = Self.records(from: snapshots)
+        let updatedIDs = Set(records.map(\.id))
+        let updatedSources = records.compactMap { $0.accountIdentity?.selectionSource }
+        for var record in cached?.records ?? [] where !updatedIDs.contains(record.id) {
+            guard let identity = record.accountIdentity, let source = identity.selectionSource,
+                  retaining.includes(source), !updatedSources.contains(source)
+            else { continue }
+            let account = retaining.verifiedAccounts.first { $0.selectionSource == source }
+            if let account, !identity.matches(account, requiresCurrentCredential: false) { continue }
+            if account.map({ identity.matches($0, requiresCurrentCredential: true) }) != true {
+                guard record.snapshot != nil || record.credits != nil else { continue }
+                record.error = nil
+                record.weeklyResetCandidate = nil
+            }
+            records.append(record)
+        }
+        self.writePayload(Payload(version: Self.currentVersion, records: records))
+    }
+
+    private func loadPayload() -> Payload? {
+        guard self.fileManager.fileExists(atPath: self.fileURL.path),
+              let data = try? Data(contentsOf: self.fileURL),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data),
+              payload.version == Self.currentVersion
+        else { return nil }
+        return payload
+    }
+}
+
+struct CodexAccountSnapshotCacheRetention: Sendable {
+    let configuredSources: [CodexActiveSource]
+    let verifiedAccounts: [CodexVisibleAccount]
+    let managedAccountStoreUnreadable: Bool
+
+    func includes(_ source: CodexActiveSource) -> Bool {
+        if self.managedAccountStoreUnreadable, case .managedAccount = source { return true }
+        return self.configuredSources.contains(source)
     }
 }
