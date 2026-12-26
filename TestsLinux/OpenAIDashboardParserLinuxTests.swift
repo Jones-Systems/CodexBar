@@ -73,7 +73,10 @@ struct OpenAIDashboardParserLinuxTests {
             #expect(reset > now)
         }
         let summer = try local(2026, 7, 10, 15)
-        for (label, year, day) in [("Jul 10", 2026, 10), ("Jul 11", 2026, 11), ("7/1/2025", 2025, 1)] {
+        for (label, year, day) in [
+            ("Jul 9", 2026, 9), ("7/9", 2026, 9), ("Jul 10", 2026, 10),
+            ("Jul 11", 2026, 11), ("7/1/2025", 2025, 1),
+        ] {
             let result = OpenAIDashboardParser.parseRateLimits(
                 bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: summer)
             #expect(try result.primary?.resetsAt == local(year, 7, day, 14))

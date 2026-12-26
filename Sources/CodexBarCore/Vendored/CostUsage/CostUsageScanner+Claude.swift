@@ -515,6 +515,20 @@ extension CostUsageScanner {
         var stamps: [String: CostUsageClaudeFileStamp] {
             self.files.mapValues(\.stamp)
         }
+
+        /// After a restart the persisted stamps are the only baseline. A failed read can leave
+        /// a complete, older prefix on disk even within the refresh interval.
+        func matches(_ artifact: CostUsageClaudeCache) -> Bool {
+            guard artifact.usage.files.count == self.files.count,
+                  artifact.sourceFileIDs.count == self.files.count else { return false }
+            return self.files.allSatisfy { path, source in
+                guard let saved = artifact.usage.files[path] else { return false }
+                return artifact.sourceFileIDs[path] == source.stamp.fileID
+                    && saved.size == source.stamp.size
+                    && saved.mtimeUnixMs == source.stamp.mtimeUnixMs
+                    && (saved.parsedBytes ?? 0) >= source.stamp.size
+            }
+        }
     }
 
     private final class ClaudeScanState {
@@ -696,11 +710,9 @@ extension CostUsageScanner {
         let scanConfigurationChanged = priorMemo.map {
             $0.reportKey.scanConfiguration != reportKey.scanConfiguration
         } ?? false
-        let sourceIdentitiesChanged = artifact.sourceFileIDs != sourceInventory.mapValues(\.fileID)
-        let hasIncompleteFiles = cache.files.values.contains { ($0.parsedBytes ?? 0) < $0.size }
+        let persistedSourcesChanged = !inventory.matches(artifact)
         let shouldRefresh = options.forceRescan
-            || hasIncompleteFiles
-            || sourceIdentitiesChanged
+            || persistedSourcesChanged
             || windowExpanded
             || sourceInventoryChanged
             || cacheArtifactChanged
@@ -710,12 +722,11 @@ extension CostUsageScanner {
             || nowMs - cache.lastScanUnixMs > refreshMs
         let providerFilter = options.claudeLogProviderFilter
         let hasStableProcessBaseline = priorMemo != nil
-            && !sourceIdentitiesChanged
+            && !persistedSourcesChanged
             && !sourceInventoryChanged
             && !cacheArtifactChanged
             && !scanConfigurationChanged
-        let shouldMutateCache = shouldRefresh
-            && (!hasStableProcessBaseline || options.forceRescan || windowExpanded || hasIncompleteFiles)
+        let shouldMutateCache = shouldRefresh && (!hasStableProcessBaseline || options.forceRescan || windowExpanded)
         var readFailed = false
         let pricingResolver = CostUsagePricing.ClaudeResolver(now: now, cacheRoot: options.cacheRoot)
         var reconciledRows: [ClaudeUsageRow]?

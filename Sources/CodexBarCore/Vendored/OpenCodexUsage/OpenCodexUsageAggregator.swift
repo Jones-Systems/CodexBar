@@ -182,7 +182,7 @@ enum OpenCodexUsageAggregator {
 
         return CostUsageTokenSnapshot(
             sessionTokens: todayEntry?.totalTokens ?? (daily.isEmpty ? nil : 0),
-            sessionCostUSD: todayEntry?.costUSD ?? (daily.isEmpty ? nil : 0),
+            sessionCostUSD: todayEntry == nil && !daily.isEmpty ? 0 : todayEntry?.costUSD,
             sessionRequests: todayEntry?.requestCount ?? (daily.isEmpty ? nil : 0),
             last30DaysTokens: windowSummary.totalTokens,
             last30DaysCostUSD: windowSummary.totalCostUSD,
@@ -335,7 +335,7 @@ enum OpenCodexUsageAggregator {
         }
     }
 
-    /// List-price estimate for one entry. Precedence is unchanged from the per-merge pricing it replaces:
+    /// List-price estimate for one entry. A matching overlay owns all rates, including missing ones.
     /// 1. `customPricing` — the snapshot's own overlay (provider-scoped rates passed by the caller);
     /// 2. `customPricingOverlay` — the app-level overlay, also scoped to the entry's provider.
     /// 3. The shared resolver with the preloaded models.dev catalog and bundled/historical tables.
@@ -353,43 +353,34 @@ enum OpenCodexUsageAggregator {
             || usage?.cacheReadTokens != nil
             || usage?.cacheCreationInputTokens != nil
         guard hasTokenData else { return nil }
-        let input = usage?.inputTokens ?? 0
+        let input = max(0, usage?.inputTokens ?? 0)
         let output = usage?.outputTokens ?? 0
-        let cacheRead = usage?.cacheReadTokens ?? 0
-        let cacheWrite = usage?.cacheCreationInputTokens ?? 0
-        let nonCachedInput = max(0, input - min(cacheRead, input))
-        if let overlay = customPricing.costUSD(
-            providerID: entry.provider,
-            model: entry.model,
-            inputTokens: nonCachedInput,
-            outputTokens: output,
-            cacheReadTokens: cacheRead,
-            cacheWriteTokens: cacheWrite)
-        {
-            return overlay
-        }
-        // The shared resolver uses the route prefix for catalog IDs and their aliases.
+        let cacheRead = min(input, max(0, usage?.cacheReadTokens ?? 0))
+        let cacheWrite = min(input - cacheRead, max(0, usage?.cacheCreationInputTokens ?? 0))
         let provider = entry.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let needsRoute = OpenCodexRouteDispatcher.route(provider: provider) == .tokenOnly
-            && (!entry.model.contains("/") || OpenCodexRouteDispatcher.route(modelName: entry.model) == .unknown)
-        let routedModel = needsRoute ? "\(provider)/\(entry.model)" : entry.model
-        if needsRoute, let rates = customPricingOverlay.rates(providerID: provider, model: entry.model) {
+        let overlayProvider = provider.isEmpty ? CostUsagePricing.codexModelsDevProviderID : provider
+        if let rates = customPricing.rates(providerID: overlayProvider, model: entry.model)
+            ?? customPricingOverlay.rates(providerID: overlayProvider, model: entry.model)
+        {
             return CostUsageCustomPricing.costUSD(
                 rates: rates,
-                inputTokens: max(0, nonCachedInput - cacheWrite),
+                inputTokens: input - cacheRead - cacheWrite,
                 outputTokens: output,
                 cacheReadTokens: cacheRead,
                 cacheWriteTokens: cacheWrite)
         }
+        // Even unknown providers need a prefix so a bare model cannot inherit bundled OpenAI rates.
+        let needsRoute = overlayProvider != CostUsagePricing.codexModelsDevProviderID
+            && (!entry.model.contains("/") || OpenCodexRouteDispatcher.route(modelName: entry.model) == .unknown)
         return CostUsagePricing.codexCostUSD(
-            model: routedModel,
+            model: needsRoute ? "\(provider)/\(entry.model)" : entry.model,
             inputTokens: input,
             cachedInputTokens: cacheRead,
             outputTokens: output,
             cacheWriteInputTokens: cacheWrite,
             pricingDate: entry.timestamp,
             modelsDevCatalog: modelsDevCatalog,
-            customPricing: customPricingOverlay)
+            customPricing: .empty)
     }
 
     private static func add(_ lhs: Int?, _ rhs: Int?) -> Int? {

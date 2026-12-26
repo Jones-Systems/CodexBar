@@ -633,7 +633,7 @@ private enum OpenCodexUsageSnapshotReference {
             .summary(forLastDays: min(30, days), calendar: calendar)
         return CostUsageTokenSnapshot(
             sessionTokens: todayEntry?.totalTokens ?? (daily.isEmpty ? nil : 0),
-            sessionCostUSD: todayEntry?.costUSD ?? (daily.isEmpty ? nil : 0),
+            sessionCostUSD: todayEntry == nil && !daily.isEmpty ? 0 : todayEntry?.costUSD,
             sessionRequests: todayEntry?.requestCount ?? (daily.isEmpty ? nil : 0),
             last30DaysTokens: windowSummary.totalTokens,
             last30DaysCostUSD: windowSummary.totalCostUSD,
@@ -804,26 +804,31 @@ private enum OpenCodexUsageSnapshotReference {
         guard hasTokenData else { return nil }
         let input = usage?.inputTokens ?? 0
         let output = usage?.outputTokens ?? 0
-        let cacheRead = usage?.cacheReadTokens ?? 0
-        let cacheWrite = usage?.cacheCreationInputTokens ?? 0
-        if let overlay = customPricing.costUSD(
-            providerID: entry.provider,
-            model: entry.model,
-            inputTokens: max(0, input - cacheRead),
-            outputTokens: output,
-            cacheReadTokens: cacheRead,
-            cacheWriteTokens: cacheWrite)
+        let cacheRead = min(input, usage?.cacheReadTokens ?? 0)
+        let remaining = input - cacheRead
+        let cacheWrite = min(remaining, usage?.cacheCreationInputTokens ?? 0)
+        let provider = entry.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let overlayProvider = provider.isEmpty ? "openai" : provider
+        if let rates = customPricing.rates(providerID: overlayProvider, model: entry.model)
+            ?? CostUsagePricing.customPricingOverlay().rates(providerID: overlayProvider, model: entry.model)
         {
-            return overlay
+            return CostUsageCustomPricing.costUSD(
+                rates: rates,
+                inputTokens: remaining - cacheWrite,
+                outputTokens: output,
+                cacheReadTokens: cacheRead,
+                cacheWriteTokens: cacheWrite)
         }
+        let qualified = entry.model.contains("/") && OpenCodexRouteDispatcher.route(modelName: entry.model) != .unknown
         return CostUsagePricing.codexCostUSD(
-            model: entry.model,
+            model: qualified || overlayProvider == "openai" ? entry.model : "\(provider)/\(entry.model)",
             inputTokens: input,
             cachedInputTokens: cacheRead,
             outputTokens: output,
             cacheWriteInputTokens: cacheWrite,
             pricingDate: entry.timestamp,
-            modelsDevCacheRoot: modelsDevCacheRoot)
+            modelsDevCacheRoot: modelsDevCacheRoot,
+            customPricing: .empty)
     }
 
     private static func add(_ lhs: Int?, _ rhs: Int?) -> Int? {

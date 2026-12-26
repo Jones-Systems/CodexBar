@@ -390,16 +390,6 @@ extension CostUsageScanner {
         }
     }
 
-    static func codexMergedCostMap(
-        _ existing: [String: [String: Int64]]?,
-        deltaRows: [CodexUsageRow],
-        context: CodexFileScanContext) -> [String: [String: Int64]]?
-    {
-        self.mergeCostMaps(
-            existing,
-            self.codexCostNanos(rows: deltaRows, range: context.range))
-    }
-
     static func codexCostNanos(
         rows: [CodexUsageRow],
         range: CostUsageDayRange) -> [String: [String: Int64]]?
@@ -764,6 +754,7 @@ extension CostUsageScanner {
         let targetSize = cached.codexScanTargetSize ?? cached.size
         guard cached.mtimeUnixMs == input.metadata.mtimeUnixMs,
               cached.size == input.metadata.size,
+              cached.codexScanFileId == input.metadata.fileId,
               cached.codexScanComplete != false,
               cached.codexJSONLResumeState == nil,
               parsedBytes >= input.metadata.size,
@@ -970,9 +961,11 @@ extension CostUsageScanner {
             guard isResumablePartial,
                   try Self.canResumeCodexForkAccounting(cached, context: context) else { return false }
         }
+        // Subsequent pages of a replacement must cover the same retained history as the first.
+        let range = isResumablePartial ? Self.retainedCodexRange(context.range, cache: cache) : context.range
         let delta = try Self.parseCodexFileCancellable(
             fileURL: input.fileURL,
-            range: context.range,
+            range: range,
             startOffset: startOffset,
             initialModel: cached.lastModel,
             initialSessionID: cached.sessionId,
@@ -1069,7 +1062,7 @@ extension CostUsageScanner {
         Self.mergeFileDays(existing: &mergedDays, delta: uniqueDays)
         let modeTokens = Self.codexModeTokenMaps(
             rows: uniqueRows,
-            range: context.range,
+            range: range,
             priorityTurns: context.resources.priorityTurns)
         let mergedTokenSnapshots = isBufferedForkResume && startOffset == input.metadata.size
             ? (migratedCached.codexTokenSnapshots ?? [])
@@ -1100,10 +1093,9 @@ extension CostUsageScanner {
             projectPath: projectPath,
             canonicalProjectPath: canonicalProjectPath,
             codexSession: codexSession.isEmpty ? nil : codexSession,
-            codexCostNanos: Self.codexMergedCostMap(
+            codexCostNanos: Self.mergeCostMaps(
                 migratedCached.codexCostNanos,
-                deltaRows: uniqueRows,
-                context: context),
+                Self.codexCostNanos(rows: uniqueRows, range: range)),
             codexPrioritySurchargeNanos: nil,
             codexStandardCostNanos: nil,
             codexPriorityCostNanos: nil,
@@ -1154,6 +1146,29 @@ extension CostUsageScanner {
         return true
     }
 
+    private static func retainedCodexRange(_ range: CostUsageDayRange, cache: CostUsageCache) -> CostUsageDayRange {
+        let first = min(cache.scanSinceKey ?? range.scanSinceKey, range.scanSinceKey)
+        let last = max(cache.scanUntilKey ?? range.scanUntilKey, range.scanUntilKey)
+        // The persisted scan bounds already include the one-day padding added by CostUsageDayRange.
+        guard first < range.scanSinceKey || last > range.scanUntilKey,
+              let start = Self.parseDayKey(first, calendar: range.calendar),
+              let end = Self.parseDayKey(last, calendar: range.calendar),
+              let since = range.calendar.date(byAdding: .day, value: 1, to: start),
+              let until = range.calendar.date(byAdding: .day, value: -1, to: end)
+        else { return range }
+        return CostUsageDayRange(since: since, until: until, calendar: range.calendar)
+    }
+
+    private static func validatedCodexPrefix(_ input: CodexFileScanInput) -> CostUsageFileUsage? {
+        guard let cached = input.cached,
+              let fileID = cached.codexScanFileId, fileID == input.metadata.fileId,
+              let anchor = cached.codexTokenIndexAnchor,
+              anchor.indexedBytes == (cached.parsedBytes ?? cached.size),
+              codexTokenIndexAnchorMatches(anchor, fileURL: input.fileURL, metadata: input.metadata)
+        else { return nil }
+        return cached
+    }
+
     static func rescanCodexFile(
         input: CodexFileScanInput,
         context: CodexFileScanContext,
@@ -1165,14 +1180,20 @@ extension CostUsageScanner {
         if let cached = input.cached {
             self.applyFileDays(cache: &cache, fileDays: cached.days, sign: -1)
         }
-        let migratedCached = input.cached.map { Self.codexFileUsageWithPricingMetadata($0, context: context) }
+        // A replacement invalidates the entire file, including days outside this report.
+        // Rebuild the coverage the cache still advertises before publishing the new file stamp.
+        let reusable = Self.validatedCodexPrefix(input)
+        let range = input.cached != nil && reusable == nil && !context.dropDeferredCodexRows
+            ? Self.retainedCodexRange(context.range, cache: cache)
+            : context.range
+        let migratedCached = reusable.map { Self.codexFileUsageWithPricingMetadata($0, context: context) }
         var usageDays = context.dropDeferredCodexRows
             ? [:]
-            : Self.fileDaysOutsideScanWindow(migratedCached?.days ?? [:], range: context.range)
+            : Self.fileDaysOutsideScanWindow(migratedCached?.days ?? [:], range: range)
 
         let parsed = try Self.parseCodexFileCancellable(
             fileURL: input.fileURL,
-            range: context.range,
+            range: range,
             scanTargetSize: input.metadata.size,
             maxBytesToRead: maxBytesToRead,
             shouldStopReading: context.scanBudget.map { budget in
@@ -1184,19 +1205,19 @@ extension CostUsageScanner {
             parentSessionId: parsed.forkedFromId,
             dependsOnParentTotals: parsed.dependsOnParentTotals,
             inheritedResolver: context.resources.inheritedResolver)
-        let cachedSessionMetadata = input.cached?.codexSession ?? CostUsageCodexSessionMetadata(
-            sessionId: input.cached?.sessionId,
-            forkedFromId: input.cached?.forkedFromId,
+        let cachedSessionMetadata = reusable?.codexSession ?? CostUsageCodexSessionMetadata(
+            sessionId: reusable?.sessionId,
+            forkedFromId: reusable?.forkedFromId,
             cwd: nil,
             title: nil,
             startedAtUnixMs: nil,
             latestActivityUnixMs: nil)
         let parsedCodexSession = cachedSessionMetadata.merging(parsed.codexSession)
-        let sessionId = parsedCodexSession.sessionId ?? parsed.sessionId ?? input.cached?.sessionId
-        let projectPath = parsed.projectPath ?? input.cached?.projectPath
+        let sessionId = parsedCodexSession.sessionId ?? parsed.sessionId ?? reusable?.sessionId
+        let projectPath = parsed.projectPath ?? reusable?.projectPath
         let canonicalProjectPath = parsed.projectPath.map {
             context.resources.projectPathResolver.canonicalProjectPath(for: $0)
-        } ?? input.cached?.canonicalProjectPath ?? context.resources.projectPathResolver
+        } ?? reusable?.canonicalProjectPath ?? context.resources.projectPathResolver
             .canonicalProjectPath(for: projectPath)
         let uniqueRows = Self.uniqueCodexRows(
             rows: parsed.rows,
@@ -1213,7 +1234,7 @@ extension CostUsageScanner {
         Self.mergeFileDays(existing: &usageDays, delta: uniqueDays)
         let modeTokens = Self.codexModeTokenMaps(
             rows: uniqueRows,
-            range: context.range,
+            range: range,
             priorityTurns: context.resources.priorityTurns)
 
         let fileUsage = try Self.makeFileUsage(
@@ -1239,20 +1260,20 @@ extension CostUsageScanner {
             codexCostNanos: Self.mergeCostMaps(
                 context.dropDeferredCodexRows
                     ? nil
-                    : Self.costMapOutsideScanWindow(migratedCached?.codexCostNanos, range: context.range),
-                Self.codexCostNanos(rows: uniqueRows, range: context.range)),
+                    : Self.costMapOutsideScanWindow(migratedCached?.codexCostNanos, range: range),
+                Self.codexCostNanos(rows: uniqueRows, range: range)),
             codexPrioritySurchargeNanos: nil,
             codexStandardCostNanos: nil,
             codexPriorityCostNanos: nil,
             codexStandardTokens: Self.mergeIntMaps(
                 context.dropDeferredCodexRows
                     ? nil
-                    : Self.intMapOutsideScanWindow(migratedCached?.codexStandardTokens, range: context.range),
+                    : Self.intMapOutsideScanWindow(migratedCached?.codexStandardTokens, range: range),
                 modeTokens.standard),
             codexPriorityTokens: Self.mergeIntMaps(
                 context.dropDeferredCodexRows
                     ? nil
-                    : Self.intMapOutsideScanWindow(migratedCached?.codexPriorityTokens, range: context.range),
+                    : Self.intMapOutsideScanWindow(migratedCached?.codexPriorityTokens, range: range),
                 modeTokens.priority),
             codexTurnIDs: context.dropDeferredCodexRows
                 ? Self.codexTurnIDs(rows: uniqueRows)
@@ -1265,7 +1286,7 @@ extension CostUsageScanner {
                             cached: migratedCached,
                             parsed: parsed,
                             input: input,
-                            range: context.range),
+                            range: range),
                         rows: uniqueRows,
                         sessionId: sessionId) ?? [],
                 priorityTurns: context.resources.priorityTurns),

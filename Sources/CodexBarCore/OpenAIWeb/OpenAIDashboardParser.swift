@@ -432,9 +432,10 @@ public enum OpenAIDashboardParser {
         for format in formats {
             formatter.dateFormat = format
             if let date = formatter.date(from: candidate) {
+                // Only a distant past date suggests that the label omitted the next year.
                 if !usedRelativeDay, !format.contains("y"),
-                   let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-                   date < yesterday
+                   let rolloverCutoff = calendar.date(byAdding: .day, value: -180, to: now),
+                   date < rolloverCutoff
                 {
                     return calendar.date(byAdding: .year, value: 1, to: date)
                 }
