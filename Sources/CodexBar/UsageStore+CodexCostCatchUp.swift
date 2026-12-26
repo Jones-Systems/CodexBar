@@ -175,17 +175,17 @@ extension UsageStore {
                     self.codexCostCatchUpPassIsRunning = true
                     let nextStatus: CostUsageFetcher.CodexScanCatchUpStatus
                     do {
+                        defer {
+                            if self.codexCostCatchUpToken == context.token {
+                                self.codexCostCatchUpPassIsRunning = false
+                            }
+                        }
                         nextStatus = try await self.advanceCodexCostCatchUp(
                             now: Date(),
                             codexHomePath: context.codexHomePath,
                             historyDays: context.historyDays)
-                        self.codexCostCatchUpPassIsRunning = false
-                    } catch {
-                        self.codexCostCatchUpPassIsRunning = false
-                        throw error
                     }
-                    let passDuration = ContinuousClock.now - passStartedAt
-                    let durationComponents = passDuration.components
+                    let durationComponents = (ContinuousClock.now - passStartedAt).components
                     previousActiveDuration = max(
                         0,
                         Double(durationComponents.seconds)
