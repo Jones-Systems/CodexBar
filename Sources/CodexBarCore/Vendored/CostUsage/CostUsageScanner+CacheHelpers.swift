@@ -962,10 +962,6 @@ extension CostUsageScanner {
                 || (isFrozenTargetTail
                     && cached.forkedFromId == nil
                     && (initialCountedTotals != nil || hasLedgerUsage)
-                    && !hasIncompleteInterleaveState)
-                || (input.metadata.size > cached.size
-                    && (initialCountedTotals != nil || hasLedgerUsage)
-                    && cached.forkedFromId == nil
                     && !hasIncompleteInterleaveState))
         guard canIncremental else { return false }
 
