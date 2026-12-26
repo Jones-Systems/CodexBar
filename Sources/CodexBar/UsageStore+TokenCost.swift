@@ -370,12 +370,12 @@ extension UsageStore {
 
     func clearCostUsageCache() async -> String? {
         if let clearing = self.costCache.clearTask { return await clearing.value }
-        self.invalidateTokenLoads()
-        self.sharedSpendDashboardControllerStorage?.stop()
-
         let directory = self.costCache.directoryForTesting ?? Self.costUsageCacheDirectory()
         let clearing = Task<String?, Never> {
-            defer { self.costCache.clearTask = nil }
+            defer {
+                self.costCache.clearTask = nil
+                self.scheduleDebouncedSharedSpendDashboardObservation()
+            }
             if self.costCache.activeScans > 0 {
                 await withCheckedContinuation { self.costCache.scansDrained = $0 }
             }
@@ -399,6 +399,8 @@ extension UsageStore {
             return nil
         }
         self.costCache.clearTask = clearing
+        self.invalidateTokenLoads()
+        self.pauseSharedSpendDashboardObservation()
         return await clearing.value
     }
 

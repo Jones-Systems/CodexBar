@@ -99,8 +99,9 @@ extension UsageStore {
     @discardableResult
     private func startTokenRefreshSequence(
         force: Bool,
-        scope: TokenRefreshSequenceScope) -> Task<Void, Never>
+        scope: TokenRefreshSequenceScope) -> Task<Void, Never>?
     {
+        guard self.costCache.clearTask == nil else { return nil }
         let providers: [ProviderInstanceID] = switch scope {
         case .all:
             self.enabledProvidersForBackgroundWork()
