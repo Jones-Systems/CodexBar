@@ -195,6 +195,67 @@ struct OpenCodexUsageStoreIncrementalTests {
     }
 
     @Test
+    func `locked and failed writes never report success or advance the cursor`() throws {
+        let harness = try Harness.make()
+        defer { harness.tearDown() }
+        try harness.writeLines(Harness.line(id: "seed", input: 1))
+        _ = try harness.store.loadEntries(logURL: harness.log)
+        let cursor = try #require(harness.store.parseCursorForTesting())
+        try harness.appendLines(Harness.line(id: "tail", input: 2))
+        let expected = try harness.referenceEntries()
+        func attempt() -> OpenCodexUsageStore.CachedWriteResult {
+            harness.store.writeIncrementalEntriesForTesting(
+                expected,
+                path: cursor.path,
+                fileIdentity: cursor.fileIdentity,
+                parsedOffset: cursor.parsedOffset,
+                prefixDigest: cursor.prefixDigest)
+        }
+        try harness.withExclusiveSQLiteWriteLock {
+            #expect(attempt() == .failed)
+        }
+        #expect(try harness.sqliteRequestIDs() == ["seed"])
+        try harness.executeSQL("""
+        CREATE TRIGGER fail_tail BEFORE INSERT ON entries WHEN NEW.request_id = 'tail'
+        BEGIN SELECT RAISE(ABORT, 'fixture'); END;
+        """)
+        #expect(attempt() == .failed)
+        #expect(try harness.store.loadEntries(logURL: harness.log) == expected)
+        #expect(harness.store.parseCursorForTesting()?.parsedOffset == cursor.parsedOffset)
+        #expect(try harness.sqliteRequestIDs() == ["seed"])
+        try harness.executeSQL("DROP TRIGGER fail_tail")
+        #expect(try harness.store.loadEntries(logURL: harness.log) == expected)
+        #expect(try harness.sqliteRequestIDs() == ["seed", "tail"])
+        #expect(attempt() == .stale)
+    }
+
+    @Test
+    func `concurrent first opens leave a complete committed snapshot`() throws {
+        let harness = try Harness.make()
+        defer { harness.tearDown() }
+        try harness.writeLines(Harness.line(id: "one", input: 5), Harness.line(id: "two", input: 6))
+        let expected = try harness.referenceEntries()
+        DispatchQueue.concurrentPerform(iterations: 4) { _ in
+            let store = OpenCodexUsageStore(cacheRoot: harness.cacheRoot)
+            do {
+                #expect(try store.loadEntries(logURL: harness.log) == expected)
+                let cursor = try #require(store.parseCursorForTesting())
+                #expect(store.writeIncrementalEntriesForTesting(
+                    expected,
+                    path: cursor.path,
+                    fileIdentity: cursor.fileIdentity,
+                    parsedOffset: cursor.parsedOffset,
+                    prefixDigest: cursor.prefixDigest) == .applied)
+            } catch {
+                Issue.record(error)
+            }
+        }
+        #expect(try harness.sqliteRequestIDs() == ["one", "two"])
+        let size = try Data(contentsOf: harness.log).count
+        #expect(harness.store.parseCursorForTesting()?.parsedOffset == Int64(size))
+    }
+
+    @Test
     func `schema v1 payload caches rebuild from the log`() throws {
         let harness = try Harness.make()
         defer { harness.tearDown() }
@@ -296,7 +357,7 @@ struct OpenCodexUsageStoreIncrementalTests {
 
         try harness.writeLines(Harness.line(id: "seed", input: 1))
         _ = try harness.store.loadEntries(logURL: harness.log)
-        try harness.dropEntriesTable()
+        try harness.executeSQL("DROP TABLE entries")
         try harness.appendLines(Harness.line(id: "tail", input: 2))
 
         let recovered = try harness.store.loadEntries(logURL: harness.log)
@@ -587,14 +648,14 @@ private struct Harness {
         return ids
     }
 
-    func dropEntriesTable() throws {
+    func executeSQL(_ sql: String) throws {
         var db: OpaquePointer?
         guard sqlite3_open(self.databaseURL.path, &db) == SQLITE_OK else {
             sqlite3_close(db)
             throw FixtureError.sqlite
         }
         defer { sqlite3_close(db) }
-        guard sqlite3_exec(db, "DROP TABLE entries", nil, nil, nil) == SQLITE_OK else {
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
             throw FixtureError.sqlite
         }
     }
@@ -610,7 +671,7 @@ private struct Harness {
             sqlite3_close(db)
         }
         sqlite3_busy_timeout(db, 0)
-        guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else {
+        guard sqlite3_exec(db, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK else {
             throw FixtureError.sqlite
         }
         try body()
