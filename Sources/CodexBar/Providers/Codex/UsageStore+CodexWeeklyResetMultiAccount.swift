@@ -1,6 +1,17 @@
 import CodexBarCore
 import Foundation
 
+extension CodexAccountUsageSnapshot {
+    func hasSameCredential(as account: CodexVisibleAccount) -> Bool {
+        self.account.selectionSource == account.selectionSource &&
+            self.account.authFingerprint == account.authFingerprint
+    }
+
+    func weeklyResetCandidate(matching account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate? {
+        self.hasSameCredential(as: account) ? self.weeklyResetCandidate : nil
+    }
+}
+
 extension UsageStore {
     struct CodexAccountFetchResult {
         let index: Int
@@ -9,6 +20,10 @@ extension UsageStore {
         let limitResetOwnerKey: CodexLimitResetOwnerKey?
         let pendingWeeklyResetCandidate: CodexWeeklyResetPublicationCandidate?
         let withheldSuccess: ProviderFetchResult?
+
+        func candidate(for prior: CodexAccountUsageSnapshot?) -> CodexWeeklyResetPublicationCandidate? {
+            prior?.hasSameCredential(as: self.account) == true ? self.pendingWeeklyResetCandidate : nil
+        }
     }
 
     struct CodexAccountFetchRequest {
@@ -89,7 +104,7 @@ extension UsageStore {
                 error: snapshot.error,
                 sourceLabel: snapshot.sourceLabel,
                 credits: snapshot.credits,
-                weeklyResetCandidate: snapshot.weeklyResetCandidate)
+                weeklyResetCandidate: snapshot.weeklyResetCandidate(matching: currentAccount))
         }
     }
 }

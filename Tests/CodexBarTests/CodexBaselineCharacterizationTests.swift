@@ -93,9 +93,9 @@ struct CodexBaselineCharacterizationTests {
               else
                 response='{"id":2,"result":{"rateLimits":{"credits":'
                 response="${response}"'{"hasCredits":true,"unlimited":false,"balance":"7"},'
-                if [ "${CODEXBAR_STUB_MONTHLY_LIMIT:-}" = "1" ]; then
+                if [ -n "${CODEXBAR_STUB_MONTHLY_RESET_FIELDS:-}" ]; then
                   response="${response}"'"individualLimit":{"limit":100000,"used":7761,'
-                  response="${response}"'"remainingPercent":92.239,"resetsAt":1782864000},'
+                  response="${response}"'"remainingPercent":92.239,'"${CODEXBAR_STUB_MONTHLY_RESET_FIELDS}"'},'
                 fi
                 response="${response}"'"primary":{"usedPercent":12,"windowDurationMins":300,"resetsAt":1766948068},'
                 response="${response}"'"secondary":{"usedPercent":43,"windowDurationMins":10080,'
@@ -297,8 +297,20 @@ struct CodexBaselineCharacterizationTests {
         }
     }
 
-    @Test
-    func `Codex CLI strategy maps monthly credit limit`() async {
+    @Test(arguments: [
+        (#""resetsAt":1782864000"#, Optional(1_782_864_000)),
+        (#""resets_at":1e30"#, nil),
+        (#""resetsAt":-1e30"#, nil),
+        (#""resetsAt":9223372036854775808.0"#, nil),
+        (#""resetsAt":1735689600.9"#, 1_735_689_600),
+        (#""resetsAt":1e30,"resets_at":1735689600.9"#, 1_735_689_600),
+        (#""resets_at":" 1735689600 ""#, 1_735_689_600),
+        (#""resetsAt":"1735689600.9""#, nil),
+    ])
+    func `Codex CLI strategy maps monthly credit limit with an optional reset`(
+        resetFields: String,
+        seconds: Int?) async
+    {
         let stubCLI = self.makeStubCodexCLI()
 
         let outcome = await self.fetchOutcome(
@@ -306,7 +318,7 @@ struct CodexBaselineCharacterizationTests {
             sourceMode: .cli,
             env: [
                 "CODEX_CLI_PATH": stubCLI.executable,
-                "CODEXBAR_STUB_MONTHLY_LIMIT": "1",
+                "CODEXBAR_STUB_MONTHLY_RESET_FIELDS": resetFields,
             ],
             includeCredits: true,
             codexArguments: stubCLI.arguments)
@@ -318,7 +330,7 @@ struct CodexBaselineCharacterizationTests {
             #expect(limit?.used == 7761)
             #expect(limit?.remaining == 92239)
             #expect(limit?.remainingPercent == 92.239)
-            #expect(limit?.resetsAt == Date(timeIntervalSince1970: 1_782_864_000))
+            #expect(limit?.resetsAt == seconds.map { Date(timeIntervalSince1970: TimeInterval($0)) })
         case let .failure(error):
             Issue.record("Unexpected failure: \(error)")
         }

@@ -1,5 +1,6 @@
 import AppKit
 import CodexBarCore
+import os.lock
 import Testing
 @testable import CodexBar
 
@@ -21,11 +22,15 @@ struct AppDelegateTests {
         let dummyStatusController = DummyStatusController()
         let managedCodexAccountCoordinator = ManagedCodexAccountCoordinator()
 
-        let configStore = testConfigStore(suiteName: "AppDelegateTests")
-        let settings = SettingsStore(configStore: configStore)
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
-        let account = fetcher.loadAccountInfo()
+        let settings = testSettingsStore(suiteName: "AppDelegateTests")
+        let configStore = settings.configStore
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let account = AccountInfo(email: nil, plan: nil)
         let promotionCoordinator = CodexAccountPromotionCoordinator(
             settingsStore: settings,
             usageStore: store,
@@ -71,6 +76,121 @@ struct AppDelegateTests {
         #expect(dummyStatusController.shutdowns == 1)
         #expect(ttyShutdowns == 1)
         #expect(FileManager.default.fileExists(atPath: configStore.fileURL.path))
+    }
+
+    @Test(arguments: ConfigSave.allCases)
+    func `newest settings write wins over an in flight delayed write`(save: ConfigSave) async throws {
+        let fileURL = TestFixtureScratch.root.appendingPathComponent("settings-write-\(UUID().uuidString).json")
+        let gate = ConfigWriteGate(fileURL: fileURL)
+        let configStore = CodexBarConfigStore(fileURL: fileURL, fileManager: gate)
+        try configStore.save(testConfigWithAllProvidersDisabled())
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+        let queue = settings.configWriter.queue
+        let changes = OSAllocatedUnfairLock(initialState: [Data]())
+        let changed = TestConditionSignal()
+        let watcher = ConfigFileWatcher(fileURL: fileURL, queue: queue) {
+            if let data = try? Data(contentsOf: fileURL) {
+                changes.withLock { $0.append(data) }
+                changed.signal()
+            }
+        }
+        settings.configFileWatcher = watcher
+        watcher.start()
+        defer {
+            watcher.stop()
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+
+        gate.startTracking(on: queue)
+        settings.config = testConfig(enabledProviders: [.codex])
+        let older = try configStore.encodedData(for: settings.config)
+        settings.persistConfigAfterDelay(delay: .zero)
+        let delayedWrite = try #require(settings.configPersistTask)
+        guard await gate.started.wait() else {
+            gate.resume()
+            await delayedWrite.value
+            Issue.record("The delayed write did not reach the file store")
+            return
+        }
+
+        settings.config = testConfig(enabledProviders: [.codex, .claude])
+        switch save {
+        case .debounced:
+            settings.persistConfigAfterDelay(delay: .zero)
+            gate.resume()
+            await settings.configPersistTask?.value
+        case .immediate, .quit:
+            DispatchQueue.global(qos: .utility).async { gate.resume() }
+            if save == .quit {
+                settings.persistPendingConfigNow()
+            } else {
+                try settings.persistConfigNow()
+            }
+        }
+        let newest = try configStore.encodedData(for: settings.config)
+        #expect(try Data(contentsOf: fileURL) == newest)
+        await delayedWrite.value
+        #expect(try Data(contentsOf: fileURL) == newest)
+        #expect(gate.writesOnWriterQueue == [true, true])
+        queue.sync { watcher.reconcileCurrentFile() }
+        #expect(changes.withLock { $0 }.isEmpty)
+
+        // Reverting to the older app-written bytes is now an external edit.
+        try older.write(to: fileURL, options: .atomic)
+        try #require(await changed.wait())
+        #expect(changes.withLock { $0 } == [older])
+    }
+
+    enum ConfigSave: CaseIterable {
+        case debounced, immediate, quit
+    }
+}
+
+private final class ConfigWriteGate: FileManager, @unchecked Sendable {
+    let started = TestConditionSignal()
+    private let directoryPath: String
+    private let resumeWrite = DispatchSemaphore(value: 0)
+    private let writerQueueKey = DispatchSpecificKey<Bool>()
+    private let tracking = OSAllocatedUnfairLock(initialState: (enabled: false, writes: [Bool]()))
+
+    init(fileURL: URL) {
+        self.directoryPath = fileURL.deletingLastPathComponent().path
+        super.init()
+    }
+
+    var writesOnWriterQueue: [Bool] {
+        self.tracking.withLock { $0.writes }
+    }
+
+    func startTracking(on queue: DispatchQueue) {
+        queue.setSpecific(key: self.writerQueueKey, value: true)
+        self.tracking.withLock { $0.enabled = true }
+    }
+
+    func resume() {
+        self.resumeWrite.signal()
+    }
+
+    override func fileExists(atPath path: String) -> Bool {
+        if path == self.directoryPath {
+            let isFirstWrite = self.tracking.withLock { tracking in
+                guard tracking.enabled else { return false }
+                tracking.writes.append(DispatchQueue.getSpecific(key: self.writerQueueKey) == true)
+                return tracking.writes.count == 1
+            }
+            if isFirstWrite {
+                self.started.signal()
+                if self.resumeWrite.wait(timeout: .now() + 10) != .success {
+                    Issue.record("The test did not release the config write")
+                }
+            }
+        }
+        return super.fileExists(atPath: path)
     }
 }
 

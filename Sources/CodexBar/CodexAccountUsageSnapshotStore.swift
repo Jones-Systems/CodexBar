@@ -178,7 +178,7 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
                 error: record.error,
                 sourceLabel: record.sourceLabel,
                 credits: record.credits,
-                weeklyResetCandidate: Self.relabelCandidate(record.weeklyResetCandidate, for: account))
+                weeklyResetCandidate: Self.relabelCandidate(record, for: account))
         }
         let snapshotsByID = Dictionary(grouping: snapshots, by: \.id)
         return snapshots.filter { snapshotsByID[$0.id]?.count == 1 }
@@ -230,10 +230,12 @@ struct FileCodexAccountUsageSnapshotStore: CodexAccountUsageSnapshotStoring, @un
     }
 
     private static func relabelCandidate(
-        _ candidate: CodexWeeklyResetPublicationCandidate?,
+        _ record: Record,
         for account: CodexVisibleAccount) -> CodexWeeklyResetPublicationCandidate?
     {
-        guard let candidate,
+        // Confirmation evidence stays scoped to the credential that observed it.
+        guard let candidate = record.weeklyResetCandidate,
+              record.accountIdentity?.matches(account, requiresCurrentCredential: true) == true,
               candidate.evidenceVersion == CodexWeeklyResetPublicationCandidate.currentEvidenceVersion,
               let snapshot = relabelSnapshot(candidate.snapshot, for: account)
         else {

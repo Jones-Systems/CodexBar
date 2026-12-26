@@ -62,12 +62,15 @@ extension UsageStore {
                 generation: resolution.generation)
             return nil
         }
+        let pendingCandidate = resolution.pendingWeeklyResetCandidate.flatMap { candidate in
+            resolution.expectedGuard == self.freshCodexAccountScopedRefreshGuard() ? candidate : nil
+        }
         let admission = await Self.codexOutcomeAdmittedForPublication(
             initialOutcome: resolution.initialOutcome,
             previousSnapshot: resolution.previousSnapshot,
             previousSourceLabel: resolution.previousSourceLabel,
             missingWindowBackfillSnapshot: resolution.missingWindowBackfillSnapshot,
-            pendingCandidate: resolution.pendingWeeklyResetCandidate,
+            pendingCandidate: pendingCandidate,
             fetchConfirmation: resolution.fetchOutcome)
         guard !Task.isCancelled,
               self.isCurrentProviderRefreshGeneration(.codex, generation: resolution.generation)

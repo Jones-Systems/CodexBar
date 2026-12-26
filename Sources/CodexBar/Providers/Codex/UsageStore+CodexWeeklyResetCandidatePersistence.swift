@@ -12,14 +12,17 @@ extension UsageStore {
             return Self.recordCodexWeeklyResetPersistenceDecision(.missingExpectedGuard)
         }
         let currentGuard = self.freshCodexAccountScopedRefreshGuard()
-        guard Self.codexScopedRefreshGuardsMatchAccount(expectedGuard, currentGuard) else {
+        guard Self.codexScopedRefreshGuardsMatchAccount(expectedGuard, currentGuard),
+              Self.codexGuardAuthFingerprintMatches(expectedGuard, currentGuard)
+        else {
             return Self.recordCodexWeeklyResetPersistenceDecision(.accountChanged)
         }
 
         let visibleAccounts = self.freshCodexVisibleAccountsForSnapshotHydration()
-        let activeMatches = visibleAccounts.filter {
-            $0.isActive && Self.codexScopedRefreshGuardsMatchAccount(
-                currentGuard, Self.codexScopedRefreshGuard(for: $0))
+        let activeMatches = visibleAccounts.filter { account in
+            let accountGuard = Self.codexScopedRefreshGuard(for: account)
+            return account.isActive && Self.codexScopedRefreshGuardsMatchAccount(currentGuard, accountGuard) &&
+                Self.codexGuardAuthFingerprintMatches(currentGuard, accountGuard)
         }
         guard activeMatches.count == 1, let account = activeMatches.first else {
             return Self.recordCodexWeeklyResetPersistenceDecision(.ambiguousActiveAccount)
@@ -31,7 +34,7 @@ extension UsageStore {
         records += persisted.filter { row in !records.contains { $0.id == row.id } }
         if let index = records.firstIndex(where: { $0.id == account.id }) {
             let existing = records[index]
-            guard Self.codexScopedRefreshGuardsMatchAccount(
+            guard existing.hasSameCredential(as: account), Self.codexScopedRefreshGuardsMatchAccount(
                 currentGuard, Self.codexScopedRefreshGuard(for: existing.account))
             else {
                 return Self.recordCodexWeeklyResetPersistenceDecision(.existingAccountChanged)

@@ -251,7 +251,7 @@ extension UsageStore {
                     allowProviderAccountAuthFingerprintMismatch: false) != nil
                 snapshots += Self.codexSnapshotsRetainingCandidate(
                     authorizedSuccess ? priorSnapshot.map(Self.clearingCodexConnectivityError) : priorSnapshot,
-                    candidate: result.pendingWeeklyResetCandidate)
+                    candidate: result.candidate(for: priorSnapshot))
                 if account.id == originalVisibleAccountID {
                     selectedWithheldSuccess = authorizedSuccess
                     selectedAccount = account
@@ -869,7 +869,7 @@ extension UsageStore {
                 previousSourceLabel: limitResetOwnerKey == nil ? nil : priorSnapshot?.sourceLabel,
                 missingWindowBackfillSnapshot: missingWindowBackfillSnapshot,
                 limitResetOwnerKey: limitResetOwnerKey,
-                pendingWeeklyResetCandidate: priorSnapshot?.weeklyResetCandidate,
+                pendingWeeklyResetCandidate: priorSnapshot?.weeklyResetCandidate(matching: account),
                 descriptor: descriptor,
                 context: context,
                 resetCreditsFetcher: self.codexResetCreditsFetcher(workspaceAccountID: context.codexWorkspaceID))

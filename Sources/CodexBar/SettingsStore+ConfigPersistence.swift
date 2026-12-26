@@ -1,5 +1,53 @@
 import CodexBarCore
 import Foundation
+import os.lock
+
+final class SettingsConfigWriter: Sendable {
+    // The watcher reads on this queue so it sees the write and its recorded hash together.
+    let queue = DispatchQueue(label: "com.steipete.codexbar.config-persistence", qos: .utility)
+    private let store: CodexBarConfigStore
+    private let latestRevision = OSAllocatedUnfairLock(initialState: UInt64(0))
+
+    init(store: CodexBarConfigStore) {
+        self.store = store
+    }
+
+    func reserveRevision() -> UInt64 {
+        self.latestRevision.withLock { revision in
+            revision &+= 1
+            return revision
+        }
+    }
+
+    func writeNow(_ config: CodexBarConfig, revision: UInt64, watcher: ConfigFileWatcher?) throws {
+        try self.queue.sync {
+            try self.write(config, revision: revision, watcher: watcher)
+        }
+    }
+
+    func writeInBackground(_ config: CodexBarConfig, revision: UInt64, watcher: ConfigFileWatcher?) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            self.queue.async {
+                continuation.resume(with: Result { try self.write(config, revision: revision, watcher: watcher) })
+            }
+        }
+    }
+
+    private func write(_ config: CodexBarConfig, revision: UInt64, watcher: ConfigFileWatcher?) throws {
+        guard self.latestRevision.withLock({ $0 == revision }) else { return }
+        let data = try self.store.encodedData(for: config)
+        do {
+            try self.store.saveEncodedData(data)
+        } catch {
+            // Applying file permissions can fail after the atomic replacement has landed.
+            if let watcher, (try? Data(contentsOf: self.store.fileURL)) == data {
+                watcher.noteAppWrite(data: data)
+            }
+            throw error
+        }
+        watcher?.noteAppWrite(data: data)
+    }
+}
 
 enum ConfigChangeOrigin: Equatable {
     case localUser
@@ -31,14 +79,12 @@ private struct ConfigChangeContext {
 
 extension SettingsStore {
     func startConfigFileWatcher() {
-        let watcher = ConfigFileWatcher(fileURL: self.configStore.fileURL) { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.reloadConfig(reason: "file-watch", origin: .localFile)
+        let watcher = ConfigFileWatcher(fileURL: self.configStore.fileURL, queue: self.configWriter.queue)
+            { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.reloadConfig(reason: "file-watch", origin: .localFile)
+                }
             }
-        }
-        if let data = try? Data(contentsOf: self.configStore.fileURL) {
-            watcher.noteAppWrite(data: data)
-        }
         self.configFileWatcher = watcher
         watcher.start()
     }
@@ -221,60 +267,48 @@ extension SettingsStore {
 
     func schedulePersistConfig() {
         guard !self.configLoading else { return }
-        self.configPersistTask?.cancel()
-        if Self.isRunningTests {
-            self.persistConfigNow()
+        guard Self.isRunningTests else {
+            self.persistConfigAfterDelay()
             return
         }
-        self.persistConfigAfterDelay()
+        self.flushConfigLoggingErrors()
     }
 
     /// Quitting inside the save delay would otherwise drop the last change.
     func persistPendingConfigNow() {
-        guard let pending = self.configPersistTask else { return }
-        pending.cancel()
-        self.configPersistTask = nil
-        self.persistConfigNow()
+        guard self.configPersistTask != nil else { return }
+        self.flushConfigLoggingErrors()
     }
 
-    private func persistConfigNow() {
+    func persistConfigNow() throws {
+        self.configPersistTask?.cancel()
+        let revision = self.configWriter.reserveRevision()
+        try self.configWriter.writeNow(self.config, revision: revision, watcher: self.configFileWatcher)
+        self.configPersistTask = nil
+    }
+
+    private func flushConfigLoggingErrors() {
         do {
-            let data = try self.configStore.encodedData(for: self.config)
-            self.configFileWatcher?.noteAppWrite(data: data)
-            try self.configStore.saveEncodedData(data)
+            try self.persistConfigNow()
         } catch {
             CodexBarLog.logger(LogCategories.configStore).error("Failed to persist config: \(error)")
         }
     }
 
-    func persistConfigAfterDelay() {
-        let store = self.configStore
-        let watcher = self.configFileWatcher
-        self.configPersistTask = Task { @MainActor in
+    func persistConfigAfterDelay(delay: Duration = .milliseconds(350)) {
+        self.configPersistTask?.cancel()
+        let revision = self.configWriter.reserveRevision()
+        self.configPersistTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(nanoseconds: 350_000_000)
+                try await Task.sleep(for: delay)
             } catch {
                 return
             }
-            guard !Task.isCancelled else { return }
-            let snapshot = self.config
-            let data: Data
+            guard !Task.isCancelled, let self else { return }
             do {
-                data = try store.encodedData(for: snapshot)
-                watcher?.noteAppWrite(data: data)
+                try await self.configWriter.writeInBackground(
+                    self.config, revision: revision, watcher: self.configFileWatcher)
             } catch {
-                CodexBarLog.logger(LogCategories.configStore).error("Failed to encode config: \(error)")
-                return
-            }
-            let error: (any Error)? = await Task.detached(priority: .utility) {
-                do {
-                    try store.saveEncodedData(data)
-                    return nil
-                } catch {
-                    return error
-                }
-            }.value
-            if let error {
                 CodexBarLog.logger(LogCategories.configStore).error("Failed to persist config: \(error)")
                 return
             }
