@@ -23,6 +23,18 @@ public enum LogRedactor {
     private static let minimaxApiTokenRegex = Self.makeRegex(
         pattern: #"sk-api-[^\s"'`;,)>\]]+"#)
 
+    private static let diagnosticURLRegex = Self.makeRegex(
+        pattern: #"(?i)https?:(?:\\?/){2}[^\s"'<>]+"#)
+    private static let diagnosticCredentialRegex = Self.makeRegex(
+        pattern: #"(?i)(?:token|cookie|session(?:id|key)?|api[_-]?key|authorization)(?:\.\d+)?["']?\s*[:=]\s*[^\r\n]+"#)
+
+    /// Exports can contain structured fields and signed URLs beyond the headers in ordinary log lines.
+    package static func redactDiagnostic(_ text: String) -> String {
+        let withoutURLs = self.replace(self.diagnosticURLRegex, in: text, with: "<redacted-url>")
+        let sanitized = self.replace(self.diagnosticCredentialRegex, in: withoutURLs, with: "<redacted>")
+        return self.redact(sanitized)
+    }
+
     public static func redact(_ text: String) -> String {
         guard self.mayContainSensitiveValue(text) else { return text }
 

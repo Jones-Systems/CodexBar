@@ -61,9 +61,9 @@ extension OpenAIDashboardFetcher {
             {
                 lastHref = probe.href
                 lastFlags = (probe.loginRequired, probe.workspacePicker, probe.cloudflareInterstitial)
-                let href = probe.href ?? "nil"
+                let route = Self.isUsageRoute(probe.href) ? "usage" : "other"
                 log(
-                    "href=\(href) login=\(probe.loginRequired) " +
+                    "route=\(route) login=\(probe.loginRequired) " +
                         "workspace=\(probe.workspacePicker) cloudflare=\(probe.cloudflareInterstitial)")
             }
 
@@ -167,8 +167,8 @@ extension OpenAIDashboardFetcher {
             if dashboardData.hasReturnableData,
                dashboardData.hasDashboardPageSignal || apiHasReturnableData
             {
-                if let purchaseURL = scrape.creditsPurchaseURL {
-                    log("credits purchase url: \(purchaseURL)")
+                if scrape.creditsPurchaseURL != nil {
+                    log("credits purchase URL available")
                 }
                 return Self.makePageSnapshot(
                     scrape: scrape,

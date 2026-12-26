@@ -149,7 +149,9 @@ See `docs/configuration.md` for the schema.
     - Output `source` reflects the strategy actually used (`openai-web`, `web`, `oauth`, `api`, `local`, `cli`, or provider CLI label).
     - Codex web: OpenAI web dashboard (usage limits, credits remaining, code review remaining, usage breakdown).
         - `--web-timeout <seconds>` (default: 60)
-        - `--web-debug-dump-html` (writes HTML snapshots to `/tmp` when data is missing)
+        - `--web-debug-dump-html` saves a private HTML outline and, when available, redacted page text
+          if dashboard data is missing. The app requires `CODEXBAR_WEB_DEBUG_DUMP_HTML=1` for these
+          exports and the purchase debug log. Retries alone never enable them.
     - Claude web: claude.ai API (session + weekly usage, account metadata, and prepaid Usage credits balance when
       available).
       CLI Auto falls back to the installed Claude executable when web credentials are unavailable. This foreground

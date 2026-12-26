@@ -1,10 +1,24 @@
 import AppKit
 import CodexBarCore
+import Darwin
 import Foundation
 
 protocol ManagedCodexHomeProducing: Sendable {
     func makeHomeURL() -> URL
     func validateManagedHomeForDeletion(_ url: URL) throws
+}
+
+extension ManagedCodexHomeProducing {
+    func validateManagedAuthDestination(_ home: URL) throws {
+        try self.validateManagedHomeForDeletion(home)
+        let auth = CodexAccountPromotionService.authFileURL(for: home)
+        var info = stat()
+        if lstat(auth.path, &info) != 0 {
+            guard errno == ENOENT else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } else if info.st_mode & S_IFMT != S_IFREG {
+            throw ManagedCodexAccountServiceError.unsafeManagedHome(home.path)
+        }
+    }
 }
 
 protocol ManagedCodexLoginRunning: Sendable {
@@ -63,12 +77,7 @@ struct ManagedCodexHomeFactory: ManagedCodexHomeProducing {
     let root: URL
 
     init(root: URL = Self.defaultRootURL(), fileManager: FileManager = .default) {
-        let standardizedRoot = root.standardizedFileURL
-        if standardizedRoot.path != root.path {
-            self.root = standardizedRoot
-        } else {
-            self.root = root
-        }
+        self.root = root
         _ = fileManager
     }
 
@@ -77,12 +86,25 @@ struct ManagedCodexHomeFactory: ManagedCodexHomeProducing {
     }
 
     func validateManagedHomeForDeletion(_ url: URL) throws {
-        let rootPath = self.root.standardizedFileURL.path
-        let targetPath = url.standardizedFileURL.path
-        let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-        guard targetPath.hasPrefix(rootPrefix), targetPath != rootPath else {
-            throw ManagedCodexAccountServiceError.unsafeManagedHome(url.path)
+        let unsafe = ManagedCodexAccountServiceError.unsafeManagedHome(url.path)
+        let components = url.pathComponents
+        let root = self.root.pathComponents
+        guard self.root.isFileURL, url.isFileURL, root.count > 1,
+              components.count > root.count, components.starts(with: root),
+              !components.contains("."), !components.contains("..") else { throw unsafe }
+
+        // Inspect the original spelling, including the root. Resolution can hide a link or miss a dangling one.
+        var path = URL(fileURLWithPath: "/", isDirectory: true)
+        for name in components.dropFirst() {
+            path.appendPathComponent(name, isDirectory: true)
+            var info = stat()
+            if lstat(path.path, &info) != 0 {
+                guard errno == ENOENT else { throw unsafe }
+                break
+            }
+            guard info.st_mode & S_IFMT != S_IFLNK else { throw unsafe }
         }
+        guard self.root.resolvingSymlinksInPath().pathComponents == root else { throw unsafe }
     }
 
     static func defaultRootURL(fileManager: FileManager = .default) -> URL {
@@ -254,12 +276,15 @@ final class ManagedCodexAccountService {
         try Task.checkCancellation()
         let snapshot = try self.store.loadAccounts()
         let homeURL = self.homeFactory.makeHomeURL()
-        try self.fileManager.createDirectory(at: homeURL, withIntermediateDirectories: true)
+        try self.homeFactory.validateManagedAuthDestination(homeURL)
+        try self.fileManager.createDirectory(
+            at: homeURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let account: ManagedCodexAccount
         let existingHomePathsToDelete: [String]
         let committedAccounts: [ManagedCodexAccount]
 
         do {
+            try self.homeFactory.validateManagedAuthDestination(homeURL)
             let result = await self.loginRunner.run(homePath: homeURL.path, timeout: timeout)
             try Task.checkCancellation()
             guard case .success = result.outcome else { throw ManagedCodexAccountServiceError.loginFailed(result) }

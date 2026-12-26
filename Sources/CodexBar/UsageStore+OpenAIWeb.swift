@@ -1069,7 +1069,7 @@ extension UsageStore {
             accountEmail: accountEmail,
             cacheScope: self.codexCookieCacheScopeForOpenAIWeb(),
             logger: logger,
-            debugDumpHTML: timeout != Self.openAIWebPrimaryFetchTimeout,
+            debugDumpHTML: OpenAIDashboardFetcher.debugDumpEnabled(),
             allowNavigationTimeoutRetry: allowNavigationTimeoutRetry,
             timeout: timeout,
             previousSnapshot: previousSnapshot,
@@ -1351,7 +1351,7 @@ extension UsageStore {
     }
 
     private func logOpenAIWeb(_ message: String) {
-        let safeMessage = LogRedactor.redact(message)
+        let safeMessage = LogRedactor.redactDiagnostic(message)
         self.openAIWebLogger.debug(safeMessage)
         self.openAIWebDebugLines.append(safeMessage)
         if self.openAIWebDebugLines.count > 240 {

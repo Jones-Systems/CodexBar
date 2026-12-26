@@ -6,6 +6,38 @@ import Testing
 @Suite(.serialized, CodexCredentialFixtures())
 @MainActor
 struct CodexAccountPromotionExecutionTests {
+    @Test(arguments: [false, true])
+    func `import refuses linked directories and auth files`(linkAuth: Bool) async throws {
+        let container = try CodexAccountPromotionTestContainer(suiteName: "promotion-linked-home")
+        defer { container.tearDown() }
+        let target = try container.createManagedAccount(persistedEmail: "beta@example.com", authAccountID: "acct-beta")
+        try container.persistAccounts([target])
+        let live = try container.writeLiveOAuthAuthFile(email: "alpha@example.com", accountID: "acct-alpha")
+        let context = try await self.makeContext(container: container, targetID: target.id)
+        let fm = FileManager.default
+        let parent = container.managedHomesURL.appendingPathComponent("staging", isDirectory: true)
+        let home = parent.appendingPathComponent("account", isDirectory: true)
+        let link = linkAuth ? CodexAccountPromotionService.authFileURL(for: home) : parent
+        if linkAuth { try fm.createDirectory(at: home, withIntermediateDirectories: true) }
+        let outside = linkAuth
+            ? CodexAccountPromotionService.authFileURL(for: container.liveHomeURL) : container.liveHomeURL
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        // Test the production guard directly as well as the executor, which also enforces fixture isolation.
+        #expect(throws: ManagedCodexAccountServiceError.unsafeManagedHome(home.path)) {
+            try container.homeFactory.validateManagedAuthDestination(home)
+        }
+        let executor = CodexDisplacedLivePreservationExecutor(
+            store: container.fileStore,
+            homeFactory: FixedManagedHomeFactory(base: container.homeFactory, stagedHomeURL: home))
+        #expect(throws: CodexAccountPromotionError.displacedLiveImportFailed) {
+            try executor.execute(plan: .importNew(reason: .noExistingManagedDestination), context: context)
+        }
+        #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == outside.path)
+        #expect(!fm.fileExists(atPath: container.liveHomeURL.appendingPathComponent("account").path))
+        #expect(try container.liveAuthData() == live)
+        #expect(try container.loadAccounts().accounts.count == 1)
+    }
+
     @Test
     func `executor import store failure cleans up imported home and maps managed store error`() async throws {
         let container = try CodexAccountPromotionTestContainer(

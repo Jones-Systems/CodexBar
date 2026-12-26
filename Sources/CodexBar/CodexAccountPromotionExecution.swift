@@ -102,7 +102,11 @@ struct CodexDisplacedLivePreservationExecutor {
         let importedAccountID = Self.accountID(for: importedHomeURL)
 
         do {
-            try self.fileManager.createDirectory(at: importedHomeURL, withIntermediateDirectories: true)
+            try self.homeFactory.validateManagedAuthDestination(importedHomeURL)
+        } catch {
+            throw CodexAccountPromotionError.displacedLiveImportFailed
+        }
+        do {
             try self.writeManagedAuthData(liveAuthMaterial.rawData, to: importedHomeURL)
 
             guard let liveAuthIdentity = context.live.authIdentity,
@@ -255,8 +259,8 @@ struct CodexDisplacedLivePreservationExecutor {
                 throw CodexAccountPromotionError.displacedLiveImportFailed
             }
             do {
-                try self.homeFactory.validateManagedHomeForDeletion(refreshedHomeURL)
-            } catch {
+                try self.homeFactory.validateManagedAuthDestination(refreshedHomeURL)
+            } catch is ManagedCodexAccountServiceError {
                 throw CodexAccountPromotionError.displacedLiveImportFailed
             }
 
@@ -265,7 +269,6 @@ struct CodexDisplacedLivePreservationExecutor {
                 identity: liveAuthIdentity.identity,
                 email: liveAuthIdentity.email,
                 allowsUnreadable: destination.authIdentity == nil)
-            try self.fileManager.createDirectory(at: refreshedHomeURL, withIntermediateDirectories: true)
             try self.writeManagedAuthData(liveAuthMaterial.rawData, to: refreshedHomeURL)
             // Verify the preserved bytes before publishing their fingerprint in the account store.
             guard (try? self.authMaterialReader.readAuthData(homeURL: refreshedHomeURL)) == liveAuthMaterial.rawData
@@ -320,10 +323,10 @@ struct CodexDisplacedLivePreservationExecutor {
     private func writeManagedAuthData(_ data: Data, to homeURL: URL) throws {
         let authFileURL = CodexAccountPromotionService.authFileURL(for: homeURL)
         guard CodexCredentialFileAccess.permits(authFileURL) else { throw CodexOAuthCredentialsError.notFound }
-        try data.write(to: authFileURL, options: .atomic)
-        try self.fileManager.setAttributes(
-            [.posixPermissions: NSNumber(value: Int16(0o600))],
-            ofItemAtPath: authFileURL.path)
+        try self.homeFactory.validateManagedAuthDestination(homeURL)
+        try CredentialFileWriter.writePrivate(data, to: authFileURL) { _ in
+            try self.homeFactory.validateManagedAuthDestination(homeURL)
+        }
     }
 
     private func removeManagedHomeIfSafe(_ homeURL: URL) throws {

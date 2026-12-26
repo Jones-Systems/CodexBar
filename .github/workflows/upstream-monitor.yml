@@ -27,6 +27,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           fetch-depth: 0
       
       - name: Configure git
@@ -44,6 +45,7 @@ jobs:
       - name: Check for new commits
         id: check
         run: |
+          set -eo pipefail
           remote_default_branch() {
             local remote="$1"
             local branch=""
@@ -69,26 +71,30 @@ jobs:
           QUOTIO_BRANCH=$(remote_default_branch quotio)
           UPSTREAM_REF="upstream/${UPSTREAM_BRANCH}"
           QUOTIO_REF="quotio/${QUOTIO_BRANCH}"
-          echo "upstream_ref=$UPSTREAM_REF" >> $GITHUB_OUTPUT
-          echo "quotio_ref=$QUOTIO_REF" >> $GITHUB_OUTPUT
+          echo "upstream_ref=$UPSTREAM_REF" >> "$GITHUB_OUTPUT"
+          echo "quotio_ref=$QUOTIO_REF" >> "$GITHUB_OUTPUT"
 
           # Count new commits in upstream
           UPSTREAM_NEW=$(git log --oneline "main..${UPSTREAM_REF}" --no-merges 2>/dev/null | wc -l | tr -d ' ')
-          echo "upstream_commits=$UPSTREAM_NEW" >> $GITHUB_OUTPUT
+          echo "upstream_commits=$UPSTREAM_NEW" >> "$GITHUB_OUTPUT"
           
           # Count new commits in quotio (last 7 days)
           QUOTIO_NEW=$(git log --oneline "$QUOTIO_REF" --since="7 days ago" 2>/dev/null | wc -l | tr -d ' ')
-          echo "quotio_commits=$QUOTIO_NEW" >> $GITHUB_OUTPUT
+          echo "quotio_commits=$QUOTIO_NEW" >> "$GITHUB_OUTPUT"
           
-          # Get commit summaries
-          echo "upstream_summary<<EOF" >> $GITHUB_OUTPUT
-          git log --oneline "main..${UPSTREAM_REF}" --no-merges 2>/dev/null | head -10 >> $GITHUB_OUTPUT || echo "No commits" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-          
-          echo "quotio_summary<<EOF" >> $GITHUB_OUTPUT
-          git log --oneline "$QUOTIO_REF" --since="7 days ago" 2>/dev/null | head -10 >> $GITHUB_OUTPUT || echo "No commits" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      
+          write_summary() {
+            local key="$1" delimiter
+            shift
+            delimiter="summary_$(openssl rand -hex 16)"
+            {
+              printf '%s<<%s\n' "$key" "$delimiter"
+              git log --oneline -n 10 "$@" | sed -E 's/`{3,}/` ` `/g'
+              printf '%s\n' "$delimiter"
+            } >> "$GITHUB_OUTPUT"
+          }
+          write_summary upstream_summary "main..${UPSTREAM_REF}" --no-merges
+          write_summary quotio_summary "$QUOTIO_REF" --since="7 days ago"
+
       - name: Create or update issue
         if: steps.check.outputs.upstream_commits > 0 || steps.check.outputs.quotio_commits > 0
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
