@@ -1295,11 +1295,15 @@ extension UsageStore {
         self.lastTokenFetchAt[provider.instanceID] = now
         self.lastTokenFetchScope[provider.instanceID] = costScopeSignature
         self.tokenRefreshInFlight.insert(provider.instanceID)
-        defer { self.tokenRefreshInFlight.remove(provider.instanceID) }
+        defer {
+            if self.costCache.generation == generation {
+                self.tokenRefreshInFlight.remove(provider.instanceID)
+            }
+        }
 
         if let override = self._test_tokenUsageRefreshOverride {
             await override(provider, force)
-            if Task.isCancelled {
+            if self.costCache.generation == generation, Task.isCancelled {
                 self.lastTokenFetchAt.removeValue(forKey: provider.instanceID)
                 self.lastTokenFetchScope.removeValue(forKey: provider.instanceID)
             }

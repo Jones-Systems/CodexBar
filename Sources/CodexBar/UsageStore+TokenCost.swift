@@ -404,7 +404,11 @@ extension UsageStore {
 
     private func invalidateTokenLoads() {
         self.costCache.generation &+= 1
+        // Only the current generation owns these slots. Older loads may still be unwinding.
+        self.tokenRefreshInFlight.removeAll()
+        self.spendDashboardTokenRefreshInFlight.removeAll()
         self.tokenRefreshSequenceTask?.cancel()
+        self.releaseTokenRefreshSequence()
         self.sharedSpendDashboardTokenPublicationDebounceTask?.cancel()
         self.sharedSpendDashboardTokenPublicationDebounceTask = nil
         self.tokenRefreshRetryProviders.removeAll()

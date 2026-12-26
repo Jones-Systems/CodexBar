@@ -95,15 +95,15 @@ extension UsageStore {
         self.lastSpendDashboardTokenFetchScope[provider.instanceID] = costScopeSignature
         self.spendDashboardTokenRefreshInFlight.insert(provider.instanceID)
         defer {
-            self.spendDashboardTokenRefreshInFlight.remove(provider.instanceID)
             if self.costCache.generation == generation {
+                self.spendDashboardTokenRefreshInFlight.remove(provider.instanceID)
                 self.synchronizeSharedSpendDashboardAfterTokenPublication(for: provider)
             }
         }
 
         if let override = self._test_tokenUsageRefreshOverride {
             await override(provider, force)
-            if Task.isCancelled {
+            if self.costCache.generation == generation, Task.isCancelled {
                 self.lastSpendDashboardTokenFetchAt.removeValue(forKey: provider.instanceID)
                 self.lastSpendDashboardTokenFetchScope.removeValue(forKey: provider.instanceID)
             }
