@@ -823,7 +823,7 @@ public struct CostUsageFetcher: Sendable {
                 range: range,
                 rootsFingerprint: rootsFingerprint)
             {
-                reports.append(previous.report)
+                reports.append(previous.report(in: range))
                 staleSnapshotUpdatedAt = previous.updatedAt
                 if let updatedAt = previous.updatedAt {
                     scanTimes.append(updatedAt)

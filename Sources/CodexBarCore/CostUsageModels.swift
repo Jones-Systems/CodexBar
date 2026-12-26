@@ -941,7 +941,7 @@ extension CostUsageDailyReport {
             }
     }
 
-    private static func mergedSummary(from entries: [Entry]) -> Summary {
+    static func mergedSummary(from entries: [Entry]) -> Summary {
         var reasoningTokens = OptionalCountAccumulator()
         var totalInputTokens = 0
         var sawTotalInputTokens = false

@@ -431,10 +431,11 @@ oracle independently useful. Full optimized scratch parity must copy the final p
 prototype results alone do not carry forward through formatting or edits. Scanner parity does not
 establish pipeline performance; signed optimized builds and synthetic pipeline timing are separate proof.
 
-The shared scanner remains a parser-hash input. Published `e0b0319de43e22d7` is the immediate tested
-compatible predecessor because LF-span scanning preserves persisted semantics, including the priority
-cursor changes in #3318. The earlier `7e293e8fc9e25700` and existing predecessors remain supported.
-Native adoption retains rows and checkpoints while invalidating old connection receipts.
+The shared scanner remains a parser-hash input. The list of compatible predecessors
+(`CostUsageStore.compatiblePredecessorParserHashes`) is empty since the December 2026 counting fixes: every older
+store holds totals that those fixes correct, so it is recounted once. Add a hash to the list only when a parser change
+preserves the meaning of stored rows and checkpoints, and test that adoption. Adoption retains rows and checkpoints
+while invalidating old connection receipts.
 Pi/OMP still reparses once when the hash changes,
 with and without a catalog; subsequent unchanged reads use the current cache. No pricing-key alias is added.
 
@@ -501,8 +502,7 @@ Claude parsing returns only rows and parsed bytes. The scan owns reconciliation 
 parent files and subagents, then builds persisted days from the stored row model; there is no discarded
 parser-day aggregation or second normalization. Daily tests exercise the real cache/report boundary.
 Removing the unused field in the shared scanner changes the generated native parser hash, while Codex
-semantics remain unchanged. Published `494eee446bb2e5f9` is a tested compatible predecessor; existing
-predecessors and store receipt logic remain intact. Pi/OMP pricing keys include this hash and therefore
+semantics remain unchanged. Pi/OMP pricing keys include this hash and therefore
 reparse once under the existing invalidation contract, also tested with and without a catalog.
 
 A second optimized synthetic check against main `354191af9` used three fresh-cache scans per provider
@@ -534,8 +534,7 @@ positive/negative outcomes; the first lookup still normalizes internally. `repri
 count all rows. Measure through the synchronous scoped recorder because the public dispatch queue
 does not inherit TaskLocal instrumentation. Resolver and scanner memo tests exercise cross-file reuse,
 snapshot replacement, saturation, exact spelling, and report-only repricing against synthetic fixtures.
-The shared pricing source changes the generated Codex parser hash, but Codex algorithms are unchanged;
-`6366caa15c925349` remains an explicitly tested compatible predecessor.
+The shared pricing source changes the generated Codex parser hash, but Codex algorithms are unchanged.
 
 ### Subprocess exit observation
 

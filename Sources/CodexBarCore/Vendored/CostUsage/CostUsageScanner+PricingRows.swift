@@ -1,6 +1,20 @@
 import Foundation
 
 extension CostUsageScanner {
+    static let codexUltrafastMode = "ultrafast"
+
+    /// Ultrafast shares the premium side of the Standard/Priority split; only its price differs.
+    static func isCodexPremiumMode(_ mode: String?) -> Bool {
+        mode == "priority" || mode == self.codexUltrafastMode
+    }
+
+    static func isCodexPremiumTier(
+        _ row: CodexUsageRow,
+        priorityTurns: [String: CodexPriorityTurnMetadata]) -> Bool
+    {
+        self.isCodexPremiumMode(row.pricingMode) || row.turnID.flatMap { priorityTurns[$0] } != nil
+    }
+
     static func codexResolvedCostUSD(
         for row: CodexUsageRow,
         priorityTurns: [String: CodexPriorityTurnMetadata] = [:],
@@ -12,7 +26,8 @@ extension CostUsageScanner {
         if let authoritativeCostNanos = row.knownCostNanos {
             return Double(authoritativeCostNanos) / self.costScale
         }
-        let priorityMetadata = row.turnID.flatMap { priorityTurns[$0] }
+        let isUltrafast = row.pricingMode == self.codexUltrafastMode
+        let priorityMetadata = isUltrafast ? nil : row.turnID.flatMap { priorityTurns[$0] }
         let isPriority = priorityMetadata != nil || row.pricingMode == "priority"
         let pricedModel = priorityMetadata.map { self.codexPriorityPricingModel(for: row, priorityMetadata: $0) }
             ?? row.pricingModel
@@ -29,6 +44,11 @@ extension CostUsageScanner {
             modelsDevCacheRoot: modelsDevCacheRoot,
             customPricing: overlay,
             resolver: resolver)
+        if isUltrafast {
+            // Without a published rate the cost is unknown; the Standard price would understate it.
+            return CostUsagePricing.codexAPIUltrafastMultiplier(model: pricedModel, date: pricingDate)
+                .flatMap { multiplier in baseCost.map { $0 * multiplier } }
+        }
         guard isPriority else { return baseCost }
         guard let priorityCost = CostUsagePricing.codexPriorityCostUSD(
             model: pricedModel,

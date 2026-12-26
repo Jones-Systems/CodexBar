@@ -401,8 +401,9 @@ struct CostUsagePerformanceGateTests {
             + "elapsed=\(warmScannerTiming.elapsed) cpu=\(warmScannerTiming.cpu)")
     }
 
-    @Test(arguments: ["43609cc56f76a003", "c6c46a376ba16304", "b77d4ec72e14ea63", "e3fca1e6d81137d6"])
-    func `compatible predecessor store adoption performs zero session head parses`(predecessorHash: String) throws {
+    @Test
+    func `compatible predecessor store adoption performs zero session head parses`() throws {
+        let predecessorHash = "reviewed-parser"
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let shared = try SharedPredecessorCorpus.load()
@@ -423,6 +424,9 @@ struct CostUsagePerformanceGateTests {
                 untilKey: CostUsageScanner.CostUsageDayRange.dayKey(from: day)))
         let originalFileNumber = try #require(FileManager.default.attributesOfItem(
             atPath: predecessorStore.databaseURL.path)[.systemFileNumber] as? NSNumber)
+
+        _ = CostUsageStore(cacheRoot: env.cacheRoot, compatiblePredecessorParserHashes: [predecessorHash])
+            .syncLoadCodexCache(calendar: shared.calendar)
 
         var warmOptions = CostUsageScanner.Options(
             codexSessionsRoot: shared.codexSessionsRoot,

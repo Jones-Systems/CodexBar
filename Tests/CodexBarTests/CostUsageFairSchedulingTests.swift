@@ -272,7 +272,7 @@ struct CostUsageFairSchedulingTests {
         #expect(partial.files.values.first?.codexRows?.isEmpty == false)
         #expect(partial.files.values.first?.codexJSONLResumeState != nil)
         let upgradedRoot = env.root.appendingPathComponent("upgraded-cache")
-        let hash = "c6c46a376ba16304"
+        let hash = "reviewed-parser"
         let predecessor = CostUsageStore(
             cacheRoot: upgradedRoot,
             schemaVersion: CostUsageStore.combinedSchemaVersion(
@@ -284,7 +284,7 @@ struct CostUsageFairSchedulingTests {
             requestedScanWindow: (range.scanSinceKey, range.scanUntilKey),
             reportWindow: (range.sinceKey, range.untilKey))
         let before = await predecessor.readSnapshot()
-        let current = CostUsageStore(cacheRoot: upgradedRoot)
+        let current = CostUsageStore(cacheRoot: upgradedRoot, compatiblePredecessorParserHashes: [hash])
         #expect(await current.readSnapshot() == before)
         #expect(await current.rebuildCount == 0)
         let adopted = current.syncLoadCodexCache(calendar: options.calendar)

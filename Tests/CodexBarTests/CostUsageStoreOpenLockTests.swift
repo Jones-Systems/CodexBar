@@ -34,7 +34,7 @@ extension CostUsageStoreTests {
     func `locked compatible predecessor is preserved and adopts after retry`() async throws {
         let fixture = try OpenLockStoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "43609cc56f76a003"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -49,7 +49,10 @@ extension CostUsageStoreTests {
         try holder.execute("BEGIN IMMEDIATE")
         try holder.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('holder', '1')")
 
-        let current = CostUsageStore(cacheRoot: fixture.root, busyTimeoutMilliseconds: 25)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash],
+            busyTimeoutMilliseconds: 25)
         #expect(await current.fetchFile(path: file.path) == nil)
         #expect(await current.rebuildCount == 0)
         #expect(FileManager.default.fileExists(atPath: current.databaseURL.path))

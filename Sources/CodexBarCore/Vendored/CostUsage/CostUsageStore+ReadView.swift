@@ -107,6 +107,22 @@ struct CostUsageStoreReadView: Sendable {
     }
 }
 
+extension CostUsageCodexPreviousReport {
+    /// Narrows a wider retained report to the requested days without changing the stored report.
+    func report(in range: CostUsageScanner.CostUsageDayRange) -> CostUsageDailyReport {
+        if self.scanSinceKey == range.sinceKey, self.scanUntilKey == range.untilKey {
+            return self.report
+        }
+        let entries = self.data.filter {
+            CostUsageScanner.CostUsageDayRange.isInRange(
+                dayKey: $0.date, since: range.sinceKey, until: range.untilKey)
+        }.map(\.dailyReportValue)
+        return CostUsageDailyReport(
+            data: entries,
+            summary: entries.isEmpty ? nil : CostUsageDailyReport.mergedSummary(from: entries))
+    }
+}
+
 enum CostUsageStoreReadPurpose {
     case status
     case report

@@ -43,8 +43,9 @@ extension SettingsStore {
 
         func hasAnyJsonl(in root: URL) -> Bool {
             guard fileManager.fileExists(atPath: root.path) else { return false }
+            if root.pathExtension == "jsonl" { return true }
             guard let enumerator = fileManager.enumerator(
-                at: root,
+                at: root.resolvingSymlinksInPath(),
                 includingPropertiesForKeys: [.isRegularFileKey],
                 options: [.skipsHiddenFiles, .skipsPackageDescendants])
             else { return false }
@@ -102,7 +103,10 @@ extension SettingsStore {
             return [
                 ownerHome.appendingPathComponent(".config/claude/projects", isDirectory: true),
                 configRoot.appendingPathComponent("projects", isDirectory: true),
-            ] + ClaudeDesktopProjectsLocator.roots(homeDirectory: ownerHome, fileManager: fileManager)
+            ] + ClaudeDesktopProjectsLocator.roots(
+                homeDirectory: ownerHome,
+                fileManager: fileManager,
+                includeAuditFiles: true)
         }()
 
         return claudeRoots.contains(where: hasAnyJsonl(in:))

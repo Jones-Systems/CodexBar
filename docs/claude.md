@@ -316,16 +316,20 @@ Model-scoped weekly-window proof (synthetic data, no real accounts or credential
     - `~/.pi/agent/sessions/**/*.jsonl`
     - `~/.omp/agent/sessions/**/*.jsonl`
 - Files: `**/*.jsonl` under the native project roots, discovered Claude Desktop project roots,
-  plus supported pi-compatible session files.
+  Cowork `audit.jsonl` files under `local-agent-mode-sessions`, plus supported pi-compatible session files.
+  A `projects` folder that is a symbolic link is followed.
 - Parsing:
   - Native Claude logs parse lines with `type: "assistant"` and `message.usage`.
   - Uses per-model token counts (input, cache read/create, output).
-  - Deduplicates streaming chunks by `message.id + requestId` (usage is cumulative per chunk).
+  - Deduplicates streaming chunks by `message.id + requestId` (usage is cumulative per chunk). `request_id` is read
+    as the same field. Without a request ID, the key is `sessionId + message.id`.
+  - Reads transcript lines up to 16 MiB. A transcript that was replaced by a different file is read again from the start.
   - pi and OMP sessions attribute `anthropic` assistant usage to Claude and bucket it by assistant-turn timestamp, so a
     single pi-compatible session can contribute to multiple models/days.
   - Matching assistant entry IDs within the same session are counted once across roots; distinct turns are retained.
 - Cache:
-  - Native provider cache: `~/Library/Caches/CodexBar/cost-usage/claude-v6.json`
+  - Native provider cache: `~/Library/Caches/CodexBar/cost-usage/claude-v6.json`. A cache with older counting rules is
+    rebuilt once from the transcripts.
   - pi-compatible session cache: `~/Library/Caches/CodexBar/cost-usage/pi-sessions-v7.json`
 
 ## Key files

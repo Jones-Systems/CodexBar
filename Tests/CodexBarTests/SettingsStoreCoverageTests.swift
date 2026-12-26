@@ -338,6 +338,31 @@ struct SettingsStoreCoverageTests {
     }
 
     @Test
+    func `token cost source detection follows a linked projects folder and Cowork audit files`() throws {
+        let fileManager = FileManager.default
+        let root = TestFixtureScratch.root.appendingPathComponent(
+            "claude-linked-\(UUID().uuidString)",
+            isDirectory: true)
+        let physical = root.appendingPathComponent("physical", isDirectory: true)
+        let config = root.appendingPathComponent("config", isDirectory: true)
+        try fileManager.createDirectory(at: physical, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: config, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: physical.appendingPathComponent("usage.jsonl"))
+        try fileManager.createSymbolicLink(
+            at: config.appendingPathComponent("projects"), withDestinationURL: physical)
+        #expect(SettingsStore.hasAnyTokenCostUsageSources(
+            env: ["CLAUDE_CONFIG_DIR": config.path], fileManager: fileManager))
+
+        let session = root.appendingPathComponent(
+            "home/Library/Application Support/Claude/local-agent-mode-sessions/workspace/session",
+            isDirectory: true)
+        try fileManager.createDirectory(at: session, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: session.appendingPathComponent("audit.jsonl"))
+        #expect(SettingsStore.hasAnyTokenCostUsageSources(
+            env: [:], fileManager: fileManager, homeDirectory: root.appendingPathComponent("home")))
+    }
+
+    @Test
     func `keychain disable forces manual cookie sources`() {
         let suite = "SettingsStoreCoverageTests-keychain-\(UUID().uuidString)"
         let defaults = InMemoryUserDefaults()

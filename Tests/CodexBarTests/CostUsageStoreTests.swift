@@ -972,50 +972,28 @@ extension CostUsageStoreTests {
 }
 
 extension CostUsageStoreTests {
-    @Test(arguments: [
-        "e3fca1e6d81137d6",
-        "e0b0319de43e22d7",
-        "7e293e8fc9e25700",
-        "494eee446bb2e5f9",
-        "6366caa15c925349",
-        "4a593b5d59c7bcf3",
-        "b77d4ec72e14ea63",
-        "cfd84d13ad7d4cfa",
-        "c6c46a376ba16304",
-        "55f640e6bb0ccba4",
-        "21f10143afe00c55",
-        "f8577be489f4c13d",
-        "d9a91f31d0addc15",
-        "7b1b44d62a411215",
-    ])
-    func `compatible predecessor parser hash adopts without rebuilding`(predecessorHash: String) async throws {
+    @Test(arguments: ["b879d3db2eefc4b6", "e3fca1e6d81137d6", "b975eb705f905b9a"])
+    func `stores from parsers that miscounted usage are recounted`(predecessorHash: String) async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        #expect(CostUsageStore.compatiblePredecessorParserHashes == [
-            "e3fca1e6d81137d6",
-            "e0b0319de43e22d7",
-            "7e293e8fc9e25700",
-            "494eee446bb2e5f9",
-            "6366caa15c925349",
-            "4a593b5d59c7bcf3",
-            "b77d4ec72e14ea63",
-            "7b1b44d62a411215",
-            "d9a91f31d0addc15",
-            "f8577be489f4c13d",
-            "21f10143afe00c55",
-            "55f640e6bb0ccba4",
-            "c6c46a376ba16304",
-            "dd19ffa2dcfa8d47",
-            "8050a4faf4fddb96",
-            "cfd84d13ad7d4cfa",
-            "98da5914d2f6a9cd",
-            "43609cc56f76a003",
-            "b975eb705f905b9a",
-            "47144baa8daccf52",
-            "2d17f4981b78d07f",
-            "3c984b655688593f",
-            "5f8507161b23757c",
-        ])
+        let predecessor = CostUsageStore(
+            cacheRoot: fixture.root,
+            schemaVersion: CostUsageStore.combinedSchemaVersion(
+                base: CostUsageStore.baseSchemaVersion,
+                parserHash: predecessorHash),
+            parserHash: predecessorHash)
+        #expect(await predecessor.upsertFile(Self.file(path: "/rollouts/miscounted.jsonl", day: "2026-08-01")))
+
+        let current = CostUsageStore(cacheRoot: fixture.root)
+        #expect(await current.readSnapshot().files.isEmpty)
+        #expect(await current.rebuildCount == 1)
+    }
+
+    @Test
+    func `compatible predecessor parser hash adopts without rebuilding`() async throws {
+        let fixture = try StoreFixture()
+        defer { fixture.remove() }
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1069,7 +1047,9 @@ extension CostUsageStoreTests {
         #expect(await predecessor.setMetadata(metadata))
         let before = await predecessor.readSnapshot()
 
-        let current = CostUsageStore(cacheRoot: fixture.root)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash])
         let after = await current.readSnapshot()
         #expect(after == before)
         #expect(await current.rebuildCount == 0)
@@ -1096,40 +1076,11 @@ extension CostUsageStoreTests {
         #expect(resumed.resumeState == nil)
     }
 
-    @Test(arguments: ["8050a4faf4fddb96", "dd19ffa2dcfa8d47"])
-    func `retained report migration preserves compatible rows and clears stale payload`(
-        predecessorHash: String) async throws
-    {
-        let fixture = try StoreFixture()
-        defer { fixture.remove() }
-        let predecessorVersion = CostUsageStore.combinedSchemaVersion(
-            base: CostUsageStore.baseSchemaVersion,
-            parserHash: predecessorHash)
-        let predecessor = CostUsageStore(
-            cacheRoot: fixture.root,
-            schemaVersion: predecessorVersion,
-            parserHash: predecessorHash)
-        let file = Self.file(path: "/rollouts/retained-report.jsonl", day: "2026-08-01")
-        let aggregate = Self.aggregate(day: "2026-08-01", model: "gpt-5.6-sol", scale: 1)
-        #expect(await predecessor.upsertFile(file))
-        #expect(await predecessor.replaceFileDayAggregates(path: file.path, aggregates: [aggregate]))
-        #expect(await predecessor.mergeDayAggregates([aggregate]))
-        #expect(await predecessor.setMetadata(Self.metadata()))
-        var expected = await predecessor.readSnapshot()
-        expected.metadata.previousReportPayload = nil
-
-        let current = CostUsageStore(cacheRoot: fixture.root)
-
-        #expect(await current.readSnapshot() == expected)
-        #expect(await current.rebuildCount == 0)
-        #expect(await current.configuration()?.userVersion == Int(CostUsageStore.schemaVersion))
-    }
-
     @Test
     func `compatible predecessor parser hash adopts cursorless priority payload without rebuilding`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "2d17f4981b78d07f"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1144,7 +1095,9 @@ extension CostUsageStoreTests {
         #expect(await predecessor.upsertFile(file))
         #expect(await predecessor.setMetadata(metadata))
 
-        let current = CostUsageStore(cacheRoot: fixture.root)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash])
         let loaded = current.syncLoadCodexCache(calendar: .current)
         #expect(await current.fetchFile(path: file.path) == file)
         #expect(await current.fetchMetadata() == metadata)
@@ -1162,7 +1115,7 @@ extension CostUsageStoreTests {
     func `main parser hash adopts legacy priority cursor payload without rebuilding`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "494eee446bb2e5f9"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1193,7 +1146,9 @@ extension CostUsageStoreTests {
         """#.utf8)
         #expect(await predecessor.setMetadata(metadata))
 
-        let current = CostUsageStore(cacheRoot: fixture.root)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash])
         let loaded = current.syncLoadCodexCache(calendar: .current)
         let cursor = try #require(loaded.codexPriorityTurnsCursor)
 
@@ -1214,7 +1169,7 @@ extension CostUsageStoreTests {
     func `concurrent predecessor adoption never rebuilds a valid store`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "b975eb705f905b9a"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1225,7 +1180,9 @@ extension CostUsageStoreTests {
         let metadata = Self.metadata()
         #expect(await predecessor.setMetadata(metadata))
 
-        let stores = (0..<16).map { _ in CostUsageStore(cacheRoot: fixture.root) }
+        let stores = (0..<16).map { _ in
+            CostUsageStore(cacheRoot: fixture.root, compatiblePredecessorParserHashes: [predecessorHash])
+        }
         await withTaskGroup(of: Void.self) { group in
             for store in stores {
                 group.addTask {
@@ -1274,35 +1231,10 @@ extension CostUsageStoreTests {
     }
 
     @Test
-    func `v0_49_2 parser hash upgrades without rebuilding completed files`() async throws {
-        let fixture = try StoreFixture()
-        defer { fixture.remove() }
-        let previousParserHash = "b975eb705f905b9a"
-        let previousSchemaVersion = CostUsageStore.combinedSchemaVersion(
-            base: CostUsageStore.baseSchemaVersion,
-            parserHash: previousParserHash)
-        let previousStore = CostUsageStore(
-            cacheRoot: fixture.root,
-            schemaVersion: previousSchemaVersion,
-            parserHash: previousParserHash)
-        let file = Self.file(path: "/rollouts/completed.jsonl", day: "2026-08-01")
-        #expect(await previousStore.upsertFile(file))
-
-        let upgradedStore = CostUsageStore(cacheRoot: fixture.root)
-
-        #expect(await upgradedStore.fetchFile(path: file.path) == file)
-        #expect(await upgradedStore.rebuildCount == 0)
-        #expect(await upgradedStore.configuration()?.userVersion == Int(CostUsageStore.schemaVersion))
-        let connection = try SQLiteTestConnection(url: fixture.databaseURL, readOnly: true)
-        #expect(try connection.scalarInt(
-            "SELECT COUNT(*) FROM meta WHERE key = 'parser_hash' AND value = '\(CodexParserHash.value)'") == 1)
-    }
-
-    @Test
     func `compatible predecessor hash with mismatched version still rebuilds`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "b975eb705f905b9a"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1315,7 +1247,9 @@ extension CostUsageStoreTests {
             at: fixture.databaseURL,
             sql: "PRAGMA user_version = \(predecessorVersion + 1)")
 
-        let current = CostUsageStore(cacheRoot: fixture.root)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash])
         #expect(await current.fetchMetadata() == .empty)
         #expect(await current.rebuildCount == 1)
     }
@@ -1324,7 +1258,7 @@ extension CostUsageStoreTests {
     func `compatible predecessor hash without incremental auto vacuum still rebuilds`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
-        let predecessorHash = "b975eb705f905b9a"
+        let predecessorHash = "reviewed-parser"
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion,
             parserHash: predecessorHash)
@@ -1337,7 +1271,9 @@ extension CostUsageStoreTests {
         PRAGMA user_version = \(predecessorVersion);
         """)
 
-        let current = CostUsageStore(cacheRoot: fixture.root)
+        let current = CostUsageStore(
+            cacheRoot: fixture.root,
+            compatiblePredecessorParserHashes: [predecessorHash])
         #expect(await current.fetchMetadata() == .empty)
         #expect(await current.rebuildCount == 1)
         #expect(await current.configuration()?.autoVacuumMode == 2)

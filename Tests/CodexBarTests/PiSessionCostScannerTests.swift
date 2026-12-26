@@ -802,6 +802,7 @@ struct PiSessionCostScannerTests {
             cachedInputTokens: 10,
             outputTokens: 5,
             cacheWriteInputTokens: 20,
+            pricingDate: day,
             modelsDevCacheRoot: env.cacheRoot) ?? 0
         // Stale: writes folded into uncached input at 1× (pre-v5 behavior).
         let staleCost = CostUsagePricing.codexCostUSD(
@@ -809,6 +810,7 @@ struct PiSessionCostScannerTests {
             inputTokens: 100,
             cachedInputTokens: 10,
             outputTokens: 5,
+            pricingDate: day,
             modelsDevCacheRoot: env.cacheRoot) ?? 0
         #expect(abs(expectedCost - staleCost) > 0.000001)
 
@@ -1022,7 +1024,8 @@ extension PiSessionCostScannerTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
 
-        let day = try env.makeLocalNoon(year: 2026, month: 7, day: 10)
+        // After the 2026-08-21 Sol repricing, so catalog rates apply instead of historical bundled rates.
+        let day = try env.makeLocalNoon(year: 2026, month: 9, day: 10)
         let model = "gpt-5.6-sol"
         func assistant(at timestamp: Date) -> [String: Any] {
             [
@@ -1042,7 +1045,7 @@ extension PiSessionCostScannerTests {
             ]
         }
         _ = try env.writePiSessionFile(
-            relativePath: "2026-07-10T10-00-00-000Z_catalog-change.jsonl",
+            relativePath: "2026-09-10T10-00-00-000Z_catalog-change.jsonl",
             contents: env.jsonl([
                 assistant(at: day.addingTimeInterval(-1)),
                 assistant(at: day),
