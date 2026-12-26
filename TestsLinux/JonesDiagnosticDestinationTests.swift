@@ -61,6 +61,56 @@ struct JonesDiagnosticDestinationTests {
     }
 
     @Test
+    func `private exports redact headers session fields and URLs before writing`() throws {
+        let area = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: area) }
+        let destination = JonesDiagnosticDestination.resolve(
+            legacyURL: area.appendingPathComponent("report.txt"),
+            identity: Self.identity, libraryDirectory: { area })
+        let report = """
+        status=ready
+        Cookie: first=private-cookie; other=private-other
+        Authorization: Bearer private-bearer
+        {"accessToken":"private-token","refresh_token":"private-refresh"}
+        https://example.com/account?code=private-query#private-fragment
+        __Secure-next-auth.session-token=private-session
+        user@example.com
+        """
+        try destination.write(report)
+        let fm = FileManager.default
+        let directory = destination.url.deletingLastPathComponent()
+        let parent = try fm.attributesOfItem(atPath: directory.path)
+        #expect((parent[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        let file = try fm.attributesOfItem(atPath: destination.url.path)
+        #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        let saved = try String(contentsOf: destination.url, encoding: .utf8)
+        #expect(saved.contains("status=ready"))
+        #expect(!saved.contains("private-"))
+        #expect(!saved.contains("user@example.com"))
+    }
+
+    @Test
+    func `appending keeps legacy exports private without changing shared parents`() throws {
+        let area = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let fm = FileManager.default
+        try fm.createDirectory(at: area, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: area) }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: area.path)
+        let destination = JonesDiagnosticDestination.resolve(
+            legacyURL: area.appendingPathComponent("report.log"), identity: nil)
+        try destination.append("first\n")
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: destination.url.path)
+        try destination.append("second https://example.com/private-path?token=private-value\n")
+        let saved = try String(contentsOf: destination.url, encoding: .utf8)
+        #expect(saved.hasPrefix("first\nsecond "))
+        #expect(!saved.contains("private-"))
+        let file = try fm.attributesOfItem(atPath: destination.url.path)
+        let parent = try fm.attributesOfItem(atPath: area.path)
+        #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect((parent[.posixPermissions] as? NSNumber)?.intValue == 0o755)
+    }
+
+    @Test
     func `missing platform Library uses the injected home log root`() {
         let destination = JonesDiagnosticDestination.resolve(
             legacyURL: Self.temporaryDirectory.appendingPathComponent("codexbar-buy-credits.log"),
