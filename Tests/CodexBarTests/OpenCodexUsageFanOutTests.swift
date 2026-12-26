@@ -809,7 +809,7 @@ private enum OpenCodexUsageSnapshotReference {
         if let overlay = customPricing.costUSD(
             providerID: entry.provider,
             model: entry.model,
-            inputTokens: input,
+            inputTokens: max(0, input - cacheRead),
             outputTokens: output,
             cacheReadTokens: cacheRead,
             cacheWriteTokens: cacheWrite)

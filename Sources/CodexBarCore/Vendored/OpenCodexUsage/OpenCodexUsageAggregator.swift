@@ -337,9 +337,8 @@ enum OpenCodexUsageAggregator {
 
     /// List-price estimate for one entry. Precedence is unchanged from the per-merge pricing it replaces:
     /// 1. `customPricing` — the snapshot's own overlay (provider-scoped rates passed by the caller);
-    /// 2. `CostUsagePricing.codexCostUSD` with the pre-resolved `customPricingOverlay` (the app-level overlay file,
-    ///    which `codexCostUSD` would otherwise re-load per call) and the pre-resolved models.dev `modelsDevCatalog`
-    ///    (otherwise `ModelsDevCache.load` per call), then the bundled/historical tables.
+    /// 2. `customPricingOverlay` — the app-level overlay, also scoped to the entry's provider.
+    /// 3. The shared resolver with the preloaded models.dev catalog and bundled/historical tables.
     private static func listPriceUSD(
         entry: OpenCodexUsageEntry,
         customPricing: CostUsageCustomPricing,
@@ -358,18 +357,32 @@ enum OpenCodexUsageAggregator {
         let output = usage?.outputTokens ?? 0
         let cacheRead = usage?.cacheReadTokens ?? 0
         let cacheWrite = usage?.cacheCreationInputTokens ?? 0
+        let nonCachedInput = max(0, input - min(cacheRead, input))
         if let overlay = customPricing.costUSD(
             providerID: entry.provider,
             model: entry.model,
-            inputTokens: input,
+            inputTokens: nonCachedInput,
             outputTokens: output,
             cacheReadTokens: cacheRead,
             cacheWriteTokens: cacheWrite)
         {
             return overlay
         }
+        // The shared resolver uses the route prefix for catalog IDs and their aliases.
+        let provider = entry.provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let needsRoute = OpenCodexRouteDispatcher.route(provider: provider) == .tokenOnly
+            && (!entry.model.contains("/") || OpenCodexRouteDispatcher.route(modelName: entry.model) == .unknown)
+        let routedModel = needsRoute ? "\(provider)/\(entry.model)" : entry.model
+        if needsRoute, let rates = customPricingOverlay.rates(providerID: provider, model: entry.model) {
+            return CostUsageCustomPricing.costUSD(
+                rates: rates,
+                inputTokens: max(0, nonCachedInput - cacheWrite),
+                outputTokens: output,
+                cacheReadTokens: cacheRead,
+                cacheWriteTokens: cacheWrite)
+        }
         return CostUsagePricing.codexCostUSD(
-            model: entry.model,
+            model: routedModel,
             inputTokens: input,
             cachedInputTokens: cacheRead,
             outputTokens: output,
