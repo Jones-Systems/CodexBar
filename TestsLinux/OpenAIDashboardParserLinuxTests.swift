@@ -57,4 +57,26 @@ struct OpenAIDashboardParserLinuxTests {
             now: now)
         #expect(result.primary?.resetsAt != nil)
     }
+
+    @Test
+    func `reset labels preserve the year across New Year and recent times stay in the same year`() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        func local(_ year: Int, _ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))
+        }
+        let now = try local(2026, 12, 31, 23)
+        for (label, day) in [("Jan 2", 2), ("1/2", 2), ("tomorrow", 1), ("Fri", 1)] {
+            let result = OpenAIDashboardParser.parseRateLimits(
+                bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: now)
+            let reset = try #require(result.primary?.resetsAt)
+            #expect(try reset == local(2027, 1, day, 14))
+            #expect(reset > now)
+        }
+        let summer = try local(2026, 7, 10, 15)
+        for (label, year, day) in [("Jul 10", 2026, 10), ("Jul 11", 2026, 11), ("7/1/2025", 2025, 1)] {
+            let result = OpenAIDashboardParser.parseRateLimits(
+                bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: summer)
+            #expect(try result.primary?.resetsAt == local(year, 7, day, 14))
+        }
+    }
 }
