@@ -367,6 +367,7 @@ struct CodexWorkspaceUsageSidecar: Sendable {
         let current = try Self.userVersion(db)
         guard current != Self.schemaVersion else { return }
         if current != 0 {
+            guard current > 0, current < Self.schemaVersion else { throw SidecarError.incompatibleSchema }
             try Self.execute(db, """
             DROP TABLE IF EXISTS snapshot_payloads;
             DROP TABLE IF EXISTS index_state;
@@ -980,8 +981,9 @@ struct CodexWorkspaceUsageSidecar: Sendable {
         return .sqlite(String(cString: message))
     }
 
-    private enum SidecarError: Error {
+    enum SidecarError: Error, Equatable {
         case openFailed
+        case incompatibleSchema
         case statementFailed
         case writeFailed
         case sqlite(String)

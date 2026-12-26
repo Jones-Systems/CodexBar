@@ -1449,6 +1449,45 @@ extension CodexLocalProjectUsageTests {
     }
 
     @Test
+    func `sidecar rejects a newer schema without replacing its tables`() throws {
+        #if canImport(SQLite3)
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let directory = env.cacheRoot.appendingPathComponent("local-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let databaseURL = directory.appendingPathComponent("codex-workspaces-v1.sqlite")
+        var database: OpaquePointer?
+        try #require(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
+        defer { sqlite3_close(database) }
+        try self.execSQLite(database, """
+        PRAGMA user_version = 6;
+        CREATE TABLE usage_rollouts (future_id INTEGER);
+        INSERT INTO usage_rollouts VALUES (41);
+        CREATE TABLE snapshot_payloads (future_id INTEGER);
+        INSERT INTO snapshot_payloads VALUES (42);
+        """)
+
+        let sidecar = CodexWorkspaceUsageSidecar(cacheRoot: env.cacheRoot)
+        #expect(throws: CodexWorkspaceUsageSidecar.SidecarError.incompatibleSchema) {
+            try sidecar.synchronizeSources(cache: CostUsageCache(), catalog: .empty)
+        }
+
+        let query = """
+        SELECT user_version, usage_rollouts.future_id, snapshot_payloads.future_id
+        FROM pragma_user_version, usage_rollouts, snapshot_payloads
+        """
+        var statement: OpaquePointer?
+        try #require(sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        try #require(sqlite3_step(statement) == SQLITE_ROW)
+        #expect(sqlite3_column_int(statement, 0) == 6)
+        #expect(sqlite3_column_int(statement, 1) == 41)
+        #expect(sqlite3_column_int(statement, 2) == 42)
+        #expect(sqlite3_step(statement) == SQLITE_DONE)
+        #endif
+    }
+
+    @Test
     func `aggregate models analytics preserves priced zero and unavailable coverage`() throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
