@@ -74,9 +74,12 @@ struct CostUsagePerformanceGateTests {
                 + "discovery=\(relaunchedMetrics.codexDiscoveryVisits), "
                 + "attempts=\(relaunchedMetrics.codexFileScanAttempts)")
 
-        #expect(relaunchedMetrics.codexDiscoveryVisits == candidateLimit)
-        #expect(relaunchedMetrics.codexFileScanAttempts == 0)
-        #expect(relaunchedCache.files.count == candidateLimit)
+        // Reopening replays the first page and still admits a full page of new files.
+        #expect(relaunchedMetrics.codexDiscoveryVisits == candidateLimit * 2)
+        #expect(relaunchedMetrics.codexCandidateSelectionVisits == candidateLimit)
+        #expect(relaunchedMetrics.codexFileScanAttempts == candidateLimit)
+        #expect(relaunchedMetrics.codexProgressAccountingVisits == 0)
+        #expect(relaunchedCache.files.count == candidateLimit * 2)
         #expect(relaunchedCache.codexScanCatchUpPending == true)
 
         // A different fixture's simulated restart must not discard this cursor.
@@ -98,12 +101,13 @@ struct CostUsagePerformanceGateTests {
                 + "attempts=\(secondMetrics.codexFileScanAttempts), "
                 + "accounting=\(secondMetrics.codexProgressAccountingVisits)")
 
-        #expect(secondMetrics.codexDiscoveryVisits == candidateLimit)
-        #expect(secondMetrics.codexCandidateSelectionVisits == candidateLimit)
-        #expect(secondMetrics.codexFileScanAttempts == candidateLimit)
+        let remaining = shared.corpusSize - candidateLimit * 2
+        // After the day partition, discovery also visits the year folder in the flat root.
+        #expect(secondMetrics.codexDiscoveryVisits == remaining + 1)
+        #expect(secondMetrics.codexCandidateSelectionVisits == remaining)
+        #expect(secondMetrics.codexFileScanAttempts == remaining)
         #expect(secondMetrics.codexProgressAccountingVisits == 0)
-        #expect(secondCache.files.count == candidateLimit * 2)
-        #expect(secondCache.codexScanCatchUpPending == true)
+        #expect(secondCache.files.count == shared.corpusSize)
     }
 
     @Test
