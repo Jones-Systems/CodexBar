@@ -432,12 +432,15 @@ public enum OpenAIDashboardParser {
         for format in formats {
             formatter.dateFormat = format
             if let date = formatter.date(from: candidate) {
-                // Only a distant past date suggests that the label omitted the next year.
-                if !usedRelativeDay, !format.contains("y"),
-                   let rolloverCutoff = calendar.date(byAdding: .day, value: -180, to: now),
-                   date < rolloverCutoff
-                {
-                    return calendar.date(byAdding: .year, value: 1, to: date)
+                // A yearless label belongs to the nearest year. In December "Jan 2" is next year, and just after
+                // midnight on January 1 a page rendered on "Dec 31" still means last year.
+                if !usedRelativeDay, !format.contains("y") {
+                    if let cutoff = calendar.date(byAdding: .day, value: -180, to: now), date < cutoff {
+                        return calendar.date(byAdding: .year, value: 1, to: date)
+                    }
+                    if let cutoff = calendar.date(byAdding: .day, value: 180, to: now), date > cutoff {
+                        return calendar.date(byAdding: .year, value: -1, to: date)
+                    }
                 }
                 if usedRelativeDay, date < now {
                     if lower.contains("today"),
