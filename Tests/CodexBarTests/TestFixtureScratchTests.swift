@@ -99,14 +99,36 @@ struct TestFixtureScratchTests {
     func `tests keep their settings suites out of the home folder`() throws {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let plainSuite = try Regex(#"\bUserDefaults\((suiteName:|\))"#).wordBoundaryKind(.simple)
+        let needle = Data("UserDefaults(".utf8)
         var offenders: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
             where name.hasSuffix(".swift")
         {
-            let source = try String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
+            let data = try Data(contentsOf: directory.appendingPathComponent(name))
+            guard Self.mayContainPlainUserDefaultsCall(in: data, needle: needle) else { continue }
+            let source = try #require(String(data: data, encoding: .utf8))
             if source.contains(plainSuite) { offenders.append(name) }
         }
         #expect(offenders.isEmpty, "Use ScratchUserDefaults or InMemoryUserDefaults: \(offenders)")
+    }
+
+    private static func mayContainPlainUserDefaultsCall(in data: Data, needle: Data) -> Bool {
+        var searchStart = data.startIndex
+        while let range = data.range(of: needle, in: searchStart..<data.endIndex) {
+            if range.lowerBound == data.startIndex {
+                return true
+            }
+            let previous = data[data.index(before: range.lowerBound)]
+            let isASCIIWord = (0x30...0x39).contains(previous)
+                || (0x41...0x5A).contains(previous)
+                || (0x61...0x7A).contains(previous)
+                || previous == 0x5F
+            if !isASCIIWord {
+                return true
+            }
+            searchStart = range.upperBound
+        }
+        return false
     }
 
     @Test

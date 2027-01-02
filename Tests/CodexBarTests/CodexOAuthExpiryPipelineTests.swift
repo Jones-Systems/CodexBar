@@ -405,37 +405,42 @@ struct CodexOAuthExpiryPipelineTests {
         mode: ProviderSourceMode,
         managed: Bool) async throws
     {
-        for offset in [-60.0, 120] {
-            let fixture = try Self.fixture(
-                expiration: Int64(Date().timeIntervalSince1970 + offset),
-                lastRefresh: ISO8601DateFormatter().string(from: Date()))
-            let context = Self.context(mode: mode, managed: managed, home: fixture.home)
-            let transport = ProviderHTTPTransportStub { _ in
-                Issue.record("Stale native credentials must not make a usage or refresh request")
-                throw URLError(.cancelled)
-            }
-            let recovery = CodexOAuthNativeRefreshCLIStrategy(binaryResolver: { _ in "/fixture/codex" })
-            #expect(await recovery.isAvailable(context) == (mode == .oauth && !managed))
-            let outcome = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
-                await Self.pipeline.fetch(context: context, provider: .codex)
-            }
-            if managed {
-                guard case let .failure(error) = outcome.result,
-                      case .nativeRefreshRequired = error as? CodexOAuthCredentialsError
-                else {
-                    Issue.record("Managed scope must retain nativeRefreshRequired without CLI recovery")
-                    continue
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for offset in [-60.0, 120] {
+                group.addTask {
+                    let fixture = try Self.fixture(
+                        expiration: Int64(Date().timeIntervalSince1970 + offset),
+                        lastRefresh: ISO8601DateFormatter().string(from: Date()))
+                    let context = Self.context(mode: mode, managed: managed, home: fixture.home)
+                    let transport = ProviderHTTPTransportStub { _ in
+                        Issue.record("Stale native credentials must not make a usage or refresh request")
+                        throw URLError(.cancelled)
+                    }
+                    let recovery = CodexOAuthNativeRefreshCLIStrategy(binaryResolver: { _ in "/fixture/codex" })
+                    #expect(await recovery.isAvailable(context) == (mode == .oauth && !managed))
+                    let outcome = await CodexAuthenticatedHTTPTransport.$overrideForTesting.withValue(transport) {
+                        await Self.pipeline.fetch(context: context, provider: .codex)
+                    }
+                    if managed {
+                        guard case let .failure(error) = outcome.result,
+                              case .nativeRefreshRequired = error as? CodexOAuthCredentialsError
+                        else {
+                            Issue.record("Managed scope must retain nativeRefreshRequired without CLI recovery")
+                            return
+                        }
+                    } else {
+                        guard case let .failure(error) = outcome.result, error is CLISelected else {
+                            Issue.record("Native refresh must be handed to the CLI")
+                            return
+                        }
+                        #expect(outcome.attempts.last?.strategyID
+                            == (mode == .auto ? "codex.cli" : "codex.oauth-native-refresh-cli"))
+                    }
+                    #expect(await transport.requests().isEmpty)
+                    try fixture.expectUnchanged()
                 }
-            } else {
-                guard case let .failure(error) = outcome.result, error is CLISelected else {
-                    Issue.record("Native refresh must be handed to the CLI")
-                    continue
-                }
-                #expect(outcome.attempts.last?.strategyID
-                    == (mode == .auto ? "codex.cli" : "codex.oauth-native-refresh-cli"))
             }
-            #expect(await transport.requests().isEmpty)
-            try fixture.expectUnchanged()
+            try await group.waitForAll()
         }
     }
 
