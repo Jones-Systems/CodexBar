@@ -98,40 +98,50 @@ struct CodexModelsAnalyticsTests {
         #expect(snapshot.rows[0].tokenComparison == .percent(1))
     }
 
-    @Test
-    func `indexer periods are adjacent equal seconds across both DST transitions`() throws {
-        let springSince = try #require(self.calendar.date(from: DateComponents(year: 2026, month: 3, day: 6)))
-        let springUntil = try #require(self.calendar.date(from: DateComponents(year: 2026, month: 3, day: 12)))
-        let fallSince = try #require(self.calendar.date(from: DateComponents(year: 2026, month: 10, day: 30)))
-        let fallUntil = try #require(self.calendar.date(from: DateComponents(year: 2026, month: 11, day: 5)))
-
-        for periods in [
-            CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
-                since: springSince,
-                until: springUntil,
-                calendar: self.calendar),
-            CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
-                since: fallSince,
-                until: fallUntil,
-                calendar: self.calendar),
-        ] {
-            #expect(periods.current.duration == periods.previous.duration)
-            #expect(periods.previous.end == periods.current.start)
+    @Test(arguments: ["America/New_York", "America/Los_Angeles"])
+    func `indexer compares adjacent calendar weeks across both DST transitions`(timeZone: String) throws {
+        var calendar = self.calendar
+        calendar.timeZone = try #require(TimeZone(identifier: timeZone))
+        func midnight(_ month: Int, _ day: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
         }
 
-        let fallPeriods = CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
-            since: fallSince,
-            until: fallUntil,
-            calendar: self.calendar)
-        let scanStart = CodexLocalProjectUsageIndexer.modelsAnalyticsScanStart(
-            since: fallSince,
-            until: fallUntil,
-            calendar: self.calendar)
-        let calendarDaySubtraction = try #require(
-            self.calendar.date(byAdding: .day, value: -7, to: fallPeriods.current.start))
-        #expect(calendarDaySubtraction > fallPeriods.previous.start)
-        #expect(scanStart <= fallPeriods.previous.start)
-        #expect(fallPeriods.previous.start.timeIntervalSince(scanStart) < 24 * 60 * 60)
+        for (previous, since, until, end) in try [
+            (midnight(2, 25), midnight(3, 4), midnight(3, 10), midnight(3, 11)),
+            (midnight(10, 21), midnight(10, 28), midnight(11, 3), midnight(11, 4)),
+        ] {
+            let periods = CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
+                since: since,
+                until: until,
+                calendar: calendar)
+            #expect(periods.current == DateInterval(start: since, end: end))
+            #expect(periods.previous == DateInterval(start: previous, end: since))
+            #expect(CodexLocalProjectUsageIndexer.modelsAnalyticsScanStart(
+                since: since,
+                until: until,
+                calendar: calendar) == previous)
+        }
+    }
+
+    @Test
+    func `midnight spring forward keeps complete Santiago calendar days`() throws {
+        var calendar = self.calendar
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        func local(_ month: Int, _ day: Int, hour: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
+        }
+
+        let start = try local(9, 6, hour: 1)
+        let since = try local(9, 6, hour: 12)
+        for (until, end, previous) in try [
+            (since, local(9, 7), local(9, 5)),
+            (local(9, 12), local(9, 13), local(8, 30)),
+        ] {
+            let periods = CodexLocalProjectUsageIndexer.modelsAnalyticsPeriods(
+                since: since, until: until, calendar: calendar)
+            #expect(periods.current == DateInterval(start: start, end: end))
+            #expect(periods.previous == DateInterval(start: previous, end: start))
+        }
     }
 
     @Test

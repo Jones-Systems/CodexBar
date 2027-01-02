@@ -59,7 +59,7 @@ extension UsageStore {
             self.cancelSpendDashboardCodexCostCatchUp()
             return
         }
-
+        guard self.costCache.clearTask == nil else { return }
         let historyDays = max(SpendDashboardSource.scanDays, self.settings.costUsageHistoryDays)
         let accountScopeSignature = accounts
             .map { "\($0.id)|\($0.cacheIdentity)" }

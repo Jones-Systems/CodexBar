@@ -22,14 +22,9 @@ extension UsageStore {
                         now: Date(),
                         force: false)
                 }
-                return await SpendDashboardSource.makeRequest(
-                    settings: self.settings,
-                    store: self,
-                    mode: mode)
+                return await SpendDashboardSource.makeRequest(settings: self.settings, store: self, mode: mode)
             },
-            cachedLoader: { request in
-                await SpendDashboardSource.loadCached(request)
-            },
+            cachedLoader: { await SpendDashboardSource.loadCached($0) },
             publicationHandler: { [weak self] publication in
                 self?.spendDashboardPublication = publication
             })
@@ -45,16 +40,20 @@ extension UsageStore {
 
     func stopSharedSpendDashboardPublication() {
         self.sharedSpendDashboardObservationStarted = false
-        self.sharedSpendDashboardObservationDebounceTask?.cancel()
-        self.sharedSpendDashboardObservationDebounceTask = nil
+        self.pauseSharedSpendDashboardObservation()
         self.sharedSpendDashboardTokenPublicationDebounceTask?.cancel()
         self.sharedSpendDashboardTokenPublicationDebounceTask = nil
-        self.sharedSpendDashboardControllerStorage?.stop()
         self.cancelSpendDashboardCodexCostCatchUp()
     }
 
+    func pauseSharedSpendDashboardObservation() {
+        self.sharedSpendDashboardObservationDebounceTask?.cancel()
+        self.sharedSpendDashboardObservationDebounceTask = nil
+        self.sharedSpendDashboardControllerStorage?.stop()
+    }
+
     private func observeSharedSpendDashboardConfiguration() {
-        guard self.sharedSpendDashboardObservationStarted else { return }
+        guard self.canObserveSharedSpendDashboard else { return }
         let configuration = withObservationTracking {
             SpendDashboardSource.configuration(settings: self.settings, store: self)
         } onChange: { [weak self] in
@@ -65,7 +64,8 @@ extension UsageStore {
         self.applySharedSpendDashboardConfiguration(configuration)
     }
 
-    private func scheduleDebouncedSharedSpendDashboardObservation() {
+    func scheduleDebouncedSharedSpendDashboardObservation() {
+        guard self.canObserveSharedSpendDashboard else { return }
         self.sharedSpendDashboardObservationDebounceTask?.cancel()
         let delay: Duration = self.startupBehavior.automaticallyStartsBackgroundWork
             ? .milliseconds(250) : .milliseconds(0)
@@ -78,7 +78,7 @@ extension UsageStore {
     }
 
     func synchronizeSharedSpendDashboardAfterTokenPublication(for provider: UsageProvider) {
-        guard self.sharedSpendDashboardObservationStarted else { return }
+        guard self.canObserveSharedSpendDashboard else { return }
         let isIndependent = Self.usesSpendDashboardIndependentTokenSnapshot(provider)
         // Provider-specific by design: shared dashboard handles multiple independent token sources.
         // Token publications both drive the shared dashboard.
@@ -92,6 +92,10 @@ extension UsageStore {
     }
     #endif
 
+    private var canObserveSharedSpendDashboard: Bool {
+        self.sharedSpendDashboardObservationStarted && self.costCache.clearTask == nil
+    }
+
     private func scheduleDebouncedTokenPublicationSync() {
         self.sharedSpendDashboardTokenPublicationDebounceTask?.cancel()
         let delay: Duration = self.startupBehavior.automaticallyStartsBackgroundWork
@@ -100,7 +104,7 @@ extension UsageStore {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             self?.sharedSpendDashboardTokenPublicationDebounceTask = nil
-            guard let self, self.sharedSpendDashboardObservationStarted else { return }
+            guard let self, self.canObserveSharedSpendDashboard else { return }
             self.applySharedSpendDashboardConfiguration(
                 SpendDashboardSource.configuration(settings: self.settings, store: self))
         }
@@ -112,6 +116,11 @@ extension UsageStore {
             ? SpendDashboardSource.codexRequests(settings: self.settings, store: self)
             : []
         self.synchronizeSpendDashboardCodexCostCatchUp(accounts: codexRequests)
+        self.updateSharedSpendDashboard(configuration: configuration)
+    }
+
+    func updateSharedSpendDashboard(configuration: SpendDashboardConfiguration) {
+        guard self.costCache.clearTask == nil else { return }
         self.sharedSpendDashboardController().update(configuration: configuration)
     }
 }

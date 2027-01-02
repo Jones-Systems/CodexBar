@@ -83,11 +83,12 @@ extension UsageStore {
         force: Bool,
         scope: TokenRefreshSequenceScope) async -> Task<Void, Never>?
     {
+        guard let generation = self.costCache.activeGeneration else { return nil }
         if force {
             while let existing = self.tokenRefreshSequenceTask {
                 existing.cancel()
                 await existing.value
-                guard !Task.isCancelled else { return nil }
+                guard !Task.isCancelled, self.costCache.activeGeneration == generation else { return nil }
             }
         } else if let existing = self.tokenRefreshSequenceTask {
             return existing
@@ -98,8 +99,9 @@ extension UsageStore {
     @discardableResult
     private func startTokenRefreshSequence(
         force: Bool,
-        scope: TokenRefreshSequenceScope) -> Task<Void, Never>
+        scope: TokenRefreshSequenceScope) -> Task<Void, Never>?
     {
+        guard self.costCache.clearTask == nil else { return nil }
         let providers: [ProviderInstanceID] = switch scope {
         case .all:
             self.enabledProvidersForBackgroundWork()
@@ -137,12 +139,16 @@ extension UsageStore {
         }
     }
 
-    private func completeTokenRefreshSequence(token: UUID) {
-        guard self.tokenRefreshSequenceToken == token else { return }
+    func releaseTokenRefreshSequence() {
         self.tokenRefreshSequenceTask = nil
         self.tokenRefreshSequenceToken = nil
         self.tokenRefreshSequenceProvider = nil
         self.tokenRefreshSequenceIsForcedAllPass = false
+    }
+
+    private func completeTokenRefreshSequence(token: UUID) {
+        guard self.tokenRefreshSequenceToken == token else { return }
+        self.releaseTokenRefreshSequence()
         if self.startPendingForcedTokenRefreshIfPossible() {
             return
         }
@@ -189,7 +195,6 @@ extension UsageStore {
     }
 
     private func refreshTokenUsageSequence(providers: [ProviderInstanceID], force: Bool) async {
-        defer { self.tokenRefreshSequenceProvider = nil }
         for instanceID in providers {
             if Task.isCancelled {
                 break
@@ -197,7 +202,6 @@ extension UsageStore {
             guard let provider = instanceID.firstPartyProvider else { continue }
             self.tokenRefreshSequenceProvider = instanceID
             await self.refreshTokenUsage(provider, force: force)
-            self.tokenRefreshSequenceProvider = nil
         }
         self.scheduleMemoryPressureRelief()
     }

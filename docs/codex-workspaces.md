@@ -51,9 +51,11 @@ The Workspaces sidecar is:
 ~/Library/Caches/CodexBar/local-usage/codex-workspaces-v1.sqlite
 ```
 
-The sidecar currently uses SQLite schema version 5 and snapshot payload format
-3. This is the first released Workspaces schema. A database with any other
-`PRAGMA user_version` is rejected as incompatible and is never modified.
+The sidecar uses SQLite schema version 5 and snapshot payload format 3.
+On synchronization, a writer initializes a fresh database (`user_version` 0)
+or rebuilds versions 1–4 from current sources. The version check, rebuild,
+and import share one transaction. Writers reject unknown versions, including
+versions newer than 5, without replacing their tables or changing their data.
 
 ### v10 to v11
 

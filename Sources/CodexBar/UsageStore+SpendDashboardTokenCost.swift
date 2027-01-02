@@ -81,7 +81,8 @@ extension UsageStore {
             return
         }
 
-        guard !self.spendDashboardTokenRefreshInFlight.contains(provider.instanceID) else { return }
+        guard let generation = self.costCache.activeGeneration,
+              !self.spendDashboardTokenRefreshInFlight.contains(provider.instanceID) else { return }
 
         let now = Date()
         let historyDays = SpendDashboardSource.scanDays
@@ -94,13 +95,15 @@ extension UsageStore {
         self.lastSpendDashboardTokenFetchScope[provider.instanceID] = costScopeSignature
         self.spendDashboardTokenRefreshInFlight.insert(provider.instanceID)
         defer {
-            self.spendDashboardTokenRefreshInFlight.remove(provider.instanceID)
-            self.synchronizeSharedSpendDashboardAfterTokenPublication(for: provider)
+            if self.costCache.generation == generation {
+                self.spendDashboardTokenRefreshInFlight.remove(provider.instanceID)
+                self.synchronizeSharedSpendDashboardAfterTokenPublication(for: provider)
+            }
         }
 
         if let override = self._test_tokenUsageRefreshOverride {
             await override(provider, force)
-            if Task.isCancelled {
+            if self.costCache.generation == generation, Task.isCancelled {
                 self.lastSpendDashboardTokenFetchAt.removeValue(forKey: provider.instanceID)
                 self.lastSpendDashboardTokenFetchScope.removeValue(forKey: provider.instanceID)
             }
@@ -115,6 +118,7 @@ extension UsageStore {
                 codexHomePath: costScope.codexHomePath,
                 historyDays: historyDays)
             try Task.checkCancellation()
+            guard self.costCache.generation == generation else { return }
             guard self.spendDashboardTokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,
@@ -144,6 +148,7 @@ extension UsageStore {
             }
             self.publishSpendDashboardTokenSnapshot(snapshot, for: provider)
         } catch {
+            guard self.costCache.generation == generation else { return }
             guard self.spendDashboardTokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,

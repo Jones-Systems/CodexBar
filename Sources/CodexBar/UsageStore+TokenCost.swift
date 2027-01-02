@@ -49,6 +49,15 @@ extension UsageStore {
             return try await override(provider, force, now, codexHomePath, historyDays)
         }
 
+        // A real loader may still be preparing its first write when a clear reaches the scan queue.
+        self.costCache.activeScans += 1
+        defer {
+            self.costCache.activeScans -= 1
+            if self.costCache.activeScans == 0 {
+                self.costCache.scansDrained?.resume()
+                self.costCache.scansDrained = nil
+            }
+        }
         let fetcher = self.costUsageFetcher
         let timeoutSeconds = self.tokenFetchTimeout
         // Provider-specific by design: the Codex ledger owns pricing refresh.
@@ -164,15 +173,6 @@ extension UsageStore {
         self.tokenSnapshotPublications.removeValue(forKey: provider.instanceID)
     }
 
-    func clearTokenSnapshots() {
-        self.tokenSnapshots.removeAll()
-        self.tokenSnapshotPublications.removeAll()
-        self.spendDashboardTokenPublications.removeAll()
-        self.spendDashboardTokenPublicationRevisions.removeAll()
-        self.spendDashboardTokenIncorporatedTriggers.removeAll()
-        self.spendDashboardTokenFailedTriggers.removeAll()
-    }
-
     func tokenError(for provider: UsageProvider) -> String? {
         self.tokenErrors[provider.instanceID]
     }
@@ -188,7 +188,7 @@ extension UsageStore {
         guard self.settings.enabledProvidersOrdered(metadataByProvider: self.providerMetadata).contains(.codex) else {
             return nil
         }
-
+        guard let generation = self.costCache.activeGeneration else { return nil }
         let scope = self.tokenCostScope(for: .codex)
         let historyDays = self.settings.costUsageHistoryDays
         let publicationRevision = self.providerPublicationRevision(for: .codex)
@@ -197,7 +197,7 @@ extension UsageStore {
         let tokenSnapshotScopeSignature = self.tokenSnapshotScopeSignature(for: .codex)
         let tokenSnapshotPublicationRevision = self.tokenSnapshotPublicationRevision(for: .codex)
         return Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.costCache.generation == generation else { return }
             guard self.tokenSnapshotPublicationForCurrentProviderConfig(for: .codex) == nil else { return }
             let result: (
                 snapshot: CostUsageTokenSnapshot,
@@ -218,7 +218,7 @@ extension UsageStore {
                             staleSnapshotUpdatedAt: $0.staleSnapshotUpdatedAt)
                     }
             }
-            guard let result
+            guard let result, self.costCache.generation == generation
             else {
                 return
             }
@@ -369,34 +369,73 @@ extension UsageStore {
     }
 
     func clearCostUsageCache() async -> String? {
-        let errorMessage: String? = await Task.detached(priority: .utility) {
-            let fm = FileManager.default
-            let cacheDirs = [
-                Self.costUsageCacheDirectory(fileManager: fm),
-            ]
-
-            for cacheDir in cacheDirs {
-                do {
-                    try fm.removeItem(at: cacheDir)
-                } catch let error as NSError {
-                    if error.domain == NSCocoaErrorDomain, error.code == NSFileNoSuchFileError {
-                        continue
-                    }
-                    return error.localizedDescription
-                }
+        if let clearing = self.costCache.clearTask { return await clearing.value }
+        let directory = self.costCache.directoryForTesting ?? Self.costUsageCacheDirectory()
+        let clearing = Task<String?, Never> {
+            defer {
+                self.costCache.clearTask = nil
+                self.scheduleDebouncedSharedSpendDashboardObservation()
             }
+            if self.costCache.activeScans > 0 {
+                await withCheckedContinuation { self.costCache.scansDrained = $0 }
+            }
+
+            do {
+                // Serialize removal with cached reads, scans and catch-up checkpoint writes.
+                try await CostUsageScanExecutor.run { _ in
+                    do {
+                        try FileManager.default.removeItem(at: directory)
+                    } catch CocoaError.fileNoSuchFile {}
+                }
+            } catch {
+                return error.localizedDescription
+            }
+
+            // Preserve displayed values if removal failed. Old freshness is invalid in either case.
+            self.removeTokenSnapshots()
+            self.tokenErrors.removeAll()
+            self.tokenFailureGates[.codex]?.reset()
+            self.tokenFailureGates[.claude]?.reset()
             return nil
-        }.value
+        }
+        self.costCache.clearTask = clearing
+        self.invalidateTokenLoads()
+        self.pauseSharedSpendDashboardObservation()
+        return await clearing.value
+    }
 
-        guard errorMessage == nil else { return errorMessage }
-
-        self.clearTokenSnapshots()
-        self.tokenErrors.removeAll()
+    private func invalidateTokenLoads() {
+        self.costCache.generation &+= 1
+        // Only the current generation owns these slots. Older loads may still be unwinding.
+        self.tokenRefreshInFlight.removeAll()
+        self.spendDashboardTokenRefreshInFlight.removeAll()
+        self.tokenRefreshSequenceTask?.cancel()
+        self.releaseTokenRefreshSequence()
+        self.sharedSpendDashboardTokenPublicationDebounceTask?.cancel()
+        self.sharedSpendDashboardTokenPublicationDebounceTask = nil
+        self.tokenRefreshRetryProviders.removeAll()
+        self.pendingForcedTokenRefresh = false
+        self.lastForcedTokenRefreshStartedAt = nil
+        self.cancelCodexCostCatchUp()
+        self.cancelSpendDashboardCodexCostCatchUp()
         self.lastTokenFetchAt.removeAll()
         self.lastTokenFetchScope.removeAll()
-        self.tokenFailureGates[.codex]?.reset()
-        self.tokenFailureGates[.claude]?.reset()
-        return nil
+        self.lastSpendDashboardTokenFetchAt.removeAll()
+        self.lastSpendDashboardTokenFetchScope.removeAll()
+    }
+
+    func clearTokenSnapshots() {
+        self.invalidateTokenLoads()
+        self.removeTokenSnapshots()
+    }
+
+    private func removeTokenSnapshots() {
+        self.tokenSnapshots.removeAll()
+        self.tokenSnapshotPublications.removeAll()
+        self.spendDashboardTokenPublications.removeAll()
+        self.spendDashboardTokenPublicationRevisions.removeAll()
+        self.spendDashboardTokenIncorporatedTriggers.removeAll()
+        self.spendDashboardTokenFailedTriggers.removeAll()
     }
 
     nonisolated static func tokenCostNoDataMessage(for provider: UsageProvider) -> String {
@@ -413,5 +452,17 @@ extension UsageStore {
             throw TokenSnapshotError.historyUnavailable
         }
         return false
+    }
+}
+
+struct TokenCostCacheState {
+    var generation: UInt64 = 0
+    var clearTask: Task<String?, Never>?
+    var activeScans = 0
+    var scansDrained: CheckedContinuation<Void, Never>?
+    var directoryForTesting: URL?
+
+    var activeGeneration: UInt64? {
+        self.clearTask == nil ? self.generation : nil
     }
 }

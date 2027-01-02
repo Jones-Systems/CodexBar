@@ -362,6 +362,40 @@ struct UsageStoreCodexCostCatchUpTests {
         store.cancelCodexCostCatchUp()
     }
 
+    @Test(arguments: [false, true])
+    func `cancelled pass cannot clear the replacement running flag`(throwOnCancel: Bool) async throws {
+        let store = try Self.makeStore(suite: "pass-owner-\(UUID().uuidString)")
+        let gate = SpendDashboardPendingLoads<Void>()
+        defer {
+            store.cancelCodexCostCatchUp()
+            gate.close()
+        }
+        store._test_codexCostCatchUpResourceStateOverride = { (.ac, false, .nominal) }
+        store._test_codexCostCatchUpSleepOverride = { _ in }
+        store._test_codexCostCatchUpStatusOverride = { _ in
+            CostUsageFetcher.CodexScanCatchUpStatus(pending: true, progressKey: "busy")
+        }
+        store._test_codexCostCatchUpAdvanceOverride = { _, _, _ in
+            try await gate.load()
+            if throwOnCancel { try Task.checkCancellation() }
+            return CostUsageFetcher.CodexScanCatchUpStatus(pending: true, progressKey: "busy")
+        }
+
+        store.startCodexCostCatchUpIfNeeded()
+        let original = try #require(store.codexCostCatchUpTask)
+        try await gate.waitForPendingCount(1)
+        store.cancelCodexCostCatchUp()
+        store.startCodexCostCatchUpIfNeeded()
+        let replacement = try #require(store.codexCostCatchUpTask)
+        try await gate.waitForPendingCount(2)
+        gate.resume()
+        await original.value
+        #expect(store.codexCostCatchUpPassIsRunning)
+        gate.resume()
+        await replacement.value
+        #expect(!store.codexCostCatchUpPassIsRunning)
+    }
+
     private static func makeStore(suite: String) throws -> UsageStore {
         let settings = testSettingsStore(suiteName: "UsageStoreCodexCostCatchUpTests-\(suite)")
         settings.costUsageEnabled = true

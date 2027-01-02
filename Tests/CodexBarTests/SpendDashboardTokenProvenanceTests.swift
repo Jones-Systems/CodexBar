@@ -6,6 +6,65 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SpendDashboardTokenProvenanceTests {
+    enum RefreshPath: CaseIterable, Sendable {
+        case direct, sequence, dashboard
+    }
+
+    @Test(arguments: RefreshPath.allCases, [false, true])
+    func `post-clear refresh owns its slot while the old load unwinds`(
+        path: RefreshPath,
+        clearDisk: Bool) async throws
+    {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let (_, store) = Self.makeStore(provider: .claude)
+        store.costCache.directoryForTesting = env.cacheRoot
+        let gate = SpendDashboardPendingLoads<CostUsageTokenSnapshot>()
+        defer { gate.close() }
+        store._test_tokenUsageSnapshotLoaderOverride = { _, _, _, _, _ in try await gate.load() }
+
+        @MainActor
+        func refresh() async {
+            switch path {
+            case .direct: await store.refreshTokenUsage(.claude, force: false)
+            case .sequence: await store.refreshTokenUsageNow(for: .claude, force: false)
+            case .dashboard: await store.refreshSpendDashboardTokenUsageNow(for: .claude, force: false)
+            }
+        }
+
+        let original = Task { await refresh() }
+        try await gate.waitForPendingCount(1)
+        if clearDisk {
+            try #require(await store.clearCostUsageCache() == nil)
+        } else {
+            store.clearTokenSnapshots()
+        }
+        let replacement = Task { await refresh() }
+        try await gate.waitForPendingCount(2)
+        gate.resume(returning: Self.tokenSnapshot(cost: 1))
+        await original.value
+
+        if path == .dashboard {
+            #expect(store.spendDashboardTokenRefreshInFlight.contains(.claude))
+            #expect(store.spendDashboardTokenSnapshotPublicationForCurrentConfig(for: .claude) == nil)
+        } else {
+            #expect(store.isTokenRefreshInFlight(for: .claude))
+            #expect(store.tokenSnapshotPublicationForCurrentProviderConfig(for: .claude) == nil)
+        }
+        if path == .sequence {
+            #expect(store.tokenRefreshSequenceProvider == .claude)
+        }
+        let fresh = Self.tokenSnapshot(cost: 2)
+        gate.resume(returning: fresh)
+        await replacement.value
+        let publication = path == .dashboard
+            ? store.spendDashboardTokenSnapshotPublicationForCurrentConfig(for: .claude)
+            : store.tokenSnapshotPublicationForCurrentProviderConfig(for: .claude)
+        #expect(publication?.snapshot == fresh)
+        #expect(!store.isTokenRefreshInFlight(for: .claude))
+        #expect(store.spendDashboardTokenRefreshInFlight.isEmpty)
+    }
+
     @Test
     func `direct token scan rejects stale config completion`() async {
         let (settings, store) = Self.makeStore(provider: .claude)
@@ -181,7 +240,9 @@ struct SpendDashboardTokenProvenanceTests {
     }
 
     private static func makeStore(provider: UsageProvider) -> (SettingsStore, UsageStore) {
-        let settings = testSettingsStore(suiteName: "SpendDashboardTokenProvenanceTests-\(provider.rawValue)")
+        let settings = testSettingsStore(suiteName: "SpendDashboardTokenProvenanceTests-\(provider.rawValue)") {
+            $0.set(true, forKey: "codexbar.legacySecretsMigrationCompleted")
+        }
         settings.costUsageEnabled = true
         for candidate in UsageProvider.allCases {
             guard let metadata = ProviderRegistry.shared.metadata[candidate] else { continue }

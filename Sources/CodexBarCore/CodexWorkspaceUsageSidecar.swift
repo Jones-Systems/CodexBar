@@ -152,9 +152,9 @@ struct CodexWorkspaceUsageSidecar: Sendable {
             throw SidecarError.openFailed
         }
         defer { sqlite3_close(db) }
-        try Self.ensureSchema(db)
         try Self.begin(db)
         do {
+            try Self.ensureSchema(db)
             let generation = UUID().uuidString
             try self.upsertCatalog(catalog, generation: generation, db: db)
             if catalogIsComplete {
@@ -187,9 +187,9 @@ struct CodexWorkspaceUsageSidecar: Sendable {
         #if canImport(SQLite3) || canImport(CSQLite3)
         guard let db = self.open(readOnly: false) else { throw SidecarError.openFailed }
         defer { sqlite3_close(db) }
-        try Self.ensureSchema(db)
         try Self.begin(db)
         do {
+            try Self.ensureSchema(db)
             let generation = UUID().uuidString
             try self.upsertCatalog(catalog, generation: generation, db: db)
             if catalogIsComplete {
@@ -363,11 +363,21 @@ struct CodexWorkspaceUsageSidecar: Sendable {
     }
 
     private static func ensureSchema(_ db: OpaquePointer?) throws {
-        let current = Self.userVersion(db)
-        guard current == 0 || current == Self.schemaVersion else {
-            throw SidecarError.incompatibleSchema
+        // Both writers hold BEGIN IMMEDIATE through the version check, rebuild and source import.
+        let current = try Self.userVersion(db)
+        guard current != Self.schemaVersion else { return }
+        if current != 0 {
+            guard current > 0, current < Self.schemaVersion else { throw SidecarError.incompatibleSchema }
+            try Self.execute(db, """
+            DROP TABLE IF EXISTS snapshot_payloads;
+            DROP TABLE IF EXISTS index_state;
+            DROP TABLE IF EXISTS usage_events;
+            DROP TABLE IF EXISTS usage_daily;
+            DROP TABLE IF EXISTS usage_rollouts;
+            DROP TABLE IF EXISTS catalog_threads;
+            DROP TABLE IF EXISTS schema_meta;
+            """)
         }
-        guard current == 0 else { return }
         // The nullable Standard/Priority cost columns remain only to preserve the v5 schema.
         // Readers and writers intentionally ignore them; estimates are resolved from tokens.
         try Self.execute(db, """
@@ -957,10 +967,10 @@ struct CodexWorkspaceUsageSidecar: Sendable {
         }
     }
 
-    private static func userVersion(_ db: OpaquePointer?) -> Int32 {
-        guard let statement = prepare(db, "PRAGMA user_version") else { return 0 }
+    private static func userVersion(_ db: OpaquePointer?) throws -> Int32 {
+        guard let statement = prepare(db, "PRAGMA user_version") else { throw SidecarError.statementFailed }
         defer { sqlite3_finalize(statement) }
-        guard sqlite3_step(statement) == SQLITE_ROW else { return 0 }
+        guard sqlite3_step(statement) == SQLITE_ROW else { throw Self.sqliteFailure(db) }
         return sqlite3_column_int(statement, 0)
     }
 
@@ -971,7 +981,7 @@ struct CodexWorkspaceUsageSidecar: Sendable {
         return .sqlite(String(cString: message))
     }
 
-    private enum SidecarError: Error {
+    enum SidecarError: Error, Equatable {
         case openFailed
         case incompatibleSchema
         case statementFailed

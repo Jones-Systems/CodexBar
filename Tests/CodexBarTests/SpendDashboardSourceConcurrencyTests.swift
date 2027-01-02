@@ -566,6 +566,31 @@ struct SpendDashboardSourceConcurrencyTests {
         #expect(controller.model.groups.first?.totalCost == 12)
     }
 
+    @Test(CodexCredentialFixtures(), arguments: [false, true])
+    func `throttled Codex loads retain every success and failure`(partialFailure: Bool) async throws {
+        let accounts = try (1...5).map { try Self.makeAccount(id: String($0), root: CodexCredentialFixtures.root) }
+        let request = SpendDashboardLoadRequest(
+            configuration: SpendDashboardConfiguration(
+                costUsageEnabled: true,
+                providerIDs: [UsageProvider.codex.rawValue],
+                codexAccountIdentities: accounts.map { "\($0.id)|\($0.cacheIdentity)" }),
+            capturedInputs: [],
+            unavailableSourceIDs: [],
+            codexRequests: accounts,
+            now: Date(timeIntervalSince1970: 1_784_179_200),
+            force: false)
+        let snapshot = Self.input(cost: 5).snapshot
+        let result = await SpendDashboardSource.load(request, codexSnapshotLoader: { context in
+            if partialFailure, ["1", "3"].contains(context.account.id) { throw CocoaError(.fileReadUnknown) }
+            return snapshot
+        })
+
+        let expected = partialFailure ? ["2", "4", "5"] : ["1", "2", "3", "4", "5"]
+        #expect(result.inputs.map(\.id) == expected.map { "codex:\($0)" })
+        #expect(result.failedSourceIDs == (partialFailure ? ["codex:1", "codex:3"] : []))
+        #expect(result.invalidatedSourceIDs.isEmpty)
+    }
+
     @Test(CodexCredentialFixtures())
     func `Codex concurrent loads restore configured order when completing out of order`() async throws {
         let root = CodexCredentialFixtures.root

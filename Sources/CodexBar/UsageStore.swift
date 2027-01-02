@@ -398,7 +398,7 @@ final class UsageStore {
     /// Energy/WidgetKit floor for expensive local-history scans and their additional snapshot publications.
     /// Faster provider refreshes still update quota/status normally, but reuse token-cost history within this TTL.
     static let minimumTokenFetchTTL: TimeInterval = 15 * 60
-
+    @ObservationIgnored var costCache = TokenCostCacheState()
     var tokenFetchTTL: TimeInterval? {
         Self.tokenFetchTTL(
             for: self.settings.refreshFrequency,
@@ -1276,7 +1276,8 @@ extension UsageStore {
             return
         }
 
-        guard !self.tokenRefreshInFlight.contains(provider.instanceID) else { return }
+        guard let generation = self.costCache.activeGeneration,
+              !self.tokenRefreshInFlight.contains(provider.instanceID) else { return }
 
         let now = Date()
         let historyDays = self.settings.costUsageHistoryDays
@@ -1294,11 +1295,15 @@ extension UsageStore {
         self.lastTokenFetchAt[provider.instanceID] = now
         self.lastTokenFetchScope[provider.instanceID] = costScopeSignature
         self.tokenRefreshInFlight.insert(provider.instanceID)
-        defer { self.tokenRefreshInFlight.remove(provider.instanceID) }
+        defer {
+            if self.costCache.generation == generation {
+                self.tokenRefreshInFlight.remove(provider.instanceID)
+            }
+        }
 
         if let override = self._test_tokenUsageRefreshOverride {
             await override(provider, force)
-            if Task.isCancelled {
+            if self.costCache.generation == generation, Task.isCancelled {
                 self.lastTokenFetchAt.removeValue(forKey: provider.instanceID)
                 self.lastTokenFetchScope.removeValue(forKey: provider.instanceID)
             }
@@ -1319,6 +1324,7 @@ extension UsageStore {
                 codexHomePath: costScope.codexHomePath,
                 historyDays: historyDays)
             try Task.checkCancellation()
+            guard self.costCache.generation == generation else { return }
             guard self.tokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,
@@ -1352,6 +1358,7 @@ extension UsageStore {
             self.tokenFailureGates[provider.instanceID]?.recordSuccess()
             self.persistWidgetSnapshot(reason: "token-usage")
         } catch {
+            guard self.costCache.generation == generation else { return }
             guard self.tokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,

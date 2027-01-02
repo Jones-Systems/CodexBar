@@ -27,9 +27,9 @@ extension UsageStore {
     func startCodexCostCatchUpIfNeeded(mode: CodexCostCatchUpMode = .automatic) {
         let scope = self.tokenCostScope(for: .codex)
         let scopeSignature = self.tokenSnapshotScopeSignature(for: .codex)
-        if self.codexCostCatchUpTask != nil,
-           self.codexCostCatchUpScopeSignature == scopeSignature
-        {
+        guard self.costCache.clearTask == nil else { return }
+
+        if self.codexCostCatchUpTask != nil, self.codexCostCatchUpScopeSignature == scopeSignature {
             if self.codexCostCatchUpMode == mode {
                 // Hydration can observe a complete cache while the foreground refresh that follows it
                 // creates new tail work. Keep one restart queued so that refresh cannot lose the race
@@ -175,17 +175,17 @@ extension UsageStore {
                     self.codexCostCatchUpPassIsRunning = true
                     let nextStatus: CostUsageFetcher.CodexScanCatchUpStatus
                     do {
+                        defer {
+                            if self.codexCostCatchUpToken == context.token {
+                                self.codexCostCatchUpPassIsRunning = false
+                            }
+                        }
                         nextStatus = try await self.advanceCodexCostCatchUp(
                             now: Date(),
                             codexHomePath: context.codexHomePath,
                             historyDays: context.historyDays)
-                        self.codexCostCatchUpPassIsRunning = false
-                    } catch {
-                        self.codexCostCatchUpPassIsRunning = false
-                        throw error
                     }
-                    let passDuration = ContinuousClock.now - passStartedAt
-                    let durationComponents = passDuration.components
+                    let durationComponents = (ContinuousClock.now - passStartedAt).components
                     previousActiveDuration = max(
                         0,
                         Double(durationComponents.seconds)

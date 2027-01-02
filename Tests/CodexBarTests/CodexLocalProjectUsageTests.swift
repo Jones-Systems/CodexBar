@@ -1409,35 +1409,81 @@ extension CodexLocalProjectUsageTests {
         #expect(decodedLegacy.daily.isEmpty)
     }
 
-    @Test
-    func `sidecar rejects unreleased schema versions`() throws {
+    @Test(arguments: [1, 2, 3, 4])
+    func `sidecar rebuilds legacy schemas from the current usage cache`(version: Int) throws {
         #if canImport(SQLite3)
-        for version in [2, 3, 4] {
-            let env = try CostUsageTestEnvironment()
-            defer { env.cleanup() }
-            let databaseDirectory = env.cacheRoot.appendingPathComponent("local-usage", isDirectory: true)
-            try FileManager.default.createDirectory(at: databaseDirectory, withIntermediateDirectories: true)
-            let databaseURL = databaseDirectory.appendingPathComponent("codex-workspaces-v1.sqlite")
-            var database: OpaquePointer?
-            #expect(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
-            try self.execSQLite(database, "PRAGMA user_version = \(version);")
-            sqlite3_close(database)
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let directory = env.cacheRoot.appendingPathComponent("local-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let databaseURL = directory.appendingPathComponent("codex-workspaces-v1.sqlite")
+        var database: OpaquePointer?
+        try #require(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
+        defer { sqlite3_close(database) }
+        try self.execSQLite(database, """
+        PRAGMA user_version = \(version);
+        CREATE TABLE usage_rollouts (legacy TEXT);
+        INSERT INTO usage_rollouts VALUES ('obsolete');
+        CREATE TABLE usage_daily (legacy TEXT);
+        CREATE TABLE catalog_threads (legacy TEXT);
+        CREATE TABLE snapshot_payloads (legacy TEXT);
+        """)
 
-            #expect(throws: (any Error).self) {
-                try CodexWorkspaceUsageSidecar(cacheRoot: env.cacheRoot).synchronizeSources(
-                    cache: CostUsageCache(),
-                    catalog: .empty)
-            }
+        let fixture = CodexUsageFixture(
+            filename: "rollout.jsonl", sessionID: "recovered", cwd: env.root.path, input: 120, cached: 20, output: 30)
+        let path = env.root.appendingPathComponent(fixture.filename).path
+        var cache = CostUsageCache()
+        cache.files[path] = self.makeCachedFileUsage(dayKey: "2026-11-03", fixture: fixture, costNanos: 42)
+        let sidecar = CodexWorkspaceUsageSidecar(cacheRoot: env.cacheRoot)
+        try sidecar.synchronizeSources(cache: cache, catalog: .empty)
+        let recovered = try sidecar.usageCache(roots: [:])
+        #expect(Array(recovered.files.keys) == [path])
+        #expect(recovered.files[path]?.days == cache.files[path]?.days)
 
-            database = nil
-            #expect(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
-            var statement: OpaquePointer?
-            #expect(sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK)
-            #expect(sqlite3_step(statement) == SQLITE_ROW)
-            #expect(sqlite3_column_int(statement, 0) == Int32(version))
-            sqlite3_finalize(statement)
-            sqlite3_close(database)
+        var statement: OpaquePointer?
+        try #require(sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        try #require(sqlite3_step(statement) == SQLITE_ROW)
+        #expect(sqlite3_column_int(statement, 0) == 5)
+        #endif
+    }
+
+    @Test
+    func `sidecar rejects a newer schema without replacing its tables`() throws {
+        #if canImport(SQLite3)
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let directory = env.cacheRoot.appendingPathComponent("local-usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let databaseURL = directory.appendingPathComponent("codex-workspaces-v1.sqlite")
+        var database: OpaquePointer?
+        try #require(sqlite3_open(databaseURL.path, &database) == SQLITE_OK)
+        defer { sqlite3_close(database) }
+        try self.execSQLite(database, """
+        PRAGMA user_version = 6;
+        CREATE TABLE usage_rollouts (future_id INTEGER);
+        INSERT INTO usage_rollouts VALUES (41);
+        CREATE TABLE snapshot_payloads (future_id INTEGER);
+        INSERT INTO snapshot_payloads VALUES (42);
+        """)
+
+        let sidecar = CodexWorkspaceUsageSidecar(cacheRoot: env.cacheRoot)
+        #expect(throws: CodexWorkspaceUsageSidecar.SidecarError.incompatibleSchema) {
+            try sidecar.synchronizeSources(cache: CostUsageCache(), catalog: .empty)
         }
+
+        let query = """
+        SELECT user_version, usage_rollouts.future_id, snapshot_payloads.future_id
+        FROM pragma_user_version, usage_rollouts, snapshot_payloads
+        """
+        var statement: OpaquePointer?
+        try #require(sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        try #require(sqlite3_step(statement) == SQLITE_ROW)
+        #expect(sqlite3_column_int(statement, 0) == 6)
+        #expect(sqlite3_column_int(statement, 1) == 41)
+        #expect(sqlite3_column_int(statement, 2) == 42)
+        #expect(sqlite3_step(statement) == SQLITE_DONE)
         #endif
     }
 

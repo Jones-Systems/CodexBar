@@ -853,6 +853,138 @@ struct SpendDashboardPublicationTests {
     }
 }
 
+extension SpendDashboardPublicationTests {
+    @Test(CodexCredentialFixtures())
+    func `pending dashboard observation waits for cost cache deletion`() async throws {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let store = Self.makeCacheClearStore(env)
+        defer { store.stopSharedSpendDashboardPublication() }
+        let configuration = SpendDashboardSource.configuration(settings: store.settings, store: store)
+        var cachePresentAtLoad: [Bool] = []
+        let controller = SpendDashboardController(
+            userDefaults: store.settings.userDefaults,
+            requestBuilder: { _ in
+                cachePresentAtLoad.append(FileManager.default.fileExists(atPath: env.cacheRoot.path))
+                return Self.request(configuration: configuration)
+            },
+            loader: { _ in SpendDashboardLoadResult(inputs: [], failedSourceIDs: []) })
+        store.sharedSpendDashboardControllerStorage = controller
+        store.startSharedSpendDashboardPublication()
+        await Self.waitUntil { !controller.isRefreshing }
+        #expect(cachePresentAtLoad == [true])
+
+        let account = CodexSpendScanRequest(
+            id: "fixture",
+            displayName: "Codex",
+            source: .profileHome(path: Self.cacheClearHomePath),
+            homePath: Self.cacheClearHomePath,
+            authFingerprint: nil,
+            authFileWasReadable: false,
+            cacheIdentity: "fixture")
+        try await Self.clearWithBlockedScan(store) {
+            // A late observation callback, token publication or pane appearance can arrive during the clear.
+            store.scheduleDebouncedSharedSpendDashboardObservation()
+            store.synchronizeSharedSpendDashboardAfterTokenPublication(for: .codex)
+            store.updateSharedSpendDashboard(configuration: configuration)
+            store.startSpendDashboardCodexCostCatchUpIfNeeded(accounts: [account])
+            #expect(store.sharedSpendDashboardObservationDebounceTask == nil)
+            #expect(store.sharedSpendDashboardTokenPublicationDebounceTask == nil)
+            #expect(store.spendDashboardCodexCostCatchUpTask == nil)
+            #expect(controller.configuration == nil)
+            #expect(controller.publication.configuration == nil)
+            #expect(FileManager.default.fileExists(atPath: env.cacheRoot.path))
+        }
+
+        await Self.waitUntil { controller.configuration != nil && !controller.isRefreshing }
+        #expect(controller.publication.configuration == configuration)
+        #expect(cachePresentAtLoad == [true, false])
+    }
+
+    @Test(CodexCredentialFixtures())
+    func `forced refresh during cache clear does not throttle the first post-clear refresh`() async throws {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let store = Self.makeCacheClearStore(env)
+        var requests: [Bool] = []
+        store._test_tokenUsageRefreshOverride = { _, force in requests.append(force) }
+        try await Self.clearWithBlockedScan(store) {
+            store.scheduleForcedTokenRefresh()
+            #expect(store.lastForcedTokenRefreshStartedAt == nil)
+            #expect(store.tokenRefreshSequenceTask == nil)
+        }
+
+        store.scheduleForcedTokenRefresh()
+        let refresh = try #require(store.tokenRefreshSequenceTask)
+        await refresh.value
+        #expect(requests == [true])
+        #expect(store.lastForcedTokenRefreshStartedAt != nil)
+    }
+
+    private static var cacheClearHomePath: String {
+        CodexCredentialFixtures.root.appendingPathComponent("codex-home", isDirectory: true).path
+    }
+
+    private static func makeCacheClearStore(_ env: CostUsageTestEnvironment) -> UsageStore {
+        let settings = testSettingsStore(
+            suiteName: "SpendDashboardPublicationTests-clear",
+            config: testConfig(enabledProviders: [.codex]))
+        {
+            $0.set(true, forKey: "codexbar.legacySecretsMigrationCompleted")
+        }
+        let environment = ["CODEX_HOME": Self.cacheClearHomePath]
+        settings._test_codexReconciliationEnvironment = environment
+        settings.costUsageEnabled = true
+        settings.openAIWebAccessEnabled = false
+        settings.codexCookieSource = .off
+        settings.providerDetectionCompleted = true
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            costUsageFetcher: CostUsageFetcher(cacheRoot: env.cacheRoot),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: environment)
+        store.costCache.directoryForTesting = env.cacheRoot
+        store._test_spendDashboardCodexCostCatchUpStatusOverride = { _ in
+            CostUsageFetcher.CodexScanCatchUpStatus(pending: false, progressKey: "complete")
+        }
+        return store
+    }
+
+    private static func clearWithBlockedScan(
+        _ store: UsageStore,
+        duringClear: @escaping @MainActor () -> Void) async throws
+    {
+        let started = TestConditionSignal()
+        let release = DispatchSemaphore(value: 0)
+        let scan = Task {
+            try await CostUsageScanExecutor.run { _ in
+                started.signal()
+                return release.wait(timeout: .now() + 10) == .success
+            }
+        }
+        defer { release.signal() }
+        try #require(await started.wait(timeout: .seconds(60)))
+
+        // Queue the debounce and begin clearing in one MainActor turn, before the debounce can fire.
+        store.scheduleDebouncedSharedSpendDashboardObservation()
+        let pending = store.sharedSpendDashboardObservationDebounceTask
+        if store.sharedSpendDashboardObservationStarted { #expect(pending != nil) }
+        let check = Task { @MainActor in
+            defer { release.signal() }
+            #expect(store.costCache.clearTask != nil)
+            if let pending { #expect(pending.isCancelled) }
+            duringClear()
+        }
+        let error = await store.clearCostUsageCache()
+        await check.value
+        let released = try await scan.value
+        #expect(released)
+        #expect(error == nil)
+    }
+}
+
 private actor SpendDashboardPublicationScript {
     private var requests: [SpendDashboardLoadRequest]
     private var results: [SpendDashboardLoadResult]

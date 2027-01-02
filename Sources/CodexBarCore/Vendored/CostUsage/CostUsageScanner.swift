@@ -2696,7 +2696,7 @@ enum CostUsageScanner {
         let nextDayKey: String?
     }
 
-    private struct CodexDirectoryPage {
+    struct CodexDirectoryPage {
         let files: [URL]
         let nextOffset: Int64?
         let visits: Int
@@ -2722,6 +2722,7 @@ enum CostUsageScanner {
     private final class CodexDirectoryCursor: @unchecked Sendable {
         let directory: CodexDirectoryHandle
         var logicalOffset: Int64
+        var lastAccess: UInt64 = 0
 
         init(directory: CodexDirectoryHandle, logicalOffset: Int64 = 0) {
             self.directory = directory
@@ -2733,9 +2734,16 @@ enum CostUsageScanner {
         }
     }
 
-    private final class CodexDirectoryCursorRegistry: @unchecked Sendable {
+    final class CodexDirectoryCursorRegistry: @unchecked Sendable {
         private let lock = NSLock()
+        private let capacity: Int
+        private var accessCount: UInt64 = 0
         private var cursors: [String: CodexDirectoryCursor] = [:]
+
+        init(capacity: Int) {
+            precondition(capacity > 0)
+            self.capacity = capacity
+        }
 
         func page(
             directoryURL: URL,
@@ -2756,12 +2764,19 @@ enum CostUsageScanner {
                 guard let directory = opendir(path) else {
                     return CodexDirectoryPage(files: [], nextOffset: nil, visits: 0)
                 }
+                if self.cursors.count >= self.capacity,
+                   let oldest = self.cursors.min(by: { $0.value.lastAccess < $1.value.lastAccess })
+                {
+                    self.cursors.removeValue(forKey: oldest.key)
+                }
                 self.cursors[path] = CodexDirectoryCursor(directory: directory)
             }
             guard let cursor = self.cursors[path] else {
                 return CodexDirectoryPage(files: [], nextOffset: nil, visits: 0)
             }
 
+            self.accessCount &+= 1
+            cursor.lastAccess = self.accessCount
             var files: [URL] = []
             var visits = 0
             while visits < visitLimit {
@@ -2774,9 +2789,11 @@ enum CostUsageScanner {
                 }
                 guard name != ".", name != ".." else { continue }
                 cursor.logicalOffset += 1
-                visits += 1
                 workRecorder?.recordCodexDiscoveryVisit()
-                guard cursor.logicalOffset > resumeOffset, filter(name) else { continue }
+                // Replaying a persisted offset after restart or eviction is physical work, not a new page entry.
+                guard cursor.logicalOffset > resumeOffset else { continue }
+                visits += 1
+                guard filter(name) else { continue }
                 files.append(directoryURL.appendingPathComponent(name, isDirectory: false))
             }
             return CodexDirectoryPage(
@@ -2795,9 +2812,9 @@ enum CostUsageScanner {
         }
     }
 
-    private static let codexDirectoryCursorRegistry = CodexDirectoryCursorRegistry()
+    private static let codexDirectoryCursorRegistry = CodexDirectoryCursorRegistry(capacity: 32)
 
-    private static func listCodexDirectoryPage(
+    static func listCodexDirectoryPage(
         directoryURL: URL,
         resumeOffset: Int64,
         visitLimit: Int,
