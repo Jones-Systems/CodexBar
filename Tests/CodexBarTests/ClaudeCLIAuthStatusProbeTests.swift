@@ -73,7 +73,7 @@ struct ClaudeCLIAuthStatusProbeTests {
     func `auth checks never overlap`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
         echo start >> events
-        /bin/sleep 1
+        /bin/sleep 0.2
         echo saved >> events
         echo '{"loggedIn":true}'
         """)
@@ -101,7 +101,7 @@ struct ClaudeCLIAuthStatusProbeTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let started = ContinuousClock.now
-        await #expect(throws: SubprocessRunnerError.self) { try await Self.runOneShot(binary, timeout: 0.3) }
+        await #expect(throws: SubprocessRunnerError.self) { try await Self.runOneShot(binary, timeout: 0.1) }
 
         #expect(ContinuousClock.now - started >= .seconds(TTYCommandRunner.exitGrace))
         #expect(ContinuousClock.now - started < .seconds(15))
@@ -112,14 +112,14 @@ struct ClaudeCLIAuthStatusProbeTests {
     @Test
     func `a one-shot command can finish saving after its timeout`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
-        /bin/sleep 1
+        /bin/sleep 0.4
         echo saved > events
         echo answer
         """)
         let root = binary.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let result = try await Self.runOneShot(binary, timeout: 0.3)
+        let result = try await Self.runOneShot(binary, timeout: 0.15)
 
         #expect(result.stdout == "answer\n")
         #expect((try? String(contentsOf: events, encoding: .utf8)) == "saved\n")
@@ -129,11 +129,15 @@ struct ClaudeCLIAuthStatusProbeTests {
     func `cancelling a one-shot command returns early and lets the child save`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
         echo $$ > events
-        /bin/sleep 1
+        while [ ! -f release ]; do /bin/sleep 0.02; done
         echo saved >> events
         """)
         let root = binary.deletingLastPathComponent()
-        defer { try? FileManager.default.removeItem(at: root) }
+        let release = root.appendingPathComponent("release")
+        defer {
+            try? Data().write(to: release)
+            try? FileManager.default.removeItem(at: root)
+        }
 
         let (exited, exit) = AsyncStream.makeStream(of: Void.self)
         let command = Task { try await Self.runOneShot(binary, onExit: { exit.finish() }) }
@@ -141,6 +145,7 @@ struct ClaudeCLIAuthStatusProbeTests {
         command.cancel()
         await #expect(throws: CancellationError.self) { try await command.value }
         #expect(try !String(contentsOf: events, encoding: .utf8).contains("saved"))
+        try Data().write(to: release)
 
         for await _ in exited {}
         #expect(try String(contentsOf: events, encoding: .utf8).hasSuffix("saved\n"))

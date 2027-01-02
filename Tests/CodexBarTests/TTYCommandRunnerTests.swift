@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import CodexBarCore
 
-@Suite(.serialized)
 struct TTYCommandRunnerEnvTests {
     private static let harnessPTYTimeout: TimeInterval = 10
 
@@ -277,22 +276,25 @@ struct TTYCommandRunnerEnvTests {
 
     @Test
     func `fast process exit drains buffered PTY output`() async {
-        let iterationCount = 20
-        let concurrencyLimit = 5
+        await TTYCommandRunner.withIsolatedActiveProcessRegistryForAsyncTesting {
+            let iterationCount = 20
+            let concurrencyLimit = 8
 
-        let outcomes = await Self.runFastExitIterations(
-            iterationCount: iterationCount,
-            concurrencyLimit: concurrencyLimit)
-        { iteration in
-            Self.runFastExitIteration(iteration)
-        }
+            let outcomes = await Self.runFastExitIterations(
+                iterationCount: iterationCount,
+                concurrencyLimit: concurrencyLimit)
+            { iteration in
+                Self.runFastExitIteration(iteration)
+            }
 
-        #expect(outcomes.map(\.iteration).sorted() == Array(0..<iterationCount))
-        #expect(TTYCommandRunner._test_trackedProcessCount() == 0)
-        for outcome in outcomes.sorted(by: { $0.iteration < $1.iteration }) {
-            #expect(
-                outcome.failureDetails == nil,
-                "PTY fast-exit iteration \(outcome.iteration) failed: \(outcome.failureDetails ?? "unknown failure")")
+            #expect(outcomes.map(\.iteration).sorted() == Array(0..<iterationCount))
+            #expect(TTYCommandRunner._test_trackedProcessCount() == 0)
+            for outcome in outcomes.sorted(by: { $0.iteration < $1.iteration }) {
+                let details = outcome.failureDetails ?? "unknown failure"
+                #expect(
+                    outcome.failureDetails == nil,
+                    "PTY fast-exit iteration \(outcome.iteration) failed: \(details)")
+            }
         }
     }
 
@@ -400,7 +402,7 @@ struct TTYCommandRunnerEnvTests {
         echo 'login done'
         read -r line
         /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
-        /bin/sleep 1
+        /bin/sleep 0.35
         echo "$line" > '\(saved.path)'
         """.write(to: claude, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
@@ -492,7 +494,7 @@ struct TTYCommandRunnerEnvTests {
                 // Use LF for portability: some PTY/termios setups do not translate CR → NL for shell reads.
                 sendOnSubstrings: ["trust the files in this folder?": "y\n"],
                 stopOnSubstrings: ["accepted", "rejected"],
-                settleAfterStop: 0.1))
+                settleAfterStop: 0))
 
         #expect(result.text.contains("accepted"))
     }
@@ -630,7 +632,7 @@ struct TTYCommandRunnerEnvTests {
         let script = """
         #!/bin/sh
         exec </dev/null >/dev/null 2>/dev/null
-        /bin/sleep 0.3
+        /bin/sleep 0.15
         exit 0
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -688,7 +690,7 @@ struct TTYCommandRunnerEnvTests {
         let result = try runner.run(
             binary: scriptURL.path,
             send: "",
-            options: .init(timeout: timeout, idleTimeout: 0.2, initialDelay: 0, settleAfterStop: 0))
+            options: .init(timeout: timeout, idleTimeout: 0.15, initialDelay: 0, settleAfterStop: 0))
         let elapsed = startedAt.duration(to: .now)
 
         #expect(result.text.contains("hello"))

@@ -614,8 +614,7 @@ struct CodexAccountScopedRefreshTests {
     func `default dashboard refresh path discards stale completion after account switch`() async {
         let settings = self.makeSettingsStore(suite: "CodexAccountScopedRefreshTests-dashboard-guard")
         settings.refreshFrequency = .manual
-        settings.openAIWebAccessEnabled = true
-        settings.codexCookieSource = .auto
+        settings.codexCookieSource = .off
         settings.statusChecksEnabled = false
         settings._test_liveSystemCodexAccount = self.liveAccount(email: "alpha@example.com")
 
@@ -627,13 +626,19 @@ struct CodexAccountScopedRefreshTests {
             throw TestRefreshError(message: "credits disabled in dashboard test")
         }
         defer { store._test_codexCreditsLoaderOverride = nil }
+        store._test_openAIDashboardLoaderOverride = { _, _, _, _ in
+            Issue.record("Setup refresh should not invoke OpenAIDashboardFetcher")
+            throw TestRefreshError(message: "dashboard disabled during setup refresh")
+        }
+        defer { store._test_openAIDashboardLoaderOverride = nil }
         await store.refresh()
 
         let dashboardBlocker = BlockingOpenAIDashboardLoader()
         store._test_openAIDashboardLoaderOverride = { _, _, _, _ in
             try await dashboardBlocker.awaitResult()
         }
-        defer { store._test_openAIDashboardLoaderOverride = nil }
+        settings.openAIWebAccessEnabled = true
+        settings.codexCookieSource = .auto
 
         let refreshTask = Task { await store.refresh() }
         await dashboardBlocker.waitUntilStarted()
@@ -646,6 +651,7 @@ struct CodexAccountScopedRefreshTests {
         await dashboardBlocker.resume(with: .success(
             self.dashboard(email: "alpha@example.com", creditsRemaining: 44, usedPercent: 21)))
         await refreshTask.value
+        await store.openAIDashboardBackgroundRefreshTask?.value
 
         #expect(store.openAIDashboard == nil)
         #expect(store.credits == nil)
