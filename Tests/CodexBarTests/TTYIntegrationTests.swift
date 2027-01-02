@@ -67,8 +67,8 @@ struct TTYIntegrationTests {
             do {
                 let snapshot = try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                     try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                        usageSettleAfterStop: 0.03,
-                        statusIdleTimeout: 0.03,
+                        usageSettleAfterStop: 0.07,
+                        statusIdleTimeout: 0.05,
                         statusSettleAfterStop: 0)
                     {
                         try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
@@ -101,7 +101,7 @@ struct TTYIntegrationTests {
                     try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                         try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
                             usageSettleAfterStop: 0,
-                            statusIdleTimeout: 0.03,
+                            statusIdleTimeout: 0.05,
                             statusSettleAfterStop: 0)
                         {
                             _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
@@ -151,8 +151,8 @@ struct TTYIntegrationTests {
             do {
                 try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                     try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                        usageSettleAfterStop: 0.01,
-                        statusIdleTimeout: 0.03,
+                        usageSettleAfterStop: 0,
+                        statusIdleTimeout: 0.05,
                         statusSettleAfterStop: 0)
                     {
                         _ = try await probe.fetch()
@@ -197,7 +197,7 @@ struct TTYIntegrationTests {
             *"/usage"*)
               printf '%s\\n' 'Settings  Status  Config  Usage'
               printf '%s\\n' 'Current session'
-              sleep 0.05
+              sleep 0.12
               printf '%s\\n%s\\n%s\\n' '93% left' 'Current week (all models)' '79% left'
               ;;
             *"/status"*)

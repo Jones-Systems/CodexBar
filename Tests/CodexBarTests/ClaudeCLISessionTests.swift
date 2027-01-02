@@ -368,7 +368,7 @@ struct ClaudeCLISessionTests {
             await session.reset()
             return ContinuousClock.now
         }
-        try await Task.sleep(for: .milliseconds(25))
+        try await Task.sleep(for: .milliseconds(80))
         #expect(kill(pid, 0) == 0)
         await MainActor.run {}
         await session.respondForTesting()

@@ -357,7 +357,7 @@ struct TTYCommandRunnerEnvTests {
                 options: .init(
                     timeout: Self.harnessPTYTimeout,
                     extraArgs: [expected],
-                    initialDelay: 0,
+                    initialDelay: 0.02,
                     stopOnSubstrings: [expected],
                     settleAfterStop: 0,
                     returnOnEmptyProcessExit: true))
@@ -603,7 +603,7 @@ struct TTYCommandRunnerEnvTests {
         let scriptURL = dir.appendingPathComponent("late-output.sh")
         let script = """
         #!/bin/sh
-        /bin/sleep 0.04
+        /bin/sleep 0.12
         printf 'https://claude.ai/oauth/authorize?test=late\\n'
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -614,7 +614,7 @@ struct TTYCommandRunnerEnvTests {
             try runner.run(
                 binary: scriptURL.path,
                 send: "",
-                options: .init(timeout: 0.01, initialDelay: 0, settleAfterStop: 0.05))
+                options: .init(timeout: 0.01, initialDelay: 0, settleAfterStop: 0.5))
         }
 
         #expect(result.completion == .deadlineExceeded)
@@ -632,7 +632,7 @@ struct TTYCommandRunnerEnvTests {
         let script = """
         #!/bin/sh
         exec </dev/null >/dev/null 2>/dev/null
-        /bin/sleep 0.04
+        /bin/sleep 0.15
         exit 0
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)

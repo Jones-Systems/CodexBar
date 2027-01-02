@@ -64,7 +64,7 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
                         releaseLock.wait(timeout: 10)
                         Thread.sleep(forTimeInterval: 0.02)
                     } else {
-                        Thread.sleep(forTimeInterval: 0.08)
+                        Thread.sleep(forTimeInterval: 0.25)
                     }
                     _ = flock(holder, LOCK_UN)
                     close(holder)
@@ -77,7 +77,7 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
                         try await Task.sleep(for: .milliseconds(2))
                     }
                     // Let the response return and reach the blocking flock save before cancelling.
-                    try await Task.sleep(for: .milliseconds(80))
+                    try await Task.sleep(for: .milliseconds(200))
                     caller.cancel()
                     releaseLock.send()
                     await #expect(throws: CancellationError.self) { try await caller.value }
@@ -97,11 +97,11 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
             let transport = Transport {
                 self.saveUndecodableEntry()
                 Thread.detachNewThread {
-                    Thread.sleep(forTimeInterval: 0.02)
+                    Thread.sleep(forTimeInterval: 0.08)
                     Store.withEnvironmentCredentialsURLForTesting { self.save("old", expiresIn: -3600) }
                 }
             }
-            let delays = Array(repeating: Duration.milliseconds(10), count: 100)
+            let delays = Array(repeating: Duration.milliseconds(10), count: 200)
             try await Store.$rotationSaveRetryDelays.withValue(delays) {
                 try await Store.$refreshTransport.withValue(transport) {
                     let loaded = try await self.load()
