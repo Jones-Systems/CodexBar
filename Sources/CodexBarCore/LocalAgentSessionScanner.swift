@@ -41,7 +41,7 @@ public struct LocalAgentSessionScanner: Sendable {
     typealias CWDProvider = @Sendable ([Int32], [String: String]) async -> [Int32: String]
     typealias AppServerTrustValidator = @Sendable (String) -> Bool
 
-    private struct Rollout: Sendable {
+    struct Rollout: Sendable {
         let url: URL
         let modifiedAt: Date
         let metadata: CodexRolloutMetadata
@@ -196,25 +196,27 @@ public struct LocalAgentSessionScanner: Sendable {
         hasAgentProcesses || includeFileOnlySessions || hasTrustedCodexAppServer
     }
 
-    private static func codexThreadMetadata(
+    static func codexThreadMetadata(
         rollouts: [Rollout],
         codexHomeDirectory: URL,
-        environment: [String: String])
+        environment: [String: String],
+        makeResolver: (URL, [String: String]) -> CodexThreadMetadataReader.ScanResolver = {
+            .init(codexHomeDirectory: $0, environment: $1)
+        })
         -> [String: CodexThreadMetadata]
     {
+        guard !rollouts.isEmpty else { return [:] }
         let sessionIDs = Set(rollouts.map(\.metadata.sessionID))
         let indexedNames = CodexThreadMetadataReader.indexedThreadNames(
             codexHomeDirectory: codexHomeDirectory,
             sessionIDs: sessionIDs)
+        var resolver = makeResolver(codexHomeDirectory, environment)
         var groups: [String: (reader: CodexThreadMetadataReader, sessionIDs: Set<String>)] = [:]
         for rollout in rollouts {
             let resolvedWorkingDirectory = rollout.metadata.cwd.map {
                 URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL
             }
-            let reader = CodexThreadMetadataReader(
-                codexHomeDirectory: codexHomeDirectory,
-                environment: environment,
-                resolvedWorkingDirectory: resolvedWorkingDirectory)
+            let reader = resolver.reader(resolvedWorkingDirectory: resolvedWorkingDirectory)
             let key = reader.databaseURL.path
             if var group = groups[key] {
                 group.sessionIDs.insert(rollout.metadata.sessionID)
