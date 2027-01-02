@@ -57,4 +57,39 @@ struct OpenAIDashboardParserLinuxTests {
             now: now)
         #expect(result.primary?.resetsAt != nil)
     }
+
+    @Test
+    func `reset labels preserve the year across New Year and recent times stay in the same year`() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        func local(_ year: Int, _ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))
+        }
+        let now = try local(2026, 12, 31, 23)
+        for (label, day) in [("Jan 2", 2), ("1/2", 2), ("tomorrow", 1), ("Fri", 1)] {
+            let result = OpenAIDashboardParser.parseRateLimits(
+                bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: now)
+            let reset = try #require(result.primary?.resetsAt)
+            #expect(try reset == local(2027, 1, day, 14))
+            #expect(reset > now)
+        }
+        // The page can render before midnight and be read after it.
+        let newYear = try local(2027, 1, 1, 0)
+        for (label, year, month, day) in [
+            ("Dec 31", 2026, 12, 31), ("12/31", 2026, 12, 31), ("Jan 1", 2027, 1, 1), ("Jan 7", 2027, 1, 7),
+            ("12/31/2027", 2027, 12, 31), ("tomorrow", 2027, 1, 2), ("Thu", 2027, 1, 7),
+        ] {
+            let result = OpenAIDashboardParser.parseRateLimits(
+                bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: newYear)
+            #expect(try result.primary?.resetsAt == local(year, month, day, 14))
+        }
+        let summer = try local(2026, 7, 10, 15)
+        for (label, year, day) in [
+            ("Jul 9", 2026, 9), ("7/9", 2026, 9), ("Jul 10", 2026, 10),
+            ("Jul 11", 2026, 11), ("7/1/2025", 2025, 1),
+        ] {
+            let result = OpenAIDashboardParser.parseRateLimits(
+                bodyText: Self.body(forWeekday: "\(label) 2:00 PM"), now: summer)
+            #expect(try result.primary?.resetsAt == local(year, 7, day, 14))
+        }
+    }
 }

@@ -116,14 +116,14 @@ public struct OpenCodexUsageStore: Sendable {
         path: String,
         fileIdentity: String,
         parsedOffset: Int64,
-        prefixDigest: String)
+        prefixDigest: String) -> CachedWriteResult
     {
         let cursor = ParseCursor(
             path: path,
             fileIdentity: fileIdentity,
             parsedOffset: parsedOffset,
             prefixDigest: prefixDigest)
-        _ = self.writeEntries(entries, cursor: cursor, replaceAll: false, baseCursor: cursor)
+        return self.writeEntries(entries, cursor: cursor, replaceAll: false, baseCursor: cursor)
     }
 
     private func fullReload(
@@ -178,7 +178,8 @@ public struct OpenCodexUsageStore: Sendable {
             fileIdentity: parsedIdentity,
             parsedOffset: parsed.nextOffset,
             prefixDigest: parsed.prefixDigest)
-        self.replaceCachedEntries(Self.dedupedAndSorted(parsed.newlineTerminatedEntries), cursor: cursor)
+        // The log is authoritative. A failed cache write leaves the previous cursor for the next load.
+        _ = self.writeEntries(Self.dedupedAndSorted(parsed.newlineTerminatedEntries), cursor: cursor, replaceAll: true)
         return entries
     }
 
@@ -223,18 +224,21 @@ public struct OpenCodexUsageStore: Sendable {
             return Self.dedupedAndSorted(existing + pending)
         }
         let digest = nextOffset == cursor.parsedOffset ? cursor.prefixDigest : parsed.prefixDigest
-        if self.insertCachedEntries(
+        let result = self.writeEntries(
             committed,
-            baseCursor: cursor,
             cursor: ParseCursor(
                 path: identity.path,
                 fileIdentity: parsedIdentity,
                 parsedOffset: nextOffset,
-                prefixDigest: digest)) == .stale
-        {
-            return nil
+                prefixDigest: digest),
+            replaceAll: false,
+            baseCursor: cursor)
+        switch result {
+        case .stale: return nil
+        case .applied, .failed:
+            // The validated tail is usable in memory even if SQLite could not persist it.
+            return Self.dedupedAndSorted(existing + committed + pending)
         }
-        return Self.dedupedAndSorted(existing + committed + pending)
     }
 
     private func readCachedState() -> (parseCursor: ParseCursor, entries: [OpenCodexUsageEntry])? {
@@ -293,46 +297,36 @@ public struct OpenCodexUsageStore: Sendable {
         return Self.dedupedAndSorted(entries)
     }
 
-    private func replaceCachedEntries(_ entries: [OpenCodexUsageEntry], cursor: ParseCursor) {
-        self.writeEntries(entries, cursor: cursor, replaceAll: true)
-    }
-
-    private func insertCachedEntries(
-        _ entries: [OpenCodexUsageEntry],
-        baseCursor: ParseCursor,
-        cursor: ParseCursor) -> CachedWriteResult
-    {
-        self.writeEntries(entries, cursor: cursor, replaceAll: false, baseCursor: baseCursor)
-    }
-
-    @discardableResult
     private func writeEntries(
         _ entries: [OpenCodexUsageEntry],
         cursor: ParseCursor,
         replaceAll: Bool,
         baseCursor: ParseCursor? = nil) -> CachedWriteResult
     {
-        guard let db = self.open(readOnly: false) else { return .applied }
-        defer { sqlite3_close(db) }
-        guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else { return .applied }
+        guard let db = self.open(readOnly: false) else { return .failed }
+        defer {
+            if sqlite3_get_autocommit(db) == 0 {
+                _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            }
+            sqlite3_close(db)
+        }
+        guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK,
+              Self.ensureSchema(db) else { return .failed }
         // Incremental appends only (`replaceAll == false`): after BEGIN IMMEDIATE, re-read the
         // durable cursor. Reject the write whenever it differs from the exact base cursor this
         // parse was derived from — another writer replaced the cache, including a different
         // home/path. Full reloads re-derived the whole file and must still replace even a newer
         // cursor (truncation, rotation, schema rebuild).
         if !replaceAll, Self.isStaleIncrementalCursor(base: baseCursor, durable: Self.parseCursor(from: db)) {
-            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
             return .stale
         }
-        if replaceAll {
-            _ = sqlite3_exec(db, "DELETE FROM entries", nil, nil, nil)
+        if replaceAll, sqlite3_exec(db, "DELETE FROM entries", nil, nil, nil) != SQLITE_OK {
+            return .failed
         }
-        Self.setCursor(db, cursor)
-        guard Self.insertEntries(db, entries) else {
-            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
-            return .applied
-        }
-        _ = sqlite3_exec(db, "COMMIT", nil, nil, nil)
+        guard Self.setCursor(db, cursor),
+              Self.insertEntries(db, entries),
+              sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK
+        else { return .failed }
         return .applied
     }
 
@@ -354,7 +348,6 @@ public struct OpenCodexUsageStore: Sendable {
         if !readOnly {
             _ = sqlite3_exec(db, "PRAGMA journal_mode = WAL", nil, nil, nil)
             _ = sqlite3_exec(db, "PRAGMA synchronous = NORMAL", nil, nil, nil)
-            Self.ensureSchema(db)
         }
         return db
     }
@@ -398,12 +391,14 @@ public struct OpenCodexUsageStore: Sendable {
             && self.canReuseCursor(cursor, identity: postRead)
     }
 
-    private static func ensureSchema(_ db: OpaquePointer?) {
+    /// Read the version only after acquiring the same write transaction as the entries and cursor.
+    private static func ensureSchema(_ db: OpaquePointer?) -> Bool {
         // Schema v2 lives in `opencodex-usage-v2.sqlite` so a v1 build keeps using
         // `opencodex-usage.sqlite`. Never delete that older file.
         // `!= schemaVersion` still rebuilds THIS file if the version is wrong (corrupt header,
         // leftover user_version 0, or a copied v1 payload).
-        guard self.userVersion(db) != self.schemaVersion else { return }
+        guard let version = self.userVersion(db) else { return false }
+        guard version != self.schemaVersion else { return true }
         let sql = """
         DROP TABLE IF EXISTS entries;
         DROP TABLE IF EXISTS meta;
@@ -430,8 +425,8 @@ public struct OpenCodexUsageStore: Sendable {
             total_tokens INTEGER
         );
         """
-        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { return }
-        Self.setUserVersion(db, Self.schemaVersion)
+        return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
+            && sqlite3_exec(db, "PRAGMA user_version = \(Self.schemaVersion)", nil, nil, nil) == SQLITE_OK
     }
 
     private static func insertEntries(_ db: OpaquePointer?, _ entries: [OpenCodexUsageEntry]) -> Bool {
@@ -469,16 +464,12 @@ public struct OpenCodexUsageStore: Sendable {
         return true
     }
 
-    private static func userVersion(_ db: OpaquePointer?) -> Int {
+    private static func userVersion(_ db: OpaquePointer?) -> Int? {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK else { return 0 }
+        guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
-        guard sqlite3_step(statement) == SQLITE_ROW else { return 0 }
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
         return Int(sqlite3_column_int(statement, 0))
-    }
-
-    private static func setUserVersion(_ db: OpaquePointer?, _ version: Int) {
-        _ = sqlite3_exec(db, "PRAGMA user_version = \(version)", nil, nil, nil)
     }
 
     private static func meta(_ db: OpaquePointer?, key: String) -> String? {
@@ -492,14 +483,10 @@ public struct OpenCodexUsageStore: Sendable {
         return Self.text(statement, 0)
     }
 
-    private static func setCursor(_ db: OpaquePointer?, _ cursor: ParseCursor) {
+    private static func setCursor(_ db: OpaquePointer?, _ cursor: ParseCursor) -> Bool {
         guard let data = try? JSONEncoder().encode(cursor),
               let value = String(data: data, encoding: .utf8)
-        else { return }
-        Self.setMeta(db, key: Self.cursorMetaKey, value: value)
-    }
-
-    private static func setMeta(_ db: OpaquePointer?, key: String, value: String) {
+        else { return false }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(
             db,
@@ -507,11 +494,11 @@ public struct OpenCodexUsageStore: Sendable {
             -1,
             &statement,
             nil) == SQLITE_OK
-        else { return }
+        else { return false }
         defer { sqlite3_finalize(statement) }
-        Self.bind(statement, 1, key)
+        Self.bind(statement, 1, Self.cursorMetaKey)
         Self.bind(statement, 2, value)
-        _ = sqlite3_step(statement)
+        return sqlite3_step(statement) == SQLITE_DONE
     }
 
     private static func bind(_ statement: OpaquePointer?, _ index: Int32, _ value: String?) {
@@ -627,7 +614,8 @@ public struct OpenCodexUsageStore: Sendable {
         return SHA256.hash(data: prefix).map { String(format: "%02x", $0) }.joined()
     }
 
-    private enum CachedWriteResult: Equatable {
+    enum CachedWriteResult: Equatable {
+        case failed
         case applied
         case stale
     }

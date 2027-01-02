@@ -369,14 +369,22 @@ struct PiSessionCostScannerTests {
         #expect(firstReport.data.first?.totalTokens == 15)
         #expect(abs((firstReport.data.first?.costUSD ?? 0) - (firstExpectedCost ?? 0)) < 0.000001)
 
-        try env.jsonl([firstAssistant, secondAssistant]).write(to: url, atomically: true, encoding: .utf8)
+        let handle = try FileHandle(forWritingTo: url)
+        let offset = try handle.seekToEnd()
+        try handle.write(contentsOf: Data(env.jsonl([secondAssistant]).utf8))
+        try handle.close()
 
-        let secondReport = PiSessionCostScanner.loadDailyReport(
-            provider: .codex,
-            since: day,
-            until: day,
-            now: day,
-            options: options)
+        let observer: @Sendable (Int64) -> Void = { start in
+            #expect(start == Int64(offset))
+        }
+        let secondReport = PiSessionCostScanner.$sessionParseObserverForTesting.withValue(observer) {
+            PiSessionCostScanner.loadDailyReport(
+                provider: .codex,
+                since: day,
+                until: day,
+                now: day,
+                options: options)
+        }
         let secondExpectedCost = (firstExpectedCost ?? 0) + (CostUsagePricing.codexCostUSD(
             model: "gpt-5.4",
             inputTokens: 20,
@@ -447,8 +455,8 @@ struct PiSessionCostScannerTests {
         #expect(report.data.first?.modelBreakdowns?.map(\.modelName) == ["gpt-5.4"])
     }
 
-    @Test
-    func `pi scanner force rescan bypasses stale same size metadata cache`() throws {
+    @Test(arguments: [false, true])
+    func `pi scanner detects identity changes and force rescan bypasses identical metadata`(atomic: Bool) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
 
@@ -508,20 +516,20 @@ struct PiSessionCostScannerTests {
             options: cachedOptions)
         #expect(firstReport.data.first?.totalTokens == 15)
 
-        try secondContents.write(to: url, atomically: true, encoding: .utf8)
+        try secondContents.write(to: url, atomically: atomic, encoding: .utf8)
         try FileManager.default.setAttributes([.modificationDate: stableModifiedAt], ofItemAtPath: url.path)
         let replacedModifiedAt = try #require(
             FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date)
         #expect(Int64(cachedModifiedAt.timeIntervalSince1970 * 1000) ==
             Int64(replacedModifiedAt.timeIntervalSince1970 * 1000))
 
-        let staleReport = PiSessionCostScanner.loadDailyReport(
+        let normalReport = PiSessionCostScanner.loadDailyReport(
             provider: .codex,
             since: day,
             until: day,
             now: day,
             options: cachedOptions)
-        #expect(staleReport.data.first?.totalTokens == 15)
+        #expect(normalReport.data.first?.totalTokens == (atomic ? 25 : 15))
 
         let refreshedReport = PiSessionCostScanner.loadDailyReport(
             provider: .codex,

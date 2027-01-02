@@ -371,10 +371,10 @@ public enum OpenAIDashboardParser {
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         let calendar = Calendar(identifier: .gregorian)
-        let monthDayFormatter = DateFormatter()
-        monthDayFormatter.locale = Locale(identifier: "en_US_POSIX")
-        monthDayFormatter.timeZone = TimeZone.current
-        monthDayFormatter.dateFormat = "MMM d"
+        let relativeDateFormatter = DateFormatter()
+        relativeDateFormatter.locale = Locale(identifier: "en_US_POSIX")
+        relativeDateFormatter.timeZone = TimeZone.current
+        relativeDateFormatter.dateFormat = "yyyy-MM-dd"
 
         var candidate = raw
         let lower = candidate.lowercased()
@@ -382,12 +382,12 @@ public enum OpenAIDashboardParser {
 
         if lower.contains("today") {
             usedRelativeDay = true
-            let dateText = monthDayFormatter.string(from: now)
+            let dateText = relativeDateFormatter.string(from: now)
             candidate = candidate.replacingOccurrences(of: "today", with: dateText, options: .caseInsensitive)
         } else if lower.contains("tomorrow") {
             usedRelativeDay = true
             if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) {
-                let dateText = monthDayFormatter.string(from: tomorrow)
+                let dateText = relativeDateFormatter.string(from: tomorrow)
                 candidate = candidate.replacingOccurrences(of: "tomorrow", with: dateText, options: .caseInsensitive)
             }
         }
@@ -395,7 +395,7 @@ public enum OpenAIDashboardParser {
         if let weekdayMatch = self.weekdayMatch(in: candidate) {
             usedRelativeDay = true
             let target = self.nextWeekdayDate(weekday: weekdayMatch.weekday, now: now, calendar: calendar)
-            let dateText = monthDayFormatter.string(from: target)
+            let dateText = relativeDateFormatter.string(from: target)
             candidate = candidate.replacingOccurrences(
                 of: weekdayMatch.matched,
                 with: dateText,
@@ -421,13 +421,27 @@ public enum OpenAIDashboardParser {
             "M/d/yy h:mm a",
             "M/d",
             "yyyy-MM-dd HH:mm",
+            "yyyy-MM-dd, HH:mm",
             "yyyy-MM-dd h:mm a",
+            "yyyy-MM-dd, h:mm a",
+            "yyyy-MM-dd h:mma",
+            "yyyy-MM-dd, h:mma",
             "yyyy-MM-dd",
         ]
 
         for format in formats {
             formatter.dateFormat = format
             if let date = formatter.date(from: candidate) {
+                // A yearless label belongs to the nearest year. In December "Jan 2" is next year, and just after
+                // midnight on January 1 a page rendered on "Dec 31" still means last year.
+                if !usedRelativeDay, !format.contains("y") {
+                    if let cutoff = calendar.date(byAdding: .day, value: -180, to: now), date < cutoff {
+                        return calendar.date(byAdding: .year, value: 1, to: date)
+                    }
+                    if let cutoff = calendar.date(byAdding: .day, value: 180, to: now), date > cutoff {
+                        return calendar.date(byAdding: .year, value: -1, to: date)
+                    }
+                }
                 if usedRelativeDay, date < now {
                     if lower.contains("today"),
                        let bumped = calendar.date(byAdding: .day, value: 1, to: date)

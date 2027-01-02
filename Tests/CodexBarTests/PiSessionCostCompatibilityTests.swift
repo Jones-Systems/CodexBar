@@ -78,7 +78,7 @@ struct PiSessionCostCompatibilityTests {
             cacheRoot: env.cacheRoot)
         #expect(cached == nil)
         let counter = PiSessionParseCounter()
-        let observer: @Sendable () -> Void = { counter.increment() }
+        let observer: @Sendable (Int64) -> Void = { _ in counter.increment() }
         try PiSessionCostScanner.$sessionParseObserverForTesting.withValue(observer) {
             let repriced = try PiSessionCostScanner.loadDailyReportCancellable(
                 provider: .codex,
@@ -214,7 +214,7 @@ struct PiSessionCostCompatibilityTests {
         #expect(PiSessionCostScanner.loadCachedDailyReport(
             provider: .claude, since: day, until: day, now: day, cacheRoot: env.cacheRoot) == nil)
         let counter = PiSessionParseCounter()
-        let observer: @Sendable () -> Void = { counter.increment() }
+        let observer: @Sendable (Int64) -> Void = { _ in counter.increment() }
         let report = PiSessionCostScanner.$sessionParseObserverForTesting.withValue(observer) {
             PiSessionCostScanner.loadDailyReport(
                 provider: .claude, since: day, until: day, now: day.addingTimeInterval(1), options: options)

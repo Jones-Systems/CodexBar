@@ -254,8 +254,6 @@ extension CostUsageScanner {
                 })
         } catch is CancellationError {
             throw CancellationError()
-        } catch {
-            parsedBytes = startOffset
         }
 
         let rows = keyedRows.keys.sorted().compactMap { keyedRows[$0] } + unkeyedRows
@@ -517,11 +515,26 @@ extension CostUsageScanner {
         var stamps: [String: CostUsageClaudeFileStamp] {
             self.files.mapValues(\.stamp)
         }
+
+        /// After a restart the persisted stamps are the only baseline. A failed read can leave
+        /// a complete, older prefix on disk even within the refresh interval.
+        func matches(_ artifact: CostUsageClaudeCache) -> Bool {
+            guard artifact.usage.files.count == self.files.count,
+                  artifact.sourceFileIDs.count == self.files.count else { return false }
+            return self.files.allSatisfy { path, source in
+                guard let saved = artifact.usage.files[path] else { return false }
+                return artifact.sourceFileIDs[path] == source.stamp.fileID
+                    && saved.size == source.stamp.size
+                    && saved.mtimeUnixMs == source.stamp.mtimeUnixMs
+                    && (saved.parsedBytes ?? 0) >= source.stamp.size
+            }
+        }
     }
 
     private final class ClaudeScanState {
         var cache: CostUsageCache
         var sourceFileIDs: [String: String]
+        var readFailed = false
         let range: CostUsageDayRange
         let providerFilter: ClaudeLogProviderFilter
         let forceFullScan: Bool
@@ -563,6 +576,7 @@ extension CostUsageScanner {
         if let cached, sameFile,
            cached.mtimeUnixMs == stamp.mtimeUnixMs,
            cached.size == stamp.size,
+           (cached.parsedBytes ?? 0) >= stamp.size,
            !state.forceFullScan,
            !state.changedPaths.contains(path)
         {
@@ -583,13 +597,21 @@ extension CostUsageScanner {
         #if DEBUG
         Self.recordClaudeScanWork(.transcriptParse(startOffset: startOffset))
         #endif
-        let parsed = try Self.parseClaudeFileCancellable(
-            fileURL: source.url,
-            range: state.range,
-            providerFilter: state.providerFilter,
-            startOffset: startOffset,
-            pricingResolver: state.pricingResolver,
-            checkCancellation: state.checkCancellation)
+        let parsed: ClaudeParseResult
+        do {
+            parsed = try Self.parseClaudeFileCancellable(
+                fileURL: source.url,
+                range: state.range,
+                providerFilter: state.providerFilter,
+                startOffset: startOffset,
+                pricingResolver: state.pricingResolver,
+                checkCancellation: state.checkCancellation)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            state.readFailed = true
+            return
+        }
         let rows = startOffset > 0 ? Self.mergeClaudeRows(existing: cached?.claudeRows ?? [], delta: parsed.rows)
             : parsed.rows
         let usage = Self.makeFileUsage(
@@ -688,9 +710,9 @@ extension CostUsageScanner {
         let scanConfigurationChanged = priorMemo.map {
             $0.reportKey.scanConfiguration != reportKey.scanConfiguration
         } ?? false
-        let sourceIdentitiesChanged = artifact.sourceFileIDs != sourceInventory.mapValues(\.fileID)
+        let persistedSourcesChanged = !inventory.matches(artifact)
         let shouldRefresh = options.forceRescan
-            || sourceIdentitiesChanged
+            || persistedSourcesChanged
             || windowExpanded
             || sourceInventoryChanged
             || cacheArtifactChanged
@@ -700,11 +722,12 @@ extension CostUsageScanner {
             || nowMs - cache.lastScanUnixMs > refreshMs
         let providerFilter = options.claudeLogProviderFilter
         let hasStableProcessBaseline = priorMemo != nil
-            && !sourceIdentitiesChanged
+            && !persistedSourcesChanged
             && !sourceInventoryChanged
             && !cacheArtifactChanged
             && !scanConfigurationChanged
         let shouldMutateCache = shouldRefresh && (!hasStableProcessBaseline || options.forceRescan || windowExpanded)
+        var readFailed = false
         let pricingResolver = CostUsagePricing.ClaudeResolver(now: now, cacheRoot: options.cacheRoot)
         var reconciledRows: [ClaudeUsageRow]?
 
@@ -737,6 +760,7 @@ extension CostUsageScanner {
             }
             try checkCancellation?()
 
+            readFailed = scanState.readFailed
             cache = scanState.cache
             artifact.sourceFileIDs = scanState.sourceFileIDs.filter { sourceInventory[$0.key] != nil }
             cache.roots = nil
@@ -761,6 +785,8 @@ extension CostUsageScanner {
             reconciledRows: reconciledRows)
         try checkCancellation?()
 
+        // Never publish an inventory or a scan window that includes a failed read.
+        guard !readFailed else { return report }
         artifact.usage = cache
         let committedCacheStamp: CostUsageClaudeFileStamp? = if shouldMutateCache {
             try CostUsageClaudeCacheIO.save(
@@ -786,7 +812,9 @@ extension CostUsageScanner {
         } else {
             finalCacheArtifactStamp == cacheArtifactStamp
         }
-        if cacheArtifactIsCurrent, finalPricingArtifactStamp == pricingArtifactStamp {
+        if cacheArtifactIsCurrent, finalPricingArtifactStamp == pricingArtifactStamp,
+           !cache.files.values.contains(where: { ($0.parsedBytes ?? 0) < $0.size })
+        {
             memo.store(
                 provider: provider,
                 canonicalCachePath: canonicalCachePath,

@@ -614,6 +614,51 @@ struct CostUsageCodexRequestLedgerTests {
     }
 
     @Test(arguments: [false, true])
+    func `a narrow replacement rescan reconciles historical mirrors across files`(ledgerFirst: Bool) throws {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let start = try #require(ISO8601DateFormatter().date(from: Self.timestampA))
+        let timestamp = "2026-09-04T12:00:00Z"
+        let today = try #require(ISO8601DateFormatter().date(from: timestamp))
+        let usage = [100, 20, 10, 4]
+        let legacy = Self.legacy(timestamp: Self.timestampA, usage: usage, total: usage)
+        let ledger = Self.record(id: "owned", timestamp: Self.timestampB, usage: usage, total: usage)
+        let recent = Self.record(id: "recent", timestamp: timestamp, usage: [50, 0, 5, 0], total: [150, 20, 15, 4])
+        let oldPage = try env.writeCodexSessionFile(
+            day: start, filename: "old.jsonl", contents: env.jsonl(Self.header() + [legacy]))
+        let activePage = try env.writeCodexSessionFile(
+            day: today, filename: "active.jsonl", contents: env.jsonl(Self.header() + [recent]))
+        var options = CostUsageScanner.Options(
+            codexSessionsRoot: env.codexSessionsRoot,
+            cacheRoot: env.cacheRoot,
+            codexTraceDatabaseURL: env.root.appendingPathComponent("missing-traces.sqlite"),
+            calendar: calendar)
+        options.refreshMinIntervalSeconds = 0
+        func fetch(since: Date) -> CostUsageDailyReport {
+            CostUsageScanner.loadDailyReport(provider: .codex, since: since, until: today, now: today, options: options)
+        }
+        #expect(fetch(since: start).summary?.totalTokens == 165)
+
+        // Only the replacement establishes that the old page mirrors the response across midnight.
+        let pair = ledgerFirst ? [ledger, legacy] : [legacy, ledger]
+        try env.jsonl(Self.header() + pair + [recent]).write(to: activePage, atomically: true, encoding: .utf8)
+        #expect(fetch(since: today).summary?.totalTokens == 55)
+        let saved = CostUsageStore(cacheRoot: env.cacheRoot).syncLoadCodexCache(calendar: calendar)
+        #expect(saved.files[oldPage.path]?.codexRows?.isEmpty != false)
+        #expect(saved.files[oldPage.path]?.days["2026-08-29"] == nil)
+        #expect(saved.files[oldPage.path]?.codexStandardTokens?["2026-08-29"] == nil)
+        options.refreshMinIntervalSeconds = 60
+        let warm = fetch(since: start)
+        options.cacheRoot = env.root.appendingPathComponent("cold")
+        let cold = fetch(since: start)
+        #expect(cold.summary?.totalTokens == 165)
+        #expect(warm.summary?.totalTokens == 165)
+        #expect(warm.data == cold.data)
+    }
+
+    @Test(arguments: [false, true])
     func `adjacent equal usage without shared timestamp or totals remains distinct`(ledgerFirst: Bool) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }

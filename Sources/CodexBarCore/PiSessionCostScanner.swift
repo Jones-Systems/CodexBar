@@ -16,7 +16,7 @@ private final class PiSessionISO8601FormatterBox: @unchecked Sendable {
 }
 
 enum PiSessionCostScanner {
-    @TaskLocal static var sessionParseObserverForTesting: (@Sendable () -> Void)?
+    @TaskLocal static var sessionParseObserverForTesting: (@Sendable (Int64) -> Void)?
     @TaskLocal static var dailyUsageRebuildObserverForTesting: (@Sendable () -> Void)?
 
     struct Options {
@@ -159,8 +159,9 @@ enum PiSessionCostScanner {
             }
             let filePathsInScan = Set(files.map(\.url.path))
 
+            var readFailed = false
             for file in files {
-                let fileChanged = try self.scanPiSessionFile(
+                let outcome = try self.scanPiSessionFile(
                     fileURL: file.url,
                     cache: &cache,
                     context: ScanContext(
@@ -168,17 +169,15 @@ enum PiSessionCostScanner {
                         forceRescan: options.forceRescan || windowExpanded || pricingChanged,
                         pricingContext: pricingContext,
                         checkCancellation: checkCancellation))
-                aggregateInputsChanged = aggregateInputsChanged || fileChanged
+                switch outcome {
+                case .unchanged: break
+                case .changed: aggregateInputsChanged = true
+                case .readFailed: readFailed = true
+                }
             }
             try checkCancellation?()
 
             for key in cache.files.keys where !filePathsInScan.contains(key) {
-                if let old = cache.files[key] {
-                    self.applyContributions(
-                        daysByProvider: &cache.daysByProvider,
-                        contributions: old.contributions,
-                        sign: -1)
-                }
                 cache.files.removeValue(forKey: key)
                 aggregateInputsChanged = true
             }
@@ -191,12 +190,13 @@ enum PiSessionCostScanner {
             cache.scanSinceKey = range.scanSinceKey
             cache.scanUntilKey = range.scanUntilKey
             cache.pricingKey = pricingContext.pricingKey
-            cache.lastScanUnixMs = nowMs
+            cache.lastScanUnixMs = cache.files.values.contains { $0.parsedBytes < $0.size } ? 0 : nowMs
             try checkCancellation?()
-            PiSessionCostCacheIO.save(
-                cache: cache,
-                cacheRoot: options.cacheRoot,
-                calendar: range.calendar)
+
+            // A failed file still belongs to the old pricing and scan window.
+            if !readFailed {
+                PiSessionCostCacheIO.save(cache: cache, cacheRoot: options.cacheRoot, calendar: range.calendar)
+            }
         }
 
         return self.buildReport(
@@ -361,95 +361,95 @@ enum PiSessionCostScanner {
         return false
     }
 
+    private enum ScanOutcome {
+        case unchanged
+        case changed
+        case readFailed
+    }
+
+    private static func sessionAnchors(fileURL: URL, offset: Int64) -> [CostUsageCodexTokenIndexAnchor]? {
+        guard offset > 0,
+              let tail = CostUsageScanner.codexTokenIndexAnchor(fileURL: fileURL, indexedBytes: offset)
+        else { return nil }
+        guard tail.windowStart > 0 else { return [tail] }
+        // For long sessions also verify the header, outside the trailing 64 KiB window.
+        guard let head = CostUsageScanner.codexTokenIndexAnchor(
+            fileURL: fileURL, indexedBytes: min(tail.windowStart, offset - tail.windowStart))
+        else { return nil }
+        return [head, tail]
+    }
+
     private static func scanPiSessionFile(
         fileURL: URL,
         cache: inout PiSessionCostCache,
-        context: ScanContext)
-        throws -> Bool
+        context: ScanContext) throws -> ScanOutcome
     {
         try context.checkCancellation?()
-        let path = fileURL.path
-        let attrs = (try? FileManager.default.attributesOfItem(atPath: path)) ?? [:]
-        let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-        let mtimeMs = Int64(mtime * 1000)
-
-        func storeFileUsage(_ usage: PiSessionFileUsage) {
-            cache.files[path] = usage
-        }
-
-        let cached = cache.files[path]
-        if !context.forceRescan,
-           let cached,
-           cached.mtimeUnixMs == mtimeMs,
-           cached.size == size
+        let metadata = CostUsageScanner.codexFileMetadata(fileURL: fileURL)
+        guard let fileID = metadata.fileId else { return .readFailed }
+        let cached = cache.files[metadata.path]
+        let sameFile = !context.forceRescan && cached?.fileID == fileID
+        if sameFile, let cached,
+           cached.mtimeUnixMs == metadata.mtimeUnixMs,
+           cached.size == metadata.size,
+           cached.parsedBytes >= metadata.size
         {
-            return false
+            return .unchanged
         }
 
-        if !context.forceRescan,
-           let cached,
-           size > cached.size,
-           cached.parsedBytes > 0,
-           cached.parsedBytes <= size
+        let prefix: PiSessionFileUsage? = if sameFile, let cached,
+                                             metadata.size > cached.size,
+                                             cached.parsedBytes > 0, cached.parsedBytes <= cached.size,
+                                             let anchors = cached.anchors,
+                                             anchors == self.sessionAnchors(
+                                                 fileURL: fileURL,
+                                                 offset: cached.parsedBytes)
         {
-            let delta = try self.parsePiSessionFile(
-                fileURL: fileURL,
-                range: context.range,
-                startOffset: cached.parsedBytes,
-                initialSessionID: cached.sessionID,
-                initialModelContext: cached.lastModelContext,
-                pricingContext: context.pricingContext,
-                checkCancellation: context.checkCancellation)
-            if !delta.contributions.isEmpty {
-                self.applyContributions(
-                    daysByProvider: &cache.daysByProvider,
-                    contributions: delta.contributions,
-                    sign: 1)
-            }
-            let merged = self.mergedContributions(existing: cached.contributions, delta: delta.contributions)
-            let mergedUnkeyed = self.mergedContributions(
-                existing: cached.unkeyedContributions,
-                delta: delta.unkeyedContributions)
-            let mergedEntryUsages = cached.entryUsages.merging(delta.entryUsages) { _, appended in appended }
-            storeFileUsage(PiSessionFileUsage(
-                mtimeUnixMs: mtimeMs,
-                size: size,
-                parsedBytes: delta.parsedBytes,
-                sessionID: delta.sessionID ?? cached.sessionID,
-                lastModelContext: delta.lastModelContext,
-                contributions: merged,
-                unkeyedContributions: mergedUnkeyed,
-                entryUsages: mergedEntryUsages))
-            return true
+            cached
+        } else {
+            nil
         }
 
-        if let cached {
-            self.applyContributions(
-                daysByProvider: &cache.daysByProvider,
-                contributions: cached.contributions,
-                sign: -1)
-        }
-
-        let parsed = try self.parsePiSessionFile(
+        guard let parsed = try self.parsePiSessionFile(
             fileURL: fileURL,
             range: context.range,
+            startOffset: prefix?.parsedBytes ?? 0,
+            initialSessionID: prefix?.sessionID,
+            initialModelContext: prefix?.lastModelContext,
             pricingContext: context.pricingContext,
             checkCancellation: context.checkCancellation)
-        if !parsed.contributions.isEmpty {
-            self.applyContributions(daysByProvider: &cache.daysByProvider, contributions: parsed.contributions, sign: 1)
-        }
+        else { return .readFailed }
 
-        storeFileUsage(PiSessionFileUsage(
-            mtimeUnixMs: mtimeMs,
-            size: size,
+        // A rotation between the identity check and the read can otherwise join two sessions.
+        let current = CostUsageScanner.codexFileMetadata(fileURL: fileURL)
+        guard current.fileId == fileID, current.size == metadata.size,
+              current.mtimeUnixMs == metadata.mtimeUnixMs
+        else { return .readFailed }
+
+        var usage = PiSessionFileUsage(
+            mtimeUnixMs: metadata.mtimeUnixMs,
+            size: metadata.size,
             parsedBytes: parsed.parsedBytes,
             sessionID: parsed.sessionID,
             lastModelContext: parsed.lastModelContext,
             contributions: parsed.contributions,
             unkeyedContributions: parsed.unkeyedContributions,
-            entryUsages: parsed.entryUsages))
-        return true
+            entryUsages: parsed.entryUsages)
+        usage.fileID = fileID
+        usage.anchors = self.sessionAnchors(fileURL: fileURL, offset: parsed.parsedBytes)
+        if parsed.parsedBytes > 0, usage.anchors == nil {
+            return .readFailed
+        }
+
+        if let prefix {
+            usage.contributions = self.mergedContributions(existing: prefix.contributions, delta: parsed.contributions)
+            usage.unkeyedContributions = self.mergedContributions(
+                existing: prefix.unkeyedContributions,
+                delta: parsed.unkeyedContributions)
+            usage.entryUsages = prefix.entryUsages.merging(parsed.entryUsages) { _, appended in appended }
+        }
+        cache.files[metadata.path] = usage
+        return .changed
     }
 
     private static func parsePiSessionFile(
@@ -459,9 +459,9 @@ enum PiSessionCostScanner {
         initialSessionID: String? = nil,
         initialModelContext: PiModelContext? = nil,
         pricingContext: ModelsDevPricingContext? = nil,
-        checkCancellation: CostUsageScanner.CancellationCheck? = nil) throws -> ParseResult
+        checkCancellation: CostUsageScanner.CancellationCheck? = nil) throws -> ParseResult?
     {
-        self.sessionParseObserverForTesting?()
+        self.sessionParseObserverForTesting?(startOffset)
         var sessionID = initialSessionID
         var currentModelContext = initialModelContext
         var contributions: [String: [String: [String: PiPackedUsage]]] = [:]
@@ -576,7 +576,7 @@ enum PiSessionCostScanner {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            parsedBytes = startOffset
+            return nil
         }
 
         return ParseResult(

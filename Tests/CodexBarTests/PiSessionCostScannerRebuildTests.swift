@@ -175,7 +175,7 @@ struct PiSessionCostScannerRebuildTests {
         let rebuildCounter = PiRebuildWorkCounter()
         let parseCounter = PiRebuildWorkCounter()
         let rebuildObserver: @Sendable () -> Void = { rebuildCounter.increment() }
-        let parseObserver: @Sendable () -> Void = { parseCounter.increment() }
+        let parseObserver: @Sendable (Int64) -> Void = { _ in parseCounter.increment() }
         let result = try PiSessionCostScanner.$dailyUsageRebuildObserverForTesting.withValue(rebuildObserver) {
             try PiSessionCostScanner.$sessionParseObserverForTesting.withValue(parseObserver, operation: body)
         }

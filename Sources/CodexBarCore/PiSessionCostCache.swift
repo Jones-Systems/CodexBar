@@ -69,6 +69,8 @@ struct PiSessionFileUsage: Codable {
     var mtimeUnixMs: Int64
     var size: Int64
     var parsedBytes: Int64
+    var fileID: String?
+    var anchors: [CostUsageCodexTokenIndexAnchor]?
     var sessionID: String?
     var lastModelContext: PiModelContext?
     var contributions: [String: [String: [String: PiPackedUsage]]]
