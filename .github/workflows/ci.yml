@@ -56,7 +56,7 @@ permissions:
 
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && format('ci-manual-{0}-{1}-{2}-{3}', github.workflow, github.ref, github.run_id, github.run_attempt) || github.event_name == 'schedule' && format('ci-nightly-{0}-{1}', github.workflow, github.ref) || format('ci-{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CODEXBAR_TEST_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.test_profile || 'normal' }}
@@ -296,6 +296,16 @@ jobs:
           CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
         run: python3 Scripts/ci_macos_input_mtimes.py restore
 
+      - name: Restore SwiftFormat lint cache
+        id: swiftformat-cache
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.cache_mode != 'cold' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/swiftformat.cache
+          key: swiftformat-v1-${{ runner.arch }}-${{ hashFiles('.swiftformat', 'Scripts/install_lint_tools.sh') }}-${{ github.sha }}
+          restore-keys: |
+            swiftformat-v1-${{ runner.arch }}-${{ hashFiles('.swiftformat', 'Scripts/install_lint_tools.sh') }}-
+
       - name: Start app locale and Swift format checks
         # `needs: swift-build-macos` waits for this whole job, so moving lint after the
         # upload alone would not start the shards sooner. lint-macos instead runs beside
@@ -303,6 +313,8 @@ jobs:
         # nothing writes under .build while the build is compiled and archived.
         id: lint-macos-start
         shell: bash
+        env:
+          CODEXBAR_SWIFTFORMAT_CACHE: ${{ runner.temp }}/swiftformat.cache
         run: |
           set -euo pipefail
           ./Scripts/install_lint_tools.sh swiftformat
@@ -320,6 +332,25 @@ jobs:
         env:
           CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
         run: ./Scripts/test.sh --export-build "$CODEXBAR_TEST_BUILD_ROOT"
+
+      - name: Record input mtimes for the saved cache
+        id: input-mtimes
+        if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}
+        timeout-minutes: 2
+        env:
+          CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
+        run: python3 Scripts/ci_macos_input_mtimes.py record
+
+      - name: Save SwiftPM build cache (main pushes and manual seeds only)
+        # Pull-request caches are branch-scoped and evicted the shared 10 GB budget
+        # without serving later pull requests; main's entry serves them all.
+        if: ${{ success() && steps.input-mtimes.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
 
       - name: Upload compiled macOS tests
         id: build-upload
@@ -357,24 +388,12 @@ jobs:
             exit 1
           fi
 
-      - name: Record input mtimes for the saved cache
-        id: input-mtimes
-        if: ${{ success() && steps.swift-cache.outputs.cache-hit != 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.cache_mode == 'seed')) }}
-        timeout-minutes: 2
-        env:
-          CODEXBAR_TEST_TOOLCHAIN_ID: ${{ steps.swift-toolchain.outputs.cache-id }}
-        run: python3 Scripts/ci_macos_input_mtimes.py record
-
-      - name: Save SwiftPM build cache (main pushes and manual seeds only)
-        # Pull-request caches are branch-scoped and evicted the shared 10 GB budget
-        # without serving later pull requests; main's entry serves them all.
-        if: ${{ success() && steps.input-mtimes.outcome == 'success' }}
+      - name: Save SwiftFormat lint cache
+        if: ${{ success() && steps.swiftformat-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            .build
-            ~/Library/Caches/org.swift.swiftpm
-          key: ${{ steps.swift-cache.outputs.cache-primary-key }}
+          path: ${{ runner.temp }}/swiftformat.cache
+          key: ${{ steps.swiftformat-cache.outputs.cache-primary-key }}
 
       - name: Report manual macOS producer step outcomes
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}

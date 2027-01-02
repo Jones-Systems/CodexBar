@@ -13,7 +13,13 @@ restores the same key read-only solely for a macOS build skew rebuild), and it
 saves a new entry only on `main` pushes and manual `seed` campaigns. Pull requests
 restore `main`'s latest entry; their branch-scoped entries served no other pull
 request and evicted the shared cache budget. SwiftPM validates cached inputs
-normally. There is at most one cache writer per run.
+normally. Only superseded pull request runs cancel in-progress CI. A newer
+push to `main` can replace a pending push while the active run finishes.
+After a successful build and export, eligible producers record input mtimes
+and save the SwiftPM cache before artifact upload and the final macOS lint
+check. Recording updates only the on-disk `.build` tree. The exported manifest
+and archive are already complete in a separate transfer directory.
+
 Swift formatting and locale checks (`lint-macos`) run on the producer, in the
 background beside the build: `needs: swift-build-macos` waits for the whole producer
 job, so moving the step after the upload alone would not start the shards sooner.
@@ -21,6 +27,15 @@ The formatter installs synchronously first so nothing writes under `.build` whil
 is compiled and archived; a step after the upload waits for the check and fails the
 producer (and therefore the aggregate) on any lint failure. The macOS Xcode selection
 uses `DEVELOPER_DIR` and does not change the runner's global selected Xcode.
+
+SwiftFormat stays on macOS because the Linux binary hit per-rule timeouts on
+the full source tree. The producer still runs `swiftformat Sources Tests --lint`
+on every selected build. Its separate cache file lives in runner temporary
+storage, outside both `.build` and the transfer directory. Only successful
+`main` push producers publish it after lint passes. Other runs can restore
+the latest entry for the same architecture, formatter pin and configuration,
+except manual `cold` runs. SwiftFormat checks each file against its cached
+content and options. A miss runs the full formatter.
 
 Each worker downloads the producer's immutable artifact ID from the current run
 and invokes `Scripts/test.sh --use-build <directory>`. Before Swift test execution,

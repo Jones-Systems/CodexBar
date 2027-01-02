@@ -384,7 +384,11 @@ run_portable_checks() {
 }
 
 run_swiftformat_lint_installed() {
-  "${BIN_DIR}/swiftformat" Sources Tests --lint
+  local args=(Sources Tests --lint)
+  if [[ -n "${CODEXBAR_SWIFTFORMAT_CACHE:-}" ]]; then
+    args+=(--cache "$CODEXBAR_SWIFTFORMAT_CACHE")
+  fi
+  "${BIN_DIR}/swiftformat" "${args[@]}"
 }
 
 run_swiftformat_lint() {
