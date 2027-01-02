@@ -61,14 +61,14 @@ struct ShellCommandLocatorProcessTests {
                     time.sleep(1)
 
         while not all(os.path.exists(sys.argv[1] + suffix) for suffix in (".stdout", ".stderr")):
-            time.sleep(0.01)
+            time.sleep(0.002)
         time.sleep(1000)
         """
 
         let start = Date()
         let data = ShellCommandLocator.test_runShellCommand(
             shell: "/usr/bin/python3",
-            arguments: ["-c", script, pidFile],
+            arguments: ["-S", "-c", script, pidFile],
             timeout: 0.05,
             beforeTimeoutDeadline: {
                 let readyDeadline = Date().addingTimeInterval(10)
@@ -86,7 +86,7 @@ struct ShellCommandLocatorProcessTests {
                     if allReady {
                         break
                     }
-                    usleep(10000)
+                    usleep(2000)
                 }
             })
         let elapsed = Date().timeIntervalSince(start)
@@ -97,7 +97,7 @@ struct ShellCommandLocatorProcessTests {
         while Date() < fileDeadline,
               !pidFiles.allSatisfy({ FileManager.default.fileExists(atPath: $0) })
         {
-            usleep(100_000)
+            usleep(2000)
         }
         let pids = try pidFiles.map { file in
             let pidText = try String(contentsOfFile: file, encoding: .utf8)

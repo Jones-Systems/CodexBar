@@ -39,12 +39,16 @@ struct ClaudeLoginRunnerTests {
         let fixture = try self.makeFixture(script: """
         #!/bin/sh
         printf 'https://claude.ai/oauth/authorize?test=1\\n'
-        /bin/sleep 5
+        while IFS= read -r line; do
+          case "$line" in
+            */exit*) exit 0 ;;
+          esac
+        done
         """)
         defer { fixture.remove() }
 
         let result = await ClaudeLoginRunner.run(
-            timeout: 0.4,
+            timeout: 0.2,
             binary: fixture.executable.path,
             environment: fixture.environment,
             initialDelay: 0,

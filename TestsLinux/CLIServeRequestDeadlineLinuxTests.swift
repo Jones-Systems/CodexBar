@@ -132,7 +132,7 @@ struct CLIServeRequestDeadlineLinuxTests {
         // A short injected deadline keeps this suite from occupying executor threads
         // for the full production budget, which would stall unrelated suites running
         // alongside it.
-        let deadlineMilliseconds: Int64 = 1500
+        let deadlineMilliseconds: Int64 = 400
         let listening = ListeningSignal()
         let server = CLILocalHTTPServer(
             host: "127.0.0.1",
@@ -155,13 +155,13 @@ struct CLIServeRequestDeadlineLinuxTests {
             if let client = TricklingClient(port: port) {
                 // Comfortably inside the 5s per-read window, so that timeout never
                 // fires and only the overall deadline can evict these clients.
-                client.start(intervalSeconds: 0.3)
+                client.start(intervalSeconds: 0.05)
                 clients.append(client)
             }
         }
         #expect(clients.count == connectionCap, "fixture sanity: all trickling clients connected")
 
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await Task.sleep(nanoseconds: 60_000_000)
 
         // Over-cap connections are dropped immediately rather than queued, so a
         // legitimate client has to retry until a slot frees. With an overall
@@ -177,7 +177,7 @@ struct CLIServeRequestDeadlineLinuxTests {
                 servedAfterSeconds = Double(DispatchTime.now().uptimeNanoseconds &- started) / 1e9
                 break
             }
-            try await Task.sleep(nanoseconds: 200_000_000)
+            try await Task.sleep(nanoseconds: 20_000_000)
         }
 
         for client in clients {

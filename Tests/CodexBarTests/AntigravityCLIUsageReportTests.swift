@@ -280,9 +280,31 @@ struct AntigravityCLIUsageReportTests {
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
         let cache = AntigravityVersionCache()
         let started = Date()
+        #if DEBUG
+        let timeouts = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        let scheduleTimeout: SubprocessRunner.TimeoutScheduler = { _, fire in
+            timeouts.continuation.yield(fire)
+        }
+        let fetchTask = Task {
+            defer { timeouts.continuation.finish() }
+            return try await SubprocessRunner.$scheduleTimeoutForTesting.withValue(scheduleTimeout) {
+                try await AntigravityQuota.fetch(environment: fixture.environment, versionCache: cache, timeout: 10)
+            }
+        }
+        defer { fetchTask.cancel() }
+        var iterator = timeouts.stream.makeAsyncIterator()
+        _ = try #require(await iterator.next())
+        let fireUsageTimeout = try #require(await iterator.next())
+        try await Self.waitForPID(fixture, "grouped")
+        Thread.detachNewThread { fireUsageTimeout() }
+        await #expect(throws: AntigravityQuotaError.timedOut) {
+            try await fetchTask.value
+        }
+        #else
         await #expect(throws: AntigravityQuotaError.timedOut) {
             try await AntigravityQuota.fetch(environment: fixture.environment, versionCache: cache, timeout: 1)
         }
+        #endif
         #expect(Date().timeIntervalSince(started) < 10)
         try await Self.expectGone(fixture, "grouped")
     }
@@ -349,7 +371,7 @@ struct AntigravityCLIUsageReportTests {
         defer { if older.isRunning { older.terminate() } }
         let deadline = Date().addingTimeInterval(5)
         while getpgid(older.processIdentifier) != older.processIdentifier, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         try await Task.sleep(for: .milliseconds(1100))
 
@@ -397,7 +419,18 @@ struct AntigravityCLIUsageReportTests {
                 Issue.record("Timed out waiting for \(url.lastPathComponent)")
                 return
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
+    private static func waitForPID(_ fixture: Fixture, _ name: String, timeout: TimeInterval = 10) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while fixture.text("\(name).pid").flatMap({ pid_t($0) }) == nil {
+            guard Date() < deadline else {
+                Issue.record("Timed out waiting for \(name).pid")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -418,7 +451,7 @@ struct AntigravityCLIUsageReportTests {
                 }
                 return
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

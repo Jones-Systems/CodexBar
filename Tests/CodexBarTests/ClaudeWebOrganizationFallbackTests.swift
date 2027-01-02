@@ -66,14 +66,14 @@ struct ClaudeWebOrganizationFallbackTests {
 
     @Test
     func `slow secondary usage preserves primary before the caller timeout`() async throws {
-        let (usage, _) = try await Self.load(slowEndpoint: "/usage", timeout: 1)
+        let (usage, _) = try await Self.load(slowEndpoint: "/usage", timeout: 0.35)
         #expect(usage.primary?.isSyntheticPlaceholder == true)
         #expect(usage.identity?.accountOrganization == "Personal")
     }
 
     @Test
     func `slow optional billing preserves recovered Team quotas`() async throws {
-        let (usage, _) = try await Self.load(slowEndpoint: "/overage_spend_limit", timeout: 1)
+        let (usage, _) = try await Self.load(slowEndpoint: "/overage_spend_limit", timeout: 0.35)
         #expect(usage.primary?.usedPercent == 28)
         #expect(usage.identity?.accountOrganization == "Example Team")
     }

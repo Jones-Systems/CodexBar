@@ -94,22 +94,25 @@ struct ClaudeOAuthDelegatedRefreshMCPProfileTests {
             await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
                 await ClaudeOAuthKeychainReadStrategyPreference.withTaskOverrideForTesting(.securityCLIExperimental) {
                     await ClaudeOAuthDelegatedRefreshCoordinator.withIsolatedStateForTesting {
-                        await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(true) {
-                            await ClaudeOAuthDelegatedRefreshCoordinator.withTouchAuthPathOverrideForTesting { _, env in
-                                #expect(env == environment)
-                                touches.increment()
-                            } operation: {
-                                await ClaudeOAuthCredentialsStore
-                                    .withSecurityCLIReadOverrideForTesting(.dynamic { request in
-                                        if request.service == selectedService { return selected }
-                                        return touches.count() == 0 ? defaultBefore : defaultAfter
-                                    }) {
-                                        await ProviderInteractionContext.$current.withValue(.userInitiated) {
-                                            await ClaudeOAuthDelegatedRefreshCoordinator.attempt(
-                                                now: Date(timeIntervalSince1970: 65000),
-                                                timeout: 0.1,
-                                                environment: environment)
-                                        }
+                        await ClaudeOAuthDelegatedRefreshCoordinator.withObservationPollDelaysOverrideForTesting([0]) {
+                            await ClaudeOAuthDelegatedRefreshCoordinator.withCLIAvailableOverrideForTesting(true) {
+                                await ClaudeOAuthDelegatedRefreshCoordinator
+                                    .withTouchAuthPathOverrideForTesting { _, env in
+                                        #expect(env == environment)
+                                        touches.increment()
+                                    } operation: {
+                                        await ClaudeOAuthCredentialsStore
+                                            .withSecurityCLIReadOverrideForTesting(.dynamic { request in
+                                                if request.service == selectedService { return selected }
+                                                return touches.count() == 0 ? defaultBefore : defaultAfter
+                                            }) {
+                                                await ProviderInteractionContext.$current.withValue(.userInitiated) {
+                                                    await ClaudeOAuthDelegatedRefreshCoordinator.attempt(
+                                                        now: Date(timeIntervalSince1970: 65000),
+                                                        timeout: 0.1,
+                                                        environment: environment)
+                                                }
+                                            }
                                     }
                             }
                         }
