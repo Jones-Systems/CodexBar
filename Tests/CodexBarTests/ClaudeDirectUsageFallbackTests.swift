@@ -64,7 +64,7 @@ struct ClaudeDirectUsageFallbackTests {
 
         try await ClaudeCLISession.withIsolatedSessionForTesting {
             try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0.05) {
+                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0) {
                     try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
                         do {
                             let snapshot = try await fetcher.loadLatestUsage(model: "sonnet")
@@ -155,8 +155,8 @@ struct ClaudeDirectUsageFallbackTests {
 
         await ClaudeCLISession.withIsolatedSessionForTesting {
             await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0.05) {
-                    await ClaudeUsageFetcher.withDirectCLIUsageTimeoutOverrideForTesting(0.25) {
+                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0) {
+                    await ClaudeUsageFetcher.withDirectCLIUsageTimeoutOverrideForTesting(0.15) {
                         await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
                             do {
                                 _ = try await fetcher.loadLatestUsage(model: "sonnet")
@@ -245,6 +245,9 @@ struct ClaudeDirectUsageFallbackTests {
               printf 'pty-status\\n' >> "$LOG_FILE"
               printf '%s\\n' 'Account: subscription@example.com'
               ;;
+            *"/exit"*)
+              exit 0
+              ;;
           esac
         done
         """)
@@ -256,7 +259,7 @@ struct ClaudeDirectUsageFallbackTests {
         for last; do :; done
         if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
-          /bin/sleep 1
+          /bin/sleep 0.4
           printf 'direct-saved\\n' >> "$LOG_FILE"
           exec /bin/sleep 30
         fi
@@ -265,6 +268,9 @@ struct ClaudeDirectUsageFallbackTests {
             *"/usage"*)
               printf 'pty-usage\\n' >> "$LOG_FILE"
               printf '%s\\n' 'Failed to load usage data'
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done

@@ -12,11 +12,11 @@ struct SubprocessRunnerTests {
     @Test
     func `reads large stdout without deadlock`() async throws {
         let result = try await SubprocessRunner.run(
-            binary: "/usr/bin/python3",
-            arguments: ["-c", "print('x' * 1_000_000)"],
+            binary: "/bin/sh",
+            arguments: ["-c", "/bin/dd if=/dev/zero bs=4096 count=250 2>/dev/null | /usr/bin/tr '\\000' x"],
             environment: ProcessInfo.processInfo.environment,
             timeout: 15,
-            label: "python large stdout")
+            label: "shell large stdout")
 
         #expect(result.stdout.count >= 1_000_000)
         #expect(result.stderr.isEmpty)
@@ -25,11 +25,11 @@ struct SubprocessRunnerTests {
     @Test
     func `bounds oversized stdout while continuing to drain`() async throws {
         let result = try await SubprocessRunner.run(
-            binary: "/usr/bin/python3",
-            arguments: ["-c", "print('x' * 2_000_000)"],
+            binary: "/bin/sh",
+            arguments: ["-c", "/bin/dd if=/dev/zero bs=4096 count=512 2>/dev/null | /usr/bin/tr '\\000' x"],
             environment: ProcessInfo.processInfo.environment,
             timeout: 5,
-            label: "python oversized stdout")
+            label: "shell oversized stdout")
 
         #expect(result.stdout.utf8.count == ProcessPipeCapture.defaultMaxBytes)
         #expect(result.stderr.isEmpty)
@@ -39,19 +39,19 @@ struct SubprocessRunnerTests {
     func `rejects oversized output when strict limit is configured`() async throws {
         do {
             _ = try await SubprocessRunner.run(
-                binary: "/usr/bin/python3",
-                arguments: ["-c", "print('x' * 10_000)"],
+                binary: "/bin/sh",
+                arguments: ["-c", "/bin/dd if=/dev/zero bs=1024 count=10 2>/dev/null | /usr/bin/tr '\\000' x"],
                 environment: ProcessInfo.processInfo.environment,
                 timeout: 5,
                 maxOutputBytes: 1024,
-                label: "python strict output limit")
+                label: "shell strict output limit")
             Issue.record("Expected strict output limit failure")
         } catch let error as SubprocessRunnerError {
             guard case let .outputTooLarge(label) = error else {
                 Issue.record("Expected outputTooLarge, got \(error)")
                 return
             }
-            #expect(label == "python strict output limit")
+            #expect(label == "shell strict output limit")
         } catch {
             Issue.record("Expected SubprocessRunnerError, got \(error)")
         }
@@ -100,11 +100,14 @@ struct SubprocessRunnerTests {
     func `bounds oversized stderr on failure`() async throws {
         do {
             _ = try await SubprocessRunner.run(
-                binary: "/usr/bin/python3",
-                arguments: ["-c", "import sys; sys.stderr.write('e' * 2_000_000); sys.exit(7)"],
+                binary: "/bin/sh",
+                arguments: [
+                    "-c",
+                    "/bin/dd if=/dev/zero bs=4096 count=512 2>/dev/null | /usr/bin/tr '\\000' e >&2; exit 7",
+                ],
                 environment: ProcessInfo.processInfo.environment,
                 timeout: 5,
-                label: "python oversized stderr")
+                label: "shell oversized stderr")
             Issue.record("Expected non-zero exit")
         } catch let error as SubprocessRunnerError {
             guard case let .nonZeroExit(code, stderr) = error else {
@@ -136,22 +139,14 @@ struct SubprocessRunnerTests {
         var environment = ProcessInfo.processInfo.environment
         environment["CODEXBAR_TEST_CHILD_PID_FILE"] = childPIDFile.path
         let script = """
-        import os
-        import subprocess
-        import sys
-
-        child = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(5)"],
-            start_new_session=True,
-        )
-        with open(os.environ["CODEXBAR_TEST_CHILD_PID_FILE"], "w") as handle:
-            handle.write(str(child.pid))
-        print("parent-output", flush=True)
+        /bin/sleep 5 &
+        printf '%s' "$!" > "$CODEXBAR_TEST_CHILD_PID_FILE"
+        printf 'parent-output\\n'
         """
 
         let start = Date()
         let result = try await SubprocessRunner.run(
-            binary: "/usr/bin/python3",
+            binary: "/bin/sh",
             arguments: ["-c", script],
             environment: environment,
             timeout: 5,
@@ -176,7 +171,7 @@ struct SubprocessRunnerTests {
                 binary: "/bin/sleep",
                 arguments: ["5"],
                 environment: ProcessInfo.processInfo.environment,
-                timeout: 0.3,
+                timeout: 0.15,
                 label: "hung-process-test")
             Issue.record("Expected SubprocessRunnerError.timedOut but no error was thrown")
         } catch let error as SubprocessRunnerError {
@@ -191,7 +186,7 @@ struct SubprocessRunnerTests {
 
         let elapsed = Date().timeIntervalSince(start)
         // Must complete in well under 5s (the sleep duration). Allow generous bound for CI.
-        #expect(elapsed < 3, "Timeout should fire in ~0.3s, not wait for process to exit naturally")
+        #expect(elapsed < 3, "Timeout should fire in ~0.15s, not wait for process to exit naturally")
     }
 
     @Test
@@ -254,7 +249,7 @@ struct SubprocessRunnerTests {
                             binary: "/bin/sleep",
                             arguments: ["30"],
                             environment: ProcessInfo.processInfo.environment,
-                            timeout: 0.6,
+                            timeout: 0.25,
                             label: "concurrent-hung-\(i)")
                         Issue.record("Expected .timedOut for concurrent-hung-\(i)")
                     } catch let error as SubprocessRunnerError {
@@ -271,10 +266,10 @@ struct SubprocessRunnerTests {
 
         let elapsed = Date().timeIntervalSince(start)
         // Under release-load parallel tests the runner can be CPU-starved, but it should still finish far before
-        // the natural sleep exit and below a serial 10 * 0.6s timeout chain.
+        // the natural sleep exit and below a serial timeout chain.
         #expect(
             elapsed < 5.0,
-            "All \(count) concurrent timeouts should fire in ~0.6s, took \(elapsed)s")
+            "All \(count) concurrent timeouts should fire in ~0.25s, took \(elapsed)s")
     }
 
     /// Stress-test the timeout race guard: with very short timeouts, the exit-code task
@@ -282,7 +277,7 @@ struct SubprocessRunnerTests {
     @Test
     func `timeout race stress`() async throws {
         let iterationCount = 20
-        let concurrencyLimit = 5
+        let concurrencyLimit = 10
 
         try await withThrowingTaskGroup(of: Void.self) { group in
             var nextIteration = 0
@@ -337,7 +332,7 @@ struct SubprocessRunnerTests {
                 label: "cancelled-hung-process")
         }
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(50))
         task.cancel()
 
         do {
@@ -361,7 +356,7 @@ struct SubprocessRunnerTests {
                 group.addTask {
                     try await SubprocessRunner.run(
                         binary: "/bin/sleep",
-                        arguments: ["0.2"],
+                        arguments: ["0.05"],
                         environment: ProcessInfo.processInfo.environment,
                         timeout: 10,
                         label: "concurrent-\(i)")

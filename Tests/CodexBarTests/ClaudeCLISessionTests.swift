@@ -53,7 +53,7 @@ struct ClaudeCLISessionTests {
         #expect(missingFirst != missingSecond)
     }
 
-    @Test(arguments: [0.0, 0.2])
+    @Test(arguments: [0.0, 0.12])
     func `profile environment launches and identifies the reusable session`(responseDelay: TimeInterval) async throws {
         let directory = TestFixtureScratch.root
             .appendingPathComponent("codexbar-claude-environment-\(UUID().uuidString)", isDirectory: true)
@@ -218,7 +218,10 @@ struct ClaudeCLISessionTests {
         while IFS= read -r line; do
           case "$line" in
             *"/status"*)
-              printf 'Account: %s parent=%s\\n' "$CLAUDE_CONFIG_DIR" "$PPID"
+              printf 'Account: %s parent=%s\\n__STATUS_DONE__\\n' "$CLAUDE_CONFIG_DIR" "$PPID"
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done
@@ -241,8 +244,8 @@ struct ClaudeCLISessionTests {
                     timeout: 8,
                     environment: environment,
                     idleTimeout: nil,
-                    stopOnSubstrings: ["parent="],
-                    settleAfterStop: 0.1)
+                    stopOnSubstrings: ["__STATUS_DONE__"],
+                    settleAfterStop: 0)
             }
         } catch {
             await session.reset()
@@ -342,7 +345,7 @@ struct ClaudeCLISessionTests {
         // The redraw is larger than a PTY buffer, so the save is only reached while something reads the terminal.
         let (session, _) = try await Self.startExitFixture(in: directory, onExit: """
         /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
-        /bin/sleep 1
+        /bin/sleep 0.35
         echo saved >> '\(events.path)'
         exit 0
         """)
@@ -365,7 +368,7 @@ struct ClaudeCLISessionTests {
             await session.reset()
             return ContinuousClock.now
         }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(80))
         #expect(kill(pid, 0) == 0)
         await MainActor.run {}
         await session.respondForTesting()
@@ -420,7 +423,7 @@ struct ClaudeCLISessionTests {
         trap '' TERM HUP
         while IFS= read -r line; do
           case "$line" in
-            *"/status"*) printf 'Probe ready: %s.\\n' "$$" ;;
+            *"/status"*) printf 'Probe ready: %s.\\n__STATUS_DONE__\\n' "$$" ;;
             *"/exit"*)
               \(onExit)
               ;;
@@ -443,8 +446,8 @@ struct ClaudeCLISessionTests {
                         "CODEXBAR_DISABLE_CLAUDE_WATCHDOG": "1",
                     ],
                     idleTimeout: nil,
-                    stopOnSubstrings: ["Probe ready:"],
-                    settleAfterStop: 0.1)
+                    stopOnSubstrings: ["__STATUS_DONE__"],
+                    settleAfterStop: 0)
             }
             let suffix = try #require(output.components(separatedBy: "Probe ready: ").last)
             let digits = String(suffix.prefix(while: \.isNumber))
@@ -493,6 +496,9 @@ struct ClaudeCLISessionTests {
             *"/status"*)
               \(delayCommand)
               printf 'Account: %s\n' "$CLAUDE_CONFIG_DIR"
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done

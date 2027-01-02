@@ -62,17 +62,23 @@ struct TTYIntegrationTests {
     @Test
     func `claude pty usage waits for values after session label`() async throws {
         let cli = try Self.makeSlowUsageClaudeCLI()
-        defer { Task { await ClaudeCLISession.shared.reset() } }
 
         let snapshot = try await ClaudeCLISession.withIsolatedSessionForTesting {
-            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                    usageSettleAfterStop: 0.2,
-                    statusIdleTimeout: 0.2,
-                    statusSettleAfterStop: 0.05)
-                {
-                    try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
+            do {
+                let snapshot = try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                    try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                        usageSettleAfterStop: 0.1,
+                        statusIdleTimeout: 0.12,
+                        statusSettleAfterStop: 0)
+                    {
+                        try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
+                    }
                 }
+                await ClaudeCLISession.current.reset()
+                return snapshot
+            } catch {
+                await ClaudeCLISession.current.reset()
+                throw error
             }
         }
 
@@ -87,19 +93,24 @@ struct TTYIntegrationTests {
         let cli = try Self.makeSubscriptionNoticeClaudeCLI(logURL: logURL)
         defer {
             try? FileManager.default.removeItem(at: logURL)
-            Task { await ClaudeCLISession.shared.reset() }
         }
 
         do {
             try await ClaudeCLISession.withIsolatedSessionForTesting {
-                try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                    try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                        usageSettleAfterStop: 0.05,
-                        statusIdleTimeout: 0.2,
-                        statusSettleAfterStop: 0.05)
-                    {
-                        _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
+                do {
+                    try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                        try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                            usageSettleAfterStop: 0,
+                            statusIdleTimeout: 0.12,
+                            statusSettleAfterStop: 0)
+                        {
+                            _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
+                        }
                     }
+                    await ClaudeCLISession.current.reset()
+                } catch {
+                    await ClaudeCLISession.current.reset()
+                    throw error
                 }
             }
             #expect(Bool(false), "Subscription notice should fail parsing")
@@ -137,25 +148,31 @@ struct TTYIntegrationTests {
             environment: environment)
 
         try await ClaudeCLISession.withIsolatedSessionForTesting {
-            try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                    usageSettleAfterStop: 0.15,
-                    statusIdleTimeout: 0.2,
-                    statusSettleAfterStop: 0.05)
-                {
-                    _ = try await probe.fetch()
-                    _ = try await probe.fetch()
-                    try Self.writeClaudeAccount("account-b", to: configURL)
-                    _ = try await probe.fetch()
-                    var changedEnvironment = environment
-                    changedEnvironment["AWS_PROFILE"] = "profile-b"
-                    let changedEnvironmentProbe = ClaudeStatusProbe(
-                        claudeBinary: cli.path,
-                        timeout: 5,
-                        keepCLISessionsAlive: true,
-                        environment: changedEnvironment)
-                    _ = try await changedEnvironmentProbe.fetch()
+            do {
+                try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
+                    try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
+                        usageSettleAfterStop: 0.06,
+                        statusIdleTimeout: 0.12,
+                        statusSettleAfterStop: 0)
+                    {
+                        _ = try await probe.fetch()
+                        _ = try await probe.fetch()
+                        try Self.writeClaudeAccount("account-b", to: configURL)
+                        _ = try await probe.fetch()
+                        var changedEnvironment = environment
+                        changedEnvironment["AWS_PROFILE"] = "profile-b"
+                        let changedEnvironmentProbe = ClaudeStatusProbe(
+                            claudeBinary: cli.path,
+                            timeout: 5,
+                            keepCLISessionsAlive: true,
+                            environment: changedEnvironment)
+                        _ = try await changedEnvironmentProbe.fetch()
+                    }
                 }
+                await ClaudeCLISession.current.reset()
+            } catch {
+                await ClaudeCLISession.current.reset()
+                throw error
             }
         }
 
@@ -180,13 +197,14 @@ struct TTYIntegrationTests {
             *"/usage"*)
               printf '%s\\n' 'Settings  Status  Config  Usage'
               printf '%s\\n' 'Current session'
-              sleep 0.25
-              printf '%s\\n' '93% left'
-              printf '%s\\n' 'Current week (all models)'
-              printf '%s\\n' '79% left'
+              sleep 0.15
+              printf '%s\\n%s\\n%s\\n' '93% left' 'Current week (all models)' '79% left'
               ;;
             *"/status"*)
               printf '%s\\n' 'Account: slow-usage@example.com'
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done
@@ -211,6 +229,9 @@ struct TTYIntegrationTests {
               ;;
             *"/status"*)
               printf '%s\\n' 'Account: subscription@example.com'
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done
@@ -241,6 +262,9 @@ struct TTYIntegrationTests {
               ;;
             *"/status"*)
               printf 'Account: %s@example.com\\n' "$ACCOUNT"
+              ;;
+            *"/exit"*)
+              exit 0
               ;;
           esac
         done

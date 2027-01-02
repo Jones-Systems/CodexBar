@@ -52,13 +52,20 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
         try await self.withCache {
             let lockPath = self.lockURL.path
             let isHeld = Signal()
+            let releaseLock = Signal()
+            defer { releaseLock.send() }
             let transport = Transport {
                 let holder = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
                 try #require(holder >= 0)
                 try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
                 isHeld.send()
                 Thread.detachNewThread {
-                    Thread.sleep(forTimeInterval: 5.5)
+                    if callerIsCancelled {
+                        releaseLock.wait(timeout: 10)
+                        Thread.sleep(forTimeInterval: 0.05)
+                    } else {
+                        Thread.sleep(forTimeInterval: 0.4)
+                    }
                     _ = flock(holder, LOCK_UN)
                     close(holder)
                 }
@@ -69,9 +76,10 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
                     while !isHeld.isSent {
                         try await Task.sleep(for: .milliseconds(5))
                     }
-                    // The response has arrived by now, and its save waits for the lock.
-                    try await Task.sleep(for: .milliseconds(500))
+                    // Let the response return and reach the blocking flock save before cancelling.
+                    try await Task.sleep(for: .milliseconds(250))
                     caller.cancel()
+                    releaseLock.send()
                     await #expect(throws: CancellationError.self) { try await caller.value }
                 } else {
                     let loaded = try await caller.value
@@ -286,7 +294,7 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
             try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
             let before = self.makePendingStore().signOutMarker(profileIdentifier: self.profile)
             let signOut = Task { Store.invalidateCache(environment: self.environment) }
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .milliseconds(100))
             #expect(self.savedToken == "old")
             #expect(self.makePendingStore().signOutMarker(profileIdentifier: self.profile) == before)
             _ = flock(holder, LOCK_UN)
@@ -398,15 +406,31 @@ struct ClaudeOAuthRefreshSaveLinuxTests {
     }
 
     private final class Signal: @unchecked Sendable {
-        private let lock = NSLock()
+        private let condition = NSCondition()
         private var sent = false
 
         var isSent: Bool {
-            self.lock.withLock { self.sent }
+            self.condition.lock()
+            defer { self.condition.unlock() }
+            return self.sent
         }
 
         func send() {
-            self.lock.withLock { self.sent = true }
+            self.condition.lock()
+            self.sent = true
+            self.condition.broadcast()
+            self.condition.unlock()
+        }
+
+        func wait(timeout: TimeInterval) {
+            let deadline = Date(timeIntervalSinceNow: timeout)
+            self.condition.lock()
+            defer { self.condition.unlock() }
+            while !self.sent {
+                if !self.condition.wait(until: deadline) {
+                    break
+                }
+            }
         }
     }
 
