@@ -156,7 +156,7 @@ struct ClaudeDirectUsageFallbackTests {
         await ClaudeCLISession.withIsolatedSessionForTesting {
             await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                 await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(usageSettleAfterStop: 0) {
-                    await ClaudeUsageFetcher.withDirectCLIUsageTimeoutOverrideForTesting(0.15) {
+                    await ClaudeUsageFetcher.withDirectCLIUsageTimeoutOverrideForTesting(0.05) {
                         await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
                             do {
                                 _ = try await fetcher.loadLatestUsage(model: "sonnet")
@@ -259,7 +259,7 @@ struct ClaudeDirectUsageFallbackTests {
         for last; do :; done
         if [ "$last" = "/usage" ]; then
           printf 'direct-usage\\n' >> "$LOG_FILE"
-          /bin/sleep 0.4
+          /bin/sleep 0.12
           printf 'direct-saved\\n' >> "$LOG_FILE"
           exec /bin/sleep 30
         fi

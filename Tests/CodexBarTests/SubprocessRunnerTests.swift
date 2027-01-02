@@ -63,7 +63,7 @@ struct SubprocessRunnerTests {
         let script = "import sys; sys.stdout.buffer.write(b'x' * \(asciiCount) + bytes([0xe2, 0x82, 0xac]) + b'tail')"
         let result = try await SubprocessRunner.run(
             binary: "/usr/bin/python3",
-            arguments: ["-c", script],
+            arguments: ["-S", "-c", script],
             environment: ProcessInfo.processInfo.environment,
             timeout: 5,
             label: "python split utf8 stdout")
@@ -87,7 +87,7 @@ struct SubprocessRunnerTests {
         """
         let result = try await SubprocessRunner.run(
             binary: "/usr/bin/python3",
-            arguments: ["-c", script],
+            arguments: ["-S", "-c", script],
             environment: ProcessInfo.processInfo.environment,
             timeout: 10,
             label: "python simultaneous oversized output")
@@ -171,7 +171,7 @@ struct SubprocessRunnerTests {
                 binary: "/bin/sleep",
                 arguments: ["5"],
                 environment: ProcessInfo.processInfo.environment,
-                timeout: 0.15,
+                timeout: 0.05,
                 label: "hung-process-test")
             Issue.record("Expected SubprocessRunnerError.timedOut but no error was thrown")
         } catch let error as SubprocessRunnerError {
@@ -186,7 +186,7 @@ struct SubprocessRunnerTests {
 
         let elapsed = Date().timeIntervalSince(start)
         // Must complete in well under 5s (the sleep duration). Allow generous bound for CI.
-        #expect(elapsed < 3, "Timeout should fire in ~0.15s, not wait for process to exit naturally")
+        #expect(elapsed < 3, "Timeout should fire in ~0.05s, not wait for process to exit naturally")
     }
 
     @Test
@@ -206,21 +206,58 @@ struct SubprocessRunnerTests {
         child = os.fork()
         if child == 0:
             os.setsid()
-            with open(os.environ["CODEXBAR_TEST_CHILD_PID_FILE"], "w") as handle:
-                handle.write(str(os.getpid()))
+            path = os.environ["CODEXBAR_TEST_CHILD_PID_FILE"]
+            tmp = path + ".tmp"
+            with open(tmp, "w") as handle:
+                handle.write(str(os.getpid()) + "\\n")
+            os.replace(tmp, path)
             time.sleep(30)
             os._exit(0)
         time.sleep(30)
         """
 
+        #if DEBUG
+        let timeouts = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        let scheduleTimeout: SubprocessRunner.TimeoutScheduler = { _, fire in
+            timeouts.continuation.yield(fire)
+        }
+        let runTask = Task {
+            defer { timeouts.continuation.finish() }
+            return try await SubprocessRunner.$scheduleTimeoutForTesting.withValue(scheduleTimeout) {
+                try await SubprocessRunner.run(
+                    binary: "/usr/bin/python3",
+                    arguments: ["-S", "-c", script],
+                    environment: environment,
+                    timeout: 15,
+                    label: "escaped-descendant")
+            }
+        }
+        defer { runTask.cancel() }
+        var iterator = timeouts.stream.makeAsyncIterator()
+        let fireTimeout = try #require(await iterator.next())
+        let pidWaitDeadline = Date().addingTimeInterval(5)
+        while Date() < pidWaitDeadline {
+            if let text = try? String(contentsOf: childPIDFile, encoding: .utf8),
+               text.hasSuffix("\n")
+            {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        Thread.detachNewThread { fireTimeout() }
+        await #expect(throws: SubprocessRunnerError.self) {
+            try await runTask.value
+        }
+        #else
         await #expect(throws: SubprocessRunnerError.self) {
             try await SubprocessRunner.run(
                 binary: "/usr/bin/python3",
-                arguments: ["-c", script],
+                arguments: ["-S", "-c", script],
                 environment: environment,
                 timeout: 0.5,
                 label: "escaped-descendant")
         }
+        #endif
 
         let text = try String(contentsOf: childPIDFile, encoding: .utf8)
         let childPID = try #require(pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -228,7 +265,7 @@ struct SubprocessRunnerTests {
 
         let deadline = Date().addingTimeInterval(1)
         while kill(childPID, 0) == 0, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(kill(childPID, 0) == -1)
     }
@@ -249,7 +286,7 @@ struct SubprocessRunnerTests {
                             binary: "/bin/sleep",
                             arguments: ["30"],
                             environment: ProcessInfo.processInfo.environment,
-                            timeout: 0.25,
+                            timeout: 0.08,
                             label: "concurrent-hung-\(i)")
                         Issue.record("Expected .timedOut for concurrent-hung-\(i)")
                     } catch let error as SubprocessRunnerError {
@@ -269,7 +306,7 @@ struct SubprocessRunnerTests {
         // the natural sleep exit and below a serial timeout chain.
         #expect(
             elapsed < 5.0,
-            "All \(count) concurrent timeouts should fire in ~0.25s, took \(elapsed)s")
+            "All \(count) concurrent timeouts should fire in ~0.08s, took \(elapsed)s")
     }
 
     /// Stress-test the timeout race guard: with very short timeouts, the exit-code task
@@ -277,7 +314,7 @@ struct SubprocessRunnerTests {
     @Test
     func `timeout race stress`() async throws {
         let iterationCount = 20
-        let concurrencyLimit = 10
+        let concurrencyLimit = 20
 
         try await withThrowingTaskGroup(of: Void.self) { group in
             var nextIteration = 0
@@ -307,7 +344,7 @@ struct SubprocessRunnerTests {
                 binary: "/bin/sleep",
                 arguments: ["5"],
                 environment: ProcessInfo.processInfo.environment,
-                timeout: 0.1,
+                timeout: 0.05,
                 label: "race-stress-\(iteration)")
             Issue.record("Expected .timedOut for iteration \(iteration)")
         } catch let error as SubprocessRunnerError {
@@ -332,7 +369,7 @@ struct SubprocessRunnerTests {
                 label: "cancelled-hung-process")
         }
 
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(15))
         task.cancel()
 
         do {

@@ -345,7 +345,7 @@ struct ClaudeCLISessionTests {
         // The redraw is larger than a PTY buffer, so the save is only reached while something reads the terminal.
         let (session, _) = try await Self.startExitFixture(in: directory, onExit: """
         /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
-        /bin/sleep 0.35
+        /bin/sleep 0.08
         echo saved >> '\(events.path)'
         exit 0
         """)
@@ -368,7 +368,7 @@ struct ClaudeCLISessionTests {
             await session.reset()
             return ContinuousClock.now
         }
-        try await Task.sleep(for: .milliseconds(80))
+        try await Task.sleep(for: .milliseconds(25))
         #expect(kill(pid, 0) == 0)
         await MainActor.run {}
         await session.respondForTesting()
@@ -407,7 +407,7 @@ struct ClaudeCLISessionTests {
         let deadline = ContinuousClock.now + .seconds(5)
         while kill(pid, 0) == 0 {
             guard ContinuousClock.now < deadline else { return false }
-            try? await Task.sleep(for: .milliseconds(20))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return true
     }
@@ -530,7 +530,7 @@ struct ClaudeCLISessionTests {
             if count >= expectedCount {
                 return
             }
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await Task.sleep(for: .milliseconds(2))
         }
         throw ClaudeCLISession.SessionError.timedOut
     }

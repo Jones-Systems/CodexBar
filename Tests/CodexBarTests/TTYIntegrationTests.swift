@@ -67,8 +67,8 @@ struct TTYIntegrationTests {
             do {
                 let snapshot = try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                     try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                        usageSettleAfterStop: 0.1,
-                        statusIdleTimeout: 0.12,
+                        usageSettleAfterStop: 0.03,
+                        statusIdleTimeout: 0.03,
                         statusSettleAfterStop: 0)
                     {
                         try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 10).fetch()
@@ -101,7 +101,7 @@ struct TTYIntegrationTests {
                     try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                         try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
                             usageSettleAfterStop: 0,
-                            statusIdleTimeout: 0.12,
+                            statusIdleTimeout: 0.03,
                             statusSettleAfterStop: 0)
                         {
                             _ = try await ClaudeStatusProbe(claudeBinary: cli.path, timeout: 3).fetch()
@@ -151,8 +151,8 @@ struct TTYIntegrationTests {
             do {
                 try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                     try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                        usageSettleAfterStop: 0.06,
-                        statusIdleTimeout: 0.12,
+                        usageSettleAfterStop: 0.01,
+                        statusIdleTimeout: 0.03,
                         statusSettleAfterStop: 0)
                     {
                         _ = try await probe.fetch()
@@ -197,7 +197,7 @@ struct TTYIntegrationTests {
             *"/usage"*)
               printf '%s\\n' 'Settings  Status  Config  Usage'
               printf '%s\\n' 'Current session'
-              sleep 0.15
+              sleep 0.05
               printf '%s\\n%s\\n%s\\n' '93% left' 'Current week (all models)' '79% left'
               ;;
             *"/status"*)
@@ -249,7 +249,9 @@ struct TTYIntegrationTests {
         let url = directory.appendingPathComponent("claude")
         let script = """
         #!/bin/sh
-        ACCOUNT=$(sed -n 's/.*"accountUuid":"\\([^"]*\\)".*/\\1/p' "$CLAUDE_CONFIG_DIR/.config.json")
+        IFS= read -r CONFIG_LINE < "$CLAUDE_CONFIG_DIR/.config.json" || :
+        ACCOUNT=${CONFIG_LINE#*"\\"accountUuid\\":\\""}
+        ACCOUNT=${ACCOUNT%%\\"*}
         printf 'launch:%s:%s:%s\\n' "$$" "$ACCOUNT" "$AWS_PROFILE" >> '\(launchLog.path)'
         while IFS= read -r line; do
           case "$line" in

@@ -357,7 +357,7 @@ struct TTYCommandRunnerEnvTests {
                 options: .init(
                     timeout: Self.harnessPTYTimeout,
                     extraArgs: [expected],
-                    initialDelay: 0.02,
+                    initialDelay: 0,
                     stopOnSubstrings: [expected],
                     settleAfterStop: 0,
                     returnOnEmptyProcessExit: true))
@@ -402,7 +402,7 @@ struct TTYCommandRunnerEnvTests {
         echo 'login done'
         read -r line
         /bin/dd if=/dev/zero bs=1024 count=128 2>/dev/null
-        /bin/sleep 0.35
+        /bin/sleep 0.08
         echo "$line" > '\(saved.path)'
         """.write(to: claude, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
@@ -603,7 +603,7 @@ struct TTYCommandRunnerEnvTests {
         let scriptURL = dir.appendingPathComponent("late-output.sh")
         let script = """
         #!/bin/sh
-        /bin/sleep 0.12
+        /bin/sleep 0.04
         printf 'https://claude.ai/oauth/authorize?test=late\\n'
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -614,7 +614,7 @@ struct TTYCommandRunnerEnvTests {
             try runner.run(
                 binary: scriptURL.path,
                 send: "",
-                options: .init(timeout: 0.01, initialDelay: 0, settleAfterStop: 0.5))
+                options: .init(timeout: 0.01, initialDelay: 0, settleAfterStop: 0.05))
         }
 
         #expect(result.completion == .deadlineExceeded)
@@ -632,7 +632,7 @@ struct TTYCommandRunnerEnvTests {
         let script = """
         #!/bin/sh
         exec </dev/null >/dev/null 2>/dev/null
-        /bin/sleep 0.15
+        /bin/sleep 0.04
         exit 0
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
@@ -679,7 +679,7 @@ struct TTYCommandRunnerEnvTests {
         let script = """
         #!/bin/sh
         echo "hello"
-        sleep 30
+        exec /bin/sleep 30
         """
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
@@ -690,7 +690,7 @@ struct TTYCommandRunnerEnvTests {
         let result = try runner.run(
             binary: scriptURL.path,
             send: "",
-            options: .init(timeout: timeout, idleTimeout: 0.15, initialDelay: 0, settleAfterStop: 0))
+            options: .init(timeout: timeout, idleTimeout: 0.05, initialDelay: 0, settleAfterStop: 0))
         let elapsed = startedAt.duration(to: .now)
 
         #expect(result.text.contains("hello"))
