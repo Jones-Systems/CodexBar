@@ -56,11 +56,26 @@ extension CostUsageStore {
         return Self.cache(from: snapshot, recorder: self.scopedReadWorkRecorderForTesting)
     }
 
+    #if DEBUG
+    nonisolated(unsafe) static var codexReportReadCheckpointForTesting: (
+        databaseURL: URL,
+        checkpoint: () throws -> Void)?
+    #endif
+
     func loadCodexReadView(calendar: Calendar, purpose: CostUsageStoreReadPurpose) -> CostUsageStoreReadView {
         self.retainedCodexBaseline = nil
         _ = self.removeLegacyCodexArtifactIfPresent()
-        return self.withDatabase(default: CostUsageStoreReadView(cache: CostUsageCache())) { database in
+        let fallback = CostUsageStoreReadView(cache: CostUsageCache(), loadedFromStore: false)
+        return self.withDatabase(default: fallback) { database in
             let recorder = self.scopedReadWorkRecorderForTesting
+            #if DEBUG
+            if purpose == .report, recorder != nil,
+               let checkpoint = Self.codexReportReadCheckpointForTesting,
+               checkpoint.databaseURL == self.databaseURL
+            {
+                try checkpoint.checkpoint()
+            }
+            #endif
             let (snapshot, retryPresence) = try Self.inReadTransaction(database) {
                 let snapshot = try CostUsageStoreSnapshot(
                     metadata: Self.readSingleton(

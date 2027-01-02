@@ -4,8 +4,10 @@ import Foundation
 /// storage is private: omitted parser state must never be handed back to scanner persistence.
 struct CostUsageStoreReadView: Sendable {
     private let cache: CostUsageCache
+    let loadedFromStore: Bool
 
-    init(cache: CostUsageCache) {
+    init(cache: CostUsageCache, loadedFromStore: Bool = true) {
+        self.loadedFromStore = loadedFromStore
         self.cache = cache
     }
 
@@ -44,7 +46,11 @@ struct CostUsageStoreReadView: Sendable {
     }
 
     func scoped(to roots: [URL]) -> Self {
-        Self(cache: CostUsageScanner.codexCache(self.cache, scopedTo: roots))
+        Self(cache: CostUsageScanner.codexCache(self.cache, scopedTo: roots), loadedFromStore: self.loadedFromStore)
+    }
+
+    func isCatchUpCoverageEstablished(rootsFingerprint: [String: Int64]) -> Bool {
+        self.roots == rootsFingerprint && !self.hasPendingScan
     }
 
     func windowExpandsCache(_ range: CostUsageScanner.CostUsageDayRange) -> Bool {
