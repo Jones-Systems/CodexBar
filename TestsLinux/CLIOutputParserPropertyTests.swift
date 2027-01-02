@@ -12,9 +12,26 @@ import Testing
 struct CLIOutputParserPropertyTests {
     private static let caseCount = 160
 
+    private static func runCasesInParallel(_ body: @escaping @Sendable (Int) -> Void) async {
+        let total = Self.caseCount
+        let workerCount = max(1, min(8, ProcessInfo.processInfo.activeProcessorCount))
+        await withTaskGroup(of: Void.self) { group in
+            for worker in 0..<workerCount {
+                let start = worker * total / workerCount
+                let end = (worker + 1) * total / workerCount
+                guard start < end else { continue }
+                group.addTask {
+                    for index in start..<end {
+                        body(index)
+                    }
+                }
+            }
+        }
+    }
+
     @Test
-    func `parsers are total and never fabricate values from arbitrary text`() {
-        for index in 0..<Self.caseCount {
+    func `parsers are total and never fabricate values from arbitrary text`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 1, case: index)
             let text = CLIFuzz.garbage(&rng)
             let context = "property 1 case \(index): \(text.debugDescription)"
@@ -25,8 +42,8 @@ struct CLIOutputParserPropertyTests {
     }
 
     @Test
-    func `bordered and unbordered Codex status cards parse identically and exactly`() {
-        for index in 0..<Self.caseCount {
+    func `bordered and unbordered Codex status cards parse identically and exactly`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 2, case: index)
             let card = CodexCard.random(&rng)
             let plain = CLIRender.render(card.rows, bordered: false, &rng)
@@ -40,8 +57,8 @@ struct CLIOutputParserPropertyTests {
     }
 
     @Test
-    func `bordered and unbordered Claude usage panels parse identically and exactly`() {
-        for index in 0..<Self.caseCount {
+    func `bordered and unbordered Claude usage panels parse identically and exactly`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 3, case: index)
             let panel = ClaudePanel.random(&rng)
             let plain = CLIRender.render(panel.rows, bordered: false, &rng)
@@ -58,8 +75,8 @@ struct CLIOutputParserPropertyTests {
     /// earlier screens. Quota fields must come only from the parser's own provider; identity scraping reads the
     /// provider's own capture and is outside this property.
     @Test
-    func `each parser rejects the other provider's output and ignores it in a mixed capture`() {
-        for index in 0..<Self.caseCount {
+    func `each parser rejects the other provider's output and ignores it in a mixed capture`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 4, case: index)
             let card = CodexCard.random(&rng, requireQuota: true)
             let panel = ClaudePanel.random(&rng, requireQuota: true)
@@ -87,8 +104,8 @@ struct CLIOutputParserPropertyTests {
     /// no terminator the parser anchors on, so `1,234.50` cut to `1,23` reads as 1.23. Requiring the trailing
     /// `credits` word would fix that but needs a confirmed Codex output contract.
     @Test
-    func `truncated captures never fabricate percentages or resets`() {
-        for index in 0..<Self.caseCount {
+    func `truncated captures never fabricate percentages or resets`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 5, case: index)
             let card = CodexCard.random(&rng)
             let codexText = CLIFuzz.truncated(CLIRender.render(card.rows, bordered: rng.chance(50), &rng), &rng)
@@ -107,8 +124,8 @@ struct CLIOutputParserPropertyTests {
     }
 
     @Test
-    func `malformed percentages never become a different reported percentage`() {
-        for index in 0..<Self.caseCount {
+    func `malformed percentages never become a different reported percentage`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 6, case: index)
             let malformed = MalformedPercent.random(&rng)
 
@@ -134,8 +151,8 @@ struct CLIOutputParserPropertyTests {
     }
 
     @Test
-    func `box border trimming is a clean idempotent prefix`() {
-        for index in 0..<Self.caseCount {
+    func `box border trimming is a clean idempotent prefix`() async {
+        await Self.runCasesInParallel { index in
             var rng = PropertyRNG(property: 7, case: index)
             let value = CLIFuzz.tokenSoup(&rng, maxTokens: 6, allowBoxDrawing: false)
             let bordered = value + CLIFuzz.padding(&rng) + rng.pick(CLIRender.borderStyles).vertical

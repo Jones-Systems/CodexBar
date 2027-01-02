@@ -76,28 +76,33 @@ struct CostUsageFairSchedulingTests {
     func `rotation reaches beyond the selected prefix and drains to exact inventory`(timed: Bool) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
-        let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+        let shared = try SharedRotationCorpus.load()
+        let day = shared.day
         // Keeps 670 B waiting files partial after pass 0 and freshBytes > slice * 512, while draining ~1085 B
         // fresh files in 2 bounded passes instead of 3.
-        let slice: Int64 = 546
-        let count = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
+        let slice = shared.slice
+        let count = shared.count
         let directory = try env.codexSessionDirectory(day: day)
-        let iso = env.isoString(for: day)
-        let waiting = try (0..<count).map { index in
-            try Self.write(
-                directory: directory,
-                iso: iso,
-                name: String(format: "old-%04d", index),
-                rows: 3,
-                mtime: day.addingTimeInterval(Double(index)))
+        let iso = shared.iso
+        var waiting: [URL] = []
+        waiting.reserveCapacity(count)
+        // `waiting[0]` is appended to in passes 1 and 2, so write an isolated copy instead of hardlinking.
+        try waiting.append(directory.seed(filename: "old-0000.jsonl", contents: shared.waiting0Contents, mtime: day))
+        for index in 1..<count {
+            try waiting.append(directory.hardlink(
+                from: shared.waitingURLs[index],
+                filename: String(format: "old-%04d.jsonl", index)))
         }
         var options = Self.options(env: env, slice: slice, budget: slice * Int64(count))
-        _ = Self.scan(day: day, pass: 0, options: options)
         let store = CostUsageStore(cacheRoot: env.cacheRoot)
-        var seeded = store.syncLoadCodexCache(calendar: options.calendar)
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.sorted()
         let paths = waiting.map(\.path)
+        var seeded = Self.rewrittenCache(
+            shared.seededCache,
+            fromSessionsRoot: shared.codexSessionsRoot,
+            toSessionsRoot: env.codexSessionsRoot,
+            rewrittenWaiting0URL: waiting[0])
         #expect(seeded.files.count == count)
         #expect(seeded.files.values.allSatisfy { $0.codexScanComplete == false })
         seeded.codexActiveLookbackState = try CostUsageCodexActiveLookbackState(
@@ -115,13 +120,9 @@ struct CostUsageFairSchedulingTests {
         options.maxCodexScanBytesPerRefresh = slice * 512
         var freshPaths: [String] = []
         for pass in 1...2 {
-            let fresh = try (0..<260).map { index in
-                try Self.write(
-                    directory: directory,
-                    iso: iso,
-                    name: "fresh-\(pass)-\(index)",
-                    rows: 5,
-                    mtime: day.addingTimeInterval(Double(1000 + pass * 260 + index)))
+            let freshTemplates = try #require(shared.freshURLsByPass[pass])
+            let fresh = try freshTemplates.enumerated().map { index, templateURL in
+                try directory.hardlink(from: templateURL, filename: "fresh-\(pass)-\(index).jsonl")
             }
             freshPaths.append(contentsOf: fresh.map(\.path))
             let freshBytes = fresh.reduce(Int64(0)) { $0 + CostUsageScanner.codexFileMetadata(fileURL: $1).size }
@@ -171,10 +172,7 @@ struct CostUsageFairSchedulingTests {
         #expect(drained.codexActiveLookbackState == nil)
         #expect(Set(drained.codexScanInventoryPaths ?? []) == Set(paths + freshPaths))
         #expect(drained.files.values.allSatisfy { $0.codexScanComplete == true })
-        var unbounded = Self.options(env: env, slice: 0, budget: 0)
-        unbounded.cacheRoot = env.root.appendingPathComponent("independent-cache")
-        unbounded.forceRescan = true
-        let expected = Self.scan(day: day, pass: 2000, options: unbounded)
+        let expected = shared.expectedUnboundedReport
         #expect(report?.summary?.totalTokens == expected.summary?.totalTokens)
         #expect(report?.summary?.totalInputTokens == expected.summary?.totalInputTokens)
         #expect(report?.summary?.totalOutputTokens == expected.summary?.totalOutputTokens)
@@ -452,6 +450,236 @@ struct CostUsageFairSchedulingTests {
             filename: name + ".jsonl",
             contents: header + self.rows(iso: iso, indices: 1...rows),
             mtime: mtime)
+    }
+
+    private static func rewrittenCache(
+        _ template: CostUsageCache,
+        fromSessionsRoot sourceRoot: URL,
+        toSessionsRoot targetRoot: URL,
+        rewrittenWaiting0URL: URL) -> CostUsageCache
+    {
+        let sourcePrefixes = [
+            sourceRoot.resolvingSymlinksInPath().standardizedFileURL.path,
+            sourceRoot.standardizedFileURL.path,
+            sourceRoot.path,
+        ]
+        let targetRawPrefix = targetRoot.path
+        let targetCanonicalPrefix = targetRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        func rewrite(_ path: String, canonical: Bool = false) -> String {
+            let replacement = canonical ? targetCanonicalPrefix : targetRawPrefix
+            for prefix in sourcePrefixes where path.hasPrefix(prefix) {
+                return replacement + path.dropFirst(prefix.count)
+            }
+            return path
+        }
+        var cache = template
+        var rewrittenFiles: [String: CostUsageFileUsage] = [:]
+        rewrittenFiles.reserveCapacity(template.files.count)
+        let waiting0FileID = CostUsageScanner.codexFileMetadata(fileURL: rewrittenWaiting0URL).fileId
+        for (path, value) in template.files {
+            let newPath = rewrite(path)
+            var updated = value
+            if newPath == rewrittenWaiting0URL.path {
+                updated.codexScanFileId = waiting0FileID
+            }
+            rewrittenFiles[newPath] = updated
+        }
+        cache.files = rewrittenFiles
+        if let roots = template.roots {
+            cache.roots = Dictionary(uniqueKeysWithValues: roots.map { (rewrite($0.key, canonical: true), $0.value) })
+        }
+        if let inventoryPaths = template.codexScanInventoryPaths {
+            cache.codexScanInventoryPaths = inventoryPaths.map { rewrite($0) }
+        }
+        if var previousReport = template.codexPreviousReport, let roots = previousReport.roots {
+            previousReport.roots = Dictionary(
+                uniqueKeysWithValues: roots.map { (rewrite($0.key, canonical: true), $0.value) })
+            cache.codexPreviousReport = previousReport
+        }
+        if var discovery = template.codexSessionDiscovery {
+            discovery.roots = discovery.roots.map { rewrite($0, canonical: true) }
+            discovery.directoryStamps = Dictionary(
+                uniqueKeysWithValues: discovery.directoryStamps.map { (rewrite($0.key), $0.value) })
+            discovery.directoryPaths = discovery.directoryPaths.map { rewrite($0) }
+            discovery.filePaths = discovery.filePaths.map { rewrite($0) }
+            discovery.fileStamps = Dictionary(uniqueKeysWithValues: discovery.fileStamps.map { key, stamp in
+                let newKey = rewrite(key)
+                var updatedStamp = stamp
+                if newKey == rewrittenWaiting0URL.path {
+                    updatedStamp.fileId = waiting0FileID
+                }
+                return (newKey, updatedStamp)
+            })
+            if var headScan = discovery.headScan {
+                headScan.path = rewrite(headScan.path)
+                discovery.headScan = headScan
+            }
+            discovery.filePathBySessionId = discovery.filePathBySessionId.mapValues { rewrite($0) }
+            cache.codexSessionDiscovery = discovery
+        }
+        return cache
+    }
+
+    private enum SharedRotationCorpus {
+        struct Fixture: Sendable {
+            let day: Date
+            let iso: String
+            let slice: Int64
+            let count: Int
+            let codexSessionsRoot: URL
+            let waitingURLs: [URL]
+            let waiting0Contents: String
+            let freshURLsByPass: [Int: [URL]]
+            let seededCache: CostUsageCache
+            let expectedUnboundedReport: CostUsageDailyReport
+        }
+
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var cached: Fixture?
+
+        private final class ResultBox<Value: Sendable>: @unchecked Sendable {
+            private let lock = NSLock()
+            private var result: Result<Value, Error>?
+
+            func store(_ value: Result<Value, Error>) {
+                self.lock.withLock { self.result = value }
+            }
+
+            func take() throws -> Value {
+                try self.lock.withLock {
+                    guard let result = self.result else {
+                        throw NSError(domain: "SharedRotationCorpus", code: 1)
+                    }
+                    return try result.get()
+                }
+            }
+        }
+
+        private static func runConcurrently<A: Sendable, B: Sendable>(
+            _ first: @escaping @Sendable () throws -> A,
+            _ second: @escaping @Sendable () throws -> B) throws -> (A, B)
+        {
+            let secondBox = ResultBox<B>()
+            let group = DispatchGroup()
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                secondBox.store(Result { try second() })
+            }
+            let firstResult = Result { try first() }
+            group.wait()
+            return try (firstResult.get(), secondBox.take())
+        }
+
+        static func load() throws -> Fixture {
+            try self.lock.withLock {
+                if let cached = self.cached {
+                    return cached
+                }
+                let env = try CostUsageTestEnvironment()
+                let freshTemplateEnv = try CostUsageTestEnvironment()
+                let unboundedEnv = try CostUsageTestEnvironment()
+                do {
+                    let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
+                    let iso = env.isoString(for: day)
+                    let slice: Int64 = 546
+                    let count = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
+                    let waitingRows = CostUsageFairSchedulingTests.rows(iso: iso, indices: 1...3)
+                    let waiting0Contents = #"{"type":"session_meta","payload":{"id":"old-0000"}}"# + "\n" + waitingRows
+                    let freshRows = CostUsageFairSchedulingTests.rows(iso: iso, indices: 1...5)
+                    let directory = try env.codexSessionDirectory(day: day)
+                    let freshDirectory = try freshTemplateEnv.codexSessionDirectory(day: day)
+
+                    // Seed waiting templates and immutable fresh templates concurrently in separate roots.
+                    let (waitingURLs, freshURLsByPass) = try Self.runConcurrently({
+                        try (0..<count).map { index in
+                            let name = String(format: "old-%04d", index)
+                            let header = #"{"type":"session_meta","payload":{"id":"\#(name)"}}"# + "\n"
+                            return try directory.seed(
+                                filename: name + ".jsonl",
+                                contents: header + waitingRows,
+                                mtime: day.addingTimeInterval(Double(index)))
+                        }
+                    }, {
+                        var byPass: [Int: [URL]] = [:]
+                        for pass in 1...2 {
+                            byPass[pass] = try (0..<260).map { index in
+                                let name = "fresh-\(pass)-\(index)"
+                                let header = #"{"type":"session_meta","payload":{"id":"\#(name)"}}"# + "\n"
+                                return try freshDirectory.seed(
+                                    filename: name + ".jsonl",
+                                    contents: header + freshRows,
+                                    mtime: day.addingTimeInterval(Double(1000 + pass * 260 + index)))
+                            }
+                        }
+                        return byPass
+                    })
+
+                    // Run pass-0 seeding and the independent unbounded ground-truth scan concurrently
+                    // in disjoint roots.
+                    defer { unboundedEnv.cleanup() }
+                    let options = CostUsageFairSchedulingTests.options(
+                        env: env,
+                        slice: slice,
+                        budget: slice * Int64(count))
+                    let (seededCache, expectedUnboundedReport) = try Self.runConcurrently({
+                        _ = CostUsageFairSchedulingTests.scan(day: day, pass: 0, options: options)
+                        return CostUsageStore(cacheRoot: env.cacheRoot)
+                            .syncLoadCodexCache(calendar: options.calendar)
+                    }, {
+                        let unboundedDirectory = try unboundedEnv.codexSessionDirectory(day: day)
+                        let finalWaiting0Contents = waiting0Contents
+                            + CostUsageFairSchedulingTests.rows(iso: iso, indices: 10..<12)
+                            + CostUsageFairSchedulingTests.rows(iso: iso, indices: 20..<22)
+                        _ = try unboundedDirectory.seed(
+                            filename: "old-0000.jsonl",
+                            contents: finalWaiting0Contents,
+                            mtime: day.addingTimeInterval(902))
+                        for index in 1..<count {
+                            _ = try unboundedDirectory.hardlink(
+                                from: waitingURLs[index],
+                                filename: String(format: "old-%04d.jsonl", index))
+                        }
+                        for pass in 1...2 {
+                            for (index, templateURL) in (freshURLsByPass[pass] ?? []).enumerated() {
+                                _ = try unboundedDirectory.hardlink(
+                                    from: templateURL,
+                                    filename: "fresh-\(pass)-\(index).jsonl")
+                            }
+                        }
+                        var unboundedOptions = CostUsageFairSchedulingTests.options(
+                            env: unboundedEnv,
+                            slice: 0,
+                            budget: 0)
+                        unboundedOptions.cacheRoot = unboundedEnv.root.appendingPathComponent("independent-cache")
+                        unboundedOptions.forceRescan = true
+                        return CostUsageFairSchedulingTests.scan(
+                            day: day,
+                            pass: 2000,
+                            options: unboundedOptions)
+                    })
+
+                    let fixture = Fixture(
+                        day: day,
+                        iso: iso,
+                        slice: slice,
+                        count: count,
+                        codexSessionsRoot: env.codexSessionsRoot,
+                        waitingURLs: waitingURLs,
+                        waiting0Contents: waiting0Contents,
+                        freshURLsByPass: freshURLsByPass,
+                        seededCache: seededCache,
+                        expectedUnboundedReport: expectedUnboundedReport)
+                    self.cached = fixture
+                    return fixture
+                } catch {
+                    env.cleanup()
+                    freshTemplateEnv.cleanup()
+                    unboundedEnv.cleanup()
+                    throw error
+                }
+            }
+        }
     }
 
     private static func rows(env: CostUsageTestEnvironment, day: Date, indices: some Sequence<Int>) -> String {

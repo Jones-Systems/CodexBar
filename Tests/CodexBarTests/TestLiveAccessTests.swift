@@ -174,15 +174,18 @@ struct TestLiveAccessTests {
     /// Fails when new code asks the web or starts a program without going through the refusal.
     @Test
     func `new live calls go through the refusal`() throws {
-        let webCalls = try Self.sourceFiles(
-            containing: ["URLSession.shared", "URLSession(", "URLSession.init(", "webView.load("])
+        let matches = try Self.sourceFiles(matching: [
+            ["URLSession.shared", "URLSession(", "URLSession.init(", "webView.load("],
+            [" Process()", "(Process()", "posix_spawn(", "posix_spawnp("],
+        ])
+        let webCalls = matches[0]
         #expect(webCalls == [
             // `CostUsageFetcher.defaultModelsDevClient` keeps tests away from it. A change in this file would make
             // every person's app read all its session files again.
             "ModelsDevPricing.swift",
         ], "Use ProviderHTTPClient, TestLiveAccess.sharedSession or TestLiveAccess.page")
 
-        let launches = try Self.sourceFiles(containing: [" Process()", "(Process()", "posix_spawn(", "posix_spawnp("])
+        let launches = matches[1]
         #expect(launches == [
             "ClaudeOAuthCredentials+SecurityCLIReader.swift", // /usr/bin/security, which KeychainTestSafety decides on
             "ClaudeUsageFetcher.swift", // /usr/bin/which
@@ -197,8 +200,11 @@ struct TestLiveAccessTests {
     @Test
     func `stubs for the shared session are registered after the refusal`() throws {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let registerNeedle = Data("URLProtocol.registerClass(".utf8)
         let offenders = try Self.swiftFiles(below: tests).filter { file in
-            let source = try String(contentsOf: file, encoding: .utf8)
+            let data = try Data(contentsOf: file)
+            guard data.range(of: registerNeedle) != nil else { return false }
+            let source = try #require(String(data: data, encoding: .utf8))
             return source.contains("URLProtocol.registerClass(") && !source.contains("_ = TestLiveAccess.sharedSession")
         }
         #expect(offenders.map(\.lastPathComponent) == [], "Call `_ = TestLiveAccess.sharedSession` first")
@@ -219,17 +225,37 @@ struct TestLiveAccessTests {
     }
 
     /// Source files with a line of code that has one of the calls and no line that uses the refusal.
-    private static func sourceFiles(containing calls: [String]) throws -> [String] {
+    private static func sourceFiles(matching callGroups: [[String]]) throws -> [[String]] {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources", isDirectory: true)
-        return try Self.swiftFiles(below: sources).filter { file in
-            let source = try String(contentsOf: file, encoding: .utf8)
-            guard calls.contains(where: source.contains), !source.contains("TestLiveAccess") else { return false }
-            return source.split(separator: "\n").contains { line in
-                !line.drop(while: \.isWhitespace).hasPrefix("//") && calls.contains { line.contains($0) }
+        let refusalNeedle = Data("TestLiveAccess".utf8)
+        let groupNeedles = callGroups.map { calls in calls.map { Data($0.utf8) } }
+        var matchedFiles = Array(repeating: [String](), count: callGroups.count)
+        for file in try Self.swiftFiles(below: sources) {
+            let data = try Data(contentsOf: file)
+            var candidateGroups: [Int] = []
+            for (groupIndex, needles) in groupNeedles.enumerated()
+                where needles.contains(where: { data.range(of: $0) != nil })
+            {
+                candidateGroups.append(groupIndex)
             }
-        }.map(\.lastPathComponent).sorted()
+            guard !candidateGroups.isEmpty, data.range(of: refusalNeedle) == nil else { continue }
+            let source = try #require(String(data: data, encoding: .utf8))
+            guard !source.contains("TestLiveAccess") else { continue }
+            let lines = source.split(separator: "\n")
+            let filename = file.lastPathComponent
+            for groupIndex in candidateGroups {
+                let calls = callGroups[groupIndex]
+                let hasUncommentedCall = lines.contains { line in
+                    !line.drop(while: \.isWhitespace).hasPrefix("//") && calls.contains { line.contains($0) }
+                }
+                if hasUncommentedCall {
+                    matchedFiles[groupIndex].append(filename)
+                }
+            }
+        }
+        return matchedFiles.map { $0.sorted() }
     }
 
     private final class MadeUpAnswer: URLProtocol, @unchecked Sendable {

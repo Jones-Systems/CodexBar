@@ -180,11 +180,24 @@ struct StatusMenuScopedCodexRefreshTests {
         settings.statusChecksEnabled = false
         settings.openAIWebAccessEnabled = true
         settings.codexCookieSource = .auto
+        let environment = Self.isolatedEnvironment()
+        settings._test_liveSystemCodexAccount = ObservedSystemCodexAccount(
+            email: "test@example.com",
+            codexHomePath: environment["CODEX_HOME"] ?? "/Users/test/.codex",
+            observedAt: Date(),
+            identity: .emailOnly(normalizedEmail: "test@example.com"))
+        settings.codexActiveSource = .liveSystem
         self.enableOnlyCodex(settings)
+        defer { settings._test_liveSystemCodexAccount = nil }
 
         let account = AccountInfo(email: "test@example.com", plan: "pro")
-        let fetcher = UsageFetcher()
-        let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
+        let fetcher = UsageFetcher(environment: environment)
+        let store = UsageStore(
+            fetcher: fetcher,
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: environment)
         store.accountInfoCache[.codex] = UsageStore.AccountInfoCacheEntry(
             account: account,
             configRevision: settings.configRevision,
