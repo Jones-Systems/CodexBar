@@ -36,6 +36,46 @@ private final class RefreshShortcutRecorder: StatusItemMenuPersistentActionDeleg
 
 @MainActor
 extension StatusMenuPersistentRefreshTests {
+    func makeSettings(
+        enabledProviders: Set<UsageProvider>? = nil,
+        codexCookieSource: ProviderCookieSource? = nil) -> SettingsStore
+    {
+        let suite = "StatusMenuPersistentRefreshTests-\(UUID().uuidString)"
+        let configStore = testConfigStore(suiteName: suite)
+        let defaults = InMemoryUserDefaults()
+        if enabledProviders != nil || codexCookieSource != nil {
+            if enabledProviders != nil {
+                defaults.set(false, forKey: "openAIWebAccessEnabled")
+            }
+            var config = enabledProviders.map(testConfig(enabledProviders:)) ?? CodexBarConfig.makeDefault()
+            if let codexCookieSource,
+               let index = config.providers.firstIndex(where: { $0.id == .codex })
+            {
+                config.providers[index].cookieSource = codexCookieSource
+            }
+            if let data = try? configStore.encodedData(for: config) {
+                try? FileManager.default.createDirectory(
+                    at: configStore.fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
+                try? data.write(to: configStore.fileURL)
+            }
+        }
+        return SettingsStore(
+            userDefaults: defaults,
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
+    }
+
+    func installFixtureLiveCodexAccount(on settings: SettingsStore) {
+        settings._test_liveSystemCodexAccount = ObservedSystemCodexAccount(
+            email: "fixture@example.com",
+            codexHomePath: "/Users/test/.codex",
+            observedAt: Date(),
+            identity: .emailOnly(normalizedEmail: "fixture@example.com"))
+    }
+
     @Test
     func `status item menu intercepts persistent shortcuts without native item selection`() throws {
         let menu = StatusItemMenu()

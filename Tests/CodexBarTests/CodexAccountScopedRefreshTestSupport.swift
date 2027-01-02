@@ -3,11 +3,78 @@ import Foundation
 import Testing
 @testable import CodexBar
 
+struct CodexReconciliationCacheScoping: TestTrait, SuiteTrait, TestScoping {
+    var isRecursive: Bool {
+        true
+    }
+
+    func provideScope(
+        for _: Test,
+        testCase _: Test.Case?,
+        performing function: @Sendable () async throws -> Void) async throws
+    {
+        let previous = await MainActor.run {
+            let prior = SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting
+            SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting =
+                SettingsStore.productionCodexAccountReconciliationSnapshotCacheInterval
+            return prior
+        }
+        do {
+            try await function()
+            await MainActor.run {
+                SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting = previous
+            }
+        } catch {
+            await MainActor.run {
+                SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting = previous
+            }
+            throw error
+        }
+    }
+}
+
 extension CodexAccountScopedRefreshTests {
-    func makeSettingsStore(suite: String) -> SettingsStore {
-        let settings = testSettingsStore(suiteName: suite, prepareDefaults: {
-            $0.set(true, forKey: "providerDetectionCompleted")
-        })
+    func makeSettingsStore(
+        suite: String,
+        codexCookieSource: ProviderCookieSource? = nil,
+        codexUsageDataSource: CodexUsageDataSource? = nil,
+        codexActiveSource: CodexActiveSource? = nil) -> SettingsStore
+    {
+        let isolatedSuite = "\(suite)-\(UUID().uuidString)"
+        let defaults = InMemoryUserDefaults()
+        defaults.set(true, forKey: "providerDetectionCompleted")
+        let configStore = testConfigStore(suiteName: isolatedSuite)
+        if codexCookieSource != nil || codexUsageDataSource != nil || codexActiveSource != nil {
+            var config = CodexBarConfig.makeDefault(metadata: ProviderRegistry.shared.metadata)
+            if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+                if let codexCookieSource {
+                    config.providers[index].cookieSource = codexCookieSource
+                }
+                if let codexUsageDataSource {
+                    config.providers[index].source = switch codexUsageDataSource {
+                    case .auto: .auto
+                    case .pat: .api
+                    case .oauth: .oauth
+                    case .cli: .cli
+                    }
+                }
+                if let codexActiveSource {
+                    config.providers[index].codexActiveSource = codexActiveSource
+                }
+            }
+            if let data = try? configStore.encodedData(for: config) {
+                try? FileManager.default.createDirectory(
+                    at: configStore.fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
+                try? data.write(to: configStore.fileURL)
+            }
+        }
+        let settings = SettingsStore(
+            userDefaults: defaults,
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
         settings._test_activeManagedCodexAccount = nil
         settings._test_activeManagedCodexRemoteHomePath = nil
         settings._test_unreadableManagedCodexAccountStore = false
@@ -16,6 +83,14 @@ extension CodexAccountScopedRefreshTests {
         settings._test_codexReconciliationEnvironment = nil
         settings.providerDetectionCompleted = true
         return settings
+    }
+
+    func setCodexActiveSource(_ source: CodexActiveSource, on settings: SettingsStore) {
+        var config = settings.config
+        if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+            config.providers[index].codexActiveSource = source
+        }
+        settings.applyExternalConfig(config, reason: "test-codex-active-source", affectsBackgroundWork: true)
     }
 
     static func writeCodexAuthFile(
@@ -144,10 +219,16 @@ extension CodexAccountScopedRefreshTests {
 
     func makeManagedAccountStoreURL(accounts: [ManagedCodexAccount]) throws -> URL {
         let storeURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
-        let store = FileManagedCodexAccountStore(fileURL: storeURL)
-        try store.storeAccounts(ManagedCodexAccountSet(
+        let payload = ManagedCodexAccountSet(
             version: FileManagedCodexAccountStore.currentVersion,
-            accounts: accounts))
+            accounts: accounts)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(payload)
+        try FileManager.default.createDirectory(
+            at: storeURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        try data.write(to: storeURL)
         return storeURL
     }
 

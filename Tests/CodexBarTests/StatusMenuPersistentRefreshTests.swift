@@ -60,13 +60,6 @@ enum BlockingEnrichmentStage: Sendable {
 @MainActor
 @Suite(.serialized)
 struct StatusMenuPersistentRefreshTests {
-    func makeSettings(enabledProviders: Set<UsageProvider>? = nil) -> SettingsStore {
-        testSettingsStore(
-            suiteName: "StatusMenuPersistentRefreshTests",
-            config: enabledProviders.map(testConfig(enabledProviders:)),
-            prepareDefaults: enabledProviders == nil ? nil : { $0.set(false, forKey: "openAIWebAccessEnabled") })
-    }
-
     func makeController(
         settings: SettingsStore? = nil,
         enabledProviders: Set<UsageProvider>? = nil,
@@ -1244,15 +1237,15 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider menu click refreshes both providers and freezes quota during its fetch`() async throws {
-        let settings = self.makeSettings(enabledProviders: [.claude, .codex])
+        let settings = self.makeSettings(enabledProviders: [.claude, .codex], codexCookieSource: .off)
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = false
         settings.openAIWebAccessEnabled = false
-        settings.codexCookieSource = .off
+        self.installFixtureLiveCodexAccount(on: settings)
         let controller = self.makeController(settings: settings)
-        defer { controller.releaseStatusItemsForTesting() }
+        defer { settings._test_liveSystemCodexAccount = nil; controller.releaseStatusItemsForTesting() }
         let claudeStarted = ManualRefreshGate()
         let releaseClaude = ManualRefreshGate()
         defer { releaseClaude.resume() }
@@ -1324,13 +1317,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `token-cost tail does not keep completed provider card refreshing`() async throws {
-        let settings = self.makeSettings(enabledProviders: [.codex])
+        let settings = self.makeSettings(enabledProviders: [.codex], codexCookieSource: .off)
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
-        settings.codexCookieSource = .off
+        self.installFixtureLiveCodexAccount(on: settings)
         let controller = self.makeController(settings: settings)
-        defer { controller.releaseStatusItemsForTesting() }
+        defer { settings._test_liveSystemCodexAccount = nil; controller.releaseStatusItemsForTesting() }
         let tokenRefreshStarted = ManualRefreshGate()
         let releaseTokenRefresh = ManualRefreshGate()
         defer { releaseTokenRefresh.resume() }
@@ -1400,11 +1393,7 @@ extension StatusMenuPersistentRefreshTests {
         settings.costUsageEnabled = false
         settings.openAIWebAccessEnabled = stage == .dashboard
         settings.codexCookieSource = stage == .dashboard ? .auto : .off
-        settings._test_liveSystemCodexAccount = ObservedSystemCodexAccount(
-            email: "fixture@example.com",
-            codexHomePath: "/Users/test/.codex",
-            observedAt: Date(),
-            identity: .emailOnly(normalizedEmail: "fixture@example.com"))
+        self.installFixtureLiveCodexAccount(on: settings)
         settings.codexActiveSource = .liveSystem
         let account = AccountInfo(email: "fixture@example.com", plan: "pro")
         let controller = self.makeController(settings: settings, account: account)
@@ -1504,13 +1493,13 @@ extension StatusMenuPersistentRefreshTests {
 
     @Test
     func `provider scoped refresh waits for global forced enrichment`() async {
-        let settings = self.makeSettings(enabledProviders: [.codex])
+        let settings = self.makeSettings(enabledProviders: [.codex], codexCookieSource: .off)
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
-        settings.codexCookieSource = .off
+        self.installFixtureLiveCodexAccount(on: settings)
         let controller = self.makeController(settings: settings)
-        defer { controller.releaseStatusItemsForTesting() }
+        defer { settings._test_liveSystemCodexAccount = nil; controller.releaseStatusItemsForTesting() }
         let tokenRefreshStarted = ManualRefreshGate()
         let releaseTokenRefresh = ManualRefreshGate()
         let scopedWaitStarted = ManualRefreshGate()

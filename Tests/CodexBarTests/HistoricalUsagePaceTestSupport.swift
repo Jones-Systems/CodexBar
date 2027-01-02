@@ -38,15 +38,15 @@ extension HistoricalUsagePaceTests {
     {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Self.dashboardTimeZone
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Self.dashboardTimeZone
-        formatter.dateFormat = "yyyy-MM-dd"
 
         let endDay = calendar.startOfDay(for: endDate)
         return (0..<days).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: -offset, to: endDay) else { return nil }
-            let day = formatter.string(from: date)
+            let components = calendar.dateComponents([.year, .month, .day], from: date)
+            guard let year = components.year, let month = components.month, let dayNumber = components.day else {
+                return nil
+            }
+            let day = String(format: "%04d-%02d-%02d", year, month, dayNumber)
             let credits = overridesByDayOffset[offset] ?? dailyCredits
             return OpenAIDashboardDailyBreakdown(
                 day: day,
@@ -251,7 +251,7 @@ extension HistoricalUsagePaceTests {
             if let records = try? Self.readHistoricalRecords(from: fileURL), records.count >= minimumCount {
                 return records
             }
-            try await Task.sleep(for: .milliseconds(25))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         return try Self.readHistoricalRecords(from: fileURL)
@@ -273,7 +273,7 @@ extension HistoricalUsagePaceTests {
             {
                 return records
             }
-            try await Task.sleep(for: .milliseconds(25))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         return try Self.readHistoricalRecords(from: fileURL)
@@ -284,10 +284,8 @@ extension HistoricalUsagePaceTests {
         suite: String,
         historicalUsageHistoryStore: HistoricalUsageHistoryStore) throws -> UsageStore
     {
-        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
-            userDefaults: defaults,
+            userDefaults: InMemoryUserDefaults(),
             configStore: testConfigStore(suiteName: suite),
             codexCookieStore: InMemoryCookieHeaderStore(),
             claudeCookieStore: InMemoryCookieHeaderStore(),

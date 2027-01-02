@@ -12,10 +12,8 @@ extension CodexAccountScopedRefreshTests {
         hasPriorUsage: Bool) async throws
     {
         let suite = "CodexWeeklyResetFollowUpTests-cli-zero-\(source)-\(hasPriorUsage)"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: source)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = source
         let home = CodexCredentialFixtures.root.appendingPathComponent("cli-home", isDirectory: true)
         let email = "cli-weekly@example.test"
         try Self.writeCodexAuthFile(homeURL: home, email: email, plan: "Pro", accountId: "cli-workspace")
@@ -162,7 +160,7 @@ extension CodexAccountScopedRefreshTests {
             do {
                 if rotate {
                     let replacement = auth.replacingOccurrences(of: "fixture-token", with: "rotated-token")
-                    try Data(replacement.utf8).write(to: authFile, options: .atomic)
+                    try Data(replacement.utf8).write(to: authFile)
                 }
                 let loaded = try CodexOAuthCredentialsStore.loadForUsageWithFingerprint(
                     env: [:], allowExternalSources: true, homeDirectory: home)
@@ -213,9 +211,8 @@ extension CodexAccountScopedRefreshTests {
     @Test
     func `idle account reset gets one delayed confirmation after switching away`() async throws {
         let suite = "CodexWeeklyResetFollowUpTests-switch-away"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off)
         settings.refreshFrequency = .fiveMinutes
-        settings.codexCookieSource = .off
         settings.multiAccountMenuLayout = .segmented
         let email = "weekly-follow-up@example.com"
         let accountID = UUID()
@@ -242,7 +239,7 @@ extension CodexAccountScopedRefreshTests {
             try? FileManager.default.removeItem(at: root)
         }
         settings._test_managedCodexAccountStoreURL = accountStoreURL
-        settings.codexActiveSource = .managedAccount(id: accountID)
+        self.setCodexActiveSource(.managedAccount(id: accountID), on: settings)
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let clock = OSAllocatedUnfairLock(initialState: now)
         let boundary = now.addingTimeInterval(7 * 24 * 60 * 60)
@@ -336,10 +333,8 @@ extension CodexAccountScopedRefreshTests {
         change: CodexWeeklyFollowUpStop) async throws
     {
         let suite = "CodexWeeklyResetFollowUpTests-stop-\(change)"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let clock = OSAllocatedUnfairLock(initialState: now)
         let email = "pending-follow-up@example.com"
@@ -592,10 +587,8 @@ extension CodexAccountScopedRefreshTests {
     @Test
     func `replacement credential keeps cached usage without reviving weekly confirmation evidence`() async throws {
         let suite = "CodexWeeklyResetFollowUpTests-credential-replacement"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let email = "reset-replacement@example.com"
         let workspace = "reset-replacement-workspace"
@@ -730,7 +723,7 @@ extension CodexAccountScopedRefreshTests {
         await CodexWeeklyResetConfirmation.$observationDateOverride.withValue(observedAt) {
             let refresh = Task { await store.refreshProvider(.codex, allowDisabled: true) }
             if await loader.waitUntilCallCount(gatedCall) {
-                #expect(throws: Never.self) { try Data(replacement.utf8).write(to: authURL, options: .atomic) }
+                #expect(throws: Never.self) { try Data(replacement.utf8).write(to: authURL) }
             } else {
                 Issue.record("The selected account fetch did not reach the credential rotation gate")
             }
@@ -769,10 +762,8 @@ extension CodexAccountScopedRefreshTests {
         layout: MultiAccountMenuLayout) async throws
     {
         let suite = "CodexWeeklyResetFollowUpTests-missing-live-auth-\(layout)"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         settings.multiAccountMenuLayout = layout
         let home = CodexCredentialFixtures.root.appendingPathComponent("live-home", isDirectory: true)
         let email = "missing-live@example.test"
@@ -886,7 +877,7 @@ extension CodexAccountScopedRefreshTests {
         #expect(store.codexAccountSnapshots.allSatisfy { $0.snapshot?.updatedAt == later })
         #expect(disk.load(for: [removed]).isEmpty)
 
-        try authData.write(to: authURL, options: .atomic)
+        try authData.write(to: authURL)
         let accounts = store.freshCodexVisibleAccountsForSnapshotHydration()
         try #require(accounts.contains { $0.id == account.id })
         let saved = FileCodexAccountUsageSnapshotStore(fileURL: url).load(for: accounts)
@@ -947,7 +938,7 @@ extension CodexAccountScopedRefreshTests {
             #expect(row?.weeklyResetCandidate == nil)
         }
 
-        try auth.write(to: authURL, options: .atomic)
+        try auth.write(to: authURL)
         fixture.settings.codexActiveSource = fixture.second.selectionSource
         store.codexAccountSnapshots.removeAll { $0.id == account.id }
         let refreshed = fixture.snapshot(45, fixture.now.addingTimeInterval(60))
@@ -979,10 +970,8 @@ extension CodexAccountScopedRefreshTests {
         diskOnly: Bool) async throws
     {
         let suite = "CodexWeeklyResetFollowUpTests-missing-managed-auth-\(source)-\(diskOnly)"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: source)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = source
         settings.multiAccountMenuLayout = .stacked
         let accounts = try ["active", "missing"].map { name in
             try self.makeManagedCodexWeeklyPublicationAccount(
@@ -994,7 +983,7 @@ extension CodexAccountScopedRefreshTests {
         }
         let managedURL = try self.makeManagedAccountStoreURL(accounts: accounts)
         settings._test_managedCodexAccountStoreURL = managedURL
-        settings.codexActiveSource = .managedAccount(id: accounts[0].id)
+        self.setCodexActiveSource(.managedAccount(id: accounts[0].id), on: settings)
         let initialAccounts = settings.codexVisibleAccountProjection.visibleAccounts
         let missing = try #require(initialAccounts.first { !$0.isActive })
         let active = try #require(initialAccounts.first { $0.isActive })
@@ -1064,7 +1053,7 @@ extension CodexAccountScopedRefreshTests {
         if source == .oauth {
             let rotatedAuth = originalAuth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
             try #require(rotatedAuth != originalAuth)
-            try Data(rotatedAuth.utf8).write(to: authURL, options: .atomic)
+            try Data(rotatedAuth.utf8).write(to: authURL)
             let projection = store.freshCodexVisibleAccountProjectionForAccountRefresh()
             let rotated = try #require(projection.visibleAccounts.first { $0.id == missing.id })
             try #require(rotated.authFingerprint != missing.authFingerprint)
@@ -1128,7 +1117,7 @@ extension CodexAccountScopedRefreshTests {
         #expect(retained.error == nil)
         #expect(retained.weeklyResetCandidate == nil)
         if restoreAuth {
-            try auth.write(to: authURL, options: .atomic)
+            try auth.write(to: authURL)
             let returned = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first {
                 $0.id == missing.id
             })
@@ -1181,7 +1170,7 @@ extension CodexAccountScopedRefreshTests {
         store.persistPublishedCodexCreditsIntoAccountSnapshotsIfNeeded()
         #expect(disk.load(for: [fixture.first]).first?.credits?.remaining == 12)
 
-        try Data(auth.utf8).write(to: authURL, options: .atomic)
+        try Data(auth.utf8).write(to: authURL)
         let returned = try #require(store.freshCodexVisibleAccountsForSnapshotHydration().first { $0.id == sibling.id })
         #expect(returned.authFingerprint == sibling.authFingerprint)
         let restored = try #require(disk.load(for: [returned]).first)
@@ -1190,7 +1179,7 @@ extension CodexAccountScopedRefreshTests {
         disk.store([cached])
         store.codexAccountSnapshots = [cached]
         let rotatedAuth = auth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
-        try Data(rotatedAuth.utf8).write(to: authURL, options: .atomic)
+        try Data(rotatedAuth.utf8).write(to: authURL)
         let projection = store.freshCodexVisibleAccountProjectionForAccountRefresh()
         let rotated = try #require(projection.visibleAccounts.first { $0.id == sibling.id })
         try #require(rotated.authFingerprint != sibling.authFingerprint)
@@ -1220,7 +1209,7 @@ extension CodexAccountScopedRefreshTests {
         let replacement = Data(originalText
             .replacingOccurrences(of: "\"access-token\"", with: "\"temporary-token\"").utf8)
         try #require(original != replacement)
-        try original.write(to: authURL, options: .atomic)
+        try original.write(to: authURL)
         let selected = try #require(fixture.store.freshCodexVisibleAccountsForSnapshotHydration()
             .first { $0.id == fixture.first.id })
         let now = Date()
@@ -1283,10 +1272,10 @@ extension CodexAccountScopedRefreshTests {
             let refresh = Task { await store.refreshProvider(.codex, allowDisabled: true) }
             if await beforeLoad.wait() {
                 #expect(store.freshCodexAccountScopedRefreshGuard().authFingerprint == selected.authFingerprint)
-                #expect(throws: Never.self) { try replacement.write(to: authURL, options: .atomic) }
+                #expect(throws: Never.self) { try replacement.write(to: authURL) }
                 loadAllowed.signal()
                 if await requestStarted.wait() {
-                    #expect(throws: Never.self) { try original.write(to: authURL, options: .atomic) }
+                    #expect(throws: Never.self) { try original.write(to: authURL) }
                     #expect(store.freshCodexAccountScopedRefreshGuard().authFingerprint == selected.authFingerprint)
                 } else {
                     Issue.record("The confirmation did not send a request under the temporary fixture credential")
@@ -1315,10 +1304,8 @@ extension CodexAccountScopedRefreshTests {
         rotateAfterRestore: Bool) async throws
     {
         let suite = "CodexWeeklyResetFollowUpTests-managed-rotation-startup"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         let home = CodexCredentialFixtures.root.appendingPathComponent("managed-home", isDirectory: true)
         let account = try self.makeManagedCodexWeeklyPublicationAccount(
             id: UUID(),
@@ -1353,7 +1340,7 @@ extension CodexAccountScopedRefreshTests {
         let replacement = auth.replacingOccurrences(of: "\"access-token\"", with: "\"rotated-token\"")
         try #require(replacement != auth)
         if !rotateAfterRestore {
-            try Data(replacement.utf8).write(to: authURL, options: .atomic)
+            try Data(replacement.utf8).write(to: authURL)
         }
         let store = self.makeCodexWeeklyPublicationStore(settings: settings, suite: suite, snapshotStore: disk)
         let restored = try #require(store.codexAccountSnapshots.first)
@@ -1363,7 +1350,7 @@ extension CodexAccountScopedRefreshTests {
         #expect(restored.snapshot?.updatedAt == now)
         #expect((restored.weeklyResetCandidate != nil) == rotateAfterRestore)
         if rotateAfterRestore {
-            try Data(replacement.utf8).write(to: authURL, options: .atomic)
+            try Data(replacement.utf8).write(to: authURL)
         }
 
         let loader = SequencedCodexSnapshotLoader(steps: [.failure("Fixture fetch unavailable", gated: true)])
@@ -1390,7 +1377,7 @@ extension CodexAccountScopedRefreshTests {
         let authURL = fixture.firstHome.appendingPathComponent("auth.json")
         let auth = try String(contentsOf: authURL, encoding: .utf8)
         let replacement = auth.replacingOccurrences(of: "\"access-token\"", with: "\"replacement-access-token\"")
-        try Data(replacement.utf8).write(to: authURL, options: .atomic)
+        try Data(replacement.utf8).write(to: authURL)
         let current = try #require(fixture.store.freshCodexVisibleAccountProjectionForAccountRefresh()
             .visibleAccounts.first { $0.id == fixture.first.id })
         try #require(current.authFingerprint != fixture.first.authFingerprint)
@@ -1440,10 +1427,8 @@ extension CodexAccountScopedRefreshTests {
     }
 
     func makeFleetAliasFollowUpFixture(suite: String, sharedSeat: Bool) throws -> FleetAliasFollowUpFixture {
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off, codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         settings.multiAccountMenuLayout = .segmented
         let root = CodexCredentialFixtures.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let firstHome = root.appendingPathComponent("malcolm", isDirectory: true)
@@ -1461,7 +1446,7 @@ extension CodexAccountScopedRefreshTests {
             plan: "Pro",
             accountId: sharedSeat ? "shared-workspace" : "jace-workspace")
         settings._test_codexFleetProfileDiscovery = .available([firstHome.path, secondHome.path])
-        settings.codexActiveSource = .profileHome(path: firstHome.path)
+        self.setCodexActiveSource(.profileHome(path: firstHome.path), on: settings)
         let accounts = settings.codexVisibleAccountProjection.visibleAccounts
         let first = try #require(accounts.first { $0.selectionSource == .profileHome(path: firstHome.path) })
         let second = try #require(accounts.first { $0.selectionSource == .profileHome(path: secondHome.path) })

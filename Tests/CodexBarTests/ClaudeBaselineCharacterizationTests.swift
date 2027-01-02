@@ -1,4 +1,5 @@
 import Foundation
+import os.lock
 import Testing
 @testable import CodexBarCore
 
@@ -27,7 +28,7 @@ struct ClaudeBaselineCharacterizationTests {
             .appendingPathComponent("codexbar-claude-baseline-profile-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try Data(#"{"oauthAccount":{"accountUuid":"baseline-account"}}"#.utf8)
-            .write(to: root.appendingPathComponent(".config.json"), options: .atomic)
+            .write(to: root.appendingPathComponent(".config.json"))
         return (root: root, environment: ["CLAUDE_CONFIG_DIR": root.path])
     }
 
@@ -455,38 +456,36 @@ struct ClaudeBaselineCharacterizationTests {
             webExtrasEnabled: false,
             cookieSource: .off,
             manualCookieHeader: nil))
-        let invocationLog = TestFixtureScratch.root
-            .appendingPathComponent("claude-invocations-\(UUID().uuidString).log")
-        let stubCLIPath = try self.makeStubClaudeCLI(loggedIn: false, invocationLog: invocationLog)
+        let stubCLIPath = try self.makeStubClaudeCLI(loggedIn: false)
+        defer { try? FileManager.default.removeItem(atPath: stubCLIPath) }
         let profile = try self.makeIdentifiedClaudeProfile()
         defer { try? FileManager.default.removeItem(at: profile.root) }
         let env = ["CLAUDE_CLI_PATH": stubCLIPath].merging(profile.environment) { current, _ in current }
+        let cliInvoked = OSAllocatedUnfairLock(initialState: false)
+        let fetchOverride: ClaudeStatusProbe.FetchOverride = { binary, _, _ in
+            #expect(binary == stubCLIPath)
+            cliInvoked.withLock { $0 = true }
+            return Self.makeUsageStatusSnapshot()
+        }
 
         // A direct, non-interactive read confirming OAuth credentials are absent (not merely
         // unreadable/denied) breaks the deadlock: this is the one background-Auto case where CLI must
         // start even without a prior foreground-established marker, because there is otherwise no path
-        // out of a durably dead OAuth step. The stub here reports logged-out, so `loadViaAutoCLI` fails
-        // fast on the auth-status check — but it was tried, which is the point of this fallback.
+        // out of a durably dead OAuth step.
         await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
-            await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                    usageSettleAfterStop: 0.05,
-                    statusIdleTimeout: 0.05,
-                    statusSettleAfterStop: 0.05)
-                {
-                    await self.withBackgroundKeychainAccess {
-                        await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
-                            await self.withNoOAuthCredentials {
-                                let outcome = await self.fetchOutcome(
-                                    runtime: .app,
-                                    sourceMode: .auto,
-                                    env: env,
-                                    settings: settings)
+            await self.withBackgroundKeychainAccess {
+                await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
+                    await self.withNoOAuthCredentials {
+                        await ClaudeStatusProbe.$fetchOverride.withValue(fetchOverride) {
+                            let outcome = await self.fetchOutcome(
+                                runtime: .app,
+                                sourceMode: .auto,
+                                env: env,
+                                settings: settings)
 
-                                #expect(outcome.attempts.map(\.strategyID) == ["claude.oauth", "claude.cli"])
-                                #expect(outcome.attempts.map(\.wasAvailable) == [true, true])
-                                #expect(FileManager.default.fileExists(atPath: invocationLog.path))
-                            }
+                            #expect(outcome.attempts.map(\.strategyID) == ["claude.oauth", "claude.cli"])
+                            #expect(outcome.attempts.map(\.wasAvailable) == [true, true])
+                            #expect(cliInvoked.withLock { $0 })
                         }
                     }
                 }
@@ -536,12 +535,17 @@ struct ClaudeBaselineCharacterizationTests {
             webExtrasEnabled: false,
             cookieSource: .manual,
             manualCookieHeader: "sessionKey=sk-ant-session-token"))
-        let invocationLog = TestFixtureScratch.root
-            .appendingPathComponent("claude-invocations-\(UUID().uuidString).log")
-        let stubCLIPath = try self.makeStubClaudeCLI(invocationLog: invocationLog)
+        let stubCLIPath = try self.makeStubClaudeCLI()
+        defer { try? FileManager.default.removeItem(atPath: stubCLIPath) }
         let profile = try self.makeIdentifiedClaudeProfile()
         defer { try? FileManager.default.removeItem(at: profile.root) }
         let env = ["CLAUDE_CLI_PATH": stubCLIPath].merging(profile.environment) { current, _ in current }
+        let cliInvoked = OSAllocatedUnfairLock(initialState: false)
+        let fetchOverride: ClaudeStatusProbe.FetchOverride = { binary, _, _ in
+            #expect(binary == stubCLIPath)
+            cliInvoked.withLock { $0 = true }
+            return Self.makeUsageStatusSnapshot()
+        }
         let usageLoader: ClaudeWebFetchStrategy.UsageLoader = { _ in
             ClaudeUsageSnapshot(
                 primary: RateWindow(
@@ -559,23 +563,17 @@ struct ClaudeBaselineCharacterizationTests {
         }
 
         let outcome = await ClaudeCLIBackgroundAvailability.withIsolatedStoreForTesting {
-            await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
-                await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                    usageSettleAfterStop: 0.05,
-                    statusIdleTimeout: 0.05,
-                    statusSettleAfterStop: 0.05)
-                {
-                    await self.withBackgroundKeychainAccess {
-                        await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
-                            await self.withNoOAuthCredentials {
-                                await ClaudeWebHTTPTransport.$overrideForTesting.withValue(rejectedCookieAnswer) {
-                                    await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
-                                        await self.fetchOutcome(
-                                            runtime: .app,
-                                            sourceMode: .auto,
-                                            env: env,
-                                            settings: settings)
-                                    }
+            await self.withBackgroundKeychainAccess {
+                await ClaudeOAuthKeychainPromptPreference.withTaskOverrideForTesting(.always) {
+                    await self.withNoOAuthCredentials {
+                        await ClaudeWebHTTPTransport.$overrideForTesting.withValue(rejectedCookieAnswer) {
+                            await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(usageLoader) {
+                                await ClaudeStatusProbe.$fetchOverride.withValue(fetchOverride) {
+                                    await self.fetchOutcome(
+                                        runtime: .app,
+                                        sourceMode: .auto,
+                                        env: env,
+                                        settings: settings)
                                 }
                             }
                         }
@@ -586,12 +584,12 @@ struct ClaudeBaselineCharacterizationTests {
         let result = try outcome.result.get()
 
         // OAuth credentials are confirmed absent (`withNoOAuthCredentials`), so the deadlock-breaker
-        // starts CLI even without a prior foreground-established marker. The stub is logged in and
-        // returns valid usage, so the manual web cookie is never needed.
+        // starts CLI even without a prior foreground-established marker. The stub returns valid usage,
+        // so the manual web cookie is never needed.
         #expect(outcome.attempts.map(\.strategyID) == ["claude.oauth", "claude.cli"])
         #expect(outcome.attempts.map(\.wasAvailable) == [true, true])
         #expect(result.strategyID == "claude.cli")
-        #expect(FileManager.default.fileExists(atPath: invocationLog.path))
+        #expect(cliInvoked.withLock { $0 })
     }
 
     @Test

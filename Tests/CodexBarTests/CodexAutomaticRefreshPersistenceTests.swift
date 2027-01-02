@@ -9,11 +9,10 @@ extension CodexAccountScopedRefreshTests {
     func `fixed automatic codex ticks publish oauth usage and update the account snapshot file`() async throws {
         let suite = "CodexAutomaticRefreshPersistenceTests-fixed-account-snapshot"
         let email = "automatic-refresh@example.com"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off)
         settings.refreshFrequency = .oneMinute
         settings.statusChecksEnabled = false
         settings.openAIWebAccessEnabled = false
-        settings.codexCookieSource = .off
         settings._test_liveSystemCodexAccount = self.liveAccount(
             email: email,
             identity: .providerAccount(id: "acct-automatic-refresh"))
@@ -61,7 +60,7 @@ extension CodexAccountScopedRefreshTests {
             await loader.load()
         }
 
-        store.restartTimerWithSleepOverrideForTesting(.milliseconds(30))
+        store.restartTimerWithSleepOverrideForTesting(.milliseconds(2))
         defer {
             settings.refreshFrequency = .manual
             store.restartTimerWithSleepOverrideForTesting(nil)
@@ -74,7 +73,7 @@ extension CodexAccountScopedRefreshTests {
                 break
             }
             try #require(ContinuousClock.now < deadline)
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         let persisted = try #require(snapshotStore.load(

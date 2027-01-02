@@ -39,7 +39,10 @@ extension HistoricalUsagePaceTests {
                 cleanup: Set(CodexDashboardCleanup.allCases)),
             attachedAccountEmail: "shared@example.com")
 
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        try await Task.sleep(for: .milliseconds(15))
         #expect(store.codexHistoricalDataset == nil)
     }
 
@@ -78,7 +81,10 @@ extension HistoricalUsagePaceTests {
                 cleanup: Set(CodexDashboardCleanup.allCases)),
             attachedAccountEmail: "expected@example.com")
 
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        try await Task.sleep(for: .milliseconds(15))
         #expect(store.codexHistoricalDataset == nil)
     }
 
@@ -129,11 +135,11 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
+        for _ in 0..<1000 {
             if (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 {
                 break
             }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect((store.codexHistoricalDataset?.weeks.count ?? 0) >= 3)
     }
@@ -184,11 +190,11 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
+        for _ in 0..<1000 {
             if (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 {
                 break
             }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect((store.codexHistoricalDataset?.weeks.count ?? 0) >= 3)
     }
@@ -237,11 +243,11 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
+        for _ in 0..<1000 {
             if store.codexHistoricalDatasetAccountKey != nil {
                 break
             }
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(2))
         }
 
         #expect(
@@ -286,12 +292,10 @@ extension HistoricalUsagePaceTests {
 
     @MainActor
     @Test
-    func `usage store falls back to linear when Codex history is insufficient`() throws {
+    func `usage store falls back to linear when Codex history is insufficient`() {
         let suite = "HistoricalUsagePaceTests-usage-store"
-        let defaults = try #require(ScratchUserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(
-            userDefaults: defaults,
+            userDefaults: InMemoryUserDefaults(),
             configStore: testConfigStore(suiteName: suite),
             codexCookieStore: InMemoryCookieHeaderStore(),
             claudeCookieStore: InMemoryCookieHeaderStore(),

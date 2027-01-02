@@ -3,7 +3,7 @@ import Testing
 @testable import CodexBar
 @testable import CodexBarCore
 
-@Suite(.serialized, CodexCredentialFixtures())
+@Suite(.serialized, CodexCredentialFixtures(), CodexReconciliationCacheScoping())
 @MainActor
 struct CodexBackgroundRefreshCoalescingTests {
     @Test
@@ -65,6 +65,7 @@ struct CodexBackgroundRefreshCoalescingTests {
 
         await firstRefreshTask.value
         await secondRefreshTask.value
+        await store.creditsRefreshTask?.value
     }
 
     @Test
@@ -348,6 +349,8 @@ struct CodexBackgroundRefreshCoalescingTests {
         await firstRefreshTask.value
         await secondRefreshTask.value
         await backgroundTask.value
+        store.cancelScheduledCreditsRefresh()
+        await store.creditsRefreshTask?.value
 
         #expect(store.openAIDashboard?.creditsRemaining == 25)
     }
@@ -436,6 +439,7 @@ struct CodexBackgroundRefreshCoalescingTests {
             didObserveWait = true
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_tokenUsageRefreshOverride = nil
@@ -518,6 +522,7 @@ struct CodexBackgroundRefreshCoalescingTests {
             didObserveWait = true
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_tokenUsageRefreshOverride = nil
@@ -601,6 +606,7 @@ struct CodexBackgroundRefreshCoalescingTests {
             didObserveWait = true
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_providerStatusFetchOverride = nil
             store._test_codexCreditsLoaderOverride = nil
@@ -1051,6 +1057,7 @@ extension CodexBackgroundRefreshCoalescingTests {
             try await dashboardLoader.load()
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_openAIDashboardLoaderOverride = nil
@@ -1164,6 +1171,7 @@ extension CodexBackgroundRefreshCoalescingTests {
                 updatedAt: Date())
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_openAIDashboardLoaderOverride = nil
@@ -1230,12 +1238,26 @@ extension CodexBackgroundRefreshCoalescingTests {
     }
 
     func makeSettingsStore(suite: String) throws -> SettingsStore {
-        let settings = testSettingsStore(suiteName: suite)
-        let codexMetadata = try #require(ProviderDescriptorRegistry.metadata[.codex])
-        settings.setProviderEnabled(provider: .codex, metadata: codexMetadata, enabled: true)
+        let isolatedSuite = "\(suite)-\(UUID().uuidString)"
+        let configStore = testConfigStore(suiteName: isolatedSuite)
+        var config = CodexBarConfig.makeDefault(metadata: ProviderRegistry.shared.metadata)
+        if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+            config.providers[index].enabled = true
+            config.providers[index].cookieSource = .auto
+        }
+        let data = try configStore.encodedData(for: config)
+        try FileManager.default.createDirectory(
+            at: configStore.fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        try data.write(to: configStore.fileURL)
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
         settings.providerDetectionCompleted = true
         settings.openAIWebAccessEnabled = true
-        settings.codexCookieSource = .auto
         return settings
     }
 
@@ -1248,12 +1270,17 @@ extension CodexBackgroundRefreshCoalescingTests {
             "CODEX_HOME": root.appendingPathComponent(".codex", isDirectory: true).path,
             "XDG_CONFIG_HOME": root.appendingPathComponent(".config", isDirectory: true).path,
         ]
-        return UsageStore(
+        let store = UsageStore(
             fetcher: UsageFetcher(environment: environment),
             browserDetection: BrowserDetection(cacheTTL: 0),
             settings: settings,
             startupBehavior: .testing,
             environmentBase: environment)
+        // Prevent any detached background refresh from falling through to an installed Codex CLI.
+        store.providerSpecs[.codex] = CodexAccountScopedRefreshTests.makeCodexProviderSpec(
+            baseSpec: store.providerSpecs[.codex]!,
+            resolveStrategies: { _ in [] })
+        return store
     }
 
     static func installManagedAccount(
@@ -1262,7 +1289,11 @@ extension CodexBackgroundRefreshCoalescingTests {
     {
         let account = try Self.makeManagedAccount(email: email)
         settings._test_activeManagedCodexAccount = account
-        settings.codexActiveSource = .managedAccount(id: account.id)
+        var config = settings.config
+        if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+            config.providers[index].codexActiveSource = .managedAccount(id: account.id)
+        }
+        settings.applyExternalConfig(config, reason: "test-install-managed-account", affectsBackgroundWork: true)
         return account
     }
 

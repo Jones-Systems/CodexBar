@@ -938,14 +938,14 @@ struct UsageStorePlanUtilizationTests {
         let providerURL = try #require(store.planUtilizationHistoryStore.directoryURL?
             .appendingPathComponent("claude.json", isDirectory: false))
         var persistedBuckets: PlanUtilizationHistoryBuckets?
-        for _ in 0..<20 {
+        for _ in 0..<500 {
             persistedBuckets = store.planUtilizationHistoryStore.load()[.claude]
             let weeklyEntries = persistedBuckets?.histories(for: persistedBuckets?.preferredAccountKey)
                 .first { $0.name == .weekly }?.entries.count
             if weeklyEntries == 2 {
                 break
             }
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(FileManager.default.fileExists(atPath: providerURL.path))
         let persisted = try #require(persistedBuckets)
@@ -1349,35 +1349,58 @@ extension UsageStorePlanUtilizationTests {
         let accounts: [String: [PlanUtilizationSeriesHistory]]
     }
 
-    @MainActor
-    static func makeStore() -> UsageStore {
-        let suiteName = "UsageStorePlanUtilizationTests-\(UUID().uuidString)"
-        guard let defaults = ScratchUserDefaults(suiteName: suiteName) else {
-            fatalError("Failed to create isolated UserDefaults suite for tests")
+    private static let sharedEmptyManagedCodexAccountStoreURL: URL = {
+        let url = TestFixtureScratch.root
+            .appendingPathComponent("UsageStorePlanUtilizationTests-shared-empty-managed-codex-accounts.json")
+        let payload = ManagedCodexAccountSet(
+            version: FileManagedCodexAccountStore.currentVersion,
+            accounts: [])
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(payload)
+            try data.write(to: url)
+        } catch {
+            fatalError("Failed to seed shared empty managed Codex account store: \(error)")
         }
-        defaults.removePersistentDomain(forName: suiteName)
+        return url
+    }()
+
+    @MainActor
+    static func makeStore(isolateManagedStore: Bool = false) -> UsageStore {
+        let suiteName = "UsageStorePlanUtilizationTests-\(UUID().uuidString)"
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suiteName)
         let planHistoryStore = testPlanUtilizationHistoryStore(suiteName: suiteName)
         let temporaryRoot = TestFixtureScratch.root.standardizedFileURL.path
-        let managedStoreURL = TestFixtureScratch.root
-            .appendingPathComponent("\(suiteName)-managed-codex-accounts.json")
         precondition(configStore.fileURL.standardizedFileURL.path.hasPrefix(temporaryRoot))
         precondition(configStore.fileURL.standardizedFileURL != CodexBarConfigStore.defaultURL().standardizedFileURL)
         if let historyURL = planHistoryStore.directoryURL?.standardizedFileURL {
             precondition(historyURL.path.hasPrefix(temporaryRoot))
         }
-        let managedStore = FileManagedCodexAccountStore(fileURL: managedStoreURL)
-        try? FileManager.default.removeItem(at: managedStoreURL)
-        do {
-            try managedStore.storeAccounts(ManagedCodexAccountSet(
+        let managedStoreURL: URL
+        if isolateManagedStore {
+            let url = TestFixtureScratch.root
+                .appendingPathComponent("\(suiteName)-managed-codex-accounts.json")
+            let payload = ManagedCodexAccountSet(
                 version: FileManagedCodexAccountStore.currentVersion,
-                accounts: []))
-        } catch {
-            fatalError("Failed to seed isolated managed Codex account store: \(error)")
+                accounts: [])
+            do {
+                let data = try JSONEncoder().encode(payload)
+                try data.write(to: url)
+            } catch {
+                fatalError("Failed to seed isolated managed Codex account store: \(error)")
+            }
+            managedStoreURL = url
+        } else {
+            managedStoreURL = Self.sharedEmptyManagedCodexAccountStoreURL
         }
         let isolatedSettings = SettingsStore(
             userDefaults: defaults,
             configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
             tokenAccountStore: InMemoryTokenAccountStore())
         let store = UsageStore(
             fetcher: UsageFetcher(),
@@ -1386,7 +1409,6 @@ extension UsageStorePlanUtilizationTests {
             planUtilizationHistoryStore: planHistoryStore,
             startupBehavior: .testing)
         isolatedSettings._test_managedCodexAccountStoreURL = managedStoreURL
-        isolatedSettings.codexActiveSource = .liveSystem
         // Cancel the background plan-utilization decode so it cannot race the
         // explicit empty assignment below. Production paths still load on the
         // utility queue; this only short-circuits the test setup.
