@@ -73,7 +73,7 @@ struct ClaudeCLIAuthStatusProbeTests {
     func `auth checks never overlap`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
         echo start >> events
-        /bin/sleep 0.2
+        /bin/sleep 0.06
         echo saved >> events
         echo '{"loggedIn":true}'
         """)
@@ -112,14 +112,14 @@ struct ClaudeCLIAuthStatusProbeTests {
     @Test
     func `a one-shot command can finish saving after its timeout`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
-        /bin/sleep 0.4
+        /bin/sleep 0.15
         echo saved > events
         echo answer
         """)
         let root = binary.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let result = try await Self.runOneShot(binary, timeout: 0.15)
+        let result = try await Self.runOneShot(binary, timeout: 0.05)
 
         #expect(result.stdout == "answer\n")
         #expect((try? String(contentsOf: events, encoding: .utf8)) == "saved\n")
@@ -129,7 +129,7 @@ struct ClaudeCLIAuthStatusProbeTests {
     func `cancelling a one-shot command returns early and lets the child save`() async throws {
         let (binary, events) = try Self.makeFakeClaude("""
         echo $$ > events
-        while [ ! -f release ]; do /bin/sleep 0.02; done
+        while [ ! -f release ]; do /bin/sleep 0.005; done
         echo saved >> events
         """)
         let root = binary.deletingLastPathComponent()
@@ -190,13 +190,14 @@ struct ClaudeCLIAuthStatusProbeTests {
     }
 
     private static func waitForPID(in events: URL) async throws -> pid_t {
-        for _ in 0..<500 {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while ContinuousClock.now < deadline {
             if let line = try? String(contentsOf: events, encoding: .utf8), line.hasSuffix("\n"),
                let pid = pid_t(line.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 return pid
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         throw CocoaError(.fileReadNoSuchFile)
     }

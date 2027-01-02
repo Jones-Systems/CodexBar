@@ -84,7 +84,7 @@ struct ClaudeCLISleepInhibitorTests {
                 case "$(/bin/ps -o comm= -p "$inhibitor" 2>/dev/null)" in
                   *caffeinate*) break ;;
                 esac
-                /bin/sleep 0.01
+                /bin/sleep 0.005
               done
               printf 'Probe ready: %s %s %s %s [DONE]\\n' "$$" "$PPID" "$inhibitor" "$companion"
               ;;
@@ -147,7 +147,7 @@ struct ClaudeCLISleepInhibitorTests {
                     while DarwinProcessEnumerator.executablePath(pid: inhibitor) == "/usr/bin/caffeinate",
                           Date() < deadline
                     {
-                        try await Task.sleep(for: .milliseconds(20))
+                        try await Task.sleep(for: .milliseconds(2))
                     }
                     #expect(DarwinProcessEnumerator.executablePath(pid: inhibitor) != "/usr/bin/caffeinate")
                     #expect(kill(companionPID, 0) == 0)
@@ -222,7 +222,7 @@ struct ClaudeCLISleepInhibitorTests {
 
                 let deadline = Date().addingTimeInterval(2.0)
                 while kill(claudePID, 0) == 0 || kill(descendantPID, 0) == 0, Date() < deadline {
-                    try await Task.sleep(for: .milliseconds(25))
+                    try await Task.sleep(for: .milliseconds(2))
                 }
                 #expect(kill(claudePID, 0) != 0)
                 #expect(kill(descendantPID, 0) != 0)
@@ -257,7 +257,7 @@ struct ClaudeCLISleepInhibitorTests {
                 case "$(/bin/ps -o comm= -p "$inhibitor" 2>/dev/null)" in
                   *caffeinate*) break ;;
                 esac
-                /bin/sleep 0.01
+                /bin/sleep 0.005
               done
               ppid=$(/bin/ps -o ppid= -p "$inhibitor" | /usr/bin/tr -d ' ')
               printf 'Probe ready: %s %s [DONE]\\n' "$inhibitor" "$ppid"
@@ -309,7 +309,7 @@ struct ClaudeCLISleepInhibitorTests {
                 while DarwinProcessEnumerator.executablePath(pid: inhibitorPID) == "/usr/bin/caffeinate",
                       Date() < deadline
                 {
-                    try await Task.sleep(for: .milliseconds(20))
+                    try await Task.sleep(for: .milliseconds(2))
                 }
                 #expect(DarwinProcessEnumerator.executablePath(pid: inhibitorPID) != "/usr/bin/caffeinate")
                 #expect(outside.isRunning)
@@ -348,7 +348,7 @@ struct ClaudeCLISleepInhibitorTests {
               child=$!
               while [ ! -s "\(escapedFile.path)" ]; do
                 kill -0 "$child" 2>/dev/null || exit 1
-                /bin/sleep 0.02
+                /bin/sleep 0.005
               done
               escaped_info=$(/bin/cat "\(escapedFile.path)")
               printf 'Probe ready: %s %s [DONE]\\n' "$$" "$escaped_info"
@@ -395,7 +395,7 @@ struct ClaudeCLISleepInhibitorTests {
 
                 let deadline = Date().addingTimeInterval(2.0)
                 while kill(claudePID, 0) == 0 || kill(escapedPID, 0) == 0, Date() < deadline {
-                    try await Task.sleep(for: .milliseconds(25))
+                    try await Task.sleep(for: .milliseconds(2))
                 }
                 #expect(kill(claudePID, 0) != 0)
                 #expect(kill(escapedPID, 0) != 0)
@@ -489,7 +489,7 @@ private final class IsolatedGroupChild {
                 self.reaped = true
                 return
             }
-            usleep(10000)
+            usleep(2000)
         }
         _ = kill(self.pid, SIGKILL)
         while true {

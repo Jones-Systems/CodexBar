@@ -1000,6 +1000,9 @@ struct ClaudeAutoFetcherCharacterizationTests {
         Org: CLI Org
         EOF
               ;;
+            *"/exit"*)
+              exit 0
+              ;;
           esac
         done
         """
@@ -1168,9 +1171,9 @@ struct ClaudeAutoFetcherCharacterizationTests {
         try await ClaudeCLISession.withIsolatedSessionForTesting {
             try await ClaudeCLISession.withStartupDelayOverrideForTesting(0) {
                 try await ClaudeStatusProbe.withCaptureTimingOverridesForTesting(
-                    usageSettleAfterStop: 0.05,
-                    statusIdleTimeout: 0.05,
-                    statusSettleAfterStop: 0.05)
+                    usageSettleAfterStop: 0,
+                    statusIdleTimeout: 0.03,
+                    statusSettleAfterStop: 0)
                 {
                     try await ClaudeCLIResolver.withResolvedBinaryPathOverrideForTesting(fakeCLI.path) {
                         try await self.withNoOAuthCredentials {
