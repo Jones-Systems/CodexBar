@@ -111,7 +111,9 @@ struct AppDelegateTests {
         let older = try configStore.encodedData(for: settings.config)
         settings.persistConfigAfterDelay(delay: .zero)
         let delayedWrite = try #require(settings.configPersistTask)
-        guard await gate.started.wait() else {
+        // Generous budgets cost nothing when the write arrives promptly, and a loaded runner can delay the
+        // writer queue's `.utility` work for several seconds.
+        guard await gate.started.wait(timeout: .seconds(15)) else {
             gate.resume()
             await delayedWrite.value
             Issue.record("The delayed write did not reach the file store")
@@ -125,7 +127,7 @@ struct AppDelegateTests {
             gate.resume()
             await settings.configPersistTask?.value
         case .immediate, .quit:
-            DispatchQueue.global(qos: .utility).async { gate.resume() }
+            DispatchQueue.global(qos: .userInitiated).async { gate.resume() }
             if save == .quit {
                 settings.persistPendingConfigNow()
             } else {
@@ -142,7 +144,7 @@ struct AppDelegateTests {
 
         // Reverting to the older app-written bytes is now an external edit.
         try older.write(to: fileURL, options: .atomic)
-        try #require(await changed.wait())
+        try #require(await changed.wait(timeout: .seconds(15)))
         #expect(changes.withLock { $0 } == [older])
     }
 
@@ -303,7 +305,7 @@ private final class ConfigWriteGate: FileManager, @unchecked Sendable {
             }
             if isFirstWrite {
                 self.started.signal()
-                if self.resumeWrite.wait(timeout: .now() + 10) != .success {
+                if self.resumeWrite.wait(timeout: .now() + 15) != .success {
                     Issue.record("The test did not release the config write")
                 }
             }

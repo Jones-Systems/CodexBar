@@ -167,12 +167,9 @@ struct ProcessPipeCaptureLinuxTests {
         capture.stop()
         capture.start()
 
-        var writerPollDescriptor = pollfd(
-            fd: pipe.fileHandleForWriting.fileDescriptor,
-            events: 0,
-            revents: 0)
-        #expect(Glibc.poll(&writerPollDescriptor, 1, 0) == 1)
-        #expect(writerPollDescriptor.revents & Int16(POLLERR) != 0)
+        let writer = Self.waitForClosedPipeReader(writingDescriptor: pipe.fileHandleForWriting.fileDescriptor)
+        #expect(writer.pollResult == 1)
+        #expect(writer.revents & Int16(POLLERR) != 0)
         #expect(!capture.reachedEOF)
         try pipe.fileHandleForWriting.close()
     }
@@ -188,12 +185,9 @@ struct ProcessPipeCaptureLinuxTests {
 
         // Descriptor numbers can be reused as soon as close returns. POLLERR on this pipe's write end proves
         // the original pipe has no remaining reader without assuming its former descriptor stays unused.
-        var writerPollDescriptor = pollfd(
-            fd: pipe.fileHandleForWriting.fileDescriptor,
-            events: 0,
-            revents: 0)
-        #expect(Glibc.poll(&writerPollDescriptor, 1, 0) == 1)
-        #expect(writerPollDescriptor.revents & Int16(POLLERR) != 0)
+        let writer = Self.waitForClosedPipeReader(writingDescriptor: pipe.fileHandleForWriting.fileDescriptor)
+        #expect(writer.pollResult == 1)
+        #expect(writer.revents & Int16(POLLERR) != 0)
 
         let startedAt = ContinuousClock.now
         let data = capture.finishSynchronously(timeout: 5)
@@ -249,6 +243,30 @@ struct ProcessPipeCaptureLinuxTests {
         // Allow a small tolerance for unrelated fd churn, but ensure we are
         // not leaking pipe read ends (which would show as ~100 extra fds).
         #expect(finalFDs - initialFDs <= 15)
+    }
+
+    /// Polls the write end until it reports that the pipe has no reader, or the deadline passes. The capture closes
+    /// its read end synchronously, but a concurrent `posix_spawn` in a sibling suite can briefly hold an inherited
+    /// copy between `clone()` and its descriptor cleanup or `execve`. A bounded wait rides out that window, while a
+    /// reader that really stays open still fails the caller's expectations.
+    private static func waitForClosedPipeReader(
+        writingDescriptor: Int32,
+        timeoutMilliseconds: Int32 = 1000) -> (pollResult: Int32, revents: Int16)
+    {
+        let deadline = ContinuousClock.now + .milliseconds(timeoutMilliseconds)
+        var descriptor = pollfd(fd: writingDescriptor, events: 0, revents: 0)
+        while true {
+            let remaining = ContinuousClock.now.duration(to: deadline).components
+            let remainingMilliseconds = max(
+                0,
+                Int32(clamping: remaining.seconds * 1000 + remaining.attoseconds / 1_000_000_000_000_000))
+            descriptor.revents = 0
+            let result = Glibc.poll(&descriptor, 1, remainingMilliseconds)
+            if result < 0, errno == EINTR, remainingMilliseconds > 0 {
+                continue
+            }
+            return (pollResult: result, revents: descriptor.revents)
+        }
     }
 
     private static func runEMFILEChildScenario() throws {
