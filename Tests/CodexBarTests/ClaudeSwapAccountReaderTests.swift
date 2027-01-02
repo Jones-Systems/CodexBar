@@ -197,12 +197,17 @@ struct ClaudeSwapAccountReaderTests {
         }
         let path = try self.makeFakeExecutable("""
         : > '\(started.path)'
-        while [ ! -e '\(release.path)' ]; do /bin/sleep 0.005; done
+        i=0
+        while [ ! -e '\(release.path)' ] && [ "$i" -lt 2000 ]; do /bin/sleep 0.005; i=$((i + 1)); done
         : > '\(marker.path)'
         echo '{"schemaVersion":1,"switched":true,"from":{"number":1},"to":{"number":2},"reason":"switched"}'
         """)
         let task = Task {
             try await ClaudeSwapAccountReader.switchAccount(executablePath: path, accountNumber: 2)
+        }
+        defer {
+            try? Data().write(to: release)
+            task.cancel()
         }
 
         try await self.waitForFile(started)

@@ -424,8 +424,15 @@ struct AntigravityCLIUsageReportTests {
     }
 
     private static func waitForPID(_ fixture: Fixture, _ name: String, timeout: TimeInterval = 10) async throws {
+        let url = fixture.file("\(name).pid")
         let deadline = Date().addingTimeInterval(timeout)
-        while fixture.text("\(name).pid").flatMap({ pid_t($0) }) == nil {
+        while true {
+            if let raw = try? String(contentsOf: url, encoding: .utf8),
+               raw.hasSuffix("\n"),
+               pid_t(raw.trimmingCharacters(in: .whitespacesAndNewlines)) != nil
+            {
+                return
+            }
             guard Date() < deadline else {
                 Issue.record("Timed out waiting for \(name).pid")
                 return

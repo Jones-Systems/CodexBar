@@ -384,7 +384,7 @@ struct SpawnedProcessGroupTests {
         let reparentedPID = try #require(childPID)
         defer { _ = kill(reparentedPID, SIGKILL) }
 
-        await process.terminate(grace: 0.03)
+        await process.terminate(grace: 0.08)
 
         #expect(kill(reparentedPID, 0) == -1)
     }
@@ -533,7 +533,7 @@ struct SpawnedProcessGroupTests {
         }
         #expect(FileManager.default.fileExists(atPath: readyFile.path))
 
-        await process.terminateResidualProcesses(grace: 0.03)
+        await process.terminateResidualProcesses(grace: 0.08 * TestTimingBudget.slowdownFactor)
         await process.finish()
 
         var childPID: pid_t?
@@ -605,7 +605,7 @@ struct SpawnedProcessGroupTests {
         defer { _ = kill(resolvedChildPID, SIGKILL) }
         #expect(kill(resolvedChildPID, 0) == 0)
 
-        await process.terminateResidualProcesses(grace: 0.03)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
         #expect(kill(resolvedChildPID, 0) == -1)
@@ -682,7 +682,7 @@ struct SpawnedProcessGroupTests {
         }
         #expect(heartbeatWhileRunning != heartbeatBefore)
 
-        await process.terminateResidualProcesses(grace: 0.03)
+        await process.terminateResidualProcesses(grace: 0.08)
         await process.finish()
 
         let heartbeatAfterCleanup = try String(contentsOf: heartbeatFile, encoding: .utf8)
@@ -764,7 +764,7 @@ struct SpawnedProcessGroupTests {
         }
         #expect(FileManager.default.fileExists(atPath: readyFile.path))
 
-        await process.terminateResidualProcesses(grace: 0.03)
+        await process.terminateResidualProcesses(grace: 0.08 * TestTimingBudget.slowdownFactor)
         await process.finish()
 
         var childPID: pid_t?

@@ -48,7 +48,7 @@ struct ClaudeLoginRunnerTests {
         defer { fixture.remove() }
 
         let result = await ClaudeLoginRunner.run(
-            timeout: 0.2,
+            timeout: 0.25 * TestTimingBudget.slowdownFactor,
             binary: fixture.executable.path,
             environment: fixture.environment,
             initialDelay: 0,

@@ -76,7 +76,7 @@ struct CodexLoginRunnerTests {
         let start = Date()
         let result = await CodexLoginRunner.run(
             homePath: homeDir.path,
-            timeout: 0.1,
+            timeout: 0.15,
             outputDrainTimeout: 0.1,
             environment: ["PATH": binDir.path],
             loginPATH: nil)
@@ -126,7 +126,7 @@ struct CodexLoginRunnerTests {
         let start = Date()
         let result = await CodexLoginRunner.run(
             homePath: homeDir.path,
-            timeout: 0.25,
+            timeout: 0.35 * TestTimingBudget.slowdownFactor,
             outputDrainTimeout: 0.1,
             environment: [
                 "CODEXBAR_TEST_CHILD_PID_FILE": childPIDFile.path,
