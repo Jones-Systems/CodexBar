@@ -39,10 +39,11 @@ class RecordedWeightsTests(unittest.TestCase):
         self.groups = chunk(self.inventory, ORDINARY_SIZE)
 
     def test_recording_covers_the_hosted_inventory(self):
-        self.assertEqual(len(self.inventory), 672)
-        self.assertEqual(len(self.groups), 28)
+        self.assertEqual(len(self.inventory), 714)
+        self.assertEqual(len(self.groups), 30)
         self.assertTrue(all(campaign.selection_name(name if name.endswith("()") else name + "/t()") == name
                             for name in self.inventory))
+        self.assertGreater(self.selections.get("CodexBarTests.ClaudeWatchdogTests", 0), 0)
         self.assertNotIn("CodexBarTests.CLIEntryTests", self.selections)
         self.assertTrue(set(FULL_ONLY_SELECTIONS).isdisjoint(self.selections))
         self.assertGreater(self.overhead, 0)
@@ -69,7 +70,7 @@ class RecordedWeightsTests(unittest.TestCase):
         round_robin = shard_loads(self.groups, [n % 2 for n in range(len(self.groups))], costs, 2)
         packed = shard_loads(self.groups, campaign.shard_assignment(self.groups, 2, self.weights), costs, 2)
         self.assertEqual(sum(round_robin), sum(packed))
-        # Recorded post-speedup main run 49219080797: round-robin 177.4 s / 136.7 s, packed 156.8 s / 157.3 s.
+        # Refreshed main recording: round-robin 324.025 s / 187.487 s, packed 255.904 s / 255.608 s.
         self.assertGreaterEqual(max(round_robin) - max(packed), 20_000)
         self.assertLessEqual(max(packed) - min(packed), 2_000)
         self.assertLessEqual(max(packed), sum(packed) / 2 + max(costs))
