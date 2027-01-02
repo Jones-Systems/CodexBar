@@ -5,7 +5,7 @@ import Testing
 extension CostUsageStoreReadWorkTests {
     @Test(arguments: [1, 32])
     func `aggregate grouping visits rows independently of key count`(keyCount: Int) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 128)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 128, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let store = CostUsageStore(cacheRoot: fixture.env.root.appendingPathComponent("aggregate-proof"))
         var cache = fixture.canonical
@@ -58,7 +58,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `aggregate persistence preserves packed totals row pricing and key boundaries`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let store = CostUsageStore(cacheRoot: fixture.env.root.appendingPathComponent("aggregate-parity"))
         var cache = fixture.canonical

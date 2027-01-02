@@ -4,17 +4,18 @@ import Testing
 
 @Suite(.serialized)
 struct CostUsageEmptyFragmentTests {
-    @Test(arguments: [0, 52, 599])
+    @Test(arguments: [0, 52, 512])
     func `bounded progress counts empty fragments before and after their contributor`(_ emptyIndex: Int) throws {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let shared = try SharedContributorCorpus.load()
         let day = shared.day
         let iso = shared.iso
+        let corpusSize = shared.fileURLs.count
         let directory = try env.codexSessionDirectory(day: day)
-        let contributorIndex = emptyIndex == 0 ? 599 : 0
+        let contributorIndex = emptyIndex == 0 ? corpusSize - 1 : 0
         var emptyURL: URL?
-        for index in 0..<600 {
+        for index in 0..<corpusSize {
             let filename = String(format: "progress-%04d.jsonl", index)
             if index == emptyIndex {
                 let session = "progress-\(contributorIndex)"
@@ -27,10 +28,10 @@ struct CostUsageEmptyFragmentTests {
         }
         var options = Self.options(env: env)
         options.maxCodexScanDurationPerRefresh = 60
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         for pass in 0..<5 {
             _ = Self.report(env: env, day: day, pass: pass, options: options)
-            if !CostUsageStoreAccess.readView(
-                cacheRoot: env.cacheRoot,
+            if !store.syncLoadCodexReadView(
                 calendar: options.calendar,
                 purpose: .status).hasPendingScan
             {
@@ -38,17 +39,18 @@ struct CostUsageEmptyFragmentTests {
             }
         }
 
-        let cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let cache = store.syncLoadCodexCache(calendar: options.calendar)
         let emptyPath = try #require(emptyURL).path
         let empty = try #require(cache.files[emptyPath])
         #expect(empty.codexRows?.isEmpty == true)
         #expect(empty.codexScanComplete == true)
-        #expect(cache.files.count == 600)
+        #expect(cache.files.count == corpusSize)
         #expect(cache.codexActiveLookbackState == nil)
-        #expect(cache.codexScanCompletedFiles == 600)
-        #expect(cache.codexScanTotalFiles == 600)
+        #expect(cache.codexScanCompletedFiles == corpusSize)
+        #expect(cache.codexScanTotalFiles == corpusSize)
         #expect(cache.codexScanCatchUpPending == false)
-        #expect(Self.report(env: env, day: day, pass: 5, options: options).summary?.totalTokens == 599 * 110)
+        #expect(Self.report(env: env, day: day, pass: 5, options: options).summary?.totalTokens
+            == (corpusSize - 1) * 110)
     }
 
     @Test
@@ -57,6 +59,7 @@ struct CostUsageEmptyFragmentTests {
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let options = Self.options(env: env)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         _ = try env.seedCodexSessionFile(
             day: day,
             filename: "a-contributor.jsonl",
@@ -67,11 +70,11 @@ struct CostUsageEmptyFragmentTests {
             filename: "b-empty.jsonl",
             contents: Self.header(session: "shared", day: day, env: env) + Self.emptyEvent(day: day, env: env))
         #expect(Self.report(env: env, day: day, pass: 0, options: options).summary?.totalTokens == 110)
-        #expect(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).files[emptyURL.path]?.codexScanComplete == true)
+        #expect(store.syncLoadCodexCache(calendar: options.calendar).files[emptyURL.path]?.codexScanComplete == true)
 
         try Self.append(Self.emptyEvent(day: day, env: env), to: emptyURL)
         #expect(Self.report(env: env, day: day, pass: 1, options: options).summary?.totalTokens == 110)
-        #expect(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).files[emptyURL.path]?.codexScanComplete == true)
+        #expect(store.syncLoadCodexCache(calendar: options.calendar).files[emptyURL.path]?.codexScanComplete == true)
 
         try Self.append(Self.bareEvent(input: 17, output: 3, day: day, env: env), to: emptyURL)
         #expect(Self.report(env: env, day: day, pass: 2, options: options).summary?.totalTokens == 130)
@@ -87,6 +90,7 @@ struct CostUsageEmptyFragmentTests {
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let options = Self.options(env: env)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         let contents = Self.header(session: "shared", day: day, env: env)
             + (bare
                 ? Self.bareEvent(input: 100, output: 10, day: day, env: env)
@@ -94,7 +98,7 @@ struct CostUsageEmptyFragmentTests {
         let contributor = try env.seedCodexSessionFile(day: day, filename: "a-contributor.jsonl", contents: contents)
         let duplicate = try env.seedCodexSessionFile(day: day, filename: "b-duplicate.jsonl", contents: contents)
         #expect(Self.report(env: env, day: day, pass: 0, options: options).summary?.totalTokens == 110)
-        #expect(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).files[duplicate.path] == nil)
+        #expect(store.syncLoadCodexCache(calendar: options.calendar).files[duplicate.path] == nil)
 
         if remove {
             try FileManager.default.removeItem(at: contributor)
@@ -115,6 +119,7 @@ struct CostUsageEmptyFragmentTests {
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
         let oldDay = try env.makeLocalNoon(year: 2024, month: 5, day: 10)
         let options = Self.options(env: env)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         _ = try env.seedCodexSessionFile(
             day: day,
             filename: "a-contributor.jsonl",
@@ -126,11 +131,11 @@ struct CostUsageEmptyFragmentTests {
             contents: Self.header(session: "shared", day: day, env: env)
                 + Self.bareEvent(input: 100, output: 10, day: oldDay, env: env))
         #expect(Self.report(env: env, day: day, pass: 0, options: options).summary?.totalTokens == 110)
-        #expect(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).files[fragment.path]?.codexScanComplete == true)
+        #expect(store.syncLoadCodexCache(calendar: options.calendar).files[fragment.path]?.codexScanComplete == true)
 
         try Self.append(Self.bareEvent(input: 100, output: 10, day: day, env: env), to: fragment)
         #expect(Self.report(env: env, day: day, pass: 1, options: options).summary?.totalTokens == 220)
-        let rows = try #require(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).files[fragment.path]?.codexRows)
+        let rows = try #require(store.syncLoadCodexCache(calendar: options.calendar).files[fragment.path]?.codexRows)
         #expect(rows.map(\.eventIndex) == [1])
     }
 
@@ -247,8 +252,9 @@ struct CostUsageEmptyFragmentTests {
                     let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
                     let iso = env.isoString(for: day)
                     let directory = try env.codexSessionDirectory(day: day)
+                    let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
                     let tokenLine = CostUsageEmptyFragmentTests.tokenEvent(input: 100, output: 10, iso: iso)
-                    let fileURLs = try (0..<600).map { index in
+                    let fileURLs = try (0..<corpusSize).map { index in
                         try directory.seed(
                             filename: String(format: "progress-%04d.jsonl", index),
                             contents: CostUsageEmptyFragmentTests.header(session: "progress-\(index)", iso: iso)

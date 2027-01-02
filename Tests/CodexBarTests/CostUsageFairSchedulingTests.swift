@@ -22,7 +22,8 @@ struct CostUsageFairSchedulingTests {
                 mtime: day.addingTimeInterval(Double(index)))
         }
         _ = Self.scan(day: day, pass: 0, options: options)
-        let seeded = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        let seeded = store.syncLoadCodexCache(calendar: options.calendar)
         for url in waiting {
             #expect((seeded.files[url.path]?.parsedBytes ?? 0) > 0)
             #expect(seeded.files[url.path]?.codexScanComplete == false)
@@ -45,15 +46,15 @@ struct CostUsageFairSchedulingTests {
                 rows: 40,
                 mtime: day.addingTimeInterval(Double(pass * 10 + 1)))
             #expect(CostUsageScanner.codexFileMetadata(fileURL: fresh).size > slice)
-            let before = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+            let before = store.syncLoadCodexCache(calendar: options.calendar)
             _ = Self.scan(day: day, pass: pass, options: options)
-            let after = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+            let after = store.syncLoadCodexCache(calendar: options.calendar)
             let advanced = after.files.reduce(Int64(0)) { total, pair in
                 total + max(0, (pair.value.parsedBytes ?? 0) - (before.files[pair.key]?.parsedBytes ?? 0))
             }
             #expect(advanced <= slice, "pending and fresh work must share the original ceiling")
         }
-        let final = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let final = store.syncLoadCodexCache(calendar: options.calendar)
         for url in waiting {
             #expect((final.files[url.path]?.parsedBytes ?? 0) > (seeded.files[url.path]?.parsedBytes ?? 0))
         }
@@ -76,7 +77,9 @@ struct CostUsageFairSchedulingTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let slice: Int64 = 512
+        // Keeps 670 B waiting files partial after pass 0 and freshBytes > slice * 512, while draining ~1085 B
+        // fresh files in 2 bounded passes instead of 3.
+        let slice: Int64 = 546
         let count = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
         let directory = try env.codexSessionDirectory(day: day)
         let iso = env.isoString(for: day)
@@ -90,7 +93,8 @@ struct CostUsageFairSchedulingTests {
         }
         var options = Self.options(env: env, slice: slice, budget: slice * Int64(count))
         _ = Self.scan(day: day, pass: 0, options: options)
-        var seeded = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var seeded = store.syncLoadCodexCache(calendar: options.calendar)
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.sorted()
         let paths = waiting.map(\.path)
@@ -106,7 +110,7 @@ struct CostUsageFairSchedulingTests {
             completedCurrentWindowRootPaths: roots,
             currentWindowFlatDirectoryOffsetByRoot: [:],
             completedCurrentWindowFlatRootPaths: roots)
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: seeded)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: seeded, calendar: options.calendar)
         options.maxCodexScanDurationPerRefresh = timed ? 60 : nil
         options.maxCodexScanBytesPerRefresh = slice * 512
         var freshPaths: [String] = []
@@ -138,7 +142,7 @@ struct CostUsageFairSchedulingTests {
             options.codexScanBudgetForTesting = budget
             options.codexScanWorkRecorderForTesting = recorder
             _ = Self.scan(day: day, pass: pass, options: options)
-            let cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+            let cache = store.syncLoadCodexCache(calendar: options.calendar)
             #expect(budget.bytesConsumed <= options.maxCodexScanBytesPerRefresh)
             #expect(recorder.snapshot().codexCandidateSelectionVisits <= 512)
             #expect(recorder.snapshot().codexFileScanAttempts <= 512)
@@ -157,13 +161,12 @@ struct CostUsageFairSchedulingTests {
         var report: CostUsageDailyReport?
         for pass in 3...30 {
             report = Self.scan(day: day, pass: pass, options: options)
-            let statusView = CostUsageStoreAccess.readView(
-                cacheRoot: env.cacheRoot,
+            let statusView = store.syncLoadCodexReadView(
                 calendar: options.calendar,
                 purpose: .status)
             if !statusView.hasPendingScan { break }
         }
-        let drained = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let drained = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(drained.codexScanCatchUpPending == false)
         #expect(drained.codexActiveLookbackState == nil)
         #expect(Set(drained.codexScanInventoryPaths ?? []) == Set(paths + freshPaths))
@@ -197,7 +200,8 @@ struct CostUsageFairSchedulingTests {
         }
         var options = Self.options(env: env, slice: 1024, budget: 3072)
         _ = Self.scan(day: day, pass: 0, options: options)
-        let before = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        let before = store.syncLoadCodexCache(calendar: options.calendar)
         let recorder = CostUsageScanner.CodexScanWorkRecorder()
         let clock = FairSchedulingClock()
         let budget = CostUsageScanner.CodexScanBudget(
@@ -209,7 +213,7 @@ struct CostUsageFairSchedulingTests {
         options.codexScanBudgetForTesting = budget
         options.codexScanWorkRecorderForTesting = recorder
         _ = Self.scan(day: day, pass: 1, options: options)
-        let after = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let after = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(recorder.snapshot().codexFileScanAttempts == (afterWork ? 1 : 0))
         #expect(budget.bytesConsumed == (afterWork ? 1024 : 0))
         #expect(budget.deferredByTimeBudgetFileCount == 1)
@@ -228,7 +232,8 @@ struct CostUsageFairSchedulingTests {
         }
         var options = Self.options(env: env, slice: 512, budget: 1024)
         _ = Self.scan(day: day, pass: 0, options: options)
-        var cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var cache = store.syncLoadCodexCache(calendar: options.calendar)
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.sorted()
         cache.codexActiveLookbackState = try CostUsageCodexActiveLookbackState(
@@ -238,14 +243,14 @@ struct CostUsageFairSchedulingTests {
             pendingFilePaths: Array(repeating: waiting[0].path, count: 512) + [waiting[1].path],
             completedCurrentWindowRootPaths: roots,
             completedCurrentWindowFlatRootPaths: roots)
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: cache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: cache, calendar: options.calendar)
         let budget = CostUsageScanner.CodexScanBudget(
             maxFileBytes: 512, maxBytesPerRefresh: 1024, maxDuration: timed ? 60 : nil)
         let recorder = CostUsageScanner.CodexScanWorkRecorder()
         options.codexScanBudgetForTesting = budget
         options.codexScanWorkRecorderForTesting = recorder
         _ = Self.scan(day: day, pass: 1, options: options)
-        let after = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let after = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(recorder.snapshot().codexCandidateSelectionVisits == 1)
         #expect(budget.bytesConsumed == 512)
         #expect(after.files[waiting[1].path]?.parsedBytes == cache.files[waiting[1].path]?.parsedBytes)
@@ -313,7 +318,8 @@ struct CostUsageFairSchedulingTests {
         var options = Self.options(env: env, slice: 1024, budget: 2048)
         _ = Self.scan(day: day, pass: 0, options: options)
         _ = Self.scan(day: day, pass: 1, options: options)
-        let before = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        let before = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(before.files[live.path]?.codexScanComplete == true)
         #expect(before.codexActiveLookbackState?.pendingFilePaths.isEmpty == false)
         let handle = try FileHandle(forWritingTo: live)
@@ -324,7 +330,7 @@ struct CostUsageFairSchedulingTests {
         let budget = CostUsageScanner.CodexScanBudget(maxFileBytes: 1024, maxBytesPerRefresh: 2048)
         options.codexScanBudgetForTesting = budget
         _ = Self.scan(day: day, pass: 2, options: options)
-        let after = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let after = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(after.files[live.path]?.lastCountedTotals?.input == 200)
         #expect(after.files[live.path]?.codexScanComplete == true)
         #expect(budget.bytesConsumed > 1024)
@@ -346,7 +352,8 @@ struct CostUsageFairSchedulingTests {
         }
         var options = Self.options(env: env, slice: 1024, budget: 3072)
         _ = Self.scan(day: day, pass: 0, options: options)
-        let before = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        let before = store.syncLoadCodexCache(calendar: options.calendar)
         let fresh = try Self.write(
             env: env,
             day: day,
@@ -360,7 +367,7 @@ struct CostUsageFairSchedulingTests {
             maxDuration: timed ? 60 : nil)
         options.codexScanBudgetForTesting = budget
         _ = Self.scan(day: day, pass: 1, options: options)
-        let after = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let after = store.syncLoadCodexCache(calendar: options.calendar)
         for url in waiting {
             #expect((after.files[url.path]?.parsedBytes ?? 0) == (before.files[url.path]?.parsedBytes ?? 0) + 1024)
         }
@@ -379,12 +386,13 @@ struct CostUsageFairSchedulingTests {
         }
         var options = Self.options(env: env, slice: 1024, budget: 2048)
         _ = Self.scan(day: day, pass: 0, options: options)
-        var cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var cache = store.syncLoadCodexCache(calendar: options.calendar)
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.sorted()
         cache.codexActiveLookbackState = try CostUsageCodexActiveLookbackState(
             scanSinceKey: #require(cache.scanSinceKey), rootPaths: roots, pendingFilePaths: waiting.map(\.path))
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: cache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: cache, calendar: options.calendar)
         let current = try Self.write(env: env, day: day, name: "a-current", rows: 2, mtime: day)
         let lookback = try Self.write(env: env, day: oldDay, name: "a-lookback", rows: 2, mtime: day)
         let clock = FairSchedulingClock()
@@ -392,10 +400,29 @@ struct CostUsageFairSchedulingTests {
             maxFileBytes: 1024, maxBytesPerRefresh: 2048, maxDuration: 2, now: { clock.now() })
         clock.expire()
         _ = Self.scan(day: day, pass: 1, options: options)
-        let queued = try #require(CostUsageStoreAccess.read(cacheRoot: env.cacheRoot).codexActiveLookbackState)
+        let queued = try #require(store.syncLoadCodexCache(calendar: options.calendar).codexActiveLookbackState)
         #expect(Array(queued.pendingFilePaths.prefix(2)) == waiting.map(\.path))
         #expect(queued.pendingFilePaths.contains(current.path))
         #expect(queued.pendingFilePaths.contains(lookback.path))
+    }
+
+    @discardableResult
+    private static func replacePreservingUnchanged(
+        cacheRoot: URL?,
+        cache: CostUsageCache,
+        calendar: Calendar = .current) -> CostUsageStoreBudgetResult
+    {
+        let loaded = CostUsageStoreAccess.load(cacheRoot: cacheRoot, calendar: calendar)
+        defer { loaded.release() }
+        let since = cache.scanSinceKey ?? "0000-01-01"
+        let until = cache.scanUntilKey ?? "9999-12-31"
+        return CostUsageStoreAccess.save(
+            store: loaded.store,
+            cache: cache,
+            calendar: calendar,
+            requestedScanWindow: (sinceKey: since, untilKey: until),
+            skipIdenticalContent: true,
+            receipt: loaded.receipt)
     }
 
     private static func write(

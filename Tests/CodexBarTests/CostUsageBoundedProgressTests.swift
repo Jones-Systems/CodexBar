@@ -20,7 +20,8 @@ struct CostUsageBoundedProgressTests {
             now: day,
             options: options)
 
-        let corpusSize = 600
+        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 1
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         let shared = try SharedCorpus.load()
         try Self.populateCorpus(
             env: env,
@@ -34,7 +35,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(1),
             options: options)
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstCache.files.count == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstCache.codexScanCompletedFiles == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstCache.codexScanTotalFiles == CostUsageScanner.codexCatchUpScanCandidateLimit)
@@ -47,7 +48,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(2),
             options: options)
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondRecorder.snapshot().codexProgressAccountingVisits == 0)
         #expect(secondCache.files.count == corpusSize)
         #expect(secondCache.codexScanCompletedFiles == CostUsageScanner.codexCatchUpScanCandidateLimit)
@@ -64,7 +65,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(finalRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(finalRecorder.snapshot().codexProgressAccountingVisits == corpusSize)
@@ -102,13 +103,14 @@ struct CostUsageBoundedProgressTests {
         try handle.write(contentsOf: Data((appendedRow + "\n").utf8))
         try handle.close()
 
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let pendingPath = try #require(pendingCache.files.keys.first { $0.hasSuffix(retainedURL.lastPathComponent) })
         pendingCache.files[pendingPath]?.codexScanComplete = false
         pendingCache.codexActiveLookbackState = nil
         pendingCache.codexScanInventoryPaths = nil
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let boundedRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -119,7 +121,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(1),
             options: options)
-        let boundedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let boundedCache = store.syncLoadCodexCache(calendar: options.calendar)
         let retainedPath = try #require(boundedCache.files.keys.first { $0.hasSuffix(retainedURL.lastPathComponent) })
         #expect(boundedRecorder.snapshot().codexCandidateSelectionVisits == 1)
         #expect(boundedRecorder.snapshot().codexFileScanAttempts == 1)
@@ -136,7 +138,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(2),
             options: options)
-        let exactCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let exactCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(exactRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(exactRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(exactRecorder.snapshot().codexProgressAccountingVisits == 1)
@@ -149,7 +151,8 @@ struct CostUsageBoundedProgressTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = 1500
+        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit * 2 + 1
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         let shared = try SharedCorpus.load()
         try Self.populateCorpus(
             env: env,
@@ -172,7 +175,7 @@ struct CostUsageBoundedProgressTests {
 
         let loadCounter = BoundedProgressCounter()
         CostUsageStore.codexCatchUpReconciliationVisitForTesting = { loadCounter.increment() }
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         CostUsageStore.codexCatchUpReconciliationVisitForTesting = nil
         #expect(saveCounter.value == 0)
         #expect(loadCounter.value == 0)
@@ -199,7 +202,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondMetrics.codexFileScanAttempts == 512)
         #expect(secondMetrics.codexCandidateSelectionVisits == 512)
         #expect(secondMetrics.activeLookbackCompletionCandidates == 512)
@@ -224,7 +227,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let finalMetrics = finalRecorder.snapshot()
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         let exactTotalBytes = finalCache.files.values.reduce(Int64(0)) { $0 + max(0, $1.size) }
         #expect(finalMetrics.codexProgressAccountingVisits == corpusSize)
         #expect(finalCache.codexActiveLookbackState == nil)
@@ -238,9 +241,11 @@ struct CostUsageBoundedProgressTests {
 
         var deferredCompletionCache = finalCache
         deferredCompletionCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: deferredCompletionCache)
-        let restoredPendingView = CostUsageStoreAccess.readView(
+        Self.replacePreservingUnchanged(
             cacheRoot: env.cacheRoot,
+            cache: deferredCompletionCache,
+            calendar: options.calendar)
+        let restoredPendingView = store.syncLoadCodexReadView(
             calendar: options.calendar,
             purpose: .status)
         #expect(restoredPendingView.hasPendingScan == true)
@@ -264,8 +269,9 @@ struct CostUsageBoundedProgressTests {
             maxCodexScanBytesPerRefresh: 0)
         options.refreshMinIntervalSeconds = 0
         try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
 
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let incompleteFilename = try #require(fileURLs.last?.lastPathComponent)
         let incompletePath = try #require(pendingCache.files.keys.first { $0.hasSuffix(incompleteFilename) })
         pendingCache.files[incompletePath]?.codexScanComplete = false
@@ -274,7 +280,7 @@ struct CostUsageBoundedProgressTests {
             options: options,
             pendingFilePaths: fileURLs.map(\.path.resolvingTemporaryPath))
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let recorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -287,7 +293,7 @@ struct CostUsageBoundedProgressTests {
             options: options)
 
         let firstMetrics = recorder.snapshot()
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstMetrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexProgressAccountingVisits == 0)
@@ -307,7 +313,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondMetrics.codexCandidateSelectionVisits == 1)
         #expect(secondMetrics.codexFileScanAttempts == 1)
         #expect(secondMetrics.codexProgressAccountingVisits == 0)
@@ -325,7 +331,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(finalRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(finalRecorder.snapshot().codexProgressAccountingVisits == corpusSize)
@@ -363,7 +369,8 @@ struct CostUsageBoundedProgressTests {
 
         let appendedURL = fileURLs[CostUsageScanner.codexCatchUpScanCandidateLimit]
         let incompleteURL = try #require(fileURLs.last)
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let appendedPath = try #require(pendingCache.files.keys.first { $0.hasSuffix(appendedURL.lastPathComponent) })
         let incompletePath = try #require(pendingCache.files.keys
             .first { $0.hasSuffix(incompleteURL.lastPathComponent) })
@@ -376,7 +383,7 @@ struct CostUsageBoundedProgressTests {
             options: options,
             pendingFilePaths: fileURLs.map(\.path.resolvingTemporaryPath))
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let firstRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -388,7 +395,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let firstMetrics = firstRecorder.snapshot()
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstMetrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexProgressAccountingVisits == 0)
@@ -414,7 +421,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         let afterTotals = try #require(secondCache.files[appendedPath]?.lastCountedTotals)
         #expect(secondMetrics.codexCandidateSelectionVisits == 2)
         #expect(secondMetrics.codexFileScanAttempts == 2)
@@ -437,7 +444,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(finalRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(finalRecorder.snapshot().codexProgressAccountingVisits == corpusSize)
@@ -460,6 +467,7 @@ struct CostUsageBoundedProgressTests {
             fileCount: corpusSize,
             hardlinkingFrom: shared.fileURLs)
 
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
         var options = Self.boundedOptions(env: env)
         options.preferNewestCodexSessionsFirst = false
         let firstRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -470,7 +478,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day,
             options: options)
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstRecorder.snapshot().codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstCache.codexActiveLookbackState?.pendingFilePaths.isEmpty == true)
 
@@ -495,7 +503,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondMetrics.codexCandidateSelectionVisits == 1)
         #expect(secondMetrics.codexFileScanAttempts == 1)
         #expect(secondMetrics.codexProgressAccountingVisits == 0)
@@ -512,7 +520,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let finalMetrics = finalRecorder.snapshot()
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalMetrics.codexCandidateSelectionVisits == 0)
         #expect(finalMetrics.codexFileScanAttempts == 0)
         #expect(finalMetrics.codexProgressAccountingVisits == 0)
@@ -527,7 +535,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let validatedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let validatedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(validationRecorder.snapshot().codexCandidateSelectionVisits == 1)
         #expect(validationRecorder.snapshot().codexFileScanAttempts == 1)
         #expect(validationRecorder.snapshot().codexProgressAccountingVisits == 0)
@@ -542,7 +550,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(4),
             options: options)
-        let exactCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let exactCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(exactRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(exactRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(exactRecorder.snapshot().codexProgressAccountingVisits == corpusSize + 1)
@@ -578,14 +586,15 @@ struct CostUsageBoundedProgressTests {
 
         let rewrittenURL = fileURLs[0]
         let incompleteURL = try #require(fileURLs.last)
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let rewrittenPath = try #require(pendingCache.files.keys.first { $0.hasSuffix(rewrittenURL.lastPathComponent) })
         let incompletePath = try #require(pendingCache.files.keys
             .first { $0.hasSuffix(incompleteURL.lastPathComponent) })
         pendingCache.files[incompletePath]?.codexScanComplete = false
         pendingCache.codexActiveLookbackState = nil
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let firstRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -617,7 +626,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondMetrics.codexCandidateSelectionVisits == 1)
         #expect(secondMetrics.codexFileScanAttempts == 1)
         #expect(secondMetrics.codexProgressAccountingVisits == 0)
@@ -635,7 +644,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(3),
             options: options)
         let thirdMetrics = thirdRecorder.snapshot()
-        let thirdCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let thirdCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(thirdMetrics.codexCandidateSelectionVisits == 0)
         #expect(thirdMetrics.codexFileScanAttempts == 0)
         #expect(thirdMetrics.codexProgressAccountingVisits == corpusSize)
@@ -653,7 +662,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(4),
             options: options)
         let finalMetrics = finalRecorder.snapshot()
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalMetrics.codexCandidateSelectionVisits == 0)
         #expect(finalMetrics.codexFileScanAttempts == corpusSize)
         #expect(finalMetrics.codexProgressAccountingVisits == corpusSize)
@@ -687,7 +696,8 @@ struct CostUsageBoundedProgressTests {
             now: day,
             options: options)
 
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let validURL = try #require(fileURLs.last)
         let validPath = try #require(pendingCache.files.keys.first { $0.hasSuffix(validURL.lastPathComponent) })
         let roots = CostUsageScanner.codexSessionsRoots(options: options)
@@ -705,7 +715,7 @@ struct CostUsageBoundedProgressTests {
             completedRootPaths: roots,
             pendingFilePaths: missingURLs.map(\.path.resolvingTemporaryPath) + [validURL.path.resolvingTemporaryPath])
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let firstRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -717,7 +727,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let firstMetrics = firstRecorder.snapshot()
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstMetrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexProgressAccountingVisits == 0)
@@ -733,7 +743,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(2),
             options: options)
         let finalMetrics = finalRecorder.snapshot()
-        let finalCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let finalCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(finalMetrics.codexCandidateSelectionVisits == 1)
         #expect(finalMetrics.codexFileScanAttempts == 1)
         #expect(finalMetrics.codexProgressAccountingVisits == 0)
@@ -750,7 +760,7 @@ struct CostUsageBoundedProgressTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let validatedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let validatedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(validationRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(validationRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(validationRecorder.snapshot().codexProgressAccountingVisits == 1)
@@ -774,8 +784,9 @@ struct CostUsageBoundedProgressTests {
         options.maxCodexScanDurationPerRefresh = nil
         options.preferNewestCodexSessionsFirst = false
         try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
 
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         let incompleteURL = try #require(fileURLs.last)
         let incompletePath = try #require(pendingCache.files.keys
             .first { $0.hasSuffix(incompleteURL.lastPathComponent) })
@@ -783,7 +794,7 @@ struct CostUsageBoundedProgressTests {
         pendingCache.codexScanInventoryPaths = nil
         pendingCache.codexActiveLookbackState = nil
         pendingCache.codexScanCatchUpPending = true
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: pendingCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: pendingCache, calendar: options.calendar)
 
         let clock = BoundedProgressCounter()
         let origin = ContinuousClock.now
@@ -802,7 +813,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let metrics = recorder.snapshot()
-        let stoppedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let stoppedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(metrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(metrics.codexFileScanAttempts == 0)
         #expect(metrics.activeLookbackCompletionCandidates == 0)
@@ -828,8 +839,9 @@ struct CostUsageBoundedProgressTests {
         options.maxCodexScanDurationPerRefresh = nil
         options.preferNewestCodexSessionsFirst = false
         try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
 
-        var pendingCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        var pendingCache = store.syncLoadCodexCache(calendar: options.calendar)
         for path in pendingCache.files.keys {
             pendingCache.files[path]?.codexCostCacheComplete = false
         }
@@ -848,7 +860,7 @@ struct CostUsageBoundedProgressTests {
             now: day.addingTimeInterval(1),
             options: options)
         let metrics = recorder.snapshot()
-        let migratedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let migratedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(metrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(metrics.codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(metrics.codexProgressAccountingVisits == 0)
@@ -856,6 +868,25 @@ struct CostUsageBoundedProgressTests {
         #expect(migratedCache.codexScanTotalFiles == corpusSize)
         #expect(migratedCache.codexActiveLookbackState?.pendingFilePaths.count == 1)
         #expect(migratedCache.codexScanCatchUpPending == true)
+    }
+
+    @discardableResult
+    private static func replacePreservingUnchanged(
+        cacheRoot: URL?,
+        cache: CostUsageCache,
+        calendar: Calendar = .current) -> CostUsageStoreBudgetResult
+    {
+        let loaded = CostUsageStoreAccess.load(cacheRoot: cacheRoot, calendar: calendar)
+        defer { loaded.release() }
+        let since = cache.scanSinceKey ?? "0000-01-01"
+        let until = cache.scanUntilKey ?? "9999-12-31"
+        return CostUsageStoreAccess.save(
+            store: loaded.store,
+            cache: cache,
+            calendar: calendar,
+            requestedScanWindow: (sinceKey: since, untilKey: until),
+            skipIdenticalContent: true,
+            receipt: loaded.receipt)
     }
 
     private static func completedLookbackState(
