@@ -100,9 +100,10 @@ struct CostUsageFairSchedulingTests {
         let paths = waiting.map(\.path)
         var seeded = Self.rewrittenCache(
             shared.seededCache,
-            fromSessionsRoot: shared.codexSessionsRoot,
-            toSessionsRoot: env.codexSessionsRoot,
+            fromEnvRoot: shared.envRoot,
+            toEnvRoot: env.root,
             rewrittenWaiting0URL: waiting[0])
+        #expect(seeded.roots == CostUsageScanner.codexRootsFingerprint(options: options))
         #expect(seeded.files.count == count)
         #expect(seeded.files.values.allSatisfy { $0.codexScanComplete == false })
         seeded.codexActiveLookbackState = try CostUsageCodexActiveLookbackState(
@@ -452,26 +453,54 @@ struct CostUsageFairSchedulingTests {
             mtime: mtime)
     }
 
+    private static func stripPrivateVarPrefix(_ path: String) -> String {
+        if path.hasPrefix("/private/var/") {
+            return String(path.dropFirst("/private".count))
+        }
+        return path
+    }
+
     private static func rewrittenCache(
         _ template: CostUsageCache,
-        fromSessionsRoot sourceRoot: URL,
-        toSessionsRoot targetRoot: URL,
+        fromEnvRoot sourceRoot: URL,
+        toEnvRoot targetRoot: URL,
         rewrittenWaiting0URL: URL) -> CostUsageCache
     {
-        let sourcePrefixes = [
-            sourceRoot.resolvingSymlinksInPath().standardizedFileURL.path,
-            sourceRoot.standardizedFileURL.path,
-            sourceRoot.path,
+        let sourceResolved = sourceRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let targetResolved = targetRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let sourceStandardized = sourceRoot.standardizedFileURL.path
+        let targetStandardized = targetRoot.standardizedFileURL.path
+        let prefixPairs: [(source: String, target: String)] = [
+            (self.stripPrivateVarPrefix(sourceResolved), self.stripPrivateVarPrefix(targetResolved)),
+            (self.stripPrivateVarPrefix(sourceStandardized), self.stripPrivateVarPrefix(targetStandardized)),
+            (sourceResolved, targetResolved),
+            (sourceStandardized, targetStandardized),
+            (sourceRoot.path, targetRoot.path),
         ]
-        let targetRawPrefix = targetRoot.path
-        let targetCanonicalPrefix = targetRoot.resolvingSymlinksInPath().standardizedFileURL.path
-        func rewrite(_ path: String, canonical: Bool = false) -> String {
-            let replacement = canonical ? targetCanonicalPrefix : targetRawPrefix
-            for prefix in sourcePrefixes where path.hasPrefix(prefix) {
-                return replacement + path.dropFirst(prefix.count)
+        func rewrite(_ path: String) -> String {
+            for pair in prefixPairs {
+                if path == pair.source {
+                    return pair.target
+                }
+                if path.hasPrefix(pair.source + "/") {
+                    return pair.target + path.dropFirst(pair.source.count)
+                }
             }
             return path
         }
+        func rewritePrefixedKey(_ key: String) -> String {
+            for scheme in ["missing:", "sqlite:"] where key.hasPrefix(scheme) {
+                return scheme + rewrite(String(key.dropFirst(scheme.count)))
+            }
+            return rewrite(key)
+        }
+        let waiting0Paths: Set<String> = [
+            self.stripPrivateVarPrefix(rewrittenWaiting0URL.resolvingSymlinksInPath().standardizedFileURL.path),
+            self.stripPrivateVarPrefix(rewrittenWaiting0URL.standardizedFileURL.path),
+            rewrittenWaiting0URL.resolvingSymlinksInPath().standardizedFileURL.path,
+            rewrittenWaiting0URL.standardizedFileURL.path,
+            rewrittenWaiting0URL.path,
+        ]
         var cache = template
         var rewrittenFiles: [String: CostUsageFileUsage] = [:]
         rewrittenFiles.reserveCapacity(template.files.count)
@@ -479,25 +508,28 @@ struct CostUsageFairSchedulingTests {
         for (path, value) in template.files {
             let newPath = rewrite(path)
             var updated = value
-            if newPath == rewrittenWaiting0URL.path {
+            if waiting0Paths.contains(newPath) {
                 updated.codexScanFileId = waiting0FileID
             }
             rewrittenFiles[newPath] = updated
         }
         cache.files = rewrittenFiles
         if let roots = template.roots {
-            cache.roots = Dictionary(uniqueKeysWithValues: roots.map { (rewrite($0.key, canonical: true), $0.value) })
+            cache.roots = Dictionary(uniqueKeysWithValues: roots.map { (rewrite($0.key), $0.value) })
+        }
+        if let priorityKey = template.codexPriorityMetadataKey {
+            cache.codexPriorityMetadataKey = rewritePrefixedKey(priorityKey)
         }
         if let inventoryPaths = template.codexScanInventoryPaths {
             cache.codexScanInventoryPaths = inventoryPaths.map { rewrite($0) }
         }
         if var previousReport = template.codexPreviousReport, let roots = previousReport.roots {
             previousReport.roots = Dictionary(
-                uniqueKeysWithValues: roots.map { (rewrite($0.key, canonical: true), $0.value) })
+                uniqueKeysWithValues: roots.map { (rewrite($0.key), $0.value) })
             cache.codexPreviousReport = previousReport
         }
         if var discovery = template.codexSessionDiscovery {
-            discovery.roots = discovery.roots.map { rewrite($0, canonical: true) }
+            discovery.roots = discovery.roots.map { rewrite($0) }
             discovery.directoryStamps = Dictionary(
                 uniqueKeysWithValues: discovery.directoryStamps.map { (rewrite($0.key), $0.value) })
             discovery.directoryPaths = discovery.directoryPaths.map { rewrite($0) }
@@ -505,7 +537,7 @@ struct CostUsageFairSchedulingTests {
             discovery.fileStamps = Dictionary(uniqueKeysWithValues: discovery.fileStamps.map { key, stamp in
                 let newKey = rewrite(key)
                 var updatedStamp = stamp
-                if newKey == rewrittenWaiting0URL.path {
+                if waiting0Paths.contains(newKey) {
                     updatedStamp.fileId = waiting0FileID
                 }
                 return (newKey, updatedStamp)
@@ -526,7 +558,7 @@ struct CostUsageFairSchedulingTests {
             let iso: String
             let slice: Int64
             let count: Int
-            let codexSessionsRoot: URL
+            let envRoot: URL
             let waitingURLs: [URL]
             let waiting0Contents: String
             let freshURLsByPass: [Int: [URL]]
@@ -624,8 +656,10 @@ struct CostUsageFairSchedulingTests {
                         budget: slice * Int64(count))
                     let (seededCache, expectedUnboundedReport) = try Self.runConcurrently({
                         _ = CostUsageFairSchedulingTests.scan(day: day, pass: 0, options: options)
-                        return CostUsageStore(cacheRoot: env.cacheRoot)
+                        let loaded = CostUsageStore(cacheRoot: env.cacheRoot)
                             .syncLoadCodexCache(calendar: options.calendar)
+                        try? FileManager.default.removeItem(at: env.cacheRoot)
+                        return loaded
                     }, {
                         let unboundedDirectory = try unboundedEnv.codexSessionDirectory(day: day)
                         let finalWaiting0Contents = waiting0Contents
@@ -664,7 +698,7 @@ struct CostUsageFairSchedulingTests {
                         iso: iso,
                         slice: slice,
                         count: count,
-                        codexSessionsRoot: env.codexSessionsRoot,
+                        envRoot: env.root,
                         waitingURLs: waitingURLs,
                         waiting0Contents: waiting0Contents,
                         freshURLsByPass: freshURLsByPass,
