@@ -746,7 +746,10 @@ struct HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        try await Task.sleep(for: .milliseconds(15))
         #expect(store.codexHistoricalDataset == nil)
     }
 

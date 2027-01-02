@@ -9,21 +9,38 @@ import Testing
 struct DeferredMenuInteractionRefreshTailTests {
     @Test
     func `repeated scheduling during forced enrichment produces one deferred refresh`() async {
-        let settings = testSettingsStore(
-            suiteName: "DeferredMenuInteractionRefreshTailTests-forced-tail")
+        let suite = "DeferredMenuInteractionRefreshTailTests-forced-tail-\(UUID().uuidString)"
+        let configStore = testConfigStore(suiteName: suite)
+        var config = testConfig(enabledProviders: [.codex])
+        if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+            config.providers[index].cookieSource = .off
+        }
+        do {
+            let data = try configStore.encodedData(for: config)
+            try FileManager.default.createDirectory(
+                at: configStore.fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try data.write(to: configStore.fileURL)
+        } catch {
+            preconditionFailure("Failed to pre-seed test config: \(error)")
+        }
+        let settings = SettingsStore(
+            userDefaults: InMemoryUserDefaults(),
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
         settings.providerDetectionCompleted = true
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
-        settings.codexCookieSource = .off
-        for provider in UsageProvider.allCases {
-            guard let metadata = ProviderRegistry.shared.metadata[provider] else { continue }
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: metadata,
-                enabled: provider == .codex)
-        }
+        settings._test_liveSystemCodexAccount = ObservedSystemCodexAccount(
+            email: "fixture@example.com",
+            codexHomePath: "/Users/test/.codex",
+            observedAt: Date(),
+            identity: .emailOnly(normalizedEmail: "fixture@example.com"))
+        defer { settings._test_liveSystemCodexAccount = nil }
 
         let isolatedRoot = TestFixtureScratch.root
             .appendingPathComponent("codexbar-deferred-refresh-tests", isDirectory: true)
@@ -39,6 +56,11 @@ struct DeferredMenuInteractionRefreshTailTests {
             settings: settings,
             startupBehavior: .testing,
             environmentBase: environment)
+        if let baseSpec = store.providerSpecs[.codex] {
+            store.providerSpecs[.codex] = CodexAccountScopedRefreshTests.makeCodexProviderSpec(
+                baseSpec: baseSpec,
+                resolveStrategies: { _ in [] })
+        }
         let tokenTail = DeferredMenuRefreshTokenTailBlocker()
         var providerRefreshCount = 0
         store._test_providerRefreshOverride = { provider in
@@ -53,6 +75,7 @@ struct DeferredMenuInteractionRefreshTailTests {
             await tokenTail.run()
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_tokenUsageRefreshOverride = nil
@@ -93,7 +116,10 @@ struct DeferredMenuInteractionRefreshTailTests {
         controller.deferMenuInteractionRefreshIfNeeded(providers: [.codex])
         for _ in 0..<3 {
             controller.scheduleDeferredMenuInteractionRefreshIfNeeded(delay: .zero)
-            try? await Task.sleep(for: .milliseconds(30))
+            for _ in 0..<10 {
+                await Task.yield()
+            }
+            try? await Task.sleep(for: .milliseconds(2))
         }
 
         #expect(deferredRefreshCount == 0)
@@ -125,7 +151,7 @@ struct DeferredMenuInteractionRefreshTailTests {
             if ContinuousClock.now >= deadline {
                 return false
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         return true
     }
@@ -135,10 +161,12 @@ private actor DeferredMenuRefreshTokenTailBlocker {
     private var started = 0
     private var released = false
     private var waiter: (id: UUID, continuation: CheckedContinuation<Void, Never>)?
+    private let startedSignal = TestConditionSignal()
 
     func run() async {
         let id = UUID()
         self.started += 1
+        self.startedSignal.advance(to: self.started)
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 if self.released || Task.isCancelled {
@@ -153,14 +181,7 @@ private actor DeferredMenuRefreshTokenTailBlocker {
     }
 
     func waitUntilStarted(timeout: Duration = .seconds(2)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.started == 0 {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+        await self.startedSignal.wait(until: 1, timeout: timeout)
     }
 
     func release() {

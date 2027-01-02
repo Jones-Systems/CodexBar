@@ -779,7 +779,9 @@ struct CodexAccountScopedRefreshTests {
         store.credits = self.credits(remaining: 77)
         store.persistWidgetSnapshot(reason: "codex-account-refresh")
 
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        for _ in 0..<20 {
+            await Task.yield()
+        }
         #expect(await saver.startedCount() == 1)
 
         await saver.resumeNext()

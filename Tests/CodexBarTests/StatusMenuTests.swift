@@ -23,7 +23,15 @@ struct StatusMenuTests {
         let configStore = testConfigStore(suiteName: suite)
         if let enabledProviders {
             defaults.set(false, forKey: "openAIWebAccessEnabled")
-            try? configStore.save(testConfig(enabledProviders: enabledProviders))
+            do {
+                let data = try configStore.encodedData(for: testConfig(enabledProviders: enabledProviders))
+                try FileManager.default.createDirectory(
+                    at: configStore.fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
+                try data.write(to: configStore.fileURL)
+            } catch {
+                preconditionFailure("Failed to pre-seed test config: \(error)")
+            }
         }
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -33,6 +41,18 @@ struct StatusMenuTests {
             tokenAccountStore: InMemoryTokenAccountStore())
         settings.providerDetectionCompleted = true
         return settings
+    }
+
+    func applyEnabledProviders(_ enabledProviders: Set<UsageProvider>, to settings: SettingsStore) {
+        var config = settings.config
+        let metadata = ProviderRegistry.shared.metadata
+        for index in config.providers.indices {
+            guard let provider = config.providers[index].id.firstPartyProvider,
+                  metadata[provider] != nil
+            else { continue }
+            config.providers[index].enabled = enabledProviders.contains(provider)
+        }
+        settings.applyExternalConfig(config, reason: "test-enabled-providers", affectsBackgroundWork: false)
     }
 
     func makeStore(settings: SettingsStore) -> UsageStore {

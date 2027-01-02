@@ -217,10 +217,11 @@ extension CodexAccountScopedRefreshTests {
         let stacked = layout != .segmented
         let suite = "CodexWithheldPublicationErrorTests-layout-\(layout)"
         let email = "stacked-withheld@example.com"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(
+            suite: suite,
+            codexCookieSource: .off,
+            codexUsageDataSource: .oauth)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
-        settings.codexUsageDataSource = .oauth
         settings.multiAccountMenuLayout = stacked ? .stacked : .segmented
         let root = CodexCredentialFixtures.root.appendingPathComponent(UUID().uuidString)
         let targetHome = root.appendingPathComponent("target")
@@ -236,7 +237,7 @@ extension CodexAccountScopedRefreshTests {
             try? FileManager.default.removeItem(at: root)
         }
         settings._test_managedCodexAccountStoreURL = managedURL
-        settings.codexActiveSource = .managedAccount(id: selectRecoveredAccount ? target.id : sibling.id)
+        self.setCodexActiveSource(.managedAccount(id: selectRecoveredAccount ? target.id : sibling.id), on: settings)
         let selection = settings.codexActiveSource
         let accounts = settings.codexVisibleAccountProjection.visibleAccounts
         let targetVisible = try #require(accounts.first { $0.workspaceAccountID == "acct-target" })
@@ -335,9 +336,8 @@ extension CodexAccountScopedRefreshTests {
     {
         let suite = "CodexWithheldPublicationErrorTests-\(UUID().uuidString)"
         let email = "withheld-owner@example.com"
-        let settings = self.makeSettingsStore(suite: suite)
+        let settings = self.makeSettingsStore(suite: suite, codexCookieSource: .off)
         settings.refreshFrequency = .manual
-        settings.codexCookieSource = .off
         settings._test_liveSystemCodexAccount = self.weeklyResetLiveAccount(
             email: email,
             identity: .providerAccount(id: "acct-withheld-owner"))

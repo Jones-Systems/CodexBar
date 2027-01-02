@@ -20,6 +20,7 @@ extension CodexBackgroundRefreshCoalescingTests {
             CreditsSnapshot(remaining: 25, events: [], updatedAt: Date())
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
         }
@@ -71,7 +72,9 @@ extension CodexBackgroundRefreshCoalescingTests {
         for task in laterRefreshes {
             await task.value
         }
-        try await Task.sleep(for: .milliseconds(50))
+        for _ in 0..<20 {
+            await Task.yield()
+        }
 
         #expect(await providerGate.startedCount() == 2)
         #expect(await providerGate.recordedInteractions() == [.background, .background])
@@ -403,6 +406,10 @@ extension CodexBackgroundRefreshCoalescingTests {
         settings.statusChecksEnabled = false
         settings.costUsageEnabled = true
         settings.openAIWebAccessEnabled = false
+        let managedAccount = try Self.installManagedAccount(
+            email: "managed@example.com",
+            settings: settings)
+        defer { try? FileManager.default.removeItem(atPath: managedAccount.managedHomePath) }
         let store = self.makeStore(settings: settings)
         let tokenGate = BlockingForcedTokenRefresh()
         store._test_providerRefreshOverride = { _ in }
@@ -418,6 +425,7 @@ extension CodexBackgroundRefreshCoalescingTests {
                 browserRetryAllowed: false)
         }
         defer {
+            store.cancelScheduledCreditsRefresh()
             store._test_providerRefreshOverride = nil
             store._test_codexCreditsLoaderOverride = nil
             store._test_tokenUsageRefreshOverride = nil
@@ -427,7 +435,10 @@ extension CodexBackgroundRefreshCoalescingTests {
         #expect(await tokenGate.waitUntilStarted(count: 1))
 
         store.scheduleTokenRefreshForTesting()
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        try await Task.sleep(for: .milliseconds(5))
         #expect(await tokenGate.recordedCalls().count == 1)
 
         await tokenGate.resumeNext()

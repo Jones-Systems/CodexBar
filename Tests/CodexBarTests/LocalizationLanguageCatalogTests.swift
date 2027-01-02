@@ -3,6 +3,58 @@ import Testing
 @testable import CodexBar
 
 struct LocalizationLanguageCatalogTests {
+    private enum CatalogCache {
+        static let resourcesURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/CodexBar/Resources")
+
+        static let lprojDirectories: [URL] = {
+            let dirs: [URL]
+            do {
+                dirs = try FileManager.default.contentsOfDirectory(
+                    at: resourcesURL,
+                    includingPropertiesForKeys: nil)
+            } catch {
+                preconditionFailure("Failed to enumerate localization resources at \(resourcesURL.path): \(error)")
+            }
+            let lprojs = dirs
+                .filter { $0.pathExtension == "lproj" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            precondition(!lprojs.isEmpty, "No .lproj directories found under \(resourcesURL.path)")
+            return lprojs
+        }()
+
+        static let dictionariesByLocale: [String: [String: String]] = {
+            var result: [String: [String: String]] = [:]
+            result.reserveCapacity(lprojDirectories.count)
+            for dir in lprojDirectories {
+                let locale = dir.deletingPathExtension().lastPathComponent
+                let stringsURL = dir.appendingPathComponent("Localizable.strings")
+                if let dict = NSDictionary(contentsOf: stringsURL) as? [String: String] {
+                    result[locale] = dict
+                }
+            }
+            return result
+        }()
+
+        static let rawDataByLocale: [String: Data] = {
+            var result: [String: Data] = [:]
+            result.reserveCapacity(lprojDirectories.count)
+            for dir in lprojDirectories {
+                let locale = dir.deletingPathExtension().lastPathComponent
+                let stringsURL = dir.appendingPathComponent("Localizable.strings")
+                if let data = try? Data(contentsOf: stringsURL),
+                   String(data: data, encoding: .utf8) != nil
+                {
+                    result[locale] = data
+                }
+            }
+            return result
+        }()
+    }
+
     private let languageKeys = [
         "language_system",
         "language_english",
@@ -87,11 +139,6 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `adaptive activity consent is localized in every app language`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
         let keys = [
             "refresh_adaptive_agent_aware",
             "adaptive_activity_consent_title",
@@ -101,8 +148,7 @@ struct LocalizationLanguageCatalogTests {
         ]
 
         for language in AppLanguage.allCases where language != .system {
-            let url = resourcesURL.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            let catalog = try #require(CatalogCache.dictionariesByLocale[language.rawValue])
             for key in keys {
                 #expect(catalog[key]?.isEmpty == false, "\(language.rawValue).\(key)")
             }
@@ -111,15 +157,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `Workspaces is localized in every app language`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-
         for language in AppLanguage.allCases where language != .system {
-            let url = resourcesURL.appendingPathComponent("\(language.rawValue).lproj/Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            let catalog = try #require(CatalogCache.dictionariesByLocale[language.rawValue])
             #expect(catalog["Workspaces"]?.isEmpty == false)
         }
     }
@@ -207,11 +246,6 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `new language bundles include representative native labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
         let expectations: [String: [String: String]] = [
             "ar": [
                 "language_arabic": "العربية",
@@ -273,8 +307,7 @@ struct LocalizationLanguageCatalogTests {
         ]
 
         for (locale, expectedValues) in expectations {
-            let url = resourcesURL.appendingPathComponent("\(locale).lproj/Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: url) as? [String: String])
+            let catalog = try #require(CatalogCache.dictionariesByLocale[locale])
             for (key, expectedValue) in expectedValues {
                 #expect(catalog[key] == expectedValue, "\(locale).\(key)")
             }
@@ -283,12 +316,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `german manual action labels do not describe a handbook`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let germanURL = root.appendingPathComponent("Sources/CodexBar/Resources/de.lproj/Localizable.strings")
-        let german = try #require(NSDictionary(contentsOf: germanURL) as? [String: String])
+        let german = try #require(CatalogCache.dictionariesByLocale["de"])
 
         #expect(german["Manual"] == "Manuell")
         #expect(german["refresh_manual"] == "Manuell")
@@ -296,35 +324,20 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `galician localization matches the English catalog`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let englishURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let galicianURL = resourcesURL.appendingPathComponent("gl.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: englishURL) as? [String: String])
-        let galician = try #require(NSDictionary(contentsOf: galicianURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let galician = try #require(CatalogCache.dictionariesByLocale["gl"])
 
         #expect(Set(galician.keys) == Set(english.keys))
     }
 
     @Test
     func `model breakdown unavailable exists in every app catalog`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let catalogs = try FileManager.default.contentsOfDirectory(
-            at: resourcesURL,
-            includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "lproj" }
+        let catalogs = CatalogCache.lprojDirectories
 
         #expect(catalogs.count == 23)
         for catalogURL in catalogs {
-            let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
+            let locale = catalogURL.deletingPathExtension().lastPathComponent
+            let catalog = try #require(CatalogCache.dictionariesByLocale[locale])
             let value = try #require(catalog["Model breakdown unavailable"])
             #expect(!value.isEmpty, "\(catalogURL.lastPathComponent)")
             #expect(!value.contains("%"), "\(catalogURL.lastPathComponent)")
@@ -336,20 +349,12 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `partial spend copy exists in every app catalog`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let catalogs = try FileManager.default.contentsOfDirectory(
-            at: resourcesURL,
-            includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "lproj" }
+        let catalogs = CatalogCache.lprojDirectories
 
         #expect(catalogs.count == 23)
         for catalogURL in catalogs {
-            let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
+            let locale = catalogURL.deletingPathExtension().lastPathComponent
+            let catalog = try #require(CatalogCache.dictionariesByLocale[locale])
             let estimate = try #require(catalog["Partial estimate"])
             let breakdown = try #require(catalog["Partial model breakdown"])
             let subscriptions = try #require(catalog["%d of %d subscriptions have spend"])
@@ -369,15 +374,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `catalan localization matches the English catalog`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let englishURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let catalanURL = resourcesURL.appendingPathComponent("ca.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: englishURL) as? [String: String])
-        let catalan = try #require(NSDictionary(contentsOf: catalanURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let catalan = try #require(CatalogCache.dictionariesByLocale["ca"])
 
         #expect(Set(catalan.keys) == Set(english.keys))
         let statusFormat = try #require(catalan["%@: %@"])
@@ -388,40 +386,27 @@ struct LocalizationLanguageCatalogTests {
     func `localized catalogs include every app language label`() throws {
         #expect(self.languageKeys.count == AppLanguage.allCases.count)
 
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let catalogs = try FileManager.default.contentsOfDirectory(
-            at: resourcesURL,
-            includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "lproj" }
+        let catalogs = CatalogCache.lprojDirectories
+        let quotedKeyBytes = self.languageKeys.map { ($0, Data("\"\($0)\"".utf8)) }
 
         for catalogURL in catalogs {
-            let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
-            let contents = try String(contentsOf: stringsURL, encoding: .utf8)
-            for key in self.languageKeys {
-                #expect(contents.contains("\"\(key)\""), "Missing \(key) in \(catalogURL.lastPathComponent)")
+            let locale = catalogURL.deletingPathExtension().lastPathComponent
+            let rawData = try #require(CatalogCache.rawDataByLocale[locale])
+            for (key, needle) in quotedKeyBytes {
+                #expect(
+                    rawData.range(of: needle) != nil,
+                    "Missing \(key) in \(catalogURL.lastPathComponent)")
             }
         }
     }
 
     @Test
     func `localized catalogs include workday pace setting copy`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let catalogs = try FileManager.default.contentsOfDirectory(
-            at: resourcesURL,
-            includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "lproj" }
+        let catalogs = CatalogCache.lprojDirectories
 
         for catalogURL in catalogs {
-            let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
+            let locale = catalogURL.deletingPathExtension().lastPathComponent
+            let catalog = try #require(CatalogCache.dictionariesByLocale[locale])
             let title = catalog["weekly_progress_work_days_title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
             let subtitle = catalog["weekly_progress_work_days_subtitle"]?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -444,19 +429,11 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `localized catalogs include default terminal setting copy`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let catalogs = try FileManager.default.contentsOfDirectory(
-            at: resourcesURL,
-            includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "lproj" }
+        let catalogs = CatalogCache.lprojDirectories
 
         for catalogURL in catalogs {
-            let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
-            let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
+            let locale = catalogURL.deletingPathExtension().lastPathComponent
+            let catalog = try #require(CatalogCache.dictionariesByLocale[locale])
             let title = catalog["terminal_app_title"]?.trimmingCharacters(in: .whitespacesAndNewlines)
             let subtitle = catalog["terminal_app_subtitle"]?.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -467,12 +444,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `ukrainian localization bundle exists and contains key UI labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let ukURL = root.appendingPathComponent("Sources/CodexBar/Resources/uk.lproj/Localizable.strings")
-        let contents = try String(contentsOf: ukURL, encoding: .utf8)
+        let rawData = try #require(CatalogCache.rawDataByLocale["uk"])
 
         let requiredKeys = [
             "\"language_title\"",
@@ -483,18 +455,13 @@ struct LocalizationLanguageCatalogTests {
             "\"quit_app\"",
         ]
         for key in requiredKeys {
-            #expect(contents.contains(key), "Missing localization key: \(key)")
+            #expect(rawData.range(of: Data(key.utf8)) != nil, "Missing localization key: \(key)")
         }
     }
 
     @Test
     func `korean localization bundle includes representative native labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let koURL = root.appendingPathComponent("Sources/CodexBar/Resources/ko.lproj/Localizable.strings")
-        let catalog = try #require(NSDictionary(contentsOf: koURL) as? [String: String])
+        let catalog = try #require(CatalogCache.dictionariesByLocale["ko"])
 
         #expect(catalog["language_korean"] == "한국어")
         #expect(catalog["tab_general"] == "일반")
@@ -505,15 +472,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `turkish localization matches English catalog and preserves format placeholders`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let trURL = resourcesURL.appendingPathComponent("tr.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let turkish = try #require(NSDictionary(contentsOf: trURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let turkish = try #require(CatalogCache.dictionariesByLocale["tr"])
 
         #expect(Set(turkish.keys) == Set(english.keys))
         #expect(turkish["language_turkish"] == "Türkçe")
@@ -547,15 +507,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `italian localization matches English catalog and includes current UI labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let itURL = resourcesURL.appendingPathComponent("it.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let italian = try #require(NSDictionary(contentsOf: itURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let italian = try #require(CatalogCache.dictionariesByLocale["it"])
 
         #expect(Set(italian.keys) == Set(english.keys))
         #expect(italian["Individual credits"] == "Crediti individuali")
@@ -631,15 +584,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `indonesian localization matches English catalog and preserves format placeholders`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let idURL = resourcesURL.appendingPathComponent("id.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let indonesian = try #require(NSDictionary(contentsOf: idURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let indonesian = try #require(CatalogCache.dictionariesByLocale["id"])
 
         #expect(Set(indonesian.keys) == Set(english.keys))
         #expect(indonesian["language_indonesian"] == "Bahasa Indonesia")
@@ -674,15 +620,8 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `polish localization matches English catalog and includes current UI labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let plURL = resourcesURL.appendingPathComponent("pl.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let polish = try #require(NSDictionary(contentsOf: plURL) as? [String: String])
+        let english = try #require(CatalogCache.dictionariesByLocale["en"])
+        let polish = try #require(CatalogCache.dictionariesByLocale["pl"])
 
         #expect(Set(polish.keys) == Set(english.keys))
         #expect(polish["Individual credits"] == "Kredyty indywidualne")
@@ -693,12 +632,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `japanese usage chart accessibility text preserves argument meanings`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let jaURL = root.appendingPathComponent("Sources/CodexBar/Resources/ja.lproj/Localizable.strings")
-        let catalog = try #require(NSDictionary(contentsOf: jaURL) as? [String: String])
+        let catalog = try #require(CatalogCache.dictionariesByLocale["ja"])
         let format = try #require(catalog["%d days of usage data across %d services"])
 
         let rendered = String(
@@ -712,12 +646,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `korean usage chart accessibility text preserves argument meanings`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let koURL = root.appendingPathComponent("Sources/CodexBar/Resources/ko.lproj/Localizable.strings")
-        let catalog = try #require(NSDictionary(contentsOf: koURL) as? [String: String])
+        let catalog = try #require(CatalogCache.dictionariesByLocale["ko"])
         let format = try #require(catalog["%d days of usage data across %d services"])
 
         let rendered = String(

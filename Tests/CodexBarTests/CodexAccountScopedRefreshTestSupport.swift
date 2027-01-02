@@ -4,10 +4,50 @@ import Testing
 @testable import CodexBar
 
 extension CodexAccountScopedRefreshTests {
-    func makeSettingsStore(suite: String) -> SettingsStore {
-        let settings = testSettingsStore(suiteName: suite, prepareDefaults: {
-            $0.set(true, forKey: "providerDetectionCompleted")
-        })
+    func makeSettingsStore(
+        suite: String,
+        codexCookieSource: ProviderCookieSource? = nil,
+        codexUsageDataSource: CodexUsageDataSource? = nil,
+        codexActiveSource: CodexActiveSource? = nil) -> SettingsStore
+    {
+        let isolatedSuite = "\(suite)-\(UUID().uuidString)"
+        let defaults = InMemoryUserDefaults()
+        defaults.set(true, forKey: "providerDetectionCompleted")
+        let configStore = testConfigStore(suiteName: isolatedSuite)
+        if codexCookieSource != nil || codexUsageDataSource != nil || codexActiveSource != nil {
+            var config = CodexBarConfig.makeDefault(metadata: ProviderRegistry.shared.metadata)
+            if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+                if let codexCookieSource {
+                    config.providers[index].cookieSource = codexCookieSource
+                }
+                if let codexUsageDataSource {
+                    config.providers[index].source = switch codexUsageDataSource {
+                    case .auto: .auto
+                    case .pat: .api
+                    case .oauth: .oauth
+                    case .cli: .cli
+                    }
+                }
+                if let codexActiveSource {
+                    config.providers[index].codexActiveSource = codexActiveSource
+                }
+            }
+            do {
+                let data = try configStore.encodedData(for: config)
+                try FileManager.default.createDirectory(
+                    at: configStore.fileURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
+                try data.write(to: configStore.fileURL)
+            } catch {
+                preconditionFailure("Failed to pre-seed test config: \(error)")
+            }
+        }
+        let settings = SettingsStore(
+            userDefaults: defaults,
+            configStore: configStore,
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            tokenAccountStore: InMemoryTokenAccountStore())
         settings._test_activeManagedCodexAccount = nil
         settings._test_activeManagedCodexRemoteHomePath = nil
         settings._test_unreadableManagedCodexAccountStore = false
@@ -16,6 +56,14 @@ extension CodexAccountScopedRefreshTests {
         settings._test_codexReconciliationEnvironment = nil
         settings.providerDetectionCompleted = true
         return settings
+    }
+
+    func setCodexActiveSource(_ source: CodexActiveSource, on settings: SettingsStore) {
+        var config = settings.config
+        if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
+            config.providers[index].codexActiveSource = source
+        }
+        settings.applyExternalConfig(config, reason: "test-codex-active-source", affectsBackgroundWork: true)
     }
 
     static func writeCodexAuthFile(
@@ -144,10 +192,16 @@ extension CodexAccountScopedRefreshTests {
 
     func makeManagedAccountStoreURL(accounts: [ManagedCodexAccount]) throws -> URL {
         let storeURL = TestFixtureScratch.root.appendingPathComponent(UUID().uuidString)
-        let store = FileManagedCodexAccountStore(fileURL: storeURL)
-        try store.storeAccounts(ManagedCodexAccountSet(
+        let payload = ManagedCodexAccountSet(
             version: FileManagedCodexAccountStore.currentVersion,
-            accounts: accounts))
+            accounts: accounts)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(payload)
+        try FileManager.default.createDirectory(
+            at: storeURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        try data.write(to: storeURL)
         return storeURL
     }
 

@@ -531,7 +531,7 @@ struct UsageStorePlanUtilizationCodexOwnershipTests {
     @MainActor
     @Test
     func `codex extra saved managed accounts do not veto active account adoption`() throws {
-        let store = UsageStorePlanUtilizationTests.makeStore()
+        let store = UsageStorePlanUtilizationTests.makeStore(isolateManagedStore: true)
         let activeManagedAccount = ManagedCodexAccount(
             id: UUID(),
             email: "managed@example.com",
