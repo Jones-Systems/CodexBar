@@ -28,9 +28,10 @@ struct CostUsageCacheWideMigrationTests {
             now: day,
             options: options)
 
-        var migrationCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var migrationCache = store.syncLoadCodexCache(calendar: options.calendar)
         migrationCache.codexPricingKey = "legacy-pricing-key"
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: migrationCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: migrationCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let recorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -42,7 +43,7 @@ struct CostUsageCacheWideMigrationTests {
             now: day.addingTimeInterval(1),
             options: options)
 
-        let migratedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let migratedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(recorder.snapshot().codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(recorder.attemptedCodexFilePaths().contains(newestURL.path))
         #expect(!recorder.attemptedCodexFilePaths().contains(oldestURL.path))
@@ -54,7 +55,7 @@ struct CostUsageCacheWideMigrationTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-        let corpusSize = 600
+        let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
         let fileURLs = try Self.writeSyntheticCorpus(
             env: env,
             day: day,
@@ -70,11 +71,12 @@ struct CostUsageCacheWideMigrationTests {
             until: day,
             now: day,
             options: options)
-        var migrationCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var migrationCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(migrationCache.codexActiveLookbackState?.pendingFilePaths.isEmpty == true)
         #expect(migrationCache.codexActiveLookbackState?.currentWindowNextDayKeyByRoot?.isEmpty == false)
         migrationCache.codexPricingKey = "legacy-pricing-key"
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: migrationCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: migrationCache, calendar: options.calendar)
 
         let recorder = CostUsageScanner.CodexScanWorkRecorder()
         options.codexScanWorkRecorderForTesting = recorder
@@ -85,7 +87,7 @@ struct CostUsageCacheWideMigrationTests {
             now: day.addingTimeInterval(1),
             options: options)
 
-        let migratedCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let migratedCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(recorder.snapshot().codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(recorder.attemptedCodexFilePaths().contains(newestURL.path))
         #expect(!recorder.attemptedCodexFilePaths().contains(oldestURL.path))
@@ -116,11 +118,13 @@ struct CostUsageCacheWideMigrationTests {
             traceDatabaseURL = shared.emptyTraceDatabaseURL
             options.codexTraceDatabaseURL = traceDatabaseURL
             try env.installTemplateDatabase(from: shared.baselineDatabaseURL)
-        case .priorityMetadata, .priorityTurns:
+        case .priorityMetadata:
             traceDatabaseURL = env.root.appendingPathComponent("migration-traces.sqlite")
-            if migration != .priorityMetadata {
-                try CostUsageScannerCodexPriorityTests.createTestLogsDatabase(at: traceDatabaseURL)
-            }
+            options.codexTraceDatabaseURL = traceDatabaseURL
+            try env.installTemplateDatabase(from: shared.missingTraceBaselineDatabaseURL)
+        case .priorityTurns:
+            traceDatabaseURL = env.root.appendingPathComponent("migration-traces.sqlite")
+            try CostUsageScannerCodexPriorityTests.createTestLogsDatabase(at: traceDatabaseURL)
             options.codexTraceDatabaseURL = traceDatabaseURL
             _ = CostUsageScanner.loadDailyReport(
                 provider: .codex,
@@ -130,7 +134,8 @@ struct CostUsageCacheWideMigrationTests {
                 options: options)
         }
 
-        var migrationCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let store = CostUsageStore(cacheRoot: env.cacheRoot)
+        var migrationCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(migrationCache.codexActiveLookbackState == nil)
         #expect(migrationCache.codexScanCatchUpPending == false)
         #expect(migrationCache.codexScanCompletedFiles == corpusSize)
@@ -161,7 +166,7 @@ struct CostUsageCacheWideMigrationTests {
                 body: "thread_id=migration-thread turn.id=migration-turn websocket request: "
                     + #"{"type":"response.create","model":"gpt-5.4","service_tier":"priority"}"#)
         }
-        CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, cache: migrationCache)
+        Self.replacePreservingUnchanged(cacheRoot: env.cacheRoot, cache: migrationCache, calendar: options.calendar)
 
         options.maxCodexScanDurationPerRefresh = 60
         let firstRecorder = CostUsageScanner.CodexScanWorkRecorder()
@@ -173,7 +178,7 @@ struct CostUsageCacheWideMigrationTests {
             now: day.addingTimeInterval(1),
             options: options)
         let firstMetrics = firstRecorder.snapshot()
-        let firstCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let firstCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(firstMetrics.codexCandidateSelectionVisits == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexFileScanAttempts == CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(firstMetrics.codexProgressAccountingVisits == 0)
@@ -198,7 +203,7 @@ struct CostUsageCacheWideMigrationTests {
             now: day.addingTimeInterval(2),
             options: options)
         let secondMetrics = secondRecorder.snapshot()
-        let secondCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let secondCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(secondMetrics.codexCandidateSelectionVisits
             == corpusSize - CostUsageScanner.codexCatchUpScanCandidateLimit)
         #expect(secondMetrics.codexFileScanAttempts
@@ -218,7 +223,7 @@ struct CostUsageCacheWideMigrationTests {
             until: day,
             now: day.addingTimeInterval(3),
             options: options)
-        let exactCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let exactCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(exactRecorder.snapshot().codexCandidateSelectionVisits == 0)
         #expect(exactRecorder.snapshot().codexFileScanAttempts == 0)
         #expect(exactRecorder.snapshot().codexProgressAccountingVisits == corpusSize)
@@ -242,7 +247,7 @@ struct CostUsageCacheWideMigrationTests {
             now: day.addingTimeInterval(4),
             options: options)
         let warmMetrics = warmRecorder.snapshot()
-        let warmCache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot)
+        let warmCache = store.syncLoadCodexCache(calendar: options.calendar)
         #expect(warmMetrics.codexCandidateSelectionVisits == 0)
         #expect(warmMetrics.codexFileScanAttempts == 0)
         #expect(warmMetrics.codexProgressAccountingVisits == 0)
@@ -306,6 +311,25 @@ struct CostUsageCacheWideMigrationTests {
         }
     }
 
+    @discardableResult
+    private static func replacePreservingUnchanged(
+        cacheRoot: URL?,
+        cache: CostUsageCache,
+        calendar: Calendar = .current) -> CostUsageStoreBudgetResult
+    {
+        let loaded = CostUsageStoreAccess.load(cacheRoot: cacheRoot, calendar: calendar)
+        defer { loaded.release() }
+        let since = cache.scanSinceKey ?? "0000-01-01"
+        let until = cache.scanUntilKey ?? "9999-12-31"
+        return CostUsageStoreAccess.save(
+            store: loaded.store,
+            cache: cache,
+            calendar: calendar,
+            requestedScanWindow: (sinceKey: since, untilKey: until),
+            skipIdenticalContent: true,
+            receipt: loaded.receipt)
+    }
+
     private enum SharedCorpus {
         struct Fixture: Sendable {
             let day: Date
@@ -314,6 +338,7 @@ struct CostUsageCacheWideMigrationTests {
             let targetURL: URL
             let emptyTraceDatabaseURL: URL
             let baselineDatabaseURL: URL
+            let missingTraceBaselineDatabaseURL: URL
         }
 
         private static let lock = NSLock()
@@ -327,7 +352,7 @@ struct CostUsageCacheWideMigrationTests {
                 let env = try CostUsageTestEnvironment()
                 do {
                     let day = try env.makeLocalNoon(year: 2026, month: 5, day: 10)
-                    let corpusSize = 600
+                    let corpusSize = CostUsageScanner.codexCatchUpScanCandidateLimit + 2
                     let fileURLs = try CostUsageCacheWideMigrationTests.writeSyntheticCorpus(
                         env: env,
                         day: day,
@@ -347,13 +372,31 @@ struct CostUsageCacheWideMigrationTests {
                         options: options)
                     let baselineDatabaseURL = CostUsageStore(cacheRoot: env.cacheRoot).databaseURL
                     try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: baselineDatabaseURL)
+
+                    let missingTraceCacheRoot = env.root.appendingPathComponent(
+                        "missing-trace-cache",
+                        isDirectory: true)
+                    var missingTraceOptions = options
+                    missingTraceOptions.cacheRoot = missingTraceCacheRoot
+                    missingTraceOptions.codexTraceDatabaseURL = env.root
+                        .appendingPathComponent("shared-missing-traces.sqlite")
+                    _ = CostUsageScanner.loadDailyReport(
+                        provider: .codex,
+                        since: day,
+                        until: day,
+                        now: day,
+                        options: missingTraceOptions)
+                    let missingTraceBaselineDatabaseURL = CostUsageStore(cacheRoot: missingTraceCacheRoot).databaseURL
+                    try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: missingTraceBaselineDatabaseURL)
+
                     let fixture = Fixture(
                         day: day,
                         corpusSize: corpusSize,
                         codexSessionsRoot: env.codexSessionsRoot,
                         targetURL: targetURL,
                         emptyTraceDatabaseURL: traceDatabaseURL,
-                        baselineDatabaseURL: baselineDatabaseURL)
+                        baselineDatabaseURL: baselineDatabaseURL,
+                        missingTraceBaselineDatabaseURL: missingTraceBaselineDatabaseURL)
                     self.cached = fixture
                     return fixture
                 } catch {

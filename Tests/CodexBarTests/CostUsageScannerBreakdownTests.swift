@@ -392,15 +392,18 @@ struct CostUsageScannerBreakdownTests {
             at: URL(fileURLWithPath: projectPath, isDirectory: true),
             withIntermediateDirectories: true)
         try self.runGit(["init", projectPath])
-        try self.runGit(["-C", projectPath, "config", "user.email", "codexbar-test@example.com"])
-        try self.runGit(["-C", projectPath, "config", "user.name", "CodexBar Test"])
-        try self.runGit(["-C", projectPath, "config", "commit.gpgsign", "false"])
         try "test\n".write(
             to: URL(fileURLWithPath: projectPath).appendingPathComponent("README.md"),
             atomically: false,
             encoding: .utf8)
         try self.runGit(["-C", projectPath, "add", "README.md"])
-        try self.runGit(["-C", projectPath, "commit", "-m", "init"])
+        try self.runGit([
+            "-C", projectPath,
+            "-c", "user.email=codexbar-test@example.com",
+            "-c", "user.name=CodexBar Test",
+            "-c", "commit.gpgsign=false",
+            "commit", "-m", "init",
+        ])
         try FileManager.default.createDirectory(
             at: URL(fileURLWithPath: worktreePath).deletingLastPathComponent(),
             withIntermediateDirectories: true)
@@ -1314,7 +1317,7 @@ struct CostUsageScannerBreakdownTests {
             self.codexTokenCountWithoutModel(timestamp: iso1, last: (input: 120, cached: 30, output: 12)),
         ])
 
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-turn-context.jsonl",
             contents: turnContextLine + "\n" + tokenCountLine)
@@ -1342,7 +1345,7 @@ struct CostUsageScannerBreakdownTests {
             self.codexTokenCountWithoutModel(timestamp: iso1, last: (input: 120, cached: 30, output: 12)),
         ])
 
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-turn-context-info-model.jsonl",
             contents: turnContextLine + "\n" + tokenCountLine)
@@ -1372,7 +1375,7 @@ struct CostUsageScannerBreakdownTests {
             self.codexTokenCountWithoutModel(timestamp: iso2, last: (input: 120, cached: 30, output: 12)),
         ])
 
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-turn-context-prompt-example.jsonl",
             contents: env.jsonl([self.codexTurnContext(timestamp: iso0, model: "openai/gpt-5.4")])
@@ -1556,7 +1559,7 @@ struct CostUsageScannerBreakdownTests {
                 model: eventModel,
                 last: (input: 50, cached: 10, output: 5)),
         ])
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-blank-context-model.jsonl",
             contents: turnContextLine + "\n" + tokenCountLine)
@@ -1659,7 +1662,7 @@ struct CostUsageScannerBreakdownTests {
                 model: eventModel,
                 last: (input: 50, cached: 10, output: 5)),
         ])
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-all-blank-context-model.jsonl",
             contents: env.jsonl([
@@ -1690,7 +1693,7 @@ struct CostUsageScannerBreakdownTests {
                 model: eventModel,
                 last: (input: 50, cached: 10, output: 5)),
         ])
-        let fileURL = try env.writeCodexSessionFile(
+        let fileURL = try env.seedCodexSessionFile(
             day: day,
             filename: "oversized-closed-blank-context-model.jsonl",
             contents: env.jsonl([
@@ -1877,7 +1880,7 @@ struct CostUsageScannerBreakdownTests {
             self.codexTokenCountWithoutModel(timestamp: iso1, last: (input: 120, cached: 30, output: 12)),
         ])
 
-        _ = try env.writeCodexSessionFile(
+        _ = try env.seedCodexSessionFile(
             day: day,
             filename: "cached-oversized-turn-context.jsonl",
             contents: turnContextLine + "\n" + tokenCountLine)
@@ -2696,42 +2699,45 @@ struct CostUsageScannerBreakdownTests {
 
         let day = try env.makeLocalNoon(year: 2026, month: 6, day: 11)
         let model = "openai/gpt-5.5"
+        let directory = try env.codexSessionDirectory(day: day)
+        let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
+        let dayKey = CostUsageScanner.CostUsageDayRange.dayKey(from: day)
+        let timestamps = (0...30).map { env.isoString(for: day.addingTimeInterval(TimeInterval($0))) }
+        let turnContextLine =
+            #"{"type":"turn_context","timestamp":"\#(timestamps[0])","payload":{"model":"\#(model)"}}"#
         // Property-style: many interleaved totals-only sequences must never exceed the max
         // observed cumulative total (the Phase 1 never-inflates bound for totals-only streams).
         for seed in 0..<40 {
             var a = 10000 + seed * 17
             var b = 100 + seed * 3
             var maxObserved = 0
-            var events: [[String: Any]] = [
-                self.codexTurnContext(timestamp: env.isoString(for: day), model: model),
-            ]
+            var lines: [String] = []
+            lines.reserveCapacity(31)
+            lines.append(turnContextLine)
             for step in 0..<30 {
                 let useA = (step + seed) % 3 != 0
+                let input: Int
                 if useA {
                     a += 1 + (step % 5)
                     maxObserved = max(maxObserved, a)
-                    events.append(self.codexTokenCount(
-                        timestamp: env.isoString(for: day.addingTimeInterval(TimeInterval(step + 1))),
-                        model: model,
-                        total: (input: a, cached: 0, output: 0)))
+                    input = a
                 } else {
                     b += 1 + (step % 3)
                     maxObserved = max(maxObserved, b)
-                    events.append(self.codexTokenCount(
-                        timestamp: env.isoString(for: day.addingTimeInterval(TimeInterval(step + 1))),
-                        model: model,
-                        total: (input: b, cached: 0, output: 0)))
+                    input = b
                 }
+                lines.append(
+                    #"{"type":"event_msg","timestamp":"\#(timestamps[step + 1])","payload":{"type":"token_count","#
+                        + #""info":{"model":"\#(model)","total_token_usage":"#
+                        + #"{"input_tokens":\#(input),"cached_input_tokens":0,"output_tokens":0}}}}"#)
             }
 
-            let fileURL = try env.writeCodexSessionFile(
-                day: day,
+            let fileURL = try directory.seed(
                 filename: "property-\(seed).jsonl",
-                contents: env.jsonl(events))
+                contents: lines.joined(separator: "\n") + "\n")
             let parsed = CostUsageScanner.parseCodexFile(
                 fileURL: fileURL,
-                range: CostUsageScanner.CostUsageDayRange(since: day, until: day))
-            let dayKey = CostUsageScanner.CostUsageDayRange.dayKey(from: day)
+                range: range)
             let counted = parsed.days[dayKey]?["gpt-5.5"]?[safe: 0] ?? 0
             #expect(counted <= maxObserved)
             #expect(counted >= 10000 + seed * 17)

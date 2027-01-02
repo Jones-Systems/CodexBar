@@ -9,7 +9,7 @@ struct CostUsageStoreReadWorkTests {
         let fixture = try ReadWorkFixture(
             fileCount: fileCount,
             rowsPerFile: fileCount == 2 ? 4 : 64,
-            reuseSharedImmutableCorpus: fileCount == 2)
+            reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let persisted = await fixture.store.readSnapshot()
         let configuration = try #require(await fixture.store.configuration())
@@ -131,7 +131,7 @@ struct CostUsageStoreReadWorkTests {
             fileCount: 2,
             rowsPerFile: 4,
             incomplete: incomplete,
-            reuseSharedImmutableCorpus: !incomplete)
+            reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let status = await CostUsageFetcher(scannerOptions: fixture.options).codexScanCatchUpStatus()
         fixture.expectStatus(status)
@@ -155,7 +155,7 @@ struct CostUsageStoreReadWorkTests {
             fileCount: 2,
             rowsPerFile: 4,
             incomplete: incomplete,
-            reuseSharedImmutableCorpus: !incomplete)
+            reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -184,7 +184,7 @@ struct CostUsageStoreReadWorkTests {
             fileCount: 2,
             rowsPerFile: 4,
             incomplete: incomplete,
-            reuseSharedImmutableCorpus: !incomplete)
+            reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -246,8 +246,11 @@ struct ReadWorkFixture {
         incomplete: Bool = false,
         reuseSharedImmutableCorpus: Bool = false) throws
     {
-        if reuseSharedImmutableCorpus, fileCount == 2, rowsPerFile == 4, !incomplete {
-            let shared = try SharedImmutableTemplate.load()
+        if reuseSharedImmutableCorpus {
+            let shared = try SharedImmutableTemplate.load(
+                fileCount: fileCount,
+                rowsPerFile: rowsPerFile,
+                incomplete: incomplete)
             let env = try CostUsageTestEnvironment()
             do {
                 try env.installTemplateDatabase(from: shared.databaseURL)
@@ -336,6 +339,12 @@ struct ReadWorkFixture {
     }
 
     private enum SharedImmutableTemplate {
+        private struct Key: Hashable {
+            let fileCount: Int
+            let rowsPerFile: Int
+            let incomplete: Bool
+        }
+
         struct Fixture: Sendable {
             let codexSessionsRoot: URL
             let claudeProjectsRoot: URL
@@ -347,15 +356,19 @@ struct ReadWorkFixture {
         }
 
         private static let lock = NSLock()
-        private nonisolated(unsafe) static var cached: Fixture?
+        private nonisolated(unsafe) static var cached: [Key: Fixture] = [:]
 
-        static func load() throws -> Fixture {
-            try self.lock.withLock {
-                if let cached = self.cached {
+        static func load(fileCount: Int, rowsPerFile: Int, incomplete: Bool) throws -> Fixture {
+            let key = Key(fileCount: fileCount, rowsPerFile: rowsPerFile, incomplete: incomplete)
+            return try self.lock.withLock {
+                if let cached = self.cached[key] {
                     return cached
                 }
                 let built: Fixture = try {
-                    let source = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, incomplete: false)
+                    let source = try ReadWorkFixture(
+                        fileCount: fileCount,
+                        rowsPerFile: rowsPerFile,
+                        incomplete: incomplete)
                     return Fixture(
                         codexSessionsRoot: source.env.codexSessionsRoot,
                         claudeProjectsRoot: source.env.claudeProjectsRoot,
@@ -366,7 +379,7 @@ struct ReadWorkFixture {
                         canonical: source.canonical)
                 }()
                 try CostUsageTestEnvironment.checkpointSQLiteDatabase(at: built.databaseURL)
-                self.cached = built
+                self.cached[key] = built
                 return built
             }
         }

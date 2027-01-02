@@ -11,7 +11,10 @@ import CSQLite3
 extension CostUsageStoreReadWorkTests {
     @Test(arguments: [2, 16])
     func `unchanged scan receipt decodes every persisted row exactly once`(fileCount: Int) async throws {
-        let fixture = try ReadWorkFixture(fileCount: fileCount, rowsPerFile: fileCount == 2 ? 4 : 64)
+        let fixture = try ReadWorkFixture(
+            fileCount: fileCount,
+            rowsPerFile: fileCount == 2 ? 4 : 64,
+            reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
         CostUsageStore.readWorkRecorderForTesting = recorder
@@ -42,7 +45,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `external commit inside initial read never blesses an older snapshot`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let writer = try BaselineSQLiteConnection(url: fixture.store.databaseURL)
         CostUsageStore.codexBaselineReadCheckpointForTesting = (fixture.store.databaseURL, {
@@ -64,7 +67,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `schema change during initial read preserves the concurrent database`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let writer = try BaselineSQLiteConnection(url: fixture.store.databaseURL)
         CostUsageStore.codexBaselineReadCheckpointForTesting = (fixture.store.databaseURL, {
@@ -81,7 +84,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `failed read transaction cannot produce a reusable receipt`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         CostUsageStore.codexBaselineReadCheckpointForTesting = (fixture.store.databaseURL, {
             throw CostUsageStore.StoreError.sqlite(SQLITE_BUSY)
@@ -98,7 +101,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `failed retention cannot bless unchanged freshness`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let writer = try BaselineSQLiteConnection(url: fixture.store.databaseURL)
         try writer.execute("""
@@ -121,7 +124,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test(arguments: [false, true])
     func `external commit before writer lock preserves current content`(changed: Bool) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
@@ -147,7 +150,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test(arguments: ["metadata", "retention", "rows", "schema", "failure"])
     func `same connection changes invalidate a receipt`(mutation: String) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
@@ -180,7 +183,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `retention under tight protected budgets rechecks fresh state under lock`() throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
@@ -202,7 +205,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `retention pruning cannot resurrect removed files from the decoded baseline`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let stalePath = try #require(fixture.canonical.files.keys.min())
         var cache = fixture.canonical
@@ -226,7 +229,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `superseded foreign consumed and released receipts cannot overwrite newer data`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let first = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         let second = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
@@ -255,7 +258,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `dropping an abandoned receipt releases the actor owned baseline`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         await withCheckedContinuation { continuation in
             Task {
@@ -270,7 +273,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test(arguments: [false, true])
     func `connection reopen and legacy recovery reject old receipts`(recover: Bool) async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
@@ -289,7 +292,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `reuse validation never rebuilds a concurrently changed schema`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
@@ -306,7 +309,7 @@ extension CostUsageStoreReadWorkTests {
     @Test
     func `schema adoption invalidates a predecessor connection receipt`() async throws {
         let predecessorHash = "reviewed-parser"
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let predecessorVersion = CostUsageStore.combinedSchemaVersion(
             base: CostUsageStore.baseSchemaVersion, parserHash: predecessorHash)
@@ -335,7 +338,7 @@ extension CostUsageStoreReadWorkTests {
 
     @Test
     func `database replacement rejects receipt and reopens the current inode`() async throws {
-        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4, reuseSharedImmutableCorpus: true)
         defer { fixture.remove() }
         let loaded = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
         defer { loaded.release() }
