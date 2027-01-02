@@ -30,7 +30,7 @@ struct CodexLoginRunnerTests {
                 ], loginPATH: nil)
         }
         var readyPID: pid_t?
-        for _ in 0..<200 {
+        for _ in 0..<1000 {
             if let pidText = try? String(contentsOf: ready, encoding: .utf8),
                pidText.hasSuffix("\n"),
                let pid = pid_t(pidText.dropLast()), pid > 0
@@ -38,7 +38,7 @@ struct CodexLoginRunnerTests {
                 readyPID = pid
                 break
             }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await Task.sleep(for: .milliseconds(2))
         }
         let wasAliveBeforeCancellation = readyPID.map { kill($0, 0) == 0 } ?? false
         let cancelledAt = Date()
@@ -66,12 +66,9 @@ struct CodexLoginRunnerTests {
 
         let codex = binDir.appendingPathComponent("codex")
         let script = """
-        #!/usr/bin/python3
-        import time
-
-        print("login-started", flush=True)
-        time.sleep(5)
-        print("login-finished", flush=True)
+        #!/bin/sh
+        printf 'login-started\\n'
+        exec /bin/sleep 5
         """
         try script.write(to: codex, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
@@ -79,7 +76,8 @@ struct CodexLoginRunnerTests {
         let start = Date()
         let result = await CodexLoginRunner.run(
             homePath: homeDir.path,
-            timeout: 0.2,
+            timeout: 0.15,
+            outputDrainTimeout: 0.1,
             environment: ["PATH": binDir.path],
             loginPATH: nil)
         let elapsed = Date().timeIntervalSince(start)
@@ -117,10 +115,10 @@ struct CodexLoginRunnerTests {
             exec /bin/sleep 20
         ' &
         while [ ! -s "$CODEXBAR_TEST_CHILD_PID_FILE" ]; do
-            /bin/sleep 0.01
+            /bin/sleep 0.005
         done
         printf 'login-started\\n'
-        /bin/sleep 20
+        exec /bin/sleep 20
         """
         try script.write(to: codex, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
@@ -128,8 +126,8 @@ struct CodexLoginRunnerTests {
         let start = Date()
         let result = await CodexLoginRunner.run(
             homePath: homeDir.path,
-            timeout: 0.6,
-            outputDrainTimeout: 0.25,
+            timeout: 0.35 * TestTimingBudget.slowdownFactor,
+            outputDrainTimeout: 0.1,
             environment: [
                 "CODEXBAR_TEST_CHILD_PID_FILE": childPIDFile.path,
                 "PATH": binDir.path,

@@ -122,8 +122,8 @@ struct SubprocessExitTests {
         var iterator = exited.stream.makeAsyncIterator()
         try #require(await iterator.next() != nil)
         let start = Date()
-        process.abortSynchronously(grace: 0.1) { release.signal() }
-        #expect(Date().timeIntervalSince(start) >= 0.1)
+        process.abortSynchronously(grace: 0.05) { release.signal() }
+        #expect(Date().timeIntervalSince(start) >= 0.05)
     }
 
     @Test
@@ -135,7 +135,7 @@ struct SubprocessExitTests {
                     defer { try? input.fileHandleForWriting.close() }
                     do {
                         _ = try await SubprocessRunner.run(
-                            binary: "/bin/cat", arguments: [], environment: [:], timeout: 0.1,
+                            binary: "/bin/cat", arguments: [], environment: [:], timeout: 0.05,
                             standardInput: input, label: "timeout-pool-fixture")
                         Issue.record("Held command completed without a timeout")
                     } catch SubprocessRunnerError.timedOut {}
@@ -203,7 +203,7 @@ struct SubprocessExitTests {
                     timeouts.continuation.yield(fire)
                 }) {
                     try await SubprocessRunner.run(
-                        binary: "/usr/bin/python3", arguments: ["-c", """
+                        binary: "/usr/bin/python3", arguments: ["-S", "-c", """
                         import os, signal, sys
                         if os.fork() == 0:
                             os.setsid()
@@ -228,7 +228,7 @@ struct SubprocessExitTests {
         var timeoutIterator = timeouts.stream.makeAsyncIterator()
         let fire = try #require(await timeoutIterator.next())
         while !FileManager.default.fileExists(atPath: ready.path) {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         let child = try #require(pid_t(String(contentsOf: ready, encoding: .utf8)))
         defer { kill(child, SIGKILL) }
@@ -255,7 +255,7 @@ struct SubprocessExitTests {
     func `children cannot inherit exit notification sockets`() async throws {
         let result = try await SubprocessRunner.run(
             binary: "/usr/bin/python3",
-            arguments: ["-c", """
+            arguments: ["-S", "-c", """
             import os
             for descriptor in os.listdir('/proc/self/fd'):
                 try:
@@ -299,7 +299,7 @@ struct SubprocessExitTests {
                 }) {
                     try await SubprocessRunner.run(
                         binary: "/usr/bin/python3",
-                        arguments: ["-c", """
+                        arguments: ["-S", "-c", """
                         import os, signal, sys, time
                         if os.fork() == 0:
                             signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -323,7 +323,7 @@ struct SubprocessExitTests {
         defer { task.cancel() }
         // Readiness, not elapsed time, decides when the real timeout callback may run.
         while !FileManager.default.fileExists(atPath: ready.path) {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         let pids = try String(contentsOf: ready, encoding: .utf8).split(separator: " ").compactMap { pid_t($0) }
         let child = try #require(pids.first)
@@ -335,7 +335,7 @@ struct SubprocessExitTests {
         try #require(await escalationIterator.next() != nil)
         try Data().write(to: forkGate)
         while !FileManager.default.fileExists(atPath: replacementFile.path) {
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(2))
         }
         release.signal()
         do {

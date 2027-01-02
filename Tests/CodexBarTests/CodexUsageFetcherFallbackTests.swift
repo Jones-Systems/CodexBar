@@ -259,7 +259,7 @@ struct CodexUsageFetcherFallbackTests {
         while (try? String(contentsOfFile: requestPath, encoding: .utf8)) != "account/rateLimits/read\n",
               ContinuousClock.now < deadline
         {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(try String(contentsOfFile: requestPath, encoding: .utf8) == "account/rateLimits/read\n")
         #expect(process.isRunning)
@@ -390,6 +390,7 @@ struct CodexUsageFetcherFallbackTests {
             """
         let rateLimitsLiteral = self.shellSingleQuoted(rateLimitsResponseBody)
         let accountLiteral = self.shellSingleQuoted(accountResponseBody)
+        let exitAfterRateLimits = rateLimitsResponseBody.hasPrefix("\"error\":") ? "\n              exit 0" : ""
         let script = """
         #!/bin/sh
         \(argsCheck)
@@ -405,7 +406,7 @@ struct CodexUsageFetcherFallbackTests {
           while [ "${rest% }" != "$rest" ]; do
             rest=${rest% }
           done
-          printf '%s' "$rest"
+          id=$rest
         }
 
         while IFS= read -r line; do
@@ -418,16 +419,17 @@ struct CodexUsageFetcherFallbackTests {
               ;;
           esac
 
-          id=$(extract_id "$line")
+          extract_id "$line"
           case "$line" in
             *'"method":"initialize"'*|*'"method": "initialize"'*)
               printf '{"id":%s,"result":{}}\\n' "$id"
               ;;
             *'"account/rateLimits/read"'*|*'"account\\/rateLimits\\/read"'*)
-              printf '{"id":%s,%s}\\n' "$id" \(rateLimitsLiteral)
+              printf '{"id":%s,%s}\\n' "$id" \(rateLimitsLiteral)\(exitAfterRateLimits)
               ;;
             *'"account/read"'*|*'"account\\/read"'*)
               printf '{"id":%s,%s}\\n' "$id" \(accountLiteral)
+              exit 0
               ;;
             *)
               printf '{"id":%s,"result":{}}\\n' "$id"

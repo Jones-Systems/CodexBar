@@ -16,7 +16,7 @@ extension KiroStatusProbeTests {
             """
             #!/bin/sh
             : > "$1"
-            while [ ! -e "$2" ]; do sleep 0.01; done
+            while [ ! -e "$2" ]; do sleep 0.005; done
             trap '' TERM
             printf 'https://example.com/partial-output\n'
             while true; do sleep 1; done
@@ -29,7 +29,7 @@ extension KiroStatusProbeTests {
             startFile: startFile,
             options: .init(
                 timeout: 30,
-                idleTimeout: 0.1,
+                idleTimeout: 0.05,
                 extraArgs: [readyFile.path, startFile.path],
                 initialDelay: 0,
                 settleAfterStop: 0))
@@ -45,7 +45,7 @@ extension KiroStatusProbeTests {
         let startFile = Self.temporaryMarker("escaped-start")
         let cliURL = try self.makeTTYCLI(
             """
-            #!/usr/bin/python3
+            #!/usr/bin/python3 -S
             import os
             import signal
             import sys
@@ -62,11 +62,11 @@ extension KiroStatusProbeTests {
                 os._exit(0)
 
             while not (os.path.exists(sys.argv[1]) and os.path.getsize(sys.argv[1]) > 0):
-                time.sleep(0.01)
+                time.sleep(0.002)
             with open(sys.argv[2], "w"):
                 pass
             while not os.path.exists(sys.argv[3]):
-                time.sleep(0.01)
+                time.sleep(0.002)
             print("partial output", flush=True)
             time.sleep(30)
             """)
@@ -78,7 +78,7 @@ extension KiroStatusProbeTests {
             startFile: startFile,
             options: .init(
                 timeout: 30,
-                idleTimeout: 0.1,
+                idleTimeout: 0.05,
                 extraArgs: [childPIDFile.path, readyFile.path, startFile.path],
                 initialDelay: 0,
                 settleAfterStop: 0))
@@ -102,7 +102,7 @@ extension KiroStatusProbeTests {
         let startFile = Self.temporaryMarker("normal-exit-start")
         let cliURL = try self.makeTTYCLI(
             """
-            #!/usr/bin/python3
+            #!/usr/bin/python3 -S
             import os
             import signal
             import sys
@@ -119,11 +119,11 @@ extension KiroStatusProbeTests {
                 os._exit(0)
 
             while not os.path.exists(sys.argv[1]):
-                time.sleep(0.01)
+                time.sleep(0.002)
             with open(sys.argv[2], "w"):
                 pass
             while not os.path.exists(sys.argv[3]):
-                time.sleep(0.01)
+                time.sleep(0.002)
             print("parent complete", flush=True)
             os._exit(0)
             """)
@@ -159,7 +159,7 @@ extension KiroStatusProbeTests {
             """
             #!/bin/sh
             : > "$1"
-            while [ ! -e "$2" ]; do sleep 0.01; done
+            while [ ! -e "$2" ]; do sleep 0.005; done
             exit 23
             """)
         defer { self.removeTTYFixture(cliURL: cliURL, files: [readyFile, startFile]) }

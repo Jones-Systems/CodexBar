@@ -24,7 +24,7 @@ struct SubprocessRunnerOwnershipTests {
             {
                 return text
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
         throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
     }
@@ -36,7 +36,7 @@ struct SubprocessRunnerOwnershipTests {
     private static func waitUntilGone(_ pids: [pid_t], timeout: TimeInterval = 2) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while pids.contains(where: { kill($0, 0) == 0 }), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 
@@ -80,6 +80,31 @@ struct SubprocessRunnerOwnershipTests {
         wait
         """
         let start = Date()
+        #if DEBUG
+        let timeouts = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        let scheduleTimeout: SubprocessRunner.TimeoutScheduler = { _, fire in
+            timeouts.continuation.yield(fire)
+        }
+        let runTask = Task {
+            defer { timeouts.continuation.finish() }
+            return try await SubprocessRunner.$scheduleTimeoutForTesting.withValue(scheduleTimeout) {
+                try await SubprocessRunner.run(
+                    binary: "/bin/sh",
+                    arguments: ["-c", script],
+                    environment: Self.environment,
+                    timeout: 15,
+                    label: "wrapper-timeout-fixture")
+            }
+        }
+        defer { runTask.cancel() }
+        var iterator = timeouts.stream.makeAsyncIterator()
+        let fireTimeout = try #require(await iterator.next())
+        _ = try await Self.waitForFile(pidsFile)
+        Thread.detachNewThread { fireTimeout() }
+        await #expect(throws: SubprocessRunnerError.self) {
+            try await runTask.value
+        }
+        #else
         await #expect(throws: SubprocessRunnerError.self) {
             try await SubprocessRunner.run(
                 binary: "/bin/sh",
@@ -88,6 +113,7 @@ struct SubprocessRunnerOwnershipTests {
                 timeout: 1,
                 label: "wrapper-timeout-fixture")
         }
+        #endif
         #expect(Date().timeIntervalSince(start) < 5)
 
         let descendants = try Self.pids(in: String(contentsOf: pidsFile, encoding: .utf8))
@@ -114,10 +140,36 @@ struct SubprocessRunnerOwnershipTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let pidFile = directory.appendingPathComponent("orphan.pid")
         let script = """
-        /bin/sh -c '/bin/sleep 30 & printf "%s\\n" "$!" > "$1"' launcher '\(pidFile.path)'
+        /bin/sh -c '/bin/sleep 30 & printf "%s\\n" "$!" > "$1.tmp"' launcher '\(pidFile.path)'
+        /bin/mv '\(pidFile.path).tmp' '\(pidFile.path)'
         exec /bin/sleep 30
         """
 
+        #if DEBUG
+        let timeouts = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        let scheduleTimeout: SubprocessRunner.TimeoutScheduler = { _, fire in
+            timeouts.continuation.yield(fire)
+        }
+        let runTask = Task {
+            defer { timeouts.continuation.finish() }
+            return try await SubprocessRunner.$scheduleTimeoutForTesting.withValue(scheduleTimeout) {
+                try await SubprocessRunner.run(
+                    binary: "/bin/sh",
+                    arguments: ["-c", script],
+                    environment: Self.environment,
+                    timeout: 15,
+                    label: "orphan-timeout-fixture")
+            }
+        }
+        defer { runTask.cancel() }
+        var iterator = timeouts.stream.makeAsyncIterator()
+        let fireTimeout = try #require(await iterator.next())
+        _ = try await Self.waitForFile(pidFile)
+        Thread.detachNewThread { fireTimeout() }
+        await #expect(throws: SubprocessRunnerError.self) {
+            try await runTask.value
+        }
+        #else
         await #expect(throws: SubprocessRunnerError.self) {
             try await SubprocessRunner.run(
                 binary: "/bin/sh",
@@ -126,6 +178,7 @@ struct SubprocessRunnerOwnershipTests {
                 timeout: 1,
                 label: "orphan-timeout-fixture")
         }
+        #endif
 
         let orphan = try #require(Self.pids(in: String(contentsOf: pidFile, encoding: .utf8)).first)
         defer { _ = kill(orphan, SIGKILL) }

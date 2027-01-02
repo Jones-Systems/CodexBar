@@ -134,7 +134,7 @@ enum KiroProcessTestSupport {
             guard clock.now < deadline else {
                 throw WaitTimeout(description: description, timeout: timeout)
             }
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(2))
         }
     }
 }

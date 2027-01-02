@@ -70,13 +70,13 @@ struct PathBuilderTests {
     @Test
     func `shell runner drains noisy stdout and stderr`() throws {
         let script = """
-        i=0
-        while [ "$i" -lt 4000 ]; do
-          printf 'out-%04d\\n' "$i"
-          printf 'err-%04d\\n' "$i" >&2
-          i=$((i + 1))
-        done
-        printf '__CODEXBAR_DONE__\\n'
+        /usr/bin/awk 'BEGIN {
+          for (i = 0; i < 4000; i++) {
+            printf "out-%04d\\n", i
+            printf "err-%04d\\n", i > "/dev/stderr"
+          }
+          printf "__CODEXBAR_DONE__\\n"
+        }'
         """
         let data = try #require(ShellCommandLocator.test_runShellCommand(
             shell: "/bin/sh",
@@ -116,7 +116,7 @@ struct PathBuilderTests {
 
         let deadline = Date().addingTimeInterval(2.0)
         while kill(pid, 0) == 0, Date() < deadline {
-            usleep(50000 as useconds_t)
+            usleep(2000 as useconds_t)
         }
 
         #expect(kill(pid, 0) != 0)

@@ -54,23 +54,60 @@ struct ClaudeSwapAccountReaderTests {
         }
     }
 
+    private func waitForFile(_ url: URL, timeout: TimeInterval = 5) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !FileManager.default.fileExists(atPath: url.path) {
+            guard Date() < deadline else {
+                Issue.record("Timed out waiting for \(url.lastPathComponent)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
     @Test
     func `terminates executables that exceed the timeout`() async throws {
-        let path = try self.makeFakeExecutable("sleep 30")
+        let ready = TestFixtureScratch.root
+            .appendingPathComponent("claude-swap-timeout-ready-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: ready) }
+        let path = try self.makeFakeExecutable("""
+        : > '\(ready.path)'
+        exec sleep 30
+        """)
 
+        #if DEBUG
+        let timeouts = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        let scheduleTimeout: SubprocessRunner.TimeoutScheduler = { _, fire in
+            timeouts.continuation.yield(fire)
+        }
+        let task = Task {
+            defer { timeouts.continuation.finish() }
+            return try await SubprocessRunner.$scheduleTimeoutForTesting.withValue(scheduleTimeout) {
+                try await ClaudeSwapAccountReader.readAccountList(executablePath: path, timeout: 15)
+            }
+        }
+        defer { task.cancel() }
+        var iterator = timeouts.stream.makeAsyncIterator()
+        let fireTimeout = try #require(await iterator.next())
+        try await self.waitForFile(ready)
+        Thread.detachNewThread { fireTimeout() }
+        await #expect(throws: (any Error).self) {
+            try await task.value
+        }
+        #else
         await #expect(throws: (any Error).self) {
             try await ClaudeSwapAccountReader.readAccountList(executablePath: path, timeout: 0.5)
         }
+        #endif
     }
 
     @Test
     func `rejects oversized output before parsing`() async throws {
         let path = try self.makeFakeExecutable("""
-        i=0
-        while [ $i -lt 5000 ]; do
-          printf '%s' '{"filler": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'
-          i=$((i+1))
-        done
+        /usr/bin/awk 'BEGIN {
+          s = "{\\"filler\\": \\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\"}"
+          for (i = 0; i < 5000; i++) printf "%s", s
+        }'
         """)
 
         await #expect(throws: (any Error).self) {
@@ -147,19 +184,36 @@ struct ClaudeSwapAccountReaderTests {
 
     @Test
     func `started credential switch reaches natural exit after caller cancellation`() async throws {
+        let started = TestFixtureScratch.root
+            .appendingPathComponent("claude-swap-switch-started-\(UUID().uuidString)")
+        let release = TestFixtureScratch.root
+            .appendingPathComponent("claude-swap-switch-release-\(UUID().uuidString)")
         let marker = TestFixtureScratch.root
             .appendingPathComponent("claude-swap-switch-finished-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: started)
+            try? FileManager.default.removeItem(at: release)
+            try? FileManager.default.removeItem(at: marker)
+        }
         let path = try self.makeFakeExecutable("""
-        sleep 0.3
-        touch '\(marker.path)'
+        : > '\(started.path)'
+        i=0
+        while [ ! -e '\(release.path)' ] && [ "$i" -lt 2000 ]; do /bin/sleep 0.005; i=$((i + 1)); done
+        : > '\(marker.path)'
         echo '{"schemaVersion":1,"switched":true,"from":{"number":1},"to":{"number":2},"reason":"switched"}'
         """)
         let task = Task {
             try await ClaudeSwapAccountReader.switchAccount(executablePath: path, accountNumber: 2)
         }
+        defer {
+            try? Data().write(to: release)
+            task.cancel()
+        }
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await self.waitForFile(started)
         task.cancel()
+        await Task.yield()
+        try Data().write(to: release)
         let result = try await task.value
 
         #expect(result.switched)
@@ -176,14 +230,20 @@ struct ClaudeSwapAccountReaderTests {
 
     @Test
     func `cancellation during version probe prevents account list launch`() async throws {
+        let started = TestFixtureScratch.root
+            .appendingPathComponent("claude-swap-version-started-\(UUID().uuidString)")
         let marker = TestFixtureScratch.root
             .appendingPathComponent("claude-swap-list-launched-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: started)
+            try? FileManager.default.removeItem(at: marker)
+        }
         let path = try self.makeFakeExecutable("""
         if [ "$1" = "--version" ]; then
-          sleep 30
-          exit 0
+          : > '\(started.path)'
+          exec sleep 30
         fi
-        touch '\(marker.path)'
+        : > '\(marker.path)'
         echo '{"schemaVersion":1,"activeAccountNumber":null,"accounts":[]}'
         """)
         let task = Task {
@@ -191,7 +251,7 @@ struct ClaudeSwapAccountReaderTests {
             return try await ClaudeSwapAccountReader.readAccountList(executablePath: path)
         }
 
-        try await Task.sleep(for: .milliseconds(100))
+        try await self.waitForFile(started)
         task.cancel()
 
         await #expect(throws: CancellationError.self) {

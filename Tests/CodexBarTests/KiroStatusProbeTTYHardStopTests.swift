@@ -51,7 +51,7 @@ extension KiroStatusProbeTests {
                         try? KiroProcessTestSupport.touch(preKillSnapshotTriggerFile)
                         let deadline = Date().addingTimeInterval(5)
                         while KiroProcessTestSupport.readPID(from: lateChildPIDFile) == nil, Date() < deadline {
-                            usleep(10000)
+                            usleep(2000)
                         }
                     } operation: {
                         try TTYCommandRunner().run(
@@ -59,7 +59,7 @@ extension KiroStatusProbeTests {
                             send: "",
                             options: .init(
                                 timeout: 30,
-                                idleTimeout: 0.1,
+                                idleTimeout: 0.05,
                                 extraArgs: [
                                     childPIDFile.path,
                                     termChildPIDFile.path,
@@ -167,7 +167,7 @@ extension KiroStatusProbeTests {
                                 beginOutputFile.path,
                             ],
                             initialDelay: 0,
-                            settleAfterStop: 0.25 * TestTimingBudget.slowdownFactor),
+                            settleAfterStop: 0.12 * TestTimingBudget.slowdownFactor),
                         onURLDetected: {
                             cleanupStarted.mark()
                             try? KiroProcessTestSupport.touch(allowRootExitFile)
@@ -212,7 +212,7 @@ extension KiroStatusProbeTests {
             .appendingPathComponent("codexbar-kiro-cli-\(UUID().uuidString)", isDirectory: true)
         let cliURL = root.appendingPathComponent("kiro-cli")
         let script = """
-        #!/usr/bin/python3
+        #!/usr/bin/python3 -S
         import os
         import signal
         import sys
@@ -234,7 +234,7 @@ extension KiroStatusProbeTests {
                     handle.write(str(os.getpid()))
                 time.sleep(30)
                 os._exit(0)
-            time.sleep(0.2)
+            time.sleep(0.02)
             os._exit(0)
         signal.signal(signal.SIGTERM, handle_root_term)
         intermediate = os.fork()
@@ -251,7 +251,7 @@ extension KiroStatusProbeTests {
                     with open(sys.argv[2], "w") as handle:
                         handle.write(str(os.getpid()))
                     while not os.path.exists(sys.argv[5]):
-                        time.sleep(0.01)
+                        time.sleep(0.002)
                     late_child = os.fork()
                     if late_child == 0:
                         with open(sys.argv[3], "w") as handle:
@@ -260,7 +260,7 @@ extension KiroStatusProbeTests {
                         os._exit(0)
                     time.sleep(30)
                     os._exit(0)
-                time.sleep(0.2)
+                time.sleep(0.02)
                 os._exit(0)
             signal.signal(signal.SIGTERM, handle_term)
             with open(sys.argv[1], "w") as handle:
@@ -270,7 +270,7 @@ extension KiroStatusProbeTests {
 
         os.waitpid(intermediate, 0)
         while not os.path.exists(sys.argv[1]):
-            time.sleep(0.01)
+            time.sleep(0.002)
         if os.path.exists(sys.argv[4]):
             raise RuntimeError("root TERM child started before TERM")
         if os.path.exists(sys.argv[5]):
@@ -278,11 +278,14 @@ extension KiroStatusProbeTests {
         with open(sys.argv[6], "w"):
             pass
         while not os.path.exists(sys.argv[7]):
-            time.sleep(0.01)
-        print("Estimated Usage | resets on 2026-06-01 | KIRO FREE", flush=True)
-        print("Credits (12.50 of 50 covered in plan)", flush=True)
-        print("https://example.com/idle-stop-ready", flush=True)
-        print("████████████████████ 25%", flush=True)
+            time.sleep(0.002)
+        sys.stdout.write(
+            "Estimated Usage | resets on 2026-06-01 | KIRO FREE\\n"
+            "Credits (12.50 of 50 covered in plan)\\n"
+            "https://example.com/idle-stop-ready\\n"
+            "████████████████████ 25%\\n"
+        )
+        sys.stdout.flush()
         time.sleep(30)
         """
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -296,7 +299,7 @@ extension KiroStatusProbeTests {
             .appendingPathComponent("codexbar-kiro-settle-cli-\(UUID().uuidString)", isDirectory: true)
         let cliURL = root.appendingPathComponent("kiro-cli")
         let script = """
-        #!/usr/bin/python3
+        #!/usr/bin/python3 -S
         import os
         import signal
         import sys
@@ -317,17 +320,20 @@ extension KiroStatusProbeTests {
 
         os.waitpid(intermediate, 0)
         while not os.path.exists(sys.argv[1]):
-            time.sleep(0.01)
+            time.sleep(0.002)
         with open(sys.argv[4], "w"):
             pass
         while not os.path.exists(sys.argv[5]):
-            time.sleep(0.01)
-        print("Estimated Usage | resets on 2026-06-01 | KIRO FREE", flush=True)
-        print("Credits (12.50 of 50 covered in plan)", flush=True)
-        print("https://example.com/idle-stop-ready", flush=True)
+            time.sleep(0.002)
+        sys.stdout.write(
+            "Estimated Usage | resets on 2026-06-01 | KIRO FREE\\n"
+            "Credits (12.50 of 50 covered in plan)\\n"
+            "https://example.com/idle-stop-ready\\n"
+        )
+        sys.stdout.flush()
         while not os.path.exists(sys.argv[2]):
-            time.sleep(0.01)
-        time.sleep(0.05)
+            time.sleep(0.002)
+        time.sleep(0.01)
         with open(sys.argv[3], "w") as handle:
             handle.write(str(os.getpid()))
         os._exit(0)

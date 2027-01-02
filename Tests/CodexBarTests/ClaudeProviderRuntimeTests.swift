@@ -42,17 +42,23 @@ struct ClaudeProviderRuntimeTests {
     @Test
     func `late adapter result is rejected after executable path changes`() async throws {
         let (settings, store) = self.makeStore()
-        let executable = try self.makeFakeExecutable()
+        let fixture = try self.makeFakeExecutable()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
         let metadata = try #require(ProviderRegistry.shared.metadata[.claude])
         settings.setProviderEnabled(provider: .claude, metadata: metadata, enabled: true)
-        settings.claudeSwapExecutablePath = executable
+        settings.claudeSwapExecutablePath = fixture.executablePath
         settings.claudeSwapEnabled = true
 
         let refresh = Task { @MainActor in
             await store.refreshClaudeSwapAccounts()
         }
-        try await Task.sleep(for: .milliseconds(100))
+        let deadline = Date().addingTimeInterval(5)
+        while !FileManager.default.fileExists(atPath: fixture.startedURL.path), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(FileManager.default.fileExists(atPath: fixture.startedURL.path))
         settings.claudeSwapExecutablePath = "/new/path/to/cswap"
+        try Data().write(to: fixture.releaseURL)
         await refresh.value
 
         #expect(store.claudeSwapAccountSnapshots.isEmpty)
@@ -92,8 +98,8 @@ struct ClaudeProviderRuntimeTests {
 
         store.scheduleClaudeSwapAccountRefresh()
         let first = try #require(store.claudeSwapRefreshTask)
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: fixture.countURL.path) {
-            try await Task.sleep(for: .milliseconds(10))
+        for _ in 0..<1000 where !FileManager.default.fileExists(atPath: fixture.countURL.path) {
+            try await Task.sleep(for: .milliseconds(2))
         }
         #expect(FileManager.default.fileExists(atPath: fixture.countURL.path))
 
@@ -297,18 +303,26 @@ struct ClaudeProviderRuntimeTests {
             sourceLabel: ClaudeSwapAccountProjection.sourceLabel)
     }
 
-    private func makeFakeExecutable() throws -> String {
+    private func makeFakeExecutable() throws -> (
+        directory: URL,
+        executablePath: String,
+        startedURL: URL,
+        releaseURL: URL)
+    {
         let directory = TestFixtureScratch.root
             .appendingPathComponent("claude-runtime-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("cswap")
+        let startedURL = directory.appendingPathComponent("list-started")
+        let releaseURL = directory.appendingPathComponent("list-release")
         let script = """
         #!/bin/sh
         if [ "$1" = "--version" ]; then
           echo 'cswap 0.16.0'
           exit 0
         fi
-        sleep 0.3
+        : > '\(startedURL.path)'
+        while [ ! -e '\(releaseURL.path)' ]; do /bin/sleep 0.005; done
         cat <<'EOF'
         {"schemaVersion":1,"activeAccountNumber":1,"accounts":[
           {"number":1,"email":"a@b.c","active":true,"usageStatus":"ok","usage":{"fiveHour":{"pct":12.5}}}
@@ -317,7 +331,7 @@ struct ClaudeProviderRuntimeTests {
         """
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        return url.path
+        return (directory, url.path, startedURL, releaseURL)
     }
 
     private func makeVersionRecoveryExecutable(delayFirstProbe: Bool) throws -> (
@@ -329,7 +343,7 @@ struct ClaudeProviderRuntimeTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let executable = directory.appendingPathComponent("cswap")
         let countURL = directory.appendingPathComponent("version-count.txt")
-        let firstProbeAction = delayFirstProbe ? "/bin/sleep 30" : "exit 9"
+        let firstProbeAction = delayFirstProbe ? "exec /bin/sleep 30" : "exit 9"
         let script = """
         #!/bin/sh
         if [ "$1" = "--version" ]; then
