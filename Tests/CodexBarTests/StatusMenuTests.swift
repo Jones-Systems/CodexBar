@@ -23,11 +23,14 @@ struct StatusMenuTests {
         let configStore = testConfigStore(suiteName: suite)
         if let enabledProviders {
             defaults.set(false, forKey: "openAIWebAccessEnabled")
-            if let data = try? configStore.encodedData(for: testConfig(enabledProviders: enabledProviders)) {
-                try? FileManager.default.createDirectory(
+            do {
+                let data = try configStore.encodedData(for: testConfig(enabledProviders: enabledProviders))
+                try FileManager.default.createDirectory(
                     at: configStore.fileURL.deletingLastPathComponent(),
                     withIntermediateDirectories: true)
-                try? data.write(to: configStore.fileURL)
+                try data.write(to: configStore.fileURL)
+            } catch {
+                preconditionFailure("Failed to pre-seed test config: \(error)")
             }
         }
         let settings = SettingsStore(

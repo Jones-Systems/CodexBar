@@ -15,11 +15,14 @@ struct DeferredMenuInteractionRefreshTailTests {
         if let index = config.providers.firstIndex(where: { $0.id == .codex }) {
             config.providers[index].cookieSource = .off
         }
-        if let data = try? configStore.encodedData(for: config) {
-            try? FileManager.default.createDirectory(
+        do {
+            let data = try configStore.encodedData(for: config)
+            try FileManager.default.createDirectory(
                 at: configStore.fileURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true)
-            try? data.write(to: configStore.fileURL)
+            try data.write(to: configStore.fileURL)
+        } catch {
+            preconditionFailure("Failed to pre-seed test config: \(error)")
         }
         let settings = SettingsStore(
             userDefaults: InMemoryUserDefaults(),
@@ -53,6 +56,11 @@ struct DeferredMenuInteractionRefreshTailTests {
             settings: settings,
             startupBehavior: .testing,
             environmentBase: environment)
+        if let baseSpec = store.providerSpecs[.codex] {
+            store.providerSpecs[.codex] = CodexAccountScopedRefreshTests.makeCodexProviderSpec(
+                baseSpec: baseSpec,
+                resolveStrategies: { _ in [] })
+        }
         let tokenTail = DeferredMenuRefreshTokenTailBlocker()
         var providerRefreshCount = 0
         store._test_providerRefreshOverride = { provider in

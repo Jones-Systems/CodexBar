@@ -3,36 +3,6 @@ import Foundation
 import Testing
 @testable import CodexBar
 
-struct CodexReconciliationCacheScoping: TestTrait, SuiteTrait, TestScoping {
-    var isRecursive: Bool {
-        true
-    }
-
-    func provideScope(
-        for _: Test,
-        testCase _: Test.Case?,
-        performing function: @Sendable () async throws -> Void) async throws
-    {
-        let previous = await MainActor.run {
-            let prior = SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting
-            SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting =
-                SettingsStore.productionCodexAccountReconciliationSnapshotCacheInterval
-            return prior
-        }
-        do {
-            try await function()
-            await MainActor.run {
-                SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting = previous
-            }
-        } catch {
-            await MainActor.run {
-                SettingsStore.codexAccountReconciliationSnapshotCacheIntervalOverrideForTesting = previous
-            }
-            throw error
-        }
-    }
-}
-
 extension CodexAccountScopedRefreshTests {
     func makeSettingsStore(
         suite: String,
@@ -62,11 +32,14 @@ extension CodexAccountScopedRefreshTests {
                     config.providers[index].codexActiveSource = codexActiveSource
                 }
             }
-            if let data = try? configStore.encodedData(for: config) {
-                try? FileManager.default.createDirectory(
+            do {
+                let data = try configStore.encodedData(for: config)
+                try FileManager.default.createDirectory(
                     at: configStore.fileURL.deletingLastPathComponent(),
                     withIntermediateDirectories: true)
-                try? data.write(to: configStore.fileURL)
+                try data.write(to: configStore.fileURL)
+            } catch {
+                preconditionFailure("Failed to pre-seed test config: \(error)")
             }
         }
         let settings = SettingsStore(

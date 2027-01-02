@@ -53,11 +53,14 @@ extension StatusMenuPersistentRefreshTests {
             {
                 config.providers[index].cookieSource = codexCookieSource
             }
-            if let data = try? configStore.encodedData(for: config) {
-                try? FileManager.default.createDirectory(
+            do {
+                let data = try configStore.encodedData(for: config)
+                try FileManager.default.createDirectory(
                     at: configStore.fileURL.deletingLastPathComponent(),
                     withIntermediateDirectories: true)
-                try? data.write(to: configStore.fileURL)
+                try data.write(to: configStore.fileURL)
+            } catch {
+                preconditionFailure("Failed to pre-seed test config: \(error)")
             }
         }
         return SettingsStore(

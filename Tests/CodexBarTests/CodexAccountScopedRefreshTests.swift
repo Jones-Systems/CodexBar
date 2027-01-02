@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import CodexBar
 
-@Suite(.serialized, CodexCredentialFixtures(), CodexReconciliationCacheScoping())
+@Suite(.serialized, CodexCredentialFixtures())
 @MainActor
 struct CodexAccountScopedRefreshTests {
     @Test

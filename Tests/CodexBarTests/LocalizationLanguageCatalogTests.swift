@@ -11,12 +11,19 @@ struct LocalizationLanguageCatalogTests {
             .appendingPathComponent("Sources/CodexBar/Resources")
 
         static let lprojDirectories: [URL] = {
-            let dirs = (try? FileManager.default.contentsOfDirectory(
-                at: resourcesURL,
-                includingPropertiesForKeys: nil)) ?? []
-            return dirs
+            let dirs: [URL]
+            do {
+                dirs = try FileManager.default.contentsOfDirectory(
+                    at: resourcesURL,
+                    includingPropertiesForKeys: nil)
+            } catch {
+                preconditionFailure("Failed to enumerate localization resources at \(resourcesURL.path): \(error)")
+            }
+            let lprojs = dirs
                 .filter { $0.pathExtension == "lproj" }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            precondition(!lprojs.isEmpty, "No .lproj directories found under \(resourcesURL.path)")
+            return lprojs
         }()
 
         static let dictionariesByLocale: [String: [String: String]] = {
@@ -38,7 +45,9 @@ struct LocalizationLanguageCatalogTests {
             for dir in lprojDirectories {
                 let locale = dir.deletingPathExtension().lastPathComponent
                 let stringsURL = dir.appendingPathComponent("Localizable.strings")
-                if let data = try? Data(contentsOf: stringsURL) {
+                if let data = try? Data(contentsOf: stringsURL),
+                   String(data: data, encoding: .utf8) != nil
+                {
                     result[locale] = data
                 }
             }
